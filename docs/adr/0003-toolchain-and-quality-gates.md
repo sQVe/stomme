@@ -64,9 +64,9 @@ checks dependencies with cargo-deny, and runs mutation testing as advice.
   cargo-mutants output, and keeps its debug log at `target/mutants/logs/run-<pid>.log`. Local
   workers run mutation in parallel in one checkout, so a second run is allowed instead of refused;
   refusing it and naming the holder was rejected. A run removes its own folder when it ends and
-  removes run folders and logs older than 24 hours, measured by the run folder's modification
-  time. The age rule is retention, not proof that a run has stopped, so a killed run's leftovers
-  do not pile up.
+  removes run folders and logs older than 24 hours, each by its own modification time. It also
+  removes a leftover folder at its own path without checking its age. The age rule is retention,
+  not proof that a run has stopped, so a killed run's leftovers do not pile up.
 
 ## Consequences
 

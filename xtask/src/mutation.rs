@@ -304,16 +304,34 @@ fn remove_entry(path: &Path) -> anyhow::Result<()> {
 
     match result {
         Ok(()) => Ok(()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) if is_missing(&error) => Ok(()),
         Err(error) => Err(error).with_context(|| format!("Could not remove {}", path.display())),
     }
+}
+
+fn remove_old(directory: &Path, now: SystemTime, max_age: Duration) -> anyhow::Result<()> {
+    let entries = match fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) if is_missing(&error) => return Ok(()),
+        Err(error) => {
+            return Err(error).with_context(|| format!("Could not read {}", directory.display()));
+        }
+    };
+
+    for entry in entries {
+        let entry = entry.with_context(|| format!("Could not read {}", directory.display()))?;
+
+        remove_if_old(entry, now, max_age)?;
+    }
+
+    Ok(())
 }
 
 fn remove_if_old(entry: fs::DirEntry, now: SystemTime, max_age: Duration) -> anyhow::Result<()> {
     let path = entry.path();
     let metadata = match entry.metadata() {
         Ok(metadata) => metadata,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) if is_missing(&error) => return Ok(()),
         Err(error) => {
             return Err(error).with_context(|| format!("Could not read {}", path.display()));
         }
@@ -329,22 +347,8 @@ fn remove_if_old(entry: fs::DirEntry, now: SystemTime, max_age: Duration) -> any
     Ok(())
 }
 
-fn remove_old(directory: &Path, now: SystemTime, max_age: Duration) -> anyhow::Result<()> {
-    let entries = match fs::read_dir(directory) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => {
-            return Err(error).with_context(|| format!("Could not read {}", directory.display()));
-        }
-    };
-
-    for entry in entries {
-        let entry = entry.with_context(|| format!("Could not read {}", directory.display()))?;
-
-        remove_if_old(entry, now, max_age)?;
-    }
-
-    Ok(())
+fn is_missing(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::NotFound
 }
 
 fn copy_debug_log(source: &Path, destination: &Path) -> io::Result<()> {
