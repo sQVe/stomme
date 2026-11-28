@@ -369,9 +369,6 @@ impl RunFolder {
         remove_old(&runs, now, MAX_AGE)?;
 
         let path = runs.join(format!("{RUN_PREFIX}{}", std::process::id()));
-
-        // The sweep runs before this run creates its folder, so a folder of our own pid is always
-        // a leftover.
         if path.exists() {
             remove_entry(&path)?;
         }
