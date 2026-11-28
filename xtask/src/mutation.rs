@@ -6,9 +6,11 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::{self, Write as _};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
+use std::time::{Duration, SystemTime};
 
 use anyhow::Context as _;
 use serde_json::Value;
@@ -61,10 +63,16 @@ enum MemoryError {
     NotANumber,
 }
 
-const OUTPUT_DIRECTORY: &str = "target/mutants";
+const RUNS_DIRECTORY: &str = "target/mutants/runs";
+const LOGS_DIRECTORY: &str = "target/mutants/logs";
+const RUN_PREFIX: &str = "run-";
+const MUTANTS_OUTPUT: &str = "mutants.out";
+const DEBUG_LOG: &str = "debug.log";
 // cargo-mutants builds each job's copy of the workspace under TMPDIR. `/tmp` is often a tmpfs held
-// in memory, so the copies go to this folder on disk instead.
-const SCRATCH_DIRECTORY: &str = "target/mutants/scratch";
+// in memory, so the copies go to a folder on disk instead.
+const TMP_DIRECTORY: &str = "tmp";
+// A run is far shorter than this: CI caps the shard jobs at 180 minutes.
+const MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 const MAX_JOBS: usize = 4;
 const MEMORY_INFO: &str = "/proc/meminfo";
 const KILOBYTE: u64 = 1024;
@@ -280,28 +288,154 @@ fn job_counts(cores: NonZeroUsize) -> (usize, usize) {
     (jobs, threads)
 }
 
-fn scratch_directory(root: &Path) -> PathBuf {
-    root.join(SCRATCH_DIRECTORY)
+fn is_old(modified: SystemTime, now: SystemTime, max_age: Duration) -> bool {
+    match now.duration_since(modified) {
+        Ok(age) => age > max_age,
+        Err(_) => false,
+    }
 }
 
-fn empty_scratch(root: &Path) -> anyhow::Result<()> {
-    let scratch = scratch_directory(root);
+fn remove_entry(path: &Path) -> anyhow::Result<()> {
+    let result = match path.is_dir() {
+        true => fs::remove_dir_all(path),
+        false => fs::remove_file(path),
+    };
 
-    if scratch.exists() {
-        fs::remove_dir_all(&scratch)
-            .with_context(|| format!("Could not empty {}", scratch.display()))?;
+    match result {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error).with_context(|| format!("Could not remove {}", path.display())),
+    }
+}
+
+fn remove_old(directory: &Path, now: SystemTime, max_age: Duration) -> anyhow::Result<()> {
+    let entries = match fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => {
+            return Err(error).with_context(|| format!("Could not read {}", directory.display()));
+        }
+    };
+
+    for entry in entries {
+        let entry = entry.with_context(|| format!("Could not read {}", directory.display()))?;
+        let path = entry.path();
+        let metadata = entry
+            .metadata()
+            .with_context(|| format!("Could not read {}", path.display()))?;
+        let modified = metadata.modified().with_context(|| {
+            format!("Could not read the modification time of {}", path.display())
+        })?;
+
+        if is_old(modified, now, max_age) {
+            remove_entry(&path)?;
+        }
     }
 
-    fs::create_dir_all(&scratch)
-        .with_context(|| format!("Could not create {}", scratch.display()))?;
+    Ok(())
+}
+
+fn copy_debug_log(source: &Path, destination: &Path) -> io::Result<()> {
+    if let Some(parent) = destination.parent() {
+        fs::create_dir_all(parent)?;
+    }
+
+    fs::copy(source, destination)?;
 
     Ok(())
+}
+
+fn write_diagnostic(message: &str) {
+    let mut stderr = io::stderr().lock();
+
+    match stderr.write_all(message.as_bytes()) {
+        Ok(()) | Err(_) => {}
+    }
+}
+
+struct RunFolder {
+    path: PathBuf,
+    root: PathBuf,
+}
+
+impl RunFolder {
+    fn create(root: &Path) -> anyhow::Result<Self> {
+        let runs = root.join(RUNS_DIRECTORY);
+        let logs = root.join(LOGS_DIRECTORY);
+        let now = SystemTime::now();
+
+        fs::create_dir_all(&runs)
+            .with_context(|| format!("Could not create {}", runs.display()))?;
+        remove_old(&runs, now, MAX_AGE)?;
+
+        let path = runs.join(format!("{RUN_PREFIX}{}", std::process::id()));
+
+        // The sweep runs before this run creates its folder, so a folder of our own pid is always
+        // a leftover.
+        if path.exists() {
+            remove_entry(&path)?;
+        }
+
+        let tmp = path.join(TMP_DIRECTORY);
+
+        fs::create_dir_all(&tmp).with_context(|| format!("Could not create {}", tmp.display()))?;
+        remove_old(&logs, now, MAX_AGE)?;
+
+        Ok(Self {
+            path,
+            root: root.to_path_buf(),
+        })
+    }
+
+    fn path(&self) -> &Path {
+        &self.path
+    }
+
+    fn keep_debug_log(&self) {
+        let source = self.path.join(MUTANTS_OUTPUT).join(DEBUG_LOG);
+
+        if !source.exists() {
+            return;
+        }
+
+        let name = self.path.file_name().expect("a run folder has a name");
+        let destination = self
+            .root
+            .join(LOGS_DIRECTORY)
+            .join(name)
+            .with_extension("log");
+
+        if let Err(error) = copy_debug_log(&source, &destination) {
+            let message = format!(
+                "stomme: could not copy {} to {}: {error}\n",
+                source.display(),
+                destination.display()
+            );
+
+            write_diagnostic(&message);
+        }
+    }
+}
+
+impl Drop for RunFolder {
+    fn drop(&mut self) {
+        self.keep_debug_log();
+
+        if let Err(error) = fs::remove_dir_all(&self.path) {
+            let message = format!(
+                "stomme: could not remove {}: {error}\n",
+                self.path.display()
+            );
+
+            write_diagnostic(&message);
+        }
+    }
 }
 
 struct Mutants<'a> {
     cargo: &'a str,
     root: &'a Path,
-    output: &'a Path,
+    run: &'a Path,
     shard: Option<Shard>,
 }
 
@@ -314,14 +448,14 @@ impl Mutants<'_> {
         let mut command = Command::new(self.cargo);
 
         command
-            .env("TMPDIR", scratch_directory(self.root))
+            .env("TMPDIR", self.run.join(TMP_DIRECTORY))
             .env("NEXTEST_TEST_THREADS", threads.to_string())
             .env("NEXTEST_PROFILE", MUTATION_PROFILE)
             .env(TEST_MEMORY_VARIABLE, process_memory_limit.to_string())
             .args(["mutants", "--workspace", "--no-shuffle", "--jobs"])
             .arg(jobs.to_string())
             .arg("--output")
-            .arg(self.output);
+            .arg(self.run);
 
         if let Some(shard) = self.shard {
             let argument = format!("{}/{}", shard.index, shard.count);
@@ -340,7 +474,6 @@ impl Mutants<'_> {
     }
 
     fn run(&self, scope: &Scope) -> anyhow::Result<()> {
-        empty_scratch(self.root)?;
         let (jobs, _) = job_counts(available_cores());
         let limit = test_memory_limit(total_memory()?, jobs);
         let status = self
@@ -357,14 +490,12 @@ impl Mutants<'_> {
 }
 
 fn mutate(root: &Path, request: &Request, cargo: &str, git: &str) -> anyhow::Result<Outcome> {
-    let output = root.join(OUTPUT_DIRECTORY);
-
-    fs::create_dir_all(&output)
-        .with_context(|| format!("Could not create {}", output.display()))?;
+    let run = RunFolder::create(root)?;
+    let output = run.path();
 
     let scope = match &request.target {
         Target::Changed { base } => {
-            let Some(diff) = write_diff(git, root, &output, base)? else {
+            let Some(diff) = write_diff(git, root, output, base)? else {
                 return Ok(Outcome::Nothing);
             };
 
@@ -400,7 +531,7 @@ fn mutate(root: &Path, request: &Request, cargo: &str, git: &str) -> anyhow::Res
     let mutants = Mutants {
         cargo,
         root,
-        output: &output,
+        run: output,
         shard: request.shard,
     };
     let selected_scope = Scope {
@@ -410,7 +541,7 @@ fn mutate(root: &Path, request: &Request, cargo: &str, git: &str) -> anyhow::Res
 
     mutants.run(&selected_scope)?;
 
-    let survivors = read_survivors(root, &output)?;
+    let survivors = read_survivors(root, output)?;
 
     Ok(Outcome::Ran {
         survivors,

@@ -159,9 +159,15 @@ cargo xtask mutation changed main --shard 1/4
 
 `.cargo/mutants.toml` leaves out test code and test helpers. A missed mutant is a survivor: add a
 test that fails when that line changes. The command exits 0 when every mutant is caught, 2 for
-survivors in changed mode, and 1 for an error or an unmutated file. cargo-mutants writes its logs
-to `target/mutants/mutants.out`. Each job runs nextest with a test-thread count that bounds the
-concurrent nextest tests across all jobs; it does not bound total CPU use.
+survivors in changed mode, and 1 for an error or an unmutated file. Each run gets its own folder,
+`target/mutants/runs/run-<pid>`, which holds its `changes.diff`, its cargo-mutants output
+`target/mutants/runs/run-<pid>/mutants.out` with its logs, and the build copies under its `tmp`.
+The run removes its own folder when it ends, pass or fail, and keeps its cargo-mutants debug log at
+`target/mutants/logs/run-<pid>.log`, which CI uploads. Before it starts, a run removes run folders
+and logs older than 24 hours, so a killed run's leftovers do not pile up; a run never removes
+another run's folder. Two local runs in one checkout therefore keep their own files. Each job runs
+nextest with a test-thread count that bounds the concurrent nextest tests across all jobs; it does
+not bound total CPU use.
 
 `cargo xtask mutation` also caps the memory of each mutant's test process, so a mutant that makes
 a test allocate without end fails in seconds instead of taking the runner's memory until it is

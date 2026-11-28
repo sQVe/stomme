@@ -60,6 +60,11 @@ checks dependencies with cargo-deny, and runs mutation testing as advice.
 - CI mutates each pull request's diff. Scheduled and manual runs on `main` audit the workspace.
 - Survivors are advice, because equivalent mutants cannot be caught by tests. Errors, unmutated
   files, and a failing baseline fail the job.
+- Each mutation run owns `target/mutants/runs/run-<pid>` for its diff, scratch copies, and
+  cargo-mutants output, and keeps its debug log at `target/mutants/logs/run-<pid>.log`. Local
+  workers run mutation in parallel in one checkout, so a second run is allowed instead of refused;
+  refusing it and naming the holder was rejected. A run removes its own folder when it ends and
+  removes run folders and logs older than 24 hours, so a killed run's leftovers do not pile up.
 
 ## Consequences
 
