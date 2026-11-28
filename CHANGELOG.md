@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.9
+
+- `stomme` 0.2.9.
+- `@sqve/stomme-ts-style` 0.4.0.
+- `@sqve/stomme-ts-imports` 0.2.9.
+- `@sqve/mutation` 0.2.0.
+
+Changes:
+
+- `stomme check` follows a `use` alias as a path prefix, and reads a value path as the item it names
+  rather than a module of the same name. It also lets a `pub(crate)` re-export, and a `pub(super)`
+  re-export in a module directly under the crate root, reach the files they re-export, and reads a
+  package's edition from its manifest so an edition-2015 path can resolve from the crate root (#85).
+- A module walk fails with an error that names the limit when it needs more than 256 open lookup
+  frames, instead of recursing until the stack overflows. A lookup result is cached only when no cut
+  shortened it, so a cycle no longer changes which file a later `use` reports (#96).
+- `cargo xtask mutation` gives each run its own folder under `target/mutants/runs` for its diff, its
+  cargo-mutants output, and its build copies, so two local runs in one checkout no longer share
+  them. A run keeps its debug log under `target/mutants/logs`, and a run removes entries older than
+  24 hours by their modification time before it starts (#97).
+- The binary changes in this release, so an update to 0.2.9 brings the two `stomme check` fixes. No
+  reusable workflow file changed. The pins in an updating project still move to the `v0.2.9` release
+  commit, because a pin comment must equal the `stomme.toml` version.
+
 ## 0.2.8
 
 - `stomme` 0.2.8.
