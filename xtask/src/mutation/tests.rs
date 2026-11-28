@@ -7,27 +7,47 @@ use tempfile::TempDir;
 use serde_json::json;
 
 use super::*;
-use crate::test_support::strings;
+use crate::test_support::{running_as_root, strings};
 
 const LISTING: &str =
     r#"[{"file":"a.rs"},{"file":"a.rs"},{"file":"b.rs"},{"file":"b.rs"},{"file":"c.rs"}]"#;
 const DIFF: &str = "diff --git a/a.rs b/a.rs";
 
+const EMPTY_OUTCOMES: &str = r#"{"outcomes":[]}"#;
+
 struct Fixture {
     folder: TempDir,
+}
+
+fn write_outcomes(outcomes: &str) -> String {
+    format!("printf '%s' '{outcomes}' > \"$output/mutants.out/outcomes.json\"")
+}
+
+fn run_folder(root: &Path) -> PathBuf {
+    root.join(RUNS_DIRECTORY)
+        .join(format!("run-{}", std::process::id()))
+}
+
+fn log_file(root: &Path) -> PathBuf {
+    root.join(LOGS_DIRECTORY)
+        .join(format!("run-{}.log", std::process::id()))
+}
+
+fn set_age(path: &Path, age: Duration) {
+    let file = fs::File::open(path).expect("open an entry to set its age");
+    let modified = SystemTime::now() - age;
+
+    file.set_modified(modified)
+        .expect("set the modification time of an entry");
 }
 
 impl Fixture {
     fn new() -> Self {
         let folder = crate::test_support::temporary_directory();
-        let outcomes = folder.path().join(OUTPUT_DIRECTORY).join("mutants.out");
 
         for file in ["a.rs", "b.rs", "c.rs"] {
             fs::write(folder.path().join(file), "").expect("write a source file");
         }
-
-        fs::create_dir_all(&outcomes).expect("create the output folder");
-        fs::write(outcomes.join("outcomes.json"), r#"{"outcomes":[]}"#).expect("write outcomes");
 
         Self { folder }
     }
@@ -45,9 +65,18 @@ impl Fixture {
     }
 
     fn cargo(&self, listing: &str, list_exit: u8, run: &str) -> String {
+        let outcomes = write_outcomes(EMPTY_OUTCOMES);
         let script = format!(
             "printf '%s\\n' \"$*\" >> \"$(dirname \"$0\")/cargo.log\"\n\
              case \"$*\" in *--list*) printf '%s' '{listing}'; exit {list_exit};; esac\n\
+             output=\n\
+             while [ \"$#\" -gt 0 ]; do\n\
+               if [ \"$1\" = --output ]; then shift; output=$1; fi\n\
+               shift\n\
+             done\n\
+             mkdir -p \"$output/mutants.out\"\n\
+             printf 'debug\\n' > \"$output/mutants.out/debug.log\"\n\
+             {outcomes}\n\
              {run}"
         );
 
@@ -166,25 +195,300 @@ fn report_names_the_unmutated_tree() {
 #[test]
 fn report_builds_mutants_in_an_empty_scratch_folder_on_disk() {
     let fixture = Fixture::new();
-    let scratch = fixture.folder.path().join("target/mutants/scratch");
-    let leftover = scratch.join("cargo-mutants-leftover");
+    let root = fixture.folder.path();
+    let run = run_folder(root);
+    let leftover = run.join(TMP_DIRECTORY).join("leftover");
 
-    fs::create_dir_all(&leftover).expect("create a leftover build folder");
+    fs::create_dir_all(leftover.parent().expect("the leftover has a folder"))
+        .expect("create the run's own leftover folder");
+    fs::write(&leftover, "").expect("write the run's own leftover file");
 
     let cargo = fixture.cargo(
         LISTING,
         0,
-        "printf '%s' \"$TMPDIR\" > \"$(dirname \"$0\")/tmpdir.log\"\nls -A \"$TMPDIR\" > \"$(dirname \"$0\")/scratch.log\"",
+        "printf '%s' \"$TMPDIR\" > \"$(dirname \"$0\")/tmpdir.log\"\nls -A \"$TMPDIR\" > \"$(dirname \"$0\")/tmp.log\"",
     );
 
     assert_eq!(status(&fixture.audit(&cargo)), (Some("pass"), 0));
 
-    let tmpdir = fs::read_to_string(fixture.folder.path().join("tmpdir.log")).expect("read TMPDIR");
-    let contents = fs::read_to_string(fixture.folder.path().join("scratch.log"))
-        .expect("read the scratch listing");
+    let tmpdir = fs::read_to_string(root.join("tmpdir.log")).expect("read TMPDIR");
+    let contents = fs::read_to_string(root.join("tmp.log")).expect("read the tmp listing");
 
-    assert_eq!(tmpdir, scratch.display().to_string());
+    assert_eq!(tmpdir, run.join(TMP_DIRECTORY).display().to_string());
     assert_eq!(contents, "");
+}
+
+#[test]
+fn report_keeps_the_folder_of_another_run() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let other = root.join(RUNS_DIRECTORY).join("run-424242");
+    let marker = other.join("tmp/marker");
+
+    fs::create_dir_all(other.join("tmp")).expect("create another run's tmp folder");
+    fs::write(&marker, "").expect("write the other run's marker");
+
+    let cargo = fixture.cargo(
+        LISTING,
+        0,
+        "printf '%s' \"$TMPDIR\" > \"$(dirname \"$0\")/tmpdir.log\"",
+    );
+
+    assert_eq!(status(&fixture.audit(&cargo)), (Some("pass"), 0));
+
+    let tmpdir = fs::read_to_string(root.join("tmpdir.log")).expect("read TMPDIR");
+
+    assert!(marker.exists(), "another run's fresh folder was removed");
+    assert_eq!(tmpdir, run_folder(root).join("tmp").display().to_string());
+}
+
+#[test]
+fn report_removes_its_run_folder_when_the_run_ends() {
+    let fixture = Fixture::new();
+    let run = run_folder(fixture.folder.path());
+
+    for run_exit in ["exit 0", "exit 4"] {
+        let cargo = fixture.cargo(
+            LISTING,
+            0,
+            &format!(
+                "printf '%s' \"$(dirname \"$TMPDIR\")\" > \"$(dirname \"$0\")/run.log\"\n\
+                 touch \"$(dirname \"$TMPDIR\")/marker\"\n\
+                 {run_exit}"
+            ),
+        );
+
+        let _ = fixture.audit(&cargo);
+
+        let used = fs::read_to_string(fixture.folder.path().join("run.log"))
+            .expect("read the run folder the cargo-mutants run used");
+
+        assert_eq!(used, run.display().to_string(), "{run_exit}");
+        assert!(!run.exists(), "the run folder survived {run_exit}");
+    }
+}
+
+#[test]
+fn report_writes_the_mutants_output_into_the_run_folder() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let run = run_folder(root);
+    let cargo = fixture.cargo(
+        LISTING,
+        0,
+        "printf '%s' \"$output\" > \"$(dirname \"$0\")/output.log\"",
+    );
+
+    assert_eq!(status(&fixture.audit(&cargo)), (Some("pass"), 0));
+
+    let output = fs::read_to_string(root.join("output.log")).expect("read the output folder");
+
+    assert_eq!(output, run.display().to_string());
+}
+
+#[test]
+fn report_keeps_the_mutants_debug_log_after_cleanup() {
+    for run_exit in ["exit 0", "exit 4"] {
+        let fixture = Fixture::new();
+        let root = fixture.folder.path();
+        let log = log_file(root);
+        let cargo = fixture.cargo(LISTING, 0, run_exit);
+
+        let _ = fixture.audit(&cargo);
+
+        let kept = fs::read_to_string(&log)
+            .unwrap_or_else(|error| panic!("read the kept debug log after {run_exit}: {error}"));
+
+        assert_eq!(kept, "debug\n", "{run_exit}");
+        assert!(
+            !run_folder(root).exists(),
+            "the run folder survived {run_exit}"
+        );
+    }
+}
+
+#[test]
+fn max_age_is_one_day() {
+    assert_eq!(MAX_AGE, Duration::from_hours(24));
+}
+
+#[test]
+fn is_old_compares_the_age_with_the_limit() {
+    let now = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
+    let max_age = Duration::from_secs(60);
+    let cases: [(&str, i64, bool); 3] = [
+        ("at the limit", 60, false),
+        ("past the limit", 61, true),
+        ("from the future", -1, false),
+    ];
+
+    for (name, age, expected) in cases {
+        let modified = match age >= 0 {
+            true => now - Duration::from_secs(age.unsigned_abs()),
+            false => now + Duration::from_secs(age.unsigned_abs()),
+        };
+
+        assert_eq!(is_old(modified, now, max_age), expected, "{name}");
+    }
+}
+
+#[test]
+fn remove_old_keeps_fresh_entries_and_removes_old_ones() {
+    let fixture = Fixture::new();
+    let directory = fixture.folder.path().join("sweep");
+    let fresh_folder = directory.join("run-1");
+    let old_folder = directory.join("run-2");
+    let fresh_log = directory.join("run-1.log");
+    let old_log = directory.join("run-2.log");
+
+    fs::create_dir_all(&fresh_folder).expect("create a fresh folder");
+    fs::create_dir_all(&old_folder).expect("create an old folder");
+    fs::write(&fresh_log, "").expect("write a fresh log");
+    fs::write(&old_log, "").expect("write an old log");
+
+    for path in [&old_folder, &old_log] {
+        set_age(path, MAX_AGE + Duration::from_secs(1));
+    }
+
+    remove_old(&directory, SystemTime::now(), MAX_AGE).expect("the sweep runs");
+
+    assert!(fresh_folder.exists(), "a fresh folder was removed");
+    assert!(fresh_log.exists(), "a fresh log was removed");
+    assert!(!old_folder.exists(), "an old folder survived");
+    assert!(!old_log.exists(), "an old log survived");
+}
+
+#[test]
+fn remove_old_ignores_a_missing_directory() {
+    let fixture = Fixture::new();
+    let missing = fixture.folder.path().join("missing");
+
+    remove_old(&missing, SystemTime::now(), MAX_AGE)
+        .expect("an absent directory has nothing to remove");
+}
+
+#[test]
+fn remove_old_fails_when_the_directory_cannot_be_read() {
+    let fixture = Fixture::new();
+    let file = fixture.folder.path().join("file");
+
+    fs::write(&file, "content").expect("write a file instead of a directory");
+
+    let error = remove_old(&file, SystemTime::now(), MAX_AGE)
+        .expect_err("a file cannot be read as a directory");
+    let source = error
+        .downcast_ref::<io::Error>()
+        .expect("the read error is kept");
+
+    assert_eq!(source.kind(), io::ErrorKind::NotADirectory);
+    assert_eq!(
+        fs::read_to_string(&file).expect("read the file after the failed read"),
+        "content"
+    );
+}
+
+#[test]
+fn remove_if_old_skips_an_entry_that_disappeared() {
+    let fixture = Fixture::new();
+    let folder = fixture.folder.path().join("entries");
+    let file = folder.join("file");
+
+    fs::create_dir_all(&folder).expect("create a folder to list");
+    fs::write(&file, "").expect("write a listed file");
+
+    let entry = fs::read_dir(&folder)
+        .expect("read the folder")
+        .next()
+        .expect("the folder has an entry")
+        .expect("read the listed entry");
+
+    fs::remove_file(&file).expect("remove the file after listing it");
+
+    remove_if_old(entry, SystemTime::now(), MAX_AGE).expect("an entry already removed is cleaned");
+}
+
+#[test]
+fn remove_entry_ignores_a_missing_folder() {
+    let fixture = Fixture::new();
+    let missing = fixture.folder.path().join("missing");
+
+    remove_entry(&missing).expect("an absent folder is already removed");
+}
+
+#[test]
+fn remove_entry_fails_when_the_file_cannot_be_removed() {
+    if running_as_root() {
+        return;
+    }
+
+    let fixture = Fixture::new();
+    let folder = fixture.folder.path().join("locked");
+    let file = folder.join("file");
+
+    fs::create_dir_all(&folder).expect("create a folder to lock");
+    fs::write(&file, "content").expect("write a file in the folder");
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o555))
+        .expect("remove the write permission from the folder");
+
+    let result = remove_entry(&file);
+
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755))
+        .expect("restore the write permission of the folder");
+
+    let error = result.expect_err("a file in a read-only folder cannot be removed");
+    let source = error
+        .downcast_ref::<io::Error>()
+        .expect("the removal error is kept");
+
+    assert_eq!(source.kind(), io::ErrorKind::PermissionDenied);
+    assert_eq!(
+        fs::read_to_string(&file).expect("read the file after the failed removal"),
+        "content"
+    );
+}
+
+#[test]
+fn run_folder_creation_fails_before_it_creates_the_folder_when_the_logs_cannot_be_swept() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let logs = root.join(LOGS_DIRECTORY);
+
+    fs::create_dir_all(logs.parent().expect("the logs path has a parent"))
+        .expect("create the mutants folder");
+    fs::write(&logs, "").expect("write a file where the logs folder belongs");
+
+    let error = match RunFolder::create(root) {
+        Ok(_) => panic!("a file cannot be swept as a logs folder"),
+        Err(error) => error,
+    };
+    let source = error
+        .downcast_ref::<io::Error>()
+        .expect("the sweep error is kept");
+
+    assert_eq!(source.kind(), io::ErrorKind::NotADirectory);
+    assert!(
+        !run_folder(root).exists(),
+        "the run folder was created before the logs sweep"
+    );
+}
+
+#[test]
+fn run_folder_creation_replaces_a_dangling_own_folder_symlink() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let run = run_folder(root);
+
+    fs::create_dir_all(run.parent().expect("the run folder has a parent"))
+        .expect("create the runs folder");
+    std::os::unix::fs::symlink(root.join("missing"), &run)
+        .expect("link the run folder to a missing path");
+
+    let folder = RunFolder::create(root).expect("a dangling own folder is replaced");
+
+    assert!(
+        folder.path().join(TMP_DIRECTORY).is_dir(),
+        "the run folder was not created"
+    );
 }
 
 #[test]
@@ -232,11 +536,7 @@ fn report_runs_the_selected_files_within_the_diff() {
     let fixture = Fixture::new();
     let cargo = fixture.cargo(LISTING, 0, "exit 0");
     let git = fixture.git(DIFF, 0);
-    let diff = fixture
-        .folder
-        .path()
-        .join(OUTPUT_DIRECTORY)
-        .join("changes.diff");
+    let diff = run_folder(fixture.folder.path()).join("changes.diff");
 
     let report = fixture.report(&["changed", "main", "--max-mutants", "4"], &cargo, &git);
     let calls = fixture.cargo_calls();
@@ -297,13 +597,11 @@ fn report_keeps_survivor_exit_codes_for_each_requested_mode() {
         } },
     }] });
     fs::write(root.join("a.rs"), "left <= right\n").expect("write source");
-    fs::write(
-        root.join(OUTPUT_DIRECTORY)
-            .join("mutants.out/outcomes.json"),
-        outcomes.to_string(),
-    )
-    .expect("write outcomes");
-    let cargo = fixture.cargo(r#"[{"file":"a.rs"}]"#, 0, "exit 0");
+    let cargo = fixture.cargo(
+        r#"[{"file":"a.rs"}]"#,
+        0,
+        &format!("{}\nexit 0", write_outcomes(&outcomes.to_string())),
+    );
     let git = fixture.git(DIFF, 0);
 
     for (arguments, exit) in [(["changed", "main"], 2), (["audit", "a.rs"], 0)] {
@@ -408,7 +706,7 @@ fn job_counts_keep_the_whole_run_within_the_cores() {
 fn mutants_command_caps_the_test_threads_of_each_job() {
     let fixture = Fixture::new();
     let root = fixture.folder.path();
-    let output = root.join(OUTPUT_DIRECTORY);
+    let run = root.join(RUNS_DIRECTORY).join("run-1");
     let scope = Scope {
         diff: None,
         files: strings(&["a.rs"]),
@@ -418,7 +716,7 @@ fn mutants_command_caps_the_test_threads_of_each_job() {
     let command = Mutants {
         cargo: "cargo",
         root,
-        output: &output,
+        run: &run,
         shard: None,
     }
     .command(&scope, 2048);
@@ -460,7 +758,7 @@ fn mutants_command_caps_the_test_threads_of_each_job() {
 fn mutants_command_forwards_the_shard() {
     let fixture = Fixture::new();
     let root = fixture.folder.path();
-    let output = root.join(OUTPUT_DIRECTORY);
+    let run = root.join(RUNS_DIRECTORY).join("run-1");
     let scope = Scope {
         diff: None,
         files: strings(&["a.rs"]),
@@ -477,7 +775,7 @@ fn mutants_command_forwards_the_shard() {
         let command = Mutants {
             cargo: "cargo",
             root,
-            output: &output,
+            run: &run,
             shard,
         }
         .command(&scope, 2048);
@@ -498,7 +796,7 @@ fn mutants_command_forwards_the_shard() {
 fn mutants_command_runs_the_tests_in_the_capped_profile() {
     let fixture = Fixture::new();
     let root = fixture.folder.path();
-    let output = root.join(OUTPUT_DIRECTORY);
+    let run = root.join(RUNS_DIRECTORY).join("run-1");
     let scope = Scope {
         diff: None,
         files: strings(&["a.rs"]),
@@ -506,7 +804,7 @@ fn mutants_command_runs_the_tests_in_the_capped_profile() {
     let command = Mutants {
         cargo: "cargo",
         root,
-        output: &output,
+        run: &run,
         shard: None,
     }
     .command(&scope, 2147483648);

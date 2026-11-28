@@ -1026,7 +1026,7 @@ fn ci_shards_the_mutation_changed_job_across_four_runners() {
     assert!(upload.contains("\n        if: always()\n"));
     assert!(upload.contains("name: mutation-shard-${{ matrix.shard }}"));
     assert!(upload.contains("mutation-report.json"));
-    assert!(upload.contains("target/mutants/mutants.out/debug.log"));
+    assert!(upload.contains("target/mutants/logs/*.log"));
 }
 
 #[test]
