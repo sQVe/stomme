@@ -1108,7 +1108,7 @@ fn a_cut_at_the_depth_limit_does_not_fail_the_check() {
 fn a_memo_hit_at_the_depth_limit_does_not_fail_the_check() {
     let entry = format!(
         "{}pub use actual::x as warm;\n",
-        inline_glob_chain(255, "pub use super::actual::*;")
+        inline_glob_chain(254, "pub use super::actual::*;")
     );
     let files = [
         ("src/fact.rs", entry.as_str()),
@@ -1125,6 +1125,29 @@ fn a_memo_hit_at_the_depth_limit_does_not_fail_the_check() {
     let result = check_result(root.path());
 
     assert!(result.is_ok(), "{result:?}");
+}
+
+#[test]
+fn a_memo_hit_one_frame_past_the_depth_limit_fails_the_check() {
+    let entry = format!(
+        "{}pub use actual::x as warm;\n",
+        inline_glob_chain(255, "pub use super::actual::*;")
+    );
+    let files = [
+        ("src/fact.rs", entry.as_str()),
+        ("src/fact/actual.rs", "pub mod x;\n"),
+        ("src/fact/actual/x.rs", "pub fn helper() {}\n"),
+        (
+            "src/ticket.rs",
+            "use crate::fact::actual::x;\nuse crate::fact::warm;\nuse crate::fact::x;\n",
+        ),
+    ];
+    let table = "[modules.fact]\nentry = \"src/fact.rs\"\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\nimports = [\"fact\"]\n";
+    let root = project(&files, table);
+
+    let error = check_result(root.path()).expect_err("the depth limit fails the check");
+
+    assert_depth_error(error);
 }
 
 #[test]

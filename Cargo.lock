@@ -320,6 +320,7 @@ name = "stomme"
 version = "0.2.9"
 dependencies = [
  "anyhow",
+ "fastrand",
  "pulldown-cmark",
  "ra-ap-rustc_lexer",
  "serde",
