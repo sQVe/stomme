@@ -385,9 +385,8 @@ impl RunFolder {
         remove_old(&runs, now, MAX_AGE)?;
 
         let path = runs.join(format!("{RUN_PREFIX}{}", std::process::id()));
-        if path.exists() {
-            remove_entry(&path)?;
-        }
+
+        remove_entry(&path)?;
 
         remove_old(&logs, now, MAX_AGE)?;
 

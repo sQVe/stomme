@@ -7,7 +7,7 @@ use tempfile::TempDir;
 use serde_json::json;
 
 use super::*;
-use crate::test_support::strings;
+use crate::test_support::{running_as_root, strings};
 
 const LISTING: &str =
     r#"[{"file":"a.rs"},{"file":"a.rs"},{"file":"b.rs"},{"file":"b.rs"},{"file":"c.rs"}]"#;
@@ -417,6 +417,10 @@ fn remove_entry_ignores_a_missing_folder() {
 
 #[test]
 fn remove_entry_fails_when_the_file_cannot_be_removed() {
+    if running_as_root() {
+        return;
+    }
+
     let fixture = Fixture::new();
     let folder = fixture.folder.path().join("locked");
     let file = folder.join("file");
@@ -465,6 +469,25 @@ fn run_folder_creation_fails_before_it_creates_the_folder_when_the_logs_cannot_b
     assert!(
         !run_folder(root).exists(),
         "the run folder was created before the logs sweep"
+    );
+}
+
+#[test]
+fn run_folder_creation_replaces_a_dangling_own_folder_symlink() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let run = run_folder(root);
+
+    fs::create_dir_all(run.parent().expect("the run folder has a parent"))
+        .expect("create the runs folder");
+    std::os::unix::fs::symlink(root.join("missing"), &run)
+        .expect("link the run folder to a missing path");
+
+    let folder = RunFolder::create(root).expect("a dangling own folder is replaced");
+
+    assert!(
+        folder.path().join(TMP_DIRECTORY).is_dir(),
+        "the run folder was not created"
     );
 }
 
