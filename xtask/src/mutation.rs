@@ -71,7 +71,8 @@ const DEBUG_LOG: &str = "debug.log";
 // cargo-mutants builds each job's copy of the workspace under TMPDIR. `/tmp` is often a tmpfs held
 // in memory, so the copies go to a folder on disk instead.
 const TMP_DIRECTORY: &str = "tmp";
-// A run is far shorter than this: CI caps the shard jobs at 180 minutes.
+// A run is far shorter than a day: CI caps the shard jobs at 180 minutes, and local runs take
+// minutes.
 const MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 const MAX_JOBS: usize = 4;
 const MEMORY_INFO: &str = "/proc/meminfo";
@@ -308,6 +309,26 @@ fn remove_entry(path: &Path) -> anyhow::Result<()> {
     }
 }
 
+fn remove_if_old(entry: fs::DirEntry, now: SystemTime, max_age: Duration) -> anyhow::Result<()> {
+    let path = entry.path();
+    let metadata = match entry.metadata() {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => {
+            return Err(error).with_context(|| format!("Could not read {}", path.display()));
+        }
+    };
+    let modified = metadata
+        .modified()
+        .with_context(|| format!("Could not read the modification time of {}", path.display()))?;
+
+    if is_old(modified, now, max_age) {
+        remove_entry(&path)?;
+    }
+
+    Ok(())
+}
+
 fn remove_old(directory: &Path, now: SystemTime, max_age: Duration) -> anyhow::Result<()> {
     let entries = match fs::read_dir(directory) {
         Ok(entries) => entries,
@@ -319,17 +340,8 @@ fn remove_old(directory: &Path, now: SystemTime, max_age: Duration) -> anyhow::R
 
     for entry in entries {
         let entry = entry.with_context(|| format!("Could not read {}", directory.display()))?;
-        let path = entry.path();
-        let metadata = entry
-            .metadata()
-            .with_context(|| format!("Could not read {}", path.display()))?;
-        let modified = metadata.modified().with_context(|| {
-            format!("Could not read the modification time of {}", path.display())
-        })?;
 
-        if is_old(modified, now, max_age) {
-            remove_entry(&path)?;
-        }
+        remove_if_old(entry, now, max_age)?;
     }
 
     Ok(())
@@ -373,10 +385,11 @@ impl RunFolder {
             remove_entry(&path)?;
         }
 
+        remove_old(&logs, now, MAX_AGE)?;
+
         let tmp = path.join(TMP_DIRECTORY);
 
         fs::create_dir_all(&tmp).with_context(|| format!("Could not create {}", tmp.display()))?;
-        remove_old(&logs, now, MAX_AGE)?;
 
         Ok(Self {
             path,

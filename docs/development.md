@@ -163,9 +163,9 @@ survivors in changed mode, and 1 for an error or an unmutated file. Each run get
 `target/mutants/runs/run-<pid>`, which holds its `changes.diff`, its cargo-mutants output
 `target/mutants/runs/run-<pid>/mutants.out` with its logs, and the build copies under its `tmp`.
 The run removes its own folder when it ends, pass or fail, and keeps its cargo-mutants debug log at
-`target/mutants/logs/run-<pid>.log`, which CI uploads. Before it starts, a run removes run folders
-and logs older than 24 hours, so a killed run's leftovers do not pile up; a run never removes
-another run's folder. Two local runs in one checkout therefore keep their own files. Each job runs
+`target/mutants/logs/run-<pid>.log`, which CI uploads. Before it starts, a run removes only run
+folders and logs older than 24 hours, so a killed run's leftovers do not pile up and another run's
+fresh folder is kept. Two local runs in one checkout therefore keep their own files. Each job runs
 nextest with a test-thread count that bounds the concurrent nextest tests across all jobs; it does
 not bound total CPU use.
 

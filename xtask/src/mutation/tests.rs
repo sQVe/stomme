@@ -316,19 +316,20 @@ fn max_age_is_one_day() {
 fn is_old_compares_the_age_with_the_limit() {
     let now = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
     let max_age = Duration::from_secs(60);
+    let cases: [(&str, i64, bool); 3] = [
+        ("at the limit", 60, false),
+        ("past the limit", 61, true),
+        ("from the future", -1, false),
+    ];
 
-    assert!(
-        !is_old(now - max_age, now, max_age),
-        "an entry at the limit is old"
-    );
-    assert!(
-        is_old(now - max_age - Duration::from_secs(1), now, max_age),
-        "an entry past the limit is not old"
-    );
-    assert!(
-        !is_old(now + Duration::from_secs(1), now, max_age),
-        "an entry from the future is old"
-    );
+    for (name, age, expected) in cases {
+        let modified = match age >= 0 {
+            true => now - Duration::from_secs(age.unsigned_abs()),
+            false => now + Duration::from_secs(age.unsigned_abs()),
+        };
+
+        assert_eq!(is_old(modified, now, max_age), expected, "{name}");
+    }
 }
 
 #[test]
@@ -371,7 +372,7 @@ fn remove_old_fails_when_the_directory_cannot_be_read() {
     let fixture = Fixture::new();
     let file = fixture.folder.path().join("file");
 
-    fs::write(&file, "").expect("write a file instead of a directory");
+    fs::write(&file, "content").expect("write a file instead of a directory");
 
     let error = remove_old(&file, SystemTime::now(), MAX_AGE)
         .expect_err("a file cannot be read as a directory");
@@ -379,7 +380,31 @@ fn remove_old_fails_when_the_directory_cannot_be_read() {
         .downcast_ref::<io::Error>()
         .expect("the read error is kept");
 
-    assert_ne!(source.kind(), io::ErrorKind::NotFound);
+    assert_eq!(source.kind(), io::ErrorKind::NotADirectory);
+    assert_eq!(
+        fs::read_to_string(&file).expect("read the file after the failed read"),
+        "content"
+    );
+}
+
+#[test]
+fn remove_if_old_skips_an_entry_that_disappeared() {
+    let fixture = Fixture::new();
+    let folder = fixture.folder.path().join("entries");
+    let file = folder.join("file");
+
+    fs::create_dir_all(&folder).expect("create a folder to list");
+    fs::write(&file, "").expect("write a listed file");
+
+    let entry = fs::read_dir(&folder)
+        .expect("read the folder")
+        .next()
+        .expect("the folder has an entry")
+        .expect("read the listed entry");
+
+    fs::remove_file(&file).expect("remove the file after listing it");
+
+    remove_if_old(entry, SystemTime::now(), MAX_AGE).expect("an entry already removed is cleaned");
 }
 
 #[test]
@@ -397,7 +422,7 @@ fn remove_entry_fails_when_the_file_cannot_be_removed() {
     let file = folder.join("file");
 
     fs::create_dir_all(&folder).expect("create a folder to lock");
-    fs::write(&file, "").expect("write a file in the folder");
+    fs::write(&file, "content").expect("write a file in the folder");
     fs::set_permissions(&folder, fs::Permissions::from_mode(0o555))
         .expect("remove the write permission from the folder");
 
@@ -412,6 +437,35 @@ fn remove_entry_fails_when_the_file_cannot_be_removed() {
         .expect("the removal error is kept");
 
     assert_eq!(source.kind(), io::ErrorKind::PermissionDenied);
+    assert_eq!(
+        fs::read_to_string(&file).expect("read the file after the failed removal"),
+        "content"
+    );
+}
+
+#[test]
+fn run_folder_creation_fails_before_it_creates_the_folder_when_the_logs_cannot_be_swept() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let logs = root.join(LOGS_DIRECTORY);
+
+    fs::create_dir_all(logs.parent().expect("the logs path has a parent"))
+        .expect("create the mutants folder");
+    fs::write(&logs, "").expect("write a file where the logs folder belongs");
+
+    let error = match RunFolder::create(root) {
+        Ok(_) => panic!("a file cannot be swept as a logs folder"),
+        Err(error) => error,
+    };
+    let source = error
+        .downcast_ref::<io::Error>()
+        .expect("the sweep error is kept");
+
+    assert_eq!(source.kind(), io::ErrorKind::NotADirectory);
+    assert!(
+        !run_folder(root).exists(),
+        "the run folder was created before the logs sweep"
+    );
 }
 
 #[test]
