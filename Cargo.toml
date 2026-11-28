@@ -11,6 +11,7 @@ publish = false
 
 [workspace.dependencies]
 anyhow = "1"
+fastrand = "2.5.0"
 pulldown-cmark = { version = "0.13", default-features = false }
 ra-ap-rustc_lexer = "0.183"
 regex = "1"

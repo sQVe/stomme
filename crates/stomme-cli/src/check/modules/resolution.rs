@@ -8,7 +8,7 @@ use super::scopes::{self, ExportVisibility, Scope, Target};
 use super::use_paths::{BindingTable, Namespace};
 use super::{Module, is_crate_root, is_under_bin, keeps_exports, module_path, owner_module};
 use crate::check::source_files::{SourceFile, Tree};
-use walk::{MAX_DEPTH, Walk};
+use walk::{MAX_DEPTH, Pair, Walk};
 
 #[derive(Debug, thiserror::Error)]
 #[error("a module path needs more than {limit} nested lookups")]
@@ -40,7 +40,13 @@ enum Visibility {
 
 type ScopeTable = BTreeMap<String, BTreeMap<Vec<String>, Scope>>;
 type MemoKey = (Place, String, Visibility, Namespace);
-type Memo = BTreeMap<MemoKey, BTreeSet<Meaning>>;
+type Memo = BTreeMap<MemoKey, MemoEntry>;
+
+struct MemoEntry {
+    meanings: BTreeSet<Meaning>,
+    touched: BTreeSet<Pair>,
+    height: usize,
+}
 
 pub(super) struct Resolver<'a> {
     pub(super) tree: &'a Tree,
@@ -174,10 +180,22 @@ impl<'a> Resolver<'a> {
             return children;
         }
 
-        // A memo hit must not answer a pair that is already open; the cached value came from a
-        // different context.
+        // A memo hit must not answer a pair whose computation touched a pair that is open now;
+        // the cached value came from a different context.
         let memo_key = (place.clone(), name.to_string(), visibility, namespace);
-        let remembered = self.memo.borrow().get(&memo_key).cloned();
+        let remembered = {
+            let memo = self.memo.borrow();
+
+            memo.get(&memo_key).and_then(|entry| {
+                if walk.any_open(&entry.touched) {
+                    return None;
+                }
+
+                walk.record_hit(&entry.touched, entry.height);
+
+                Some(entry.meanings.clone())
+            })
+        };
 
         if let Some(meanings) = remembered {
             return meanings;
@@ -199,10 +217,20 @@ impl<'a> Resolver<'a> {
 
         let child_module_returned = !children.is_empty();
         meanings.extend(children);
-        let cacheable = walk.leave(open, child_module_returned);
+        let facts = walk.leave(open, child_module_returned);
 
-        if cacheable && !walk.exhausted {
-            self.memo.borrow_mut().insert(memo_key, meanings.clone());
+        if let Some(facts) = facts
+            && !walk.exhausted
+            && !walk.depth_exceeded
+        {
+            self.memo.borrow_mut().insert(
+                memo_key,
+                MemoEntry {
+                    meanings: meanings.clone(),
+                    touched: facts.touched,
+                    height: facts.height,
+                },
+            );
         }
 
         meanings

@@ -1,9 +1,10 @@
 use super::{DepthLimit, Resolver};
 use crate::check::Problem;
+use crate::check::modules::check_file::check_file;
 use crate::check::modules::tests::{assert_problem, problems};
 use crate::check::modules::use_paths::Namespace;
-use crate::check::modules::{read_modules, read_sources};
-use crate::check::source_files;
+use crate::check::modules::{Module, owner_module, read_modules, read_sources};
+use crate::check::source_files::{self, SourceFile};
 use crate::check::test_support::project;
 use crate::config::{self, Installation};
 use crate::layer::{self, Language};
@@ -2497,4 +2498,514 @@ fn a_type_argument_opener_keeps_a_generic_close_from_a_leading_colon() {
     let problems = problems(root.path());
 
     assert!(problems.is_empty(), "type argument opener: {problems:?}");
+}
+
+#[test]
+fn memo_answers_do_not_depend_on_which_use_paths_ran_before_them() {
+    let fixed = [
+        ticket_graph(),
+        lookup_after_self_cut_graph(),
+        self_cut_module_graph(),
+    ];
+    let random: Vec<Graph> = (0..500).map(generated_graph).collect();
+    let mut failures = Vec::new();
+    let mut failed_seeds = Vec::new();
+
+    for graph in fixed.iter().chain(&random) {
+        if let Err(failure) = check_graph(graph) {
+            if let Some(seed) = graph.seed {
+                failed_seeds.push(seed);
+            }
+
+            failures.push(failure);
+        }
+    }
+
+    let shown = failures.len().min(10);
+    let details = failures[..shown].join("\n\n");
+    let summary = format!(
+        "{} graphs failed ({} random seeds: {:?}); showing {shown}:\n\n{details}",
+        failures.len(),
+        failed_seeds.len(),
+        failed_seeds,
+    );
+
+    assert!(failures.is_empty(), "{summary}");
+}
+
+#[test]
+fn a_memo_hit_does_not_hide_the_depth_limit() {
+    with_alias_chain(300, |resolver, fact| {
+        let caller = ["ticket".to_string()];
+
+        resolver
+            .reached_files(fact, &caller, &alias_path(150), Namespace::Type)
+            .expect("the shallow call stays under the depth limit");
+        let error = resolver
+            .reached_files(fact, &caller, &alias_path(300), Namespace::Type)
+            .expect_err("the deep call reports the depth limit");
+
+        assert!(matches!(error, DepthLimit { limit: 256 }));
+    });
+}
+
+#[test]
+fn a_memo_hit_exactly_at_the_depth_limit_does_not_fail() {
+    with_alias_chain(300, |resolver, fact| {
+        let caller = ["ticket".to_string()];
+
+        resolver
+            .reached_files(fact, &caller, &alias_path(128), Namespace::Type)
+            .expect("warm the memo");
+        resolver
+            .reached_files(fact, &caller, &alias_path(255), Namespace::Type)
+            .expect("a hit exactly at the depth limit");
+        let error = resolver
+            .reached_files(fact, &caller, &alias_path(256), Namespace::Type)
+            .expect_err("one frame past the depth limit");
+
+        assert!(matches!(error, DepthLimit { limit: 256 }));
+    });
+}
+
+fn alias_path(link: usize) -> [String; 3] {
+    ["fact".to_string(), format!("a{link}"), "helper".to_string()]
+}
+
+fn with_alias_chain<F>(links: usize, check: F)
+where
+    F: FnOnce(&Resolver, &Module),
+{
+    let mut fact_entry = "pub mod attention;\npub use attention as a1;\n".to_string();
+
+    for link in 2..=links {
+        fact_entry.push_str(&format!("pub use a{} as a{link};\n", link - 1));
+    }
+
+    let files = [
+        ("src/fact.rs", fact_entry.as_str()),
+        ("src/fact/attention.rs", "pub fn helper() {}\n"),
+        ("src/ticket.rs", ""),
+    ];
+    let table = "[modules.fact]\nentry = \"src/fact.rs\"\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\nimports = [\"fact\"]\n";
+    let root = project(&files, table);
+    let Installation::Valid(selection) = config::read(
+        root.path(),
+        layer::catalog(),
+        &config::FileRead::filesystem(),
+    ) else {
+        panic!("expected a valid installation");
+    };
+    let (modules, _) = read_modules(root.path(), &selection.modules).expect("read the modules");
+    let src_folders = modules
+        .iter()
+        .map(|module| module.src_folder.clone())
+        .collect();
+    let tree = source_files::walk(root.path(), Language::Rust).expect("walk the project");
+    let sources = read_sources(&tree, &modules, &src_folders).expect("read the sources");
+    let resolver = Resolver::new(&tree, &modules, &sources);
+    let fact = modules
+        .iter()
+        .find(|module| module.name == "fact")
+        .expect("the fact row");
+
+    check(&resolver, fact);
+}
+
+struct Graph {
+    name: String,
+    seed: Option<u64>,
+    files: Vec<(String, String)>,
+    table: String,
+    use_files: Vec<String>,
+}
+
+impl Graph {
+    fn sources(&self) -> String {
+        let mut text = String::new();
+
+        for (path, source) in &self.files {
+            text.push_str(&format!("--- {path}\n{source}"));
+        }
+
+        text.push_str(&format!("--- stomme.toml rows\n{}\n", self.table));
+
+        text
+    }
+}
+
+fn check_graph(graph: &Graph) -> Result<(), String> {
+    let files: Vec<(&str, &str)> = graph
+        .files
+        .iter()
+        .map(|(path, source)| (path.as_str(), source.as_str()))
+        .collect();
+    let root = project(&files, &graph.table);
+    let Installation::Valid(selection) = config::read(
+        root.path(),
+        layer::catalog(),
+        &config::FileRead::filesystem(),
+    ) else {
+        return Err(format!("{}: expected a valid installation", graph.name));
+    };
+    let (modules, _) = read_modules(root.path(), &selection.modules)
+        .unwrap_or_else(|error| panic!("{}: {error}", graph.name));
+    let src_folders = modules
+        .iter()
+        .map(|module| module.src_folder.clone())
+        .collect();
+    let tree = source_files::walk(root.path(), Language::Rust).expect("walk the project");
+    let sources = read_sources(&tree, &modules, &src_folders).expect("read the sources");
+    let alone = keys_per_file(&graph.use_files, |path| {
+        let resolver = Resolver::new(&tree, &modules, &sources);
+        keys_in_file(&resolver, &modules, &sources, path)
+    });
+    let shared = Resolver::new(&tree, &modules, &sources);
+    let forward = keys_per_file(&graph.use_files, |path| {
+        keys_in_file(&shared, &modules, &sources, path)
+    });
+    let shared = Resolver::new(&tree, &modules, &sources);
+    let reverse = keys_per_file(graph.use_files.iter().rev(), |path| {
+        keys_in_file(&shared, &modules, &sources, path)
+    });
+
+    for path in &graph.use_files {
+        let expected = &alone[path];
+        let forward_found = &forward[path];
+        let reverse_found = &reverse[path];
+        let forward_differs = expected != forward_found;
+        let reverse_differs = expected != reverse_found;
+
+        if forward_differs || reverse_differs {
+            let runs = match (forward_differs, reverse_differs) {
+                (true, true) => "forward and reverse",
+                (true, false) => "forward",
+                (false, true) => "reverse",
+                (false, false) => unreachable!("a differing run exists"),
+            };
+            let seed = graph
+                .seed
+                .map_or("fixed".to_string(), |seed| seed.to_string());
+
+            return Err(format!(
+                "{} (seed {seed}): {path}: the {runs} run differs from alone\n  alone: {expected:?}\n  forward: {forward_found:?}\n  reverse: {reverse_found:?}\n{}",
+                graph.name,
+                graph.sources(),
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+fn keys_per_file<'a, F>(
+    paths: impl IntoIterator<Item = &'a String>,
+    mut keys: F,
+) -> std::collections::BTreeMap<String, Vec<(String, Option<String>)>>
+where
+    F: FnMut(&str) -> Vec<(String, Option<String>)>,
+{
+    paths
+        .into_iter()
+        .map(|path| (path.clone(), keys(path)))
+        .collect()
+}
+
+fn keys_in_file(
+    resolver: &Resolver,
+    modules: &[Module],
+    sources: &[(&SourceFile, String)],
+    path: &str,
+) -> Vec<(String, Option<String>)> {
+    let (file, source) = sources
+        .iter()
+        .find(|(file, _)| file.path == path)
+        .unwrap_or_else(|| panic!("{path} is a source file"));
+    let owner = owner_module(modules, path).unwrap_or_else(|| panic!("{path} has an owner module"));
+
+    check_file(resolver, owner, file, source, false)
+        .expect("check the use file")
+        .into_iter()
+        .filter(|problem| problem.rule == Rule::ModulePrivateFile)
+        .map(|problem| (problem.path, problem.key))
+        .collect()
+}
+
+fn ticket_graph() -> Graph {
+    let files = [
+        ("src/fact.rs", "pub use c::x as x;\npub use c::*;\n"),
+        ("src/fact/b.rs", "pub use super::*;\npub mod x;\n"),
+        ("src/fact/c.rs", "pub use super::*;\npub use super::b::*;\n"),
+        ("src/fact/d.rs", "pub use super::b::x as y;\n"),
+        ("src/fact/b/x.rs", "pub fn helper() {}\n"),
+        ("src/app.rs", ""),
+        ("src/app/u1.rs", "use crate::fact::x;\n"),
+        ("src/app/u2.rs", "use crate::fact::b::x;\n"),
+        ("src/app/u3.rs", "use crate::fact::c::x;\n"),
+        ("src/app/u4.rs", "use crate::fact::d::x;\n"),
+    ];
+    let table = "[modules.fact]\nentry = \"src/fact.rs\"\n\n[modules.app]\nentry = \"src/app.rs\"\nimports = [\"fact\"]\n";
+
+    Graph {
+        name: "ticket graph".to_string(),
+        seed: None,
+        files: to_owned_files(&files),
+        table: table.to_string(),
+        use_files: vec![
+            "src/app/u1.rs".to_string(),
+            "src/app/u2.rs".to_string(),
+            "src/app/u3.rs".to_string(),
+            "src/app/u4.rs".to_string(),
+        ],
+    }
+}
+
+fn lookup_after_self_cut_graph() -> Graph {
+    let files = [
+        ("src/fact.rs", "pub mod x;\n"),
+        ("src/fact/b.rs", "pub use super::c::*;\n"),
+        (
+            "src/fact/c.rs",
+            "pub use super::*;\npub use super::b::x as x;\n",
+        ),
+        ("src/fact/d.rs", "pub use super::b::x as x;\n"),
+        ("src/fact/x.rs", "pub fn helper() {}\n"),
+        ("src/other.rs", "use crate::fact::d::x;\n"),
+        ("src/ticket.rs", "use crate::fact::b::x;\n"),
+    ];
+    let table = "[modules.fact]\nentry = \"src/fact.rs\"\n\n[modules.other]\nentry = \"src/other.rs\"\nimports = [\"fact\"]\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\nimports = [\"fact\"]\n";
+
+    Graph {
+        name: "lookup after a self-cut lookup".to_string(),
+        seed: None,
+        files: to_owned_files(&files),
+        table: table.to_string(),
+        use_files: vec!["src/other.rs".to_string(), "src/ticket.rs".to_string()],
+    }
+}
+
+fn self_cut_module_graph() -> Graph {
+    let files = [
+        (
+            "src/fact.rs",
+            "pub use b::*;\npub use c::*;\npub use c::x as x;\n",
+        ),
+        ("src/fact/b.rs", "pub use super::*;\n"),
+        ("src/fact/c.rs", "pub use super::b::*;\n"),
+        ("src/fact/x.rs", "pub fn helper() {}\n"),
+        ("src/other.rs", "use crate::fact::x;\n"),
+        ("src/ticket.rs", "use crate::fact::b::x;\n"),
+    ];
+    let table = "[modules.fact]\nentry = \"src/fact.rs\"\n\n[modules.other]\nentry = \"src/other.rs\"\nimports = [\"fact\"]\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\nimports = [\"fact\"]\n";
+
+    Graph {
+        name: "a self-cut that returned a module".to_string(),
+        seed: None,
+        files: to_owned_files(&files),
+        table: table.to_string(),
+        use_files: vec!["src/other.rs".to_string(), "src/ticket.rs".to_string()],
+    }
+}
+
+fn to_owned_files(files: &[(&str, &str)]) -> Vec<(String, String)> {
+    files
+        .iter()
+        .map(|(path, source)| (path.to_string(), source.to_string()))
+        .collect()
+}
+
+const CHILD_NAMES: [&str; 4] = ["b", "c", "d", "e"];
+
+fn generated_graph(seed: u64) -> Graph {
+    let mut random = fastrand::Rng::with_seed(seed);
+    let mut names = CHILD_NAMES;
+
+    random.shuffle(&mut names);
+
+    let child_count = random.usize(2..=4);
+    let children = names[..child_count].to_vec();
+    let mut files = Vec::new();
+    let mut leaves = std::collections::BTreeSet::new();
+
+    for (index, name) in std::iter::once("fact")
+        .chain(children.iter().copied())
+        .enumerate()
+    {
+        let is_entry = index == 0;
+        let path = if is_entry {
+            "src/fact.rs".to_string()
+        } else {
+            format!("src/fact/{name}.rs")
+        };
+        let source = generated_source(&mut random, name, &children, is_entry, &mut leaves);
+
+        files.push((path, source));
+    }
+
+    for leaf in leaves {
+        files.push((leaf, "pub fn helper() {}\n".to_string()));
+    }
+
+    let mut table = "[modules.fact]\nentry = \"src/fact.rs\"\n\n[modules.app]\nentry = \"src/app.rs\"\nimports = [\"fact\"]\n".to_string();
+
+    if random.usize(0..5) == 0 {
+        let deeper = random.choice(&children).expect("a child name");
+
+        table.push_str(&format!(
+            "\n[modules.\"fact.{deeper}\"]\nentry = \"src/fact/{deeper}.rs\"\n"
+        ));
+    }
+
+    files.push(("src/app.rs".to_string(), String::new()));
+
+    let generated = generated_use_files(&mut random, &children);
+    let use_files: Vec<String> = generated.iter().map(|(path, _)| path.clone()).collect();
+
+    files.extend(generated);
+
+    Graph {
+        name: format!("generated graph {seed}"),
+        seed: Some(seed),
+        files,
+        table,
+        use_files,
+    }
+}
+
+fn generated_source(
+    random: &mut fastrand::Rng,
+    name: &str,
+    children: &[&str],
+    is_entry: bool,
+    leaves: &mut std::collections::BTreeSet<String>,
+) -> String {
+    let count = random.usize(1..=4);
+    let mut lines: Vec<String> = Vec::new();
+    let mut attempts = 0;
+
+    while lines.len() < count && attempts < 20 {
+        attempts += 1;
+
+        let line = generated_line(random, name, children, is_entry);
+
+        if line.declares_x {
+            let leaf = if is_entry {
+                "src/fact/x.rs".to_string()
+            } else {
+                format!("src/fact/{name}/x.rs")
+            };
+
+            leaves.insert(leaf);
+        }
+
+        if !lines.contains(&line.text) {
+            lines.push(line.text);
+        }
+    }
+
+    let mut source = String::new();
+
+    for line in lines {
+        source.push_str(&line);
+        source.push('\n');
+    }
+
+    source
+}
+
+struct GeneratedLine {
+    text: String,
+    declares_x: bool,
+}
+
+fn generated_line(
+    random: &mut fastrand::Rng,
+    name: &str,
+    children: &[&str],
+    is_entry: bool,
+) -> GeneratedLine {
+    let mut choices: Vec<(u32, String)> = Vec::new();
+
+    if is_entry {
+        for child in children {
+            choices.push((18, format!("pub use {child}::*;")));
+            choices.push((12, format!("mod {child};")));
+            choices.push((20, format!("pub use {child}::x as x;")));
+            choices.push((16, format!("pub use {child}::x as y;")));
+            choices.push((6, format!("pub use self::{child}::x as x;")));
+            choices.push((4, format!("pub(crate) use {child}::*;")));
+        }
+
+        choices.push((8, "pub use super::*;".to_string()));
+    } else {
+        choices.push((30, "pub use super::*;".to_string()));
+        choices.push((20, "pub use super::x as x;".to_string()));
+        choices.push((16, "pub use super::x as y;".to_string()));
+
+        for sibling in children.iter().filter(|sibling| **sibling != name) {
+            choices.push((24, format!("pub use super::{sibling}::*;")));
+            choices.push((20, format!("pub use super::{sibling}::x as x;")));
+            choices.push((16, format!("pub use super::{sibling}::x as y;")));
+            choices.push((4, format!("pub(crate) use super::{sibling}::*;")));
+        }
+    }
+
+    choices.push((8, "pub mod x;".to_string()));
+    choices.push((8, "pub fn x() {}".to_string()));
+
+    let text = weighted_choice(random, &choices);
+    let declares_x = text == "pub mod x;";
+
+    GeneratedLine { text, declares_x }
+}
+
+fn weighted_choice(random: &mut fastrand::Rng, choices: &[(u32, String)]) -> String {
+    let total: u32 = choices.iter().map(|(weight, _)| weight).sum();
+    let mut pick = random.u32(0..total);
+
+    for (weight, text) in choices {
+        if pick < *weight {
+            return text.clone();
+        }
+
+        pick -= weight;
+    }
+
+    unreachable!("a weighted choice has a positive total")
+}
+
+fn generated_use_files(random: &mut fastrand::Rng, children: &[&str]) -> Vec<(String, String)> {
+    let count = random.usize(2..=5);
+    let mut files = Vec::new();
+    let mut used = std::collections::BTreeSet::new();
+    let mut attempts = 0;
+
+    while files.len() < count && attempts < 40 {
+        attempts += 1;
+
+        let child = *random.choice(children).expect("a child name");
+        let shape = random.usize(0..4);
+        let path = match shape {
+            0 => format!("crate::fact::{child}::x"),
+            1 => format!("crate::fact::{child}::x::helper"),
+            2 => format!("crate::fact::{child}::y"),
+            _ => "crate::fact::x".to_string(),
+        };
+
+        if !used.insert(path.clone()) {
+            continue;
+        }
+
+        let value_call = shape == 0 && random.usize(0..5) == 0;
+        let source = if value_call {
+            format!("fn call() {{\n    {path}();\n}}\n")
+        } else {
+            format!("use {path};\n")
+        };
+        let file_path = format!("src/app/u{}.rs", files.len() + 1);
+
+        files.push((file_path, source));
+    }
+
+    files
 }
