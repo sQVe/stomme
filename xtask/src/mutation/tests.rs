@@ -269,6 +269,18 @@ fn denied() -> io::Error {
     io::Error::new(io::ErrorKind::PermissionDenied, "denied")
 }
 
+struct RejectingWriter;
+
+impl Write for RejectingWriter {
+    fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+        Err(denied())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 fn running_as_root() -> bool {
     std::process::Command::new("id")
         .arg("-u")
@@ -285,11 +297,24 @@ fn status(report: &(Value, u8)) -> (Option<&str>, u8) {
 #[test]
 fn run_fails_on_bad_arguments() {
     let fixture = Fixture::new();
+    let mut stdout = Vec::new();
+    let mut stderr = Vec::new();
 
-    assert_eq!(
-        run(fixture.folder.path(), &strings(&["other"])),
-        ExitCode::FAILURE
+    let exit = run_with_output(
+        fixture.folder.path(),
+        &strings(&["other"]),
+        &mut stdout,
+        &mut stderr,
     );
+
+    let document: Value = serde_json::from_slice(&stdout).expect("the error document is JSON");
+    assert_eq!(document["status"], "error");
+    assert_eq!(
+        document["error"],
+        "Unknown mode other. Use changed or audit."
+    );
+    assert!(stderr.is_empty(), "{stderr:?}");
+    assert_eq!(exit, ExitCode::FAILURE);
 }
 
 #[test]
@@ -1600,10 +1625,69 @@ fn environment_prints_the_machine_limit_and_succeeds() {
 #[test]
 fn run_dispatches_the_environment_command() {
     let folder = TempDir::new().expect("create a folder for the report");
+    let total = total_memory().expect("read the machine memory");
+    let (jobs, _) = job_counts(available_cores());
+    let expected = test_memory_limit(total, jobs);
+    let mut stdout = Vec::new();
+    let mut stderr = Vec::new();
 
-    // `run` writes to the process stdout, so only the exit code is observable here.
-    let exit = run(folder.path(), &strings(&["environment"]));
+    let exit = run_with_output(
+        folder.path(),
+        &strings(&["environment"]),
+        &mut stdout,
+        &mut stderr,
+    );
 
+    assert_eq!(
+        String::from_utf8(stdout).expect("the environment is UTF-8"),
+        format!("NEXTEST_PROFILE=mutation\nMUTATION_TEST_MEMORY_BYTES={expected}\n")
+    );
+    assert!(stderr.is_empty(), "{stderr:?}");
+    assert_eq!(exit, ExitCode::SUCCESS);
+}
+
+#[test]
+fn run_fails_when_the_report_cannot_be_written() {
+    let fixture = Fixture::new();
+    let mut stdout = RejectingWriter;
+    let mut stderr = Vec::new();
+
+    let exit = run_with_output(
+        fixture.folder.path(),
+        &strings(&["other"]),
+        &mut stdout,
+        &mut stderr,
+    );
+
+    let message = String::from_utf8(stderr).expect("the diagnostic is UTF-8");
+    assert!(message.starts_with("stomme: "), "{message:?}");
+    assert_eq!(exit, ExitCode::FAILURE);
+}
+
+#[test]
+fn write_report_fails_when_the_report_cannot_be_written() {
+    let mut stdout = RejectingWriter;
+    let mut stderr = Vec::new();
+
+    let exit = write_report("report", 0, &mut stdout, &mut stderr);
+
+    let message = String::from_utf8(stderr).expect("the diagnostic is UTF-8");
+    assert!(message.starts_with("stomme: "), "{message:?}");
+    assert_eq!(exit, ExitCode::FAILURE);
+}
+
+#[test]
+fn write_report_writes_the_report_and_keeps_the_exit_code() {
+    let mut stdout = Vec::new();
+    let mut stderr = Vec::new();
+
+    let exit = write_report("report", 0, &mut stdout, &mut stderr);
+
+    assert!(stderr.is_empty(), "{stderr:?}");
+    assert_eq!(
+        String::from_utf8(stdout).expect("the report is UTF-8"),
+        "report\n"
+    );
     assert_eq!(exit, ExitCode::SUCCESS);
 }
 
