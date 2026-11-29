@@ -12,7 +12,7 @@ The package is public. The release publishes it to npm.
 
 ```toml
 schema = 1
-version = "0.2.10"
+version = "0.2.11"
 language = "typescript"
 
 [modules.errors]

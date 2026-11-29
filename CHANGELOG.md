@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.11
+
+- `stomme` 0.2.11.
+- `@sqve/stomme-ts-style` 0.4.0.
+- `@sqve/stomme-ts-imports` 0.2.11.
+- `@sqve/mutation` 0.2.0.
+
+Changes:
+
+- `fix(check): keep the module memo inside the walk that fills it`. A `use` that alone spent the
+  whole lookup budget reported no keys, while the same `use` reported its private-file keys once
+  another `use` warmed the memo, because the memo outlived the walk that filled it. The memo now
+  lives in `Walk`, so every `use` starts from the same state (#103).
+- `fix(guide): state a Drop cleanup form the check accepts`. The Rust guide asked for `eprintln!`
+  under an `#[expect(clippy::print_stderr)]`, and `stomme check` rejects a change that adds the
+  suppression, so a change that followed the guide could not pass its own check. The guide now names
+  the `io::stderr()` form (#104).
+- The binary changes in this release, so an update to 0.2.11 brings both fixes. The embedded Rust
+  guide changed as well, so a syncing project commits the new guide. An updating project moves its
+  pins to the `v0.2.11` release commit.
+
 ## 0.2.10
 
 - `stomme` 0.2.10.
