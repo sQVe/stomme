@@ -386,6 +386,27 @@ fn github_actions_manager_is_disabled_for_stomme() {
 }
 
 #[test]
+fn workflow_manager_dependency_is_in_the_stomme_group() {
+    let preset = renovate_preset();
+    let manager = workflow_manager(&preset);
+    let package_name = manager["packageNameTemplate"]
+        .as_str()
+        .or_else(|| manager["depNameTemplate"].as_str())
+        .expect("the workflow manager names its package");
+    let group = preset["packageRules"]
+        .as_array()
+        .expect("the preset has package rules")
+        .iter()
+        .find(|rule| rule["groupSlug"].as_str() == Some("stomme"))
+        .expect("the preset groups stomme updates");
+
+    assert!(
+        string_list(group, "matchPackageNames").contains(&package_name),
+        "the stomme group matches the workflow manager package {package_name}"
+    );
+}
+
+#[test]
 fn stomme_updates_group_under_one_name() {
     let preset = renovate_preset();
     let rules = preset["packageRules"]
