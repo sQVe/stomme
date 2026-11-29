@@ -2,14 +2,15 @@ use super::walk::MAX_DEPTH;
 use super::{DepthLimit, Resolver};
 use crate::check::Problem;
 use crate::check::modules::check_file::check_file;
-use crate::check::modules::tests::{assert_problem, problems};
+use crate::check::modules::tests::{assert_problem, deep_alias_chain, problems};
 use crate::check::modules::use_paths::Namespace;
 use crate::check::modules::{Module, owner_module, read_modules, read_sources};
-use crate::check::source_files::{self, SourceFile};
+use crate::check::source_files::{self, SourceFile, Tree};
 use crate::check::test_support::project;
 use crate::config::{self, Installation};
 use crate::layer::{self, Language};
 use crate::rule::Rule;
+use tempfile::TempDir;
 
 const ATTENTION: &str = "ticket:src/fact/attention.rs";
 const ALIAS_ENTRY: &str = "pub mod attention;\npub use self::attention as renamed;\n";
@@ -18,6 +19,7 @@ const RENAMED: &str = "use crate::fact::renamed;\n";
 const ALTERNATE_HELPER: &str = "use crate::fact::alternate::helper;\n";
 const FUNCTION_AND_MODULE: &str = "pub mod attention;\npub use self::attention as renamed;\npub use self::attention::helper as renamed;\n";
 const FUNCTION_THEN_MODULE: &str = "pub mod attention;\npub use self::attention::helper as renamed;\npub use self::attention as renamed;\n";
+const ALIAS_CHAIN_TABLE: &str = "[modules.fact]\nentry = \"src/fact.rs\"\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\nimports = [\"fact\"]\n";
 
 struct Case {
     name: &'static str,
@@ -1270,63 +1272,28 @@ fn a_lookup_after_a_self_cut_lookup_reports_the_keys_it_reports_alone() {
         Some("ticket:src/fact/x.rs".to_string()),
     )];
 
-    let keys_of = |other: &str, ticket: &str| {
-        let mut all: Vec<(&str, &str)> = files.to_vec();
-        all.push(("src/other.rs", other));
-        all.push(("src/ticket.rs", ticket));
-        let root = project(&all, table);
-
-        problems(root.path())
-            .into_iter()
-            .filter(|problem| problem.path == "src/ticket.rs")
-            .map(|problem| (problem.rule, problem.key))
-            .collect::<Vec<_>>()
-    };
-
     assert_eq!(
-        keys_of(first, second),
+        keys_of(&files, table, first, second),
         expected,
         "the second lookup after the self-cut lookup"
     );
-    assert_eq!(keys_of("", second), expected, "the second lookup alone");
+    assert_eq!(
+        keys_of(&files, table, "", second),
+        expected,
+        "the second lookup alone"
+    );
 }
 
 #[test]
 fn a_re_export_chain_deeper_than_the_depth_limit_returns_the_limit() {
     let links = 10_000;
-    let mut fact_entry = "pub mod attention;\npub use attention as a1;\n".to_string();
-
-    for link in 2..=links {
-        fact_entry.push_str(&format!("pub use a{} as a{link};\n", link - 1));
-    }
-
     let ticket = format!("use crate::fact::a{links}::helper;\n");
-    let files = [
-        ("src/fact.rs", fact_entry.as_str()),
+    let extra_files = [
         ("src/fact/attention.rs", "pub fn helper() {}\n"),
         ("src/ticket.rs", ticket.as_str()),
     ];
-    let table = "[modules.fact]\nentry = \"src/fact.rs\"\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\nimports = [\"fact\"]\n";
-    let root = project(&files, table);
-    let Installation::Valid(selection) = config::read(
-        root.path(),
-        layer::catalog(),
-        &config::FileRead::filesystem(),
-    ) else {
-        panic!("expected a valid installation");
-    };
-    let (modules, _) = read_modules(root.path(), &selection.modules).expect("read the modules");
-    let src_folders = modules
-        .iter()
-        .map(|module| module.src_folder.clone())
-        .collect();
-    let tree = source_files::walk(root.path(), Language::Rust).expect("walk the project");
-    let sources = read_sources(&tree, &modules, &src_folders).expect("read the sources");
-    let resolver = Resolver::new(&tree, &modules, &sources);
-    let fact = modules
-        .iter()
-        .find(|module| module.name == "fact")
-        .expect("the fact row");
+    let fixture = fixture(&deep_alias_chain(links), &extra_files, ALIAS_CHAIN_TABLE);
+    let resolver = fixture.resolver();
     let resolved = vec![
         "fact".to_string(),
         format!("a{links}"),
@@ -1334,7 +1301,12 @@ fn a_re_export_chain_deeper_than_the_depth_limit_returns_the_limit() {
     ];
 
     let error = resolver
-        .reached_files(fact, &["ticket".to_string()], &resolved, Namespace::Type)
+        .reached_files(
+            fixture.module("fact"),
+            &["ticket".to_string()],
+            &resolved,
+            Namespace::Type,
+        )
         .expect_err("the depth limit error");
 
     assert!(matches!(error, DepthLimit { limit: 256 }));
@@ -1359,25 +1331,34 @@ fn a_self_cut_that_returned_a_module_is_not_cached() {
         Some("ticket:src/fact/b.rs".to_string()),
     )];
 
-    let keys_of = |other: &str, ticket: &str| {
-        let mut all: Vec<(&str, &str)> = files.to_vec();
-        all.push(("src/other.rs", other));
-        all.push(("src/ticket.rs", ticket));
-        let root = project(&all, table);
-
-        problems(root.path())
-            .into_iter()
-            .filter(|problem| problem.path == "src/ticket.rs")
-            .map(|problem| (problem.rule, problem.key))
-            .collect::<Vec<_>>()
-    };
-
     assert_eq!(
-        keys_of(first, second),
+        keys_of(&files, table, first, second),
         expected,
         "the second lookup after the self-cut lookup"
     );
-    assert_eq!(keys_of("", second), expected, "the second lookup alone");
+    assert_eq!(
+        keys_of(&files, table, "", second),
+        expected,
+        "the second lookup alone"
+    );
+}
+
+fn keys_of(
+    files: &[(&str, &str)],
+    table: &str,
+    other: &str,
+    ticket: &str,
+) -> Vec<(Rule, Option<String>)> {
+    let mut all: Vec<(&str, &str)> = files.to_vec();
+    all.push(("src/other.rs", other));
+    all.push(("src/ticket.rs", ticket));
+    let root = project(&all, table);
+
+    problems(root.path())
+        .into_iter()
+        .filter(|problem| problem.path == "src/ticket.rs")
+        .map(|problem| (problem.rule, problem.key))
+        .collect()
 }
 
 #[test]
@@ -2347,7 +2328,7 @@ fn a_same_block_comparison_keeps_a_leading_colon_path_in_edition_2015() {
             "fn f(a: u8, b: u8, c: u8) {\n    if a < b && c > ::config::LIMIT {\n    }\n}\n",
         ),
     ];
-    let table = "[modules.ticket]\nentry = \"src/ticket.rs\"\n";
+    let table = "[modules.config]\nentry = \"src/config.rs\"\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\n";
     let root = project(&files, table);
 
     let problems = problems(root.path());
@@ -2358,10 +2339,7 @@ fn a_same_block_comparison_keeps_a_leading_colon_path_in_edition_2015() {
 
     assert_eq!(
         found,
-        [
-            ("src/config.rs", Rule::ModuleListed, None),
-            ("src/ticket.rs", Rule::ModuleImports, Some("ticket:config"),),
-        ],
+        [("src/ticket.rs", Rule::ModuleImports, Some("ticket:config"),)],
         "same-block comparison"
     );
 }
@@ -2594,6 +2572,115 @@ fn a_memo_hit_inside_one_walk_raises_the_depth_limit() {
 
 #[test]
 fn a_use_reports_the_same_keys_whether_or_not_another_use_reached_the_budget() {
+    let fixture = budget_fixture();
+    let mut resolved_alone = false;
+    let mut starved_alone = false;
+
+    for budget in 1..=80 {
+        let alone = fixture.resolver_with_budget(budget);
+        let alone_keys = fixture.keys_in_file(&alone, "src/ticket.rs");
+        let warmed = fixture.resolver_with_budget(budget);
+        fixture.keys_in_file(&warmed, "src/other.rs");
+        let warmed_keys = fixture.keys_in_file(&warmed, "src/ticket.rs");
+
+        assert_eq!(alone_keys, warmed_keys, "budget {budget}");
+        resolved_alone |= !alone_keys.is_empty();
+        starved_alone |= alone_keys.is_empty();
+    }
+
+    assert!(resolved_alone, "no swept budget reports the key alone");
+    assert!(starved_alone, "no swept budget reports nothing alone");
+}
+
+#[test]
+fn a_use_reports_its_key_at_the_default_budget() {
+    let fixture = budget_fixture();
+    let resolver = fixture.resolver();
+    let keys = fixture.keys_in_file(&resolver, "src/ticket.rs");
+    let expected = vec![(
+        "src/ticket.rs".to_string(),
+        Some("ticket:src/fact/attention/tail.rs".to_string()),
+    )];
+
+    assert_eq!(keys, expected, "the graph resolves when affordable");
+}
+
+#[test]
+fn a_starved_use_reports_nothing_while_another_use_resolves() {
+    let fixture = budget_fixture();
+    let mut starved = None;
+
+    for budget in 1..=80 {
+        let alone = fixture.resolver_with_budget(budget);
+        let alone_keys = fixture.keys_in_file(&alone, "src/ticket.rs");
+        let warmed = fixture.resolver_with_budget(budget);
+        let warming_keys = fixture.keys_in_file(&warmed, "src/other.rs");
+
+        if alone_keys.is_empty() && !warming_keys.is_empty() {
+            starved = Some(budget);
+            break;
+        }
+    }
+
+    let budget = starved.expect("a budget starves one use while the other resolves");
+    let alone = fixture.resolver_with_budget(budget);
+    let ticket_keys = fixture.keys_in_file(&alone, "src/ticket.rs");
+    let warmed = fixture.resolver_with_budget(budget);
+    let warming_keys = fixture.keys_in_file(&warmed, "src/other.rs");
+    let expected = vec![(
+        "src/other.rs".to_string(),
+        Some("other:src/fact/attention/tail.rs".to_string()),
+    )];
+
+    assert_eq!(ticket_keys, Vec::new(), "budget {budget}");
+    assert_eq!(warming_keys, expected, "budget {budget}");
+}
+
+fn alias_path(link: usize) -> [String; 3] {
+    ["fact".to_string(), format!("a{link}"), "helper".to_string()]
+}
+
+fn with_alias_chain<F>(links: usize, check: F)
+where
+    F: FnOnce(&Resolver, &Module),
+{
+    let extra_files = [
+        ("src/fact/attention.rs", "pub fn helper() {}\n"),
+        ("src/ticket.rs", ""),
+    ];
+    let fixture = fixture(&deep_alias_chain(links), &extra_files, ALIAS_CHAIN_TABLE);
+    let resolver = fixture.resolver();
+
+    check(&resolver, fixture.module("fact"));
+}
+
+fn with_deep_alias_chain<F>(links: usize, check: F)
+where
+    F: FnOnce(&Resolver, &Module),
+{
+    let mut fact_entry = "pub mod tail;\n".to_string();
+    fact_entry.push_str(&format!("pub use self::tail as c{links};\n"));
+
+    for link in (1..links).rev() {
+        fact_entry.push_str(&format!("pub use self::c{} as c{link};\n", link + 1));
+    }
+
+    fact_entry.push_str("pub use self::c1 as x;\n");
+
+    let extra_files = [
+        (
+            "src/fact/tail.rs",
+            "pub use crate::fact::x as again;\npub fn helper() {}\n",
+        ),
+        ("src/ticket.rs", "use crate::fact::x::again;\n"),
+    ];
+    let fixture = fixture(&fact_entry, &extra_files, ALIAS_CHAIN_TABLE);
+    let resolver = fixture.resolver();
+
+    check(&resolver, fixture.module("fact"));
+}
+
+fn budget_fixture() -> Fixture {
     let mut fact_entry = "pub mod attention;\n".to_string();
     let mut attention_entry = "pub mod tail;\n".to_string();
 
@@ -2615,14 +2702,55 @@ fn a_use_reports_the_same_keys_whether_or_not_another_use_reached_the_budget() {
         attention_entry.push_str(&format!("pub use {source} as b{link};\n"));
     }
 
-    let files = [
-        ("src/fact.rs", fact_entry.as_str()),
+    let extra_files = [
         ("src/fact/attention.rs", attention_entry.as_str()),
         ("src/fact/attention/tail.rs", "pub fn helper() {}\n"),
         ("src/other.rs", "use crate::fact::attention::b24;\n"),
         ("src/ticket.rs", "use crate::fact::a24::b24;\n"),
     ];
     let table = "[modules.fact]\nentry = \"src/fact.rs\"\npublic = [\"src/fact/attention.rs\"]\n\n[modules.other]\nentry = \"src/other.rs\"\nimports = [\"fact\"]\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\nimports = [\"fact\"]\n";
+
+    fixture(&fact_entry, &extra_files, table)
+}
+
+struct Fixture {
+    _root: TempDir,
+    tree: Tree,
+    modules: Vec<Module>,
+    sources: Vec<(usize, String)>,
+}
+
+impl Fixture {
+    fn resolver(&self) -> Resolver<'_> {
+        Resolver::new(&self.tree, &self.modules, &self.borrowed_sources())
+    }
+
+    fn resolver_with_budget(&self, budget: usize) -> Resolver<'_> {
+        self.resolver().with_lookup_budget(budget)
+    }
+
+    fn module(&self, name: &str) -> &Module {
+        self.modules
+            .iter()
+            .find(|module| module.name == name)
+            .expect("the module row")
+    }
+
+    fn keys_in_file(&self, resolver: &Resolver, path: &str) -> Vec<(String, Option<String>)> {
+        keys_in_file(resolver, &self.modules, &self.borrowed_sources(), path)
+    }
+
+    fn borrowed_sources(&self) -> Vec<(&SourceFile, String)> {
+        self.sources
+            .iter()
+            .map(|(index, source)| (&self.tree.files[*index], source.clone()))
+            .collect()
+    }
+}
+
+fn fixture(fact_entry: &str, extra_files: &[(&str, &str)], table: &str) -> Fixture {
+    let mut files: Vec<(&str, &str)> = vec![("src/fact.rs", fact_entry)];
+    files.extend_from_slice(extra_files);
     let root = project(&files, table);
     let Installation::Valid(selection) = config::read(
         root.path(),
@@ -2637,129 +2765,26 @@ fn a_use_reports_the_same_keys_whether_or_not_another_use_reached_the_budget() {
         .map(|module| module.src_folder.clone())
         .collect();
     let tree = source_files::walk(root.path(), Language::Rust).expect("walk the project");
-    let sources = read_sources(&tree, &modules, &src_folders).expect("read the sources");
-    let mut resolved_alone = false;
-    let mut starved_alone = false;
-    let mut starved_while_warming = false;
+    let sources = read_sources(&tree, &modules, &src_folders)
+        .expect("read the sources")
+        .into_iter()
+        .map(|(file, source)| {
+            let index = tree
+                .files
+                .iter()
+                .position(|candidate| candidate.path == file.path)
+                .expect("the source file comes from the tree");
 
-    for budget in 1..=80 {
-        let alone = Resolver::new(&tree, &modules, &sources).with_lookup_budget(budget);
-        let alone_keys = keys_in_file(&alone, &modules, &sources, "src/ticket.rs");
-        let warmed = Resolver::new(&tree, &modules, &sources).with_lookup_budget(budget);
-        let warming_keys = keys_in_file(&warmed, &modules, &sources, "src/other.rs");
-        let warmed_keys = keys_in_file(&warmed, &modules, &sources, "src/ticket.rs");
-
-        assert_eq!(alone_keys, warmed_keys, "budget {budget}");
-        resolved_alone |= !alone_keys.is_empty();
-        starved_alone |= alone_keys.is_empty();
-        starved_while_warming |= !warming_keys.is_empty() && alone_keys.is_empty();
-    }
-
-    assert!(resolved_alone, "no swept budget reports the key alone");
-    assert!(starved_alone, "no swept budget reports nothing alone");
-    assert!(
-        starved_while_warming,
-        "no swept budget starves the ticket use alone while the other use resolves"
-    );
-
-    let alone = Resolver::new(&tree, &modules, &sources);
-    let keys = keys_in_file(&alone, &modules, &sources, "src/ticket.rs");
-    let expected = vec![(
-        "src/ticket.rs".to_string(),
-        Some("ticket:src/fact/attention/tail.rs".to_string()),
-    )];
-
-    assert_eq!(keys, expected, "the graph resolves when affordable");
-}
-
-fn alias_path(link: usize) -> [String; 3] {
-    ["fact".to_string(), format!("a{link}"), "helper".to_string()]
-}
-
-fn with_alias_chain<F>(links: usize, check: F)
-where
-    F: FnOnce(&Resolver, &Module),
-{
-    let mut fact_entry = "pub mod attention;\npub use attention as a1;\n".to_string();
-
-    for link in 2..=links {
-        fact_entry.push_str(&format!("pub use a{} as a{link};\n", link - 1));
-    }
-
-    let files = [
-        ("src/fact.rs", fact_entry.as_str()),
-        ("src/fact/attention.rs", "pub fn helper() {}\n"),
-        ("src/ticket.rs", ""),
-    ];
-    let table = "[modules.fact]\nentry = \"src/fact.rs\"\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\nimports = [\"fact\"]\n";
-    let root = project(&files, table);
-    let Installation::Valid(selection) = config::read(
-        root.path(),
-        layer::catalog(),
-        &config::FileRead::filesystem(),
-    ) else {
-        panic!("expected a valid installation");
-    };
-    let (modules, _) = read_modules(root.path(), &selection.modules).expect("read the modules");
-    let src_folders = modules
-        .iter()
-        .map(|module| module.src_folder.clone())
+            (index, source)
+        })
         .collect();
-    let tree = source_files::walk(root.path(), Language::Rust).expect("walk the project");
-    let sources = read_sources(&tree, &modules, &src_folders).expect("read the sources");
-    let resolver = Resolver::new(&tree, &modules, &sources);
-    let fact = modules
-        .iter()
-        .find(|module| module.name == "fact")
-        .expect("the fact row");
 
-    check(&resolver, fact);
-}
-
-fn with_deep_alias_chain<F>(links: usize, check: F)
-where
-    F: FnOnce(&Resolver, &Module),
-{
-    let mut fact_entry = "pub mod tail;\n".to_string();
-    fact_entry.push_str(&format!("pub use self::tail as c{links};\n"));
-
-    for link in (1..links).rev() {
-        fact_entry.push_str(&format!("pub use self::c{} as c{link};\n", link + 1));
+    Fixture {
+        _root: root,
+        tree,
+        modules,
+        sources,
     }
-
-    fact_entry.push_str("pub use self::c1 as x;\n");
-
-    let files = [
-        ("src/fact.rs", fact_entry.as_str()),
-        (
-            "src/fact/tail.rs",
-            "pub use crate::fact::x as again;\npub fn helper() {}\n",
-        ),
-        ("src/ticket.rs", "use crate::fact::x::again;\n"),
-    ];
-    let table = "[modules.fact]\nentry = \"src/fact.rs\"\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\nimports = [\"fact\"]\n";
-    let root = project(&files, table);
-    let Installation::Valid(selection) = config::read(
-        root.path(),
-        layer::catalog(),
-        &config::FileRead::filesystem(),
-    ) else {
-        panic!("expected a valid installation");
-    };
-    let (modules, _) = read_modules(root.path(), &selection.modules).expect("read the modules");
-    let src_folders = modules
-        .iter()
-        .map(|module| module.src_folder.clone())
-        .collect();
-    let tree = source_files::walk(root.path(), Language::Rust).expect("walk the project");
-    let sources = read_sources(&tree, &modules, &src_folders).expect("read the sources");
-    let resolver = Resolver::new(&tree, &modules, &sources);
-    let fact = modules
-        .iter()
-        .find(|module| module.name == "fact")
-        .expect("the fact row");
-
-    check(&resolver, fact);
 }
 
 struct Graph {
