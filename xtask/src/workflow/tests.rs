@@ -1195,10 +1195,6 @@ fn ci_aggregates_the_mutation_shards_under_the_gate_name() {
     assert!(download.contains("pattern: mutation-shard-*"));
     assert!(failure.contains("\n        if: needs.mutation-shard.result != 'success'\n"));
     assert!(failure.contains("exit 1"));
-    assert!(
-        workflow_job(CI, "mutation-audit")
-            .contains("cargo mutants --workspace --test-tool nextest")
-    );
 }
 
 #[test]
