@@ -2637,6 +2637,50 @@ fn a_starved_use_reports_nothing_while_another_use_resolves() {
     assert_eq!(warming_keys, expected, "budget {budget}");
 }
 
+const HUB_KEY: &str = "ticket:src/fact/hub/middle/actual/x.rs";
+
+#[test]
+fn a_graph_over_the_lookup_budget_reports_the_same_private_file_key() {
+    let small = hub_glob_fixture(3);
+    let small_resolver = small.resolver();
+    let small_keys = small.keys_in_file(&small_resolver, "src/ticket.rs");
+    let large = hub_glob_fixture(4_999);
+    let large_resolver = large.resolver();
+    let large_keys = large.keys_in_file(&large_resolver, "src/ticket.rs");
+    let expected = vec![("src/ticket.rs".to_string(), Some(HUB_KEY.to_string()))];
+
+    assert_eq!(small_keys, expected, "the smaller graph");
+    assert_eq!(large_keys, expected, "the graph over the budget");
+}
+
+#[test]
+fn the_lookup_budget_still_starves_a_graph_of_the_same_shape() {
+    let fixture = hub_glob_fixture(4_999);
+    let starved = fixture.resolver_with_budget(4);
+    let keys = fixture.keys_in_file(&starved, "src/ticket.rs");
+
+    assert_eq!(keys, Vec::new(), "budget 4");
+}
+
+fn hub_glob_fixture(globs: usize) -> Fixture {
+    let mut hub_entry = "pub mod middle;\n".to_string();
+
+    for _ in 0..globs {
+        hub_entry.push_str("pub use self::middle::actual::*;\n");
+    }
+
+    let extra_files = [
+        ("src/fact/hub.rs", hub_entry.as_str()),
+        ("src/fact/hub/middle.rs", "pub use super::*;\n"),
+        ("src/fact/hub/middle/actual.rs", "pub mod x;\n"),
+        ("src/fact/hub/middle/actual/x.rs", "pub fn helper() {}\n"),
+        ("src/ticket.rs", "use crate::fact::hub::middle::x;\n"),
+    ];
+    let table = "[modules.fact]\nentry = \"src/fact.rs\"\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\nimports = [\"fact\"]\n";
+
+    fixture("pub mod hub;\n", &extra_files, table)
+}
+
 fn alias_path(link: usize) -> [String; 3] {
     ["fact".to_string(), format!("a{link}"), "helper".to_string()]
 }
