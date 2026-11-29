@@ -31,6 +31,14 @@ fn assert_single_problem(problems: &[Problem], path: &str, rule: Rule, case: &st
     assert_eq!(problems[0].rule, rule, "{case}");
 }
 
+// The backticked member pattern is a contract of the message: it is the only place the
+// problem names the pattern, and the problem shares `rust-config-file` with other problems.
+fn assert_names_pattern(problem: &Problem, pattern: &str, case: &str) {
+    let fragment = format!("`{pattern}`");
+
+    assert!(problem.message.contains(&fragment), "{case}: {problem:?}");
+}
+
 #[test]
 fn check_reports_a_member_that_does_not_inherit_the_lints() {
     let root = complete_project();
@@ -121,6 +129,7 @@ fn check_reports_a_member_pattern_it_cannot_expand() {
         let problems = check_project(root.path());
 
         assert_single_problem(&problems, "Cargo.toml", Rule::RustConfigFile, pattern);
+        assert_names_pattern(&problems[0], pattern, pattern);
     }
 }
 
