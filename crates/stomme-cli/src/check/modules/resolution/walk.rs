@@ -171,7 +171,7 @@ impl<'a> Walk<'a> {
     pub(super) fn leave(
         &mut self,
         lookup: OpenLookup,
-        child_module_returned: bool,
+        children_returned: bool,
     ) -> Option<LookupFacts> {
         self.open.remove(&lookup.pair);
         let frame = self.frames.pop().expect("an entered lookup has a frame");
@@ -184,12 +184,12 @@ impl<'a> Walk<'a> {
             parent.height = parent.height.max(frame.height + 1);
         }
 
-        // A cut at this lookup's own index returns this lookup's children. A returned module
-        // makes the result depend on where the cycle was entered, so it is not cacheable. An
+        // A cut at this lookup's own index returns this lookup's children. Returned children
+        // make the result depend on where the cycle was entered, so it is not cacheable. An
         // empty return adds no module to the result, and vetoing it makes a fan-in alias chain
         // exponential.
-        let self_cut_returns_module = self_cut && child_module_returned;
-        let cacheable = cut_below.is_none() && !self_cut_returns_module;
+        let self_cut_returns_children = self_cut && children_returned;
+        let cacheable = cut_below.is_none() && !self_cut_returns_children;
 
         cacheable.then_some(LookupFacts {
             touched: frame.touched,
