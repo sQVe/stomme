@@ -531,3 +531,38 @@ fn run_validates_the_request_before_resolving_the_commit() {
     assert!(!resolved.get());
     assert_eq!(entries(root.path()), Vec::<String>::new());
 }
+
+#[test]
+fn run_reports_a_failed_listing_of_the_folder() {
+    let root = empty_folder();
+    let request = request(Language::Rust, &[], &[]);
+    let files = crate::sync::FileEffects {
+        list_entries: deny_listing,
+        ..crate::sync::FileEffects::filesystem()
+    };
+
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &request,
+        &config::FileRead::filesystem(),
+        || Ok(test_commit()),
+        &files,
+    )
+    .expect_err("the folder cannot be listed");
+
+    assert!(
+        matches!(
+            &error,
+            InitError::Read { path, source }
+                if *path == root.path().display().to_string()
+                    && source.kind() == io::ErrorKind::PermissionDenied
+        ),
+        "{error:?}"
+    );
+    assert_eq!(entries(root.path()), Vec::<String>::new());
+}
+
+fn deny_listing(_root: &Path) -> io::Result<Vec<io::Result<crate::synced_tree::FolderEntry>>> {
+    Err(io::Error::from(io::ErrorKind::PermissionDenied))
+}

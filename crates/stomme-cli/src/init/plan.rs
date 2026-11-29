@@ -8,6 +8,7 @@ use super::assets::Source;
 use super::{InitError, ReleaseCommit, Request, VERSION, merge};
 use crate::config::{CONFIG_FILE, SCHEMA};
 use crate::layer::{self, Catalog, Language};
+use crate::sync;
 
 const CONFIG_OWNER: &str = "init";
 const KEPT_ENTRY: &str = ".git";
@@ -28,11 +29,16 @@ struct Config<'a> {
     roles: BTreeMap<&'a str, String>,
 }
 
-pub(crate) fn validate(root: &Path, catalog: &Catalog, request: &Request) -> Result<(), InitError> {
+pub(crate) fn validate(
+    root: &Path,
+    catalog: &Catalog,
+    request: &Request,
+    files: &sync::FileEffects,
+) -> Result<(), InitError> {
     validate_name(request)?;
     layer::select(catalog, request.language, request.layers.clone())?;
     validate_roles(request)?;
-    check_empty(root)
+    check_empty(root, files)
 }
 
 pub(crate) fn plan(
@@ -123,16 +129,16 @@ fn validate_roles(request: &Request) -> Result<(), InitError> {
     Ok(())
 }
 
-fn check_empty(root: &Path) -> Result<(), InitError> {
+fn check_empty(root: &Path, files: &sync::FileEffects) -> Result<(), InitError> {
     let read_error = |source| InitError::Read {
         path: root.display().to_string(),
         source,
     };
 
-    for entry in fs::read_dir(root).map_err(read_error)? {
+    for entry in (files.list_entries)(root).map_err(read_error)? {
         let entry = entry.map_err(read_error)?;
 
-        if entry.file_name() != KEPT_ENTRY {
+        if entry.name != KEPT_ENTRY {
             return Err(InitError::NotEmpty {
                 path: root.display().to_string(),
             });
