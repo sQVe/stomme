@@ -199,11 +199,13 @@ the token comes from the `MORPH_API_KEY` repository secret.
   and that result is not posted.
 - The job passes only when the last classification reports every selected file as reviewed. A
   partial result fails and names the unreviewed files, and a failed run fails with its error.
-- One posting step posts the result of every run: the resumed result when a resume produced a
-  usable one, because it also holds the comments of the first run for the files it reused, and the
-  first result otherwise. A resume reviews the same synthetic base. The post advances the
-  checkpoint marker only when the coverage command reports the posted result's selected files as
-  reviewed; otherwise it re-emits the marker this run read, so the next range only widens.
+- One posting step posts the result of every run that has one: the resumed result when a resume
+  produced a usable one, because it also holds the comments of the first run for the files it
+  reused, and the first result otherwise. A resume reviews the same synthetic base. The post
+  advances the checkpoint marker only when the coverage command reports the posted result's
+  selected files as reviewed; otherwise it re-emits the marker this run read, so the next range
+  only widens. A run whose first attempt exits nonzero and whose resume leaves no usable result
+  posts no summary comment; its coverage section goes only to the job summary.
 - A push whose head the checkpoint already records is a no-op run, as long as the marker's merge
   base is still this run's merge base: the workflow runs no review and writes nothing. A different
   base exposes lines that the earlier review never saw, so that run builds a scope instead.
