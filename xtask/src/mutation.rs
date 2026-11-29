@@ -5,9 +5,11 @@
 //! report goes to stderr, because Tau parses stdout as JSON.
 
 use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, Write};
 use std::num::NonZeroUsize;
+use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::time::{Duration, SystemTime};
@@ -136,7 +138,7 @@ fn write_diff(
     root: &Path,
     output: &Path,
     base: &str,
-    untracked: &[String],
+    untracked: &[PathBuf],
 ) -> anyhow::Result<Option<PathBuf>> {
     let mut contents = tracked_diff(git, root, base)?;
 
@@ -170,32 +172,34 @@ fn tracked_diff(git: &str, root: &Path, base: &str) -> anyhow::Result<Vec<u8>> {
     Ok(diff.stdout)
 }
 
-fn untracked_diff(git: &str, root: &Path, path: &str) -> anyhow::Result<Vec<u8>> {
+fn untracked_diff(git: &str, root: &Path, path: &Path) -> anyhow::Result<Vec<u8>> {
     let diff = Command::new(git)
         .args([
+            "-c",
+            "core.quotePath=false",
             "diff",
             "--no-ext-diff",
             "--no-index",
             "--",
             "/dev/null",
-            path,
         ])
+        .arg(path)
         .current_dir(root)
         .stderr(Stdio::inherit())
         .output()
-        .with_context(|| format!("Could not start git diff --no-index for {path}"))?;
+        .with_context(|| format!("Could not start git diff --no-index for {path:?}"))?;
 
     // `--no-index` exits 1 when the two paths differ and 0 when they are identical.
     match diff.status.code() {
         Some(0 | 1) => Ok(diff.stdout),
         _ => anyhow::bail!(
-            "git diff --no-index for {path} failed with {}.",
+            "git diff --no-index for {path:?} failed with {}.",
             diff.status
         ),
     }
 }
 
-fn list_untracked(git: &str, root: &Path) -> anyhow::Result<Vec<String>> {
+fn list_untracked(git: &str, root: &Path) -> anyhow::Result<Vec<PathBuf>> {
     let listing = Command::new(git)
         .args(["ls-files", "--others", "--exclude-standard", "-z"])
         .current_dir(root)
@@ -211,7 +215,7 @@ fn list_untracked(git: &str, root: &Path) -> anyhow::Result<Vec<String>> {
         .stdout
         .split(|byte| *byte == 0)
         .filter(|path| !path.is_empty())
-        .map(|path| String::from_utf8_lossy(path).into_owned())
+        .map(|path| PathBuf::from(OsStr::from_bytes(path)))
         .collect();
 
     Ok(paths)
@@ -642,10 +646,7 @@ fn mutate(
     let scope = match &request.target {
         Target::Changed { base } => {
             let untracked = list_untracked(git, root)?;
-            let sources = untracked
-                .into_iter()
-                .filter(|path| path.ends_with(".rs"))
-                .collect::<Vec<_>>();
+            let sources = rust_sources(untracked, &*run.cleanup.diagnose);
             let Some(diff) = write_diff(git, root, output, base, &sources)? else {
                 return Ok(Outcome::Nothing);
             };
@@ -706,6 +707,29 @@ fn mutate(
         survivors,
         unmutated,
     })
+}
+
+fn rust_sources(paths: Vec<PathBuf>, diagnose: &Diagnose) -> Vec<PathBuf> {
+    let mut sources = Vec::new();
+
+    for path in paths {
+        if path.extension() != Some(OsStr::new("rs")) {
+            continue;
+        }
+
+        if path.to_str().is_none() {
+            // A path that is not valid UTF-8 cannot name a crate module, so no mutant can exist
+            // in it.
+            diagnose(&format!(
+                "stomme: skipping the untracked Rust source {path:?}: its path is not valid UTF-8\n"
+            ));
+            continue;
+        }
+
+        sources.push(path);
+    }
+
+    sources
 }
 
 fn run_request(
