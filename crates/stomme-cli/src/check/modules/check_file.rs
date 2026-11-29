@@ -145,7 +145,7 @@ fn private_file_problems(
 ) -> anyhow::Result<Vec<Problem>> {
     let reached = resolver
         .reached_files(found, &module.path, resolved, use_path.namespace)
-        .with_context(|| format!("checking {}", file.path))?;
+        .with_context(|| format!("checking {} line {}", file.path, use_path.line))?;
 
     let problems = reached
         .into_iter()
@@ -179,9 +179,9 @@ fn classify_unlisted(
         return Some(crate_root_path(file, module, use_path, "*"));
     }
 
-    let names_a_local_module = names_a_local_module(tree, module, first);
+    let first_names_local_module = names_a_local_module(tree, module, first);
 
-    if !names_a_local_module {
+    if !first_names_local_module {
         if use_path.implicit_crate_root {
             return None;
         }
