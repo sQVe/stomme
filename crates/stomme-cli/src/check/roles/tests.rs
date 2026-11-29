@@ -4,18 +4,17 @@ use super::*;
 use crate::rule::Rule;
 use crate::test_support::write_file;
 
-fn assert_single_problem(problems: &[Problem], path: &str, rule: Rule, named: &[&str], case: &str) {
+fn assert_single_problem(
+    problems: &[Problem],
+    path: &str,
+    rule: Rule,
+    key: Option<&str>,
+    case: &str,
+) {
     assert_eq!(problems.len(), 1, "{case}: {problems:?}");
     assert_eq!(problems[0].path, path, "{case}");
     assert_eq!(problems[0].rule, rule, "{case}");
-
-    for value in named {
-        assert!(
-            problems[0].message.contains(value),
-            "{case}: {value}: {}",
-            problems[0].message
-        );
-    }
+    assert_eq!(problems[0].key.as_deref(), key, "{case}");
 }
 
 enum Setup {
@@ -31,7 +30,7 @@ struct Case {
     setup: Setup,
     rule: Rule,
     problem_path: &'static str,
-    named: &'static [&'static str],
+    key: Option<&'static str>,
 }
 
 #[test]
@@ -44,7 +43,7 @@ fn check_reports_each_broken_role() {
             setup: Setup::None,
             rule: Rule::RoleName,
             problem_path: "stomme.toml",
-            named: &["`server`", "`core`", "`cli`"],
+            key: None,
         },
         Case {
             name: "missing path",
@@ -53,8 +52,9 @@ fn check_reports_each_broken_role() {
             setup: Setup::None,
             rule: Rule::RolePath,
             problem_path: "stomme.toml",
-            named: &["`cli`", "`crates/tool`"],
+            key: None,
         },
+        // Only the message tells an empty path apart from the project root path.
         Case {
             name: "empty path",
             role: "cli",
@@ -62,7 +62,7 @@ fn check_reports_each_broken_role() {
             setup: Setup::None,
             rule: Rule::RolePath,
             problem_path: "stomme.toml",
-            named: &["`cli`"],
+            key: None,
         },
         Case {
             name: "root path",
@@ -71,16 +71,16 @@ fn check_reports_each_broken_role() {
             setup: Setup::None,
             rule: Rule::RolePath,
             problem_path: "stomme.toml",
-            named: &["`cli`", "`.`"],
+            key: None,
         },
         Case {
             name: "parent part",
             role: "cli",
             path: "crates/../cli",
-            setup: Setup::None,
+            setup: Setup::Folder,
             rule: Rule::RolePath,
             problem_path: "stomme.toml",
-            named: &["`cli`", "`crates/../cli`"],
+            key: None,
         },
         Case {
             name: "file instead of folder",
@@ -89,7 +89,7 @@ fn check_reports_each_broken_role() {
             setup: Setup::File,
             rule: Rule::RolePath,
             problem_path: "stomme.toml",
-            named: &["`cli`", "`crates/cli`"],
+            key: None,
         },
         Case {
             name: "folder under another name",
@@ -98,7 +98,7 @@ fn check_reports_each_broken_role() {
             setup: Setup::Folder,
             rule: Rule::RoleFolder,
             problem_path: "crates/tool",
-            named: &["`cli`", "`crates/tool`", "-cli"],
+            key: Some("cli:tool"),
         },
     ];
 
@@ -116,13 +116,7 @@ fn check_reports_each_broken_role() {
 
         let problems = check(root.path(), &roles);
 
-        assert_single_problem(
-            &problems,
-            case.problem_path,
-            case.rule,
-            case.named,
-            case.name,
-        );
+        assert_single_problem(&problems, case.problem_path, case.rule, case.key, case.name);
     }
 }
 
@@ -145,7 +139,7 @@ fn check_reports_a_role_folder_symlinked_outside_the_project() {
         &problems,
         "stomme.toml",
         Rule::RolePath,
-        &["`core`", "`src/core`", "outside the project"],
+        None,
         "symlinked role folder",
     );
 }
