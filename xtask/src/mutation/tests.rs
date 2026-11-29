@@ -127,6 +127,21 @@ impl Fixture {
             "printf '%s\\n' \"$*\" >> \"$(dirname \"$0\")/git.log\"\n\
              case \"$*\" in\n\
              *ls-files*) {listing}\nexit {listing_exit};;\n\
+             esac\n\
+             if [ \"$1\" != \"-c\" ] || [ \"$2\" != \"core.quotePath=false\" ] || [ \"$3\" != \"diff\" ]; then\n\
+               printf 'misplaced quotePath flag: %s\\n' \"$*\" >&2\n\
+               exit 129\n\
+             fi\n\
+             case \" $* \" in\n\
+             *\" --no-index \"*) ;;\n\
+             *\" --no-renames \"*) ;;\n\
+             *) printf 'missing --no-renames: %s\\n' \"$*\" >&2\n\
+               exit 130;;\n\
+             esac\n\
+             case \"$*\" in\n\
+             *--name-only*)\n\
+               if [ -f \"$(dirname \"$0\")/changed\" ]; then cat \"$(dirname \"$0\")/changed\"; fi\n\
+               exit 0;;\n\
              *--no-index*)\n\
                for path in \"$@\"; do :; done\n\
                [ -f \"$path\" ] || exit 128\n\
@@ -139,17 +154,15 @@ impl Fixture {
         self.tool("git", &script)
     }
 
-    fn git_with_quoted_tracked_path(&self, unquoted: &str, quoted: &str) -> String {
-        let script = format!(
-            "printf '%s\\n' \"$*\" >> \"$(dirname \"$0\")/git.log\"\n\
-             case \"$*\" in\n\
-             *ls-files*) :;;\n\
-             *core.quotePath=false*) printf '%s' '{unquoted}';;\n\
-             *) printf '%s' '{quoted}';;\n\
-             esac"
-        );
+    fn changed(&self, paths: &[&str]) {
+        let mut contents = Vec::new();
 
-        self.tool("git", &script)
+        for path in paths {
+            contents.extend_from_slice(path.as_bytes());
+            contents.push(0);
+        }
+
+        fs::write(self.folder.path().join("changed"), contents).expect("write the changed paths");
     }
 
     fn git_calls(&self) -> Vec<String> {
@@ -929,8 +942,7 @@ fn report_asks_git_not_to_quote_the_tracked_path() {
     let root = fixture.folder.path();
     let cargo = fixture.cargo(r#"[{"file":"café.rs"}]"#, 0, "exit 0");
     let unquoted = "diff --git a/café.rs b/café.rs\n--- a/café.rs\n+++ b/café.rs\n@@ -0,0 +1 @@\n+fn added() {}\n";
-    let quoted = "diff --git \"a/caf\\303\\251.rs\" \"b/caf\\303\\251.rs\"\n--- \"a/caf\\303\\251.rs\"\n+++ \"b/caf\\303\\251.rs\"\n@@ -0,0 +1 @@\n+fn added() {}\n";
-    let git = fixture.git_with_quoted_tracked_path(unquoted, quoted);
+    let git = fixture.git(unquoted, &[], 0);
 
     let report = fixture.report(&["changed", "main"], &cargo, &git);
     let written =
@@ -938,7 +950,246 @@ fn report_asks_git_not_to_quote_the_tracked_path() {
 
     assert_eq!(status(&report), (Some("pass"), 0));
     assert!(written.contains("+++ b/café.rs"), "{written}");
-    assert!(!written.contains("\\303"), "{written}");
+}
+
+#[test]
+fn report_skips_a_changed_rust_source_git_quotes() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let cargo = fixture.cargo(r#"[{"file":"ok.rs"}]"#, 0, "exit 0");
+    let ok =
+        "diff --git a/ok.rs b/ok.rs\n--- a/ok.rs\n+++ b/ok.rs\n@@ -0,0 +1 @@\n+fn added() {}\n";
+    let git = fixture.git(ok, &[], 0);
+    let quoted = Path::new("we\"ird.rs");
+    let expected = format!(
+        "stomme: skipping the changed Rust source {quoted:?}: git quotes its path in a diff header, and cargo mutants cannot read every quoted path\n"
+    );
+    let messages = Rc::new(RefCell::new(Vec::new()));
+    let recorded = Rc::clone(&messages);
+    let cleanup = Cleanup {
+        copy: Box::new(allowed_copy),
+        remove: Box::new(allowed_remove),
+        diagnose: Box::new(move |message| recorded.borrow_mut().push(message.to_string())),
+    };
+
+    fixture.changed(&["ok.rs", "we\"ird.rs"]);
+
+    let report = fixture.report_with_cleanup(&["changed", "main"], &cargo, &git, cleanup);
+    let calls = fixture.git_calls();
+    let written =
+        fs::read_to_string(root.join("in-diff.log")).expect("read the diff the run received");
+    let tracked = calls
+        .iter()
+        .find(|call| call.contains(":(exclude,literal)"))
+        .unwrap_or_else(|| panic!("no tracked diff call: {calls:?}"));
+
+    assert_eq!(status(&report), (Some("pass"), 0));
+    assert_eq!(messages.borrow().as_slice(), [expected]);
+    assert!(
+        tracked.ends_with("-- *.rs :(exclude,literal)we\"ird.rs"),
+        "{tracked}"
+    );
+    assert!(written.contains("+++ b/ok.rs"), "{written}");
+}
+
+#[test]
+fn report_finds_nothing_when_every_changed_source_is_quoted() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let cargo = fixture.cargo("[]", 0, "exit 0");
+    let git = fixture.git("", &[], 0);
+    let quoted = Path::new("we\"ird.rs");
+    let expected = format!(
+        "stomme: skipping the changed Rust source {quoted:?}: git quotes its path in a diff header, and cargo mutants cannot read every quoted path\n"
+    );
+    let messages = Rc::new(RefCell::new(Vec::new()));
+    let recorded = Rc::clone(&messages);
+    let cleanup = Cleanup {
+        copy: Box::new(allowed_copy),
+        remove: Box::new(allowed_remove),
+        diagnose: Box::new(move |message| recorded.borrow_mut().push(message.to_string())),
+    };
+
+    fixture.changed(&["we\"ird.rs"]);
+
+    let report = fixture.report_with_cleanup(&["changed", "main"], &cargo, &git, cleanup);
+
+    assert_eq!(status(&report), (Some("nothing"), 0));
+    assert!(!root.join("cargo.log").exists(), "cargo was called");
+    assert_eq!(messages.borrow().as_slice(), [expected]);
+}
+
+#[test]
+fn list_changed_names_the_listing_command_when_it_fails() {
+    let fixture = Fixture::new();
+    let git = fixture.tool("git", "exit 128");
+
+    let error = list_changed(&git, fixture.folder.path(), "main")
+        .expect_err("a failing git diff --name-only is an error");
+
+    assert_eq!(
+        error.to_string(),
+        "git diff --name-only main failed with exit status: 128."
+    );
+}
+
+#[test]
+fn quoted_by_git_flags_the_bytes_git_quotes() {
+    let cases: [(&str, bool); 8] = [
+        ("ok.rs", false),
+        ("café.rs", false),
+        ("sp ace.rs", false),
+        ("we\"ird.rs", true),
+        ("back\\slash.rs", true),
+        ("ta\tb.rs", true),
+        ("del\u{7f}.rs", true),
+        ("new\nline.rs", true),
+    ];
+
+    for (path, expected) in cases {
+        assert_eq!(quoted_by_git(Path::new(path)), expected, "{path:?}");
+    }
+}
+
+#[test]
+fn rust_sources_skips_an_untracked_path_git_quotes() {
+    let quoted = Path::new("we\"ird.rs");
+    let expected = format!(
+        "stomme: skipping the untracked Rust source {quoted:?}: git quotes its path in a diff header, and cargo mutants cannot read every quoted path\n"
+    );
+    let messages = Rc::new(RefCell::new(Vec::new()));
+    let recorded = Rc::clone(&messages);
+    let diagnose: Box<Diagnose> =
+        Box::new(move |message| recorded.borrow_mut().push(message.to_string()));
+    let paths = vec![
+        PathBuf::from("ok.rs"),
+        PathBuf::from(quoted),
+        PathBuf::from("notes.md"),
+    ];
+
+    let sources = rust_sources(paths, &*diagnose);
+
+    assert_eq!(sources, [PathBuf::from("ok.rs")]);
+    assert_eq!(messages.borrow().as_slice(), [expected]);
+}
+
+#[test]
+fn changed_diff_with_real_git_leaves_out_quoted_paths() {
+    let folder = crate::test_support::temporary_directory();
+    let fixture = Fixture { folder };
+    let root = fixture.folder.path();
+    let cargo = fixture.cargo(r#"[{"file":"ok.rs"}]"#, 0, "exit 0");
+    let quoted = "we\"ird.rs";
+    let deleted = "deleted\u{7f}.txt";
+    let expected = format!(
+        "stomme: skipping the changed Rust source {quoted:?}: git quotes its path in a diff header, and cargo mutants cannot read every quoted path\n",
+        quoted = Path::new(quoted)
+    );
+    let messages = Rc::new(RefCell::new(Vec::new()));
+    let recorded = Rc::clone(&messages);
+    let cleanup = Cleanup {
+        copy: Box::new(allowed_copy),
+        remove: Box::new(allowed_remove),
+        diagnose: Box::new(move |message| recorded.borrow_mut().push(message.to_string())),
+    };
+    let paths = ["ok.rs", quoted, deleted, "notes.txt"];
+
+    for path in paths {
+        fs::write(root.join(path), "fn before() {}\n").expect("write a committed file");
+    }
+
+    run_git(root, &["init", "--quiet"]);
+    run_git(root, &["add", "--all"]);
+    run_git(root, &["commit", "--quiet", "-m", "initial"]);
+
+    for path in paths {
+        fs::write(root.join(path), "fn after() {}\n").expect("change a committed file");
+    }
+
+    let report = fixture.report_with_cleanup(&["changed", "HEAD"], &cargo, "git", cleanup);
+    let written =
+        fs::read_to_string(root.join("in-diff.log")).expect("read the diff the run received");
+
+    assert_eq!(status(&report), (Some("pass"), 0));
+    assert!(written.contains("diff --git a/ok.rs b/ok.rs"), "{written}");
+    assert!(
+        !written
+            .lines()
+            .any(|line| line.starts_with("diff --git \"")),
+        "{written}"
+    );
+    assert!(!written.contains("notes.txt"), "{written}");
+    assert_eq!(messages.borrow().as_slice(), [expected]);
+}
+
+#[test]
+fn changed_diff_with_real_git_skips_a_renamed_quoted_path() {
+    let folder = crate::test_support::temporary_directory();
+    let fixture = Fixture { folder };
+    let root = fixture.folder.path();
+    let cargo = fixture.cargo(r#"[{"file":"ok.rs"}]"#, 0, "exit 0");
+    let quoted = "we\"ird.rs";
+    let expected = format!(
+        "stomme: skipping the changed Rust source {quoted:?}: git quotes its path in a diff header, and cargo mutants cannot read every quoted path\n",
+        quoted = Path::new(quoted)
+    );
+    let messages = Rc::new(RefCell::new(Vec::new()));
+    let recorded = Rc::clone(&messages);
+    let cleanup = Cleanup {
+        copy: Box::new(allowed_copy),
+        remove: Box::new(allowed_remove),
+        diagnose: Box::new(move |message| recorded.borrow_mut().push(message.to_string())),
+    };
+
+    for path in ["ok.rs", quoted] {
+        fs::write(root.join(path), "fn before() {}\n").expect("write a committed file");
+    }
+
+    run_git(root, &["init", "--quiet"]);
+    run_git(root, &["add", "--all"]);
+    run_git(root, &["commit", "--quiet", "-m", "initial"]);
+    run_git(root, &["mv", quoted, "renamed.rs"]);
+
+    fs::write(root.join("ok.rs"), "fn after() {}\n").expect("change a committed file");
+
+    let report = fixture.report_with_cleanup(&["changed", "HEAD"], &cargo, "git", cleanup);
+    let written =
+        fs::read_to_string(root.join("in-diff.log")).expect("read the diff the run received");
+
+    assert_eq!(status(&report), (Some("pass"), 0));
+    assert!(written.contains("diff --git a/ok.rs b/ok.rs"), "{written}");
+    assert!(
+        !written
+            .lines()
+            .any(|line| line.starts_with("diff --git \"")),
+        "{written}"
+    );
+    assert_eq!(messages.borrow().as_slice(), [expected]);
+}
+
+fn run_git(root: &Path, arguments: &[&str]) {
+    let mut command = Command::new("git");
+
+    command
+        .args([
+            "-c",
+            "user.name=stomme",
+            "-c",
+            "user.email=stomme@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+        ])
+        .args(arguments)
+        .current_dir(root);
+    crate::git_isolation::isolate_git(&mut command);
+
+    let output = command.output().expect("start git");
+
+    assert!(
+        output.status.success(),
+        "git {arguments:?} failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]

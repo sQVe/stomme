@@ -5,7 +5,7 @@
 //! report goes to stderr, because Tau parses stdout as JSON.
 
 use std::collections::BTreeMap;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::{self, Write};
 use std::num::NonZeroUsize;
@@ -84,7 +84,9 @@ const KILOBYTE: u64 = 1024;
 const MEMORY_HEADROOM: u64 = 2;
 const MUTATION_PROFILE: &str = "mutation";
 const TEST_MEMORY_VARIABLE: &str = "MUTATION_TEST_MEMORY_BYTES";
-// cargo mutants rejects a quoted path in a diff header, so no diff may carry one.
+// Without core.quotePath=false, git quotes every path with a byte above 0x7f. Git still quotes a
+// path with a double quote, a backslash, or a control byte, so those paths are kept out of the
+// diff.
 const GIT_DIFF_ARGUMENTS: [&str; 3] = ["-c", "core.quotePath=false", "diff"];
 
 impl Scope {
@@ -140,9 +142,10 @@ fn write_diff(
     root: &Path,
     output: &Path,
     base: &str,
+    skipped: &[PathBuf],
     untracked: &[PathBuf],
 ) -> anyhow::Result<Option<PathBuf>> {
-    let mut contents = tracked_diff(git, root, base)?;
+    let mut contents = tracked_diff(git, root, base, skipped)?;
 
     for path in untracked {
         contents.extend(untracked_diff(git, root, path)?);
@@ -159,10 +162,27 @@ fn write_diff(
     Ok(Some(path))
 }
 
-fn tracked_diff(git: &str, root: &Path, base: &str) -> anyhow::Result<Vec<u8>> {
-    let diff = Command::new(git)
+fn tracked_diff(
+    git: &str,
+    root: &Path,
+    base: &str,
+    skipped: &[PathBuf],
+) -> anyhow::Result<Vec<u8>> {
+    let mut command = Command::new(git);
+
+    // A rename is diffed as a delete plus an add, so a quoted old path cannot reach a header.
+    command
         .args(GIT_DIFF_ARGUMENTS)
-        .args(["--no-ext-diff", base, "--"])
+        .args(["--no-renames", "--no-ext-diff", base, "--", "*.rs"]);
+
+    for path in skipped {
+        let mut exclude = OsString::from(":(exclude,literal)");
+
+        exclude.push(OsStr::from_bytes(path.as_os_str().as_bytes()));
+        command.arg(exclude);
+    }
+
+    let diff = command
         .current_dir(root)
         .stderr(Stdio::inherit())
         .output()
@@ -193,6 +213,42 @@ fn untracked_diff(git: &str, root: &Path, path: &Path) -> anyhow::Result<Vec<u8>
             diff.status
         ),
     }
+}
+
+fn list_changed(git: &str, root: &Path, base: &str) -> anyhow::Result<Vec<PathBuf>> {
+    // Without --no-renames, git lists only a rename's destination path, so the old path never
+    // reaches the skip list.
+    let listing = Command::new(git)
+        .args(GIT_DIFF_ARGUMENTS)
+        .args([
+            "--name-only",
+            "-z",
+            "--no-renames",
+            "--no-ext-diff",
+            base,
+            "--",
+            "*.rs",
+        ])
+        .current_dir(root)
+        .stderr(Stdio::inherit())
+        .output()
+        .context("Could not start git diff --name-only")?;
+
+    if !listing.status.success() {
+        anyhow::bail!(
+            "git diff --name-only {base} failed with {}.",
+            listing.status
+        );
+    }
+
+    let paths = listing
+        .stdout
+        .split(|byte| *byte == 0)
+        .filter(|path| !path.is_empty())
+        .map(|path| PathBuf::from(OsStr::from_bytes(path)))
+        .collect();
+
+    Ok(paths)
 }
 
 fn list_untracked(git: &str, root: &Path) -> anyhow::Result<Vec<PathBuf>> {
@@ -641,9 +697,11 @@ fn mutate(
 
     let scope = match &request.target {
         Target::Changed { base } => {
+            let changed = list_changed(git, root, base)?;
+            let skipped = quoted_sources(changed, &*run.cleanup.diagnose);
             let untracked = list_untracked(git, root)?;
             let sources = rust_sources(untracked, &*run.cleanup.diagnose);
-            let Some(diff) = write_diff(git, root, output, base, &sources)? else {
+            let Some(diff) = write_diff(git, root, output, base, &skipped, &sources)? else {
                 return Ok(Outcome::Nothing);
             };
 
@@ -705,6 +763,30 @@ fn mutate(
     })
 }
 
+fn quoted_by_git(path: &Path) -> bool {
+    path.as_os_str()
+        .as_bytes()
+        .iter()
+        .any(|byte| byte.is_ascii_control() || *byte == b'"' || *byte == b'\\')
+}
+
+fn quoted_sources(paths: Vec<PathBuf>, diagnose: &Diagnose) -> Vec<PathBuf> {
+    let mut quoted = Vec::new();
+
+    for path in paths {
+        if !quoted_by_git(&path) {
+            continue;
+        }
+
+        diagnose(&format!(
+            "stomme: skipping the changed Rust source {path:?}: git quotes its path in a diff header, and cargo mutants cannot read every quoted path\n"
+        ));
+        quoted.push(path);
+    }
+
+    quoted
+}
+
 fn rust_sources(paths: Vec<PathBuf>, diagnose: &Diagnose) -> Vec<PathBuf> {
     let mut sources = Vec::new();
 
@@ -718,6 +800,13 @@ fn rust_sources(paths: Vec<PathBuf>, diagnose: &Diagnose) -> Vec<PathBuf> {
             // in it.
             diagnose(&format!(
                 "stomme: skipping the untracked Rust source {path:?}: its path is not valid UTF-8\n"
+            ));
+            continue;
+        }
+
+        if quoted_by_git(&path) {
+            diagnose(&format!(
+                "stomme: skipping the untracked Rust source {path:?}: git quotes its path in a diff header, and cargo mutants cannot read every quoted path\n"
             ));
             continue;
         }
