@@ -1,6 +1,5 @@
 mod walk;
 
-use std::cell::RefCell;
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -8,7 +7,7 @@ use super::scopes::{self, ExportVisibility, Scope, Target};
 use super::use_paths::{BindingTable, Namespace};
 use super::{Module, is_crate_root, is_under_bin, keeps_exports, module_path, owner_module};
 use crate::check::source_files::{SourceFile, Tree};
-use walk::{MAX_DEPTH, Pair, Walk};
+use walk::{LOOKUP_BUDGET, MAX_DEPTH, Walk};
 
 #[derive(Debug, thiserror::Error)]
 #[error("a module path needs more than {limit} nested lookups")]
@@ -39,21 +38,13 @@ enum Visibility {
 }
 
 type ScopeTable = BTreeMap<String, BTreeMap<Vec<String>, Scope>>;
-type MemoKey = (Place, String, Visibility, Namespace);
-type Memo = BTreeMap<MemoKey, MemoEntry>;
-
-struct MemoEntry {
-    meanings: BTreeSet<Meaning>,
-    touched: BTreeSet<Pair>,
-    height: usize,
-}
 
 pub(super) struct Resolver<'a> {
     pub(super) tree: &'a Tree,
     pub(super) modules: &'a [Module],
     scopes: ScopeTable,
     file_paths: BTreeSet<&'a str>,
-    memo: RefCell<Memo>,
+    lookup_budget: usize,
 }
 
 impl<'a> Resolver<'a> {
@@ -86,8 +77,15 @@ impl<'a> Resolver<'a> {
             modules,
             scopes,
             file_paths,
-            memo: RefCell::new(BTreeMap::new()),
+            lookup_budget: LOOKUP_BUDGET,
         }
+    }
+
+    #[cfg(test)]
+    pub(super) fn with_lookup_budget(mut self, budget: usize) -> Self {
+        self.lookup_budget = budget;
+
+        self
     }
 
     pub(super) fn reached_files(
@@ -107,7 +105,7 @@ impl<'a> Resolver<'a> {
         let Some((last, middle)) = segments.split_last() else {
             return Ok(reached);
         };
-        let mut walk = Walk::new(target);
+        let mut walk = Walk::new(target, self.lookup_budget);
         let mut places = BTreeSet::from([entry_place(target)]);
 
         for segment in middle {
@@ -180,24 +178,9 @@ impl<'a> Resolver<'a> {
             return children;
         }
 
-        // A memo hit must not answer a pair whose computation touched a pair that is open now;
-        // the cached value came from a different context.
         let memo_key = (place.clone(), name.to_string(), visibility, namespace);
-        let remembered = {
-            let memo = self.memo.borrow();
 
-            memo.get(&memo_key).and_then(|entry| {
-                if walk.any_open(&entry.touched) {
-                    return None;
-                }
-
-                walk.record_hit(&entry.touched, entry.height);
-
-                Some(entry.meanings.clone())
-            })
-        };
-
-        if let Some(meanings) = remembered {
+        if let Some(meanings) = walk.remembered(&memo_key) {
             return meanings;
         }
 
@@ -219,18 +202,8 @@ impl<'a> Resolver<'a> {
         meanings.extend(children);
         let facts = walk.leave(open, child_module_returned);
 
-        if let Some(facts) = facts
-            && !walk.exhausted
-            && !walk.depth_exceeded
-        {
-            self.memo.borrow_mut().insert(
-                memo_key,
-                MemoEntry {
-                    meanings: meanings.clone(),
-                    touched: facts.touched,
-                    height: facts.height,
-                },
-            );
+        if let Some(facts) = facts {
+            walk.remember(memo_key, meanings.clone(), facts);
         }
 
         meanings
