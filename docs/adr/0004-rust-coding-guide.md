@@ -73,10 +73,10 @@ and [Ruff](https://github.com/astral-sh/ruff/blob/8960d6db60e495867635b8aaedbe90
 also report with `anyhow`. An `xtask` error that a test tells apart gets a `thiserror` type, as
 anywhere else.
 
-`Drop` cannot return an error, so a cleanup error there goes to stderr with `eprintln!` under a
-narrow `#[expect(clippy::print_stderr)]`. stomme has no logger, so stderr is the one place such an
-error can go. One fixed form is easier to follow than a judgment of which errors are safe to drop,
-and the `expect` marks each place in review.
+`Drop` cannot return an error, so a cleanup error there goes to stderr. stomme has no logger, so
+stderr is the one place such an error can go. One fixed form is easier to follow than a judgment of
+which errors are safe to drop. The ratchet rejects an added suppression, so the error is written to
+`io::stderr()` and the write result is matched, with a failed write ignored.
 
 ### Statements
 
