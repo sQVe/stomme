@@ -29,6 +29,7 @@ pub(super) struct Walk<'a> {
     // The walk drops the memo when it ends, so it holds at most one entry per key the walk looked
     // up: at most LOOKUP_BUDGET entries, each keeping only the pairs that walk looked up.
     memo: Memo,
+    // One unit is one computed lookup; a memo hit spends nothing.
     remaining: usize,
     pub(super) exhausted: bool,
     pub(super) depth_exceeded: bool,
