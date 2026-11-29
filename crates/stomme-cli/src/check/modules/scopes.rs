@@ -97,6 +97,8 @@ pub(super) fn scopes(source: &str, edition: Edition, module_depth: usize) -> Vec
 
         if at_item_level {
             let current = *open_scopes.last().expect("the file scope stays open");
+            // `module_depth` is 0 only for the crate root file, so a depth of 1 means the parent
+            // is the crate root.
             let parent_is_crate_root = module_depth + scopes[current].inline_path.len() == 1;
             let previous = token
                 .index
