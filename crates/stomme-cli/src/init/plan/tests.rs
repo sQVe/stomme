@@ -162,6 +162,7 @@ fn run_writes_nested_files_and_merge_targets() {
         &[&BASE, &LAYER],
         &crate::config::FileRead::filesystem(),
         || Ok(test_commit()),
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect("init succeeds");
 

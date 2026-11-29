@@ -39,6 +39,7 @@ fn run_fails_before_writing_when_two_layers_set_one_key_differently() {
         &sources,
         &crate::config::FileRead::filesystem(),
         || Ok(test_commit()),
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect_err("the layers clash");
 

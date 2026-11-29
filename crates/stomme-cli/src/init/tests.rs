@@ -39,6 +39,7 @@ fn run_fails_before_writing_for_an_invalid_layer() {
             &request,
             &config::FileRead::filesystem(),
             || Ok(test_commit()),
+            &crate::sync::FileEffects::filesystem(),
         )
         .expect_err("the layer is invalid");
 
@@ -70,6 +71,7 @@ fn run_fails_before_writing_for_an_unknown_role() {
             &request,
             &config::FileRead::filesystem(),
             || Ok(test_commit()),
+            &crate::sync::FileEffects::filesystem(),
         )
         .expect_err("the role is unknown");
 
@@ -96,6 +98,7 @@ fn run_fails_before_writing_for_a_duplicate_role() {
         &request,
         &config::FileRead::filesystem(),
         || Ok(test_commit()),
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect_err("the role repeats");
 
@@ -120,6 +123,7 @@ fn run_fails_before_writing_for_a_rust_xtask_name() {
         &request,
         &config::FileRead::filesystem(),
         || Ok(test_commit()),
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect_err("the name collides");
 
@@ -163,6 +167,7 @@ fn parse_arguments_accepts_a_name_at_the_limit() {
             &request,
             &config::FileRead::filesystem(),
             || Ok(test_commit()),
+            &crate::sync::FileEffects::filesystem(),
         )
         .unwrap_or_else(|error| panic!("{language}: {error:?}"));
 
@@ -184,6 +189,7 @@ fn run_accepts_a_typescript_xtask_name() {
         &request,
         &config::FileRead::filesystem(),
         || Ok(test_commit()),
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect("typescript accepts the name");
 
@@ -203,6 +209,7 @@ fn run_fails_when_the_folder_is_not_empty() {
         &request,
         &config::FileRead::filesystem(),
         || Ok(test_commit()),
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect_err("the folder has a file");
 
@@ -226,6 +233,7 @@ fn run_allows_an_existing_git_folder() {
         &request,
         &config::FileRead::filesystem(),
         || Ok(test_commit()),
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect("init accepts a .git folder");
 
@@ -243,6 +251,7 @@ fn run_writes_a_synced_project() {
         &request,
         &config::FileRead::filesystem(),
         || Ok(test_commit()),
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect("init succeeds");
 
@@ -273,9 +282,14 @@ fn run_reads_the_written_config_through_the_callers_record() {
         read: denied_config_read,
     };
 
-    let error = run(root.path(), layer::catalog(), &request, &file, || {
-        Ok(test_commit())
-    })
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &request,
+        &file,
+        || Ok(test_commit()),
+        &crate::sync::FileEffects::filesystem(),
+    )
     .expect_err("the record denies the read");
 
     let reason = match &error {
@@ -447,6 +461,7 @@ fn run_pins_the_style_package() {
         &request,
         &config::FileRead::filesystem(),
         || Ok(test_commit()),
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect("init succeeds");
 
@@ -471,6 +486,7 @@ fn plan_rejects_a_typescript_role() {
         &request,
         &config::FileRead::filesystem(),
         || Ok(test_commit()),
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect_err("the role is unknown");
 
@@ -501,6 +517,7 @@ fn run_validates_the_request_before_resolving_the_commit() {
 
             Err(InitError::UnknownReleaseCommit { version: VERSION })
         },
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect_err("the layer is invalid");
 

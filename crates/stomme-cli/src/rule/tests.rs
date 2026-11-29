@@ -197,6 +197,7 @@ fn each_enforced_rule_fails_its_fail_fixture_and_passes_its_pass_fixture() {
                 layer::catalog(),
                 &check::TargetBranch::git("origin/main".to_string()),
                 &crate::config::FileRead::filesystem(),
+                &crate::sync::FileEffects::filesystem(),
             )
             .expect("check the fixture");
             let reported = problems.iter().any(|problem| problem.rule == rule);
@@ -230,6 +231,7 @@ fn weakened_test_fail_fixture_reports_each_form() {
         layer::catalog(),
         &check::TargetBranch::git("origin/main".to_string()),
         &crate::config::FileRead::filesystem(),
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect("check the fixture");
     let messages: BTreeSet<&str> = problems
@@ -258,6 +260,7 @@ fn workflow_pin_fail_fixture_reports_each_form() {
         layer::catalog(),
         &check::TargetBranch::git("origin/main".to_string()),
         &crate::config::FileRead::filesystem(),
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect("check the fixture");
     let version = env!("CARGO_PKG_VERSION");
@@ -333,6 +336,7 @@ fn prepare_fixture(source: &Path) -> tempfile::TempDir {
             root.path(),
             layer::catalog(),
             &crate::config::FileRead::filesystem(),
+            &crate::sync::FileEffects::filesystem(),
         )
         .expect("sync the fixture");
         apply_after_sync(root.path());

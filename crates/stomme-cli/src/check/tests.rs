@@ -23,6 +23,7 @@ fn check_project(root: &Path) -> Vec<Problem> {
         layer::catalog(),
         &target(),
         &config::FileRead::filesystem(),
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect("check the project")
 }
@@ -51,6 +52,7 @@ fn run_reports_a_conflicting_pair_in_either_order() {
             &catalog,
             &target(),
             &config::FileRead::filesystem(),
+            &crate::sync::FileEffects::filesystem(),
         )
         .expect("check the project");
 
@@ -109,6 +111,7 @@ fn run_requires_gpui_bans_only_when_stomme_toml_selects_gpui() {
             &catalog,
             &target(),
             &config::FileRead::filesystem(),
+            &crate::sync::FileEffects::filesystem(),
         )
         .expect("check the project");
         let rules: Vec<Rule> = problems.iter().map(|problem| problem.rule).collect();
@@ -157,6 +160,7 @@ fn run_checks_rust_files_only_for_a_valid_rust_installation() {
             layer::catalog(),
             &target(),
             &config::FileRead::filesystem(),
+            &crate::sync::FileEffects::filesystem(),
         )
         .expect("check the project");
         let rules: Vec<Rule> = problems.iter().map(|problem| problem.rule).collect();
@@ -361,6 +365,7 @@ fn check_fails_when_it_cannot_read_the_root_manifest() {
         layer::catalog(),
         &target(),
         &config::FileRead::filesystem(),
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect_err("a read error other than invalid UTF-8 aborts");
     let path = root.path().join("Cargo.toml");
@@ -525,6 +530,7 @@ fn unreadable_package_json_is_an_error() {
         layer::catalog(),
         &target(),
         &config::FileRead::filesystem(),
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect_err("a folder named package.json cannot be read");
 

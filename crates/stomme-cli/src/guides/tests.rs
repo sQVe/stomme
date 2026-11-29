@@ -56,7 +56,12 @@ fn guides_writes_every_file_and_a_matching_record() {
     let root = tempfile::tempdir().expect("create a temporary directory");
     let expected = owned::bundle_set(layer::catalog());
 
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
 
     for file in &expected {
         let key = owned::record_key(&file.path).expect("a bundle path is under docs/stomme");
@@ -87,7 +92,12 @@ fn guides_writes_every_file_and_a_matching_record() {
 fn guides_bundle_has_no_ocr_rule_file() {
     let root = tempfile::tempdir().expect("create a temporary directory");
 
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
 
     assert!(!root.path().join("ocr-rules.json").exists());
     assert!(!record(root.path()).files.contains_key("ocr-rules.json"));
@@ -97,10 +107,20 @@ fn guides_bundle_has_no_ocr_rule_file() {
 fn guides_twice_changes_nothing() {
     let root = tempfile::tempdir().expect("create a temporary directory");
 
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
     let first = snapshot(root.path());
 
-    run(root.path(), layer::catalog()).expect("rewrite the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("rewrite the bundle");
 
     assert_eq!(snapshot(root.path()), first);
 }
@@ -112,7 +132,12 @@ fn guides_twice_writes_no_file() {
 
     let root = tempfile::tempdir().expect("create a temporary directory");
 
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
 
     let paths = [
         root.path().join(BUNDLE_RECORD),
@@ -130,7 +155,12 @@ fn guides_twice_writes_no_file() {
             .expect("set the modification time");
     }
 
-    run(root.path(), layer::catalog()).expect("rewrite the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("rewrite the bundle");
 
     for path in &paths {
         let actual = fs::metadata(path)
@@ -146,7 +176,12 @@ fn guides_twice_writes_no_file() {
 fn guides_refuses_a_record_hash_that_differs_from_unchanged_bytes() {
     let root = tempfile::tempdir().expect("create a temporary directory");
 
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
 
     let mut saved = record(root.path());
 
@@ -156,7 +191,12 @@ fn guides_refuses_a_record_hash_that_differs_from_unchanged_bytes() {
     save_record(root.path(), &saved);
 
     let before = snapshot(root.path());
-    let error = run(root.path(), layer::catalog()).expect_err("the run refuses");
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect_err("the run refuses");
 
     assert!(
         matches!(error, GuidesError::Edited { ref path } if path == "shared/coding.md"),
@@ -169,7 +209,12 @@ fn guides_refuses_a_record_hash_that_differs_from_unchanged_bytes() {
 fn guides_refuses_a_missing_record_entry_beside_unchanged_bytes() {
     let root = tempfile::tempdir().expect("create a temporary directory");
 
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
 
     let mut saved = record(root.path());
 
@@ -177,7 +222,12 @@ fn guides_refuses_a_missing_record_entry_beside_unchanged_bytes() {
     save_record(root.path(), &saved);
 
     let before = snapshot(root.path());
-    let error = run(root.path(), layer::catalog()).expect_err("the run refuses");
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect_err("the run refuses");
 
     assert!(
         matches!(error, GuidesError::Unrecorded { ref path } if path == "shared/coding.md"),
@@ -190,11 +240,21 @@ fn guides_refuses_a_missing_record_entry_beside_unchanged_bytes() {
 fn guides_refuses_a_missing_record_beside_unchanged_files() {
     let root = tempfile::tempdir().expect("create a temporary directory");
 
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
     fs::remove_file(root.path().join(BUNDLE_RECORD)).expect("remove the record");
 
     let before = snapshot(root.path());
-    let error = run(root.path(), layer::catalog()).expect_err("the run refuses");
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect_err("the run refuses");
 
     assert!(matches!(error, GuidesError::Unrecorded { .. }), "{error:?}");
     assert_eq!(snapshot(root.path()), before);
@@ -209,7 +269,12 @@ fn guides_refuses_a_non_regular_bundled_target() {
     fs::write(root.path().join(sync::LOCK_NAME), "").expect("write the lock file");
 
     let before = snapshot(root.path());
-    let error = run(root.path(), layer::catalog()).expect_err("the run refuses");
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect_err("the run refuses");
 
     assert!(
         matches!(error, GuidesError::NotAFile { ref path } if path == "shared/coding.md"),
@@ -224,7 +289,12 @@ fn guides_refuses_a_non_regular_bundled_target() {
 fn guides_refuses_an_edited_obsolete_file() {
     let root = tempfile::tempdir().expect("create a temporary directory");
 
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
 
     let mut saved = record(root.path());
     let path = root.path().join("old.md");
@@ -237,7 +307,12 @@ fn guides_refuses_an_edited_obsolete_file() {
     fs::write(&path, "edited\n").expect("edit the old file");
 
     let before = snapshot(root.path());
-    let error = run(root.path(), layer::catalog()).expect_err("the run refuses");
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect_err("the run refuses");
 
     assert!(
         matches!(error, GuidesError::Edited { ref path } if path == "old.md"),
@@ -254,13 +329,23 @@ fn guides_refuses_an_edited_obsolete_file() {
 fn guides_refuses_an_edited_file() {
     let root = tempfile::tempdir().expect("create a temporary directory");
 
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
 
     let path = root.path().join("shared/coding.md");
 
     fs::write(&path, "local\n").expect("edit the bundled file");
 
-    let error = run(root.path(), layer::catalog()).expect_err("the run refuses");
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect_err("the run refuses");
 
     assert!(
         matches!(error, GuidesError::Edited { ref path } if path == "shared/coding.md"),
@@ -276,7 +361,12 @@ fn guides_refuses_an_unrecorded_file() {
     fs::create_dir(root.path().join("shared")).expect("create the shared folder");
     fs::write(root.path().join("shared/coding.md"), "local\n").expect("write the local file");
 
-    let error = run(root.path(), layer::catalog()).expect_err("the run refuses");
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect_err("the run refuses");
 
     assert!(
         matches!(error, GuidesError::Unrecorded { ref path } if path == "shared/coding.md"),
@@ -291,7 +381,12 @@ fn guides_refuses_a_malformed_record() {
 
     fs::write(root.path().join(BUNDLE_RECORD), "not toml\n").expect("write the record");
 
-    let error = run(root.path(), layer::catalog()).expect_err("the run refuses");
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect_err("the run refuses");
 
     assert!(
         matches!(
@@ -313,7 +408,12 @@ fn guides_refuses_another_schema() {
     )
     .expect("write the record");
 
-    let error = run(root.path(), layer::catalog()).expect_err("the run refuses");
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect_err("the run refuses");
     let message = error.to_string();
 
     assert!(message.contains("schema 2"), "{message}");
@@ -324,7 +424,12 @@ fn guides_refuses_another_schema() {
 fn guides_waits_for_a_run_that_holds_the_lock() {
     let root = tempfile::tempdir().expect("create a temporary directory");
 
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
 
     let held = fs::OpenOptions::new()
         .read(true)
@@ -348,8 +453,12 @@ fn guides_waits_for_a_run_that_holds_the_lock() {
     let (done, done_rx) = mpsc::channel();
     let worker = thread::spawn(move || {
         started.send(()).expect("send the start");
-        done.send(run(&path, layer::catalog()))
-            .expect("send the result");
+        done.send(run(
+            &path,
+            layer::catalog(),
+            &sync::FileEffects::filesystem(),
+        ))
+        .expect("send the result");
     });
 
     started_rx
@@ -386,7 +495,12 @@ fn guides_waits_for_a_run_that_holds_the_lock() {
 fn guides_removes_a_stale_staging_file_beside_an_unchanged_guide() {
     let root = tempfile::tempdir().expect("create a temporary directory");
 
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
 
     let guide = root.path().join("shared/coding.md");
     let stale = root
@@ -396,7 +510,12 @@ fn guides_removes_a_stale_staging_file_beside_an_unchanged_guide() {
     let before = fs::read(&guide).expect("read the unchanged guide");
 
     fs::write(&stale, "partial\n").expect("write the stale staging file");
-    run(root.path(), layer::catalog()).expect("rewrite the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("rewrite the bundle");
 
     assert!(!stale.exists());
     assert_eq!(fs::read(&guide).expect("read the unchanged guide"), before);
@@ -406,12 +525,22 @@ fn guides_removes_a_stale_staging_file_beside_an_unchanged_guide() {
 fn guides_removes_a_stale_staging_file_beside_the_record() {
     let root = tempfile::tempdir().expect("create a temporary directory");
 
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
 
     let stale = root.path().join(".stomme-staging.4242.0..sync-record.toml");
 
     fs::write(&stale, "partial\n").expect("write the stale staging file");
-    run(root.path(), layer::catalog()).expect("rewrite the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("rewrite the bundle");
 
     assert!(!stale.exists());
 }
@@ -420,7 +549,12 @@ fn guides_removes_a_stale_staging_file_beside_the_record() {
 fn guides_keeps_a_stale_staging_file_when_it_refuses() {
     let root = tempfile::tempdir().expect("create a temporary directory");
 
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
 
     let stale = root
         .path()
@@ -431,7 +565,12 @@ fn guides_keeps_a_stale_staging_file_when_it_refuses() {
     fs::write(root.path().join("shared/coding.md"), "local\n").expect("edit the guide");
 
     let before = snapshot(root.path());
-    let error = run(root.path(), layer::catalog()).expect_err("the run refuses");
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect_err("the run refuses");
 
     assert!(
         matches!(error, GuidesError::Edited { ref path } if path == "shared/coding.md"),
@@ -444,7 +583,12 @@ fn guides_keeps_a_stale_staging_file_when_it_refuses() {
 fn guides_removes_a_stale_staging_file_beside_a_dropped_guide() {
     let root = tempfile::tempdir().expect("create a temporary directory");
 
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
 
     let mut saved = record(root.path());
     let folder = root.path().join("layers/old");
@@ -459,7 +603,12 @@ fn guides_removes_a_stale_staging_file_beside_a_dropped_guide() {
         .insert("layers/old/guide.md".to_string(), sync::hash(b"old\n"));
 
     save_record(root.path(), &saved);
-    run(root.path(), layer::catalog()).expect("rewrite the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("rewrite the bundle");
 
     assert!(!guide.exists());
     assert!(!stale.exists());
@@ -469,7 +618,12 @@ fn guides_removes_a_stale_staging_file_beside_a_dropped_guide() {
 fn guides_removes_a_recorded_file_the_release_dropped() {
     let root = tempfile::tempdir().expect("create a temporary directory");
 
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
 
     let mut saved = record(root.path());
     let path = root.path().join("old.md");
@@ -482,7 +636,12 @@ fn guides_removes_a_recorded_file_the_release_dropped() {
     let text = toml::to_string(&saved).expect("serialize the record");
 
     fs::write(root.path().join(BUNDLE_RECORD), text).expect("write the record");
-    run(root.path(), layer::catalog()).expect("rewrite the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("rewrite the bundle");
 
     assert!(!path.exists());
     assert!(!record(root.path()).files.contains_key("old.md"));
@@ -493,7 +652,12 @@ fn guides_leaves_an_unrelated_file_alone() {
     let root = tempfile::tempdir().expect("create a temporary directory");
 
     fs::write(root.path().join("notes.md"), "notes\n").expect("write an unrelated file");
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
 
     assert_eq!(
         fs::read_to_string(root.path().join("notes.md")).expect("read the file"),
@@ -508,7 +672,8 @@ fn guides_refuses_a_file_as_the_directory() {
 
     fs::write(&path, "file\n").expect("write a file");
 
-    let error = run(&path, layer::catalog()).expect_err("the run refuses");
+    let error = run(&path, layer::catalog(), &sync::FileEffects::filesystem())
+        .expect_err("the run refuses");
 
     assert!(
         matches!(error, GuidesError::NotADirectory { .. }),
@@ -521,7 +686,12 @@ fn guides_refuses_a_directory_it_cannot_read() {
     let root = tempfile::tempdir().expect("create a temporary directory");
     let directory = root.path().join("x".repeat(300));
     let expected = directory.display().to_string();
-    let error = run(&directory, layer::catalog()).expect_err("the run refuses");
+    let error = run(
+        &directory,
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect_err("the run refuses");
 
     assert!(
         matches!(error, GuidesError::Read { ref path, .. } if path == &expected),
@@ -534,7 +704,12 @@ fn guides_refuses_a_directory_it_cannot_read() {
 fn guides_refuses_a_recorded_path_it_cannot_read() {
     let root = tempfile::tempdir().expect("create a temporary directory");
 
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
 
     let mut saved = record(root.path());
     let key = format!("retired/{}.md", "x".repeat(300));
@@ -544,7 +719,12 @@ fn guides_refuses_a_recorded_path_it_cannot_read() {
     save_record(root.path(), &saved);
 
     let before = snapshot(root.path());
-    let error = run(root.path(), layer::catalog()).expect_err("the run refuses");
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect_err("the run refuses");
 
     assert!(
         matches!(error, GuidesError::Read { ref path, .. } if path == &key),
@@ -561,7 +741,12 @@ fn guides_refuses_an_obsolete_parent_that_is_a_symlink() {
     let root = tempfile::tempdir().expect("create a temporary directory");
     let outside = tempfile::tempdir().expect("create an outside directory");
 
-    run(root.path(), layer::catalog()).expect("write the bundle");
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
 
     let mut saved = record(root.path());
 
@@ -574,7 +759,12 @@ fn guides_refuses_an_obsolete_parent_that_is_a_symlink() {
 
     let before_root = snapshot(root.path());
     let before_outside = snapshot(outside.path());
-    let error = run(root.path(), layer::catalog()).expect_err("the run refuses");
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect_err("the run refuses");
 
     assert!(
         matches!(
@@ -597,7 +787,12 @@ fn guides_refuses_a_symlinked_parent() {
 
     symlink(outside.path(), root.path().join("shared")).expect("create the symlink");
 
-    let error = run(root.path(), layer::catalog()).expect_err("the run refuses");
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect_err("the run refuses");
 
     assert!(
         matches!(

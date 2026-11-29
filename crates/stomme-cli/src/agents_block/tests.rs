@@ -39,6 +39,7 @@ fn sync_project(root: &Path) -> Result<(), SyncError> {
         root,
         crate::layer::catalog(),
         &crate::config::FileRead::filesystem(),
+        &crate::sync::FileEffects::filesystem(),
     )
 }
 

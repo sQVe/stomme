@@ -2,7 +2,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::io;
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -18,10 +17,12 @@ use crate::owned::{self, LinkError, OwnedFile};
 use crate::synced_tree;
 use crate::synced_tree::WalkError;
 
+mod file_effects;
 mod lock;
 mod package_pins;
 mod record_state;
 
+pub(crate) use file_effects::FileEffects;
 pub(crate) use lock::Lock;
 pub(crate) use record_state::{RecordState, record_state};
 
@@ -112,6 +113,7 @@ pub(crate) fn run(
     root: &Path,
     catalog: &Catalog,
     file: &config::FileRead,
+    files: &FileEffects,
 ) -> Result<(), SyncError> {
     let selection = match config::read(root, catalog, file) {
         Installation::Valid(selection) => selection,
@@ -121,7 +123,7 @@ pub(crate) fn run(
     let project = ocr_rules::read_project(root)?;
     let owned = owned::owned_set(&selection, catalog, project.as_ref());
 
-    sync(root, &selection, &owned)
+    sync(root, &selection, &owned, files)
 }
 
 pub(crate) fn hash(bytes: &[u8]) -> String {
@@ -137,12 +139,16 @@ pub(crate) fn hash(bytes: &[u8]) -> String {
 }
 
 impl Record {
-    pub(crate) fn read(root: &Path) -> Result<Option<Self>, SyncError> {
-        Self::read_file(&root.join(RECORD_FILE), RECORD_FILE)
+    pub(crate) fn read(root: &Path, files: &FileEffects) -> Result<Option<Self>, SyncError> {
+        Self::read_file(&root.join(RECORD_FILE), RECORD_FILE, files)
     }
 
-    pub(crate) fn read_file(path: &Path, label: &str) -> Result<Option<Self>, SyncError> {
-        match fs::symlink_metadata(path) {
+    pub(crate) fn read_file(
+        path: &Path,
+        label: &str,
+        files: &FileEffects,
+    ) -> Result<Option<Self>, SyncError> {
+        match (files.inspect)(path) {
             Ok(metadata) if !metadata.is_file() => {
                 return Err(malformed(label, "is not a regular file".to_string()));
             }
@@ -156,7 +162,7 @@ impl Record {
             }
         }
 
-        let text = fs::read_to_string(path).map_err(|source| SyncError::Read {
+        let text = (files.read_text)(path).map_err(|source| SyncError::Read {
             path: label.to_string(),
             source,
         })?;
@@ -257,20 +263,30 @@ fn valid_key(key: &str) -> bool {
     !reserved && clean
 }
 
-fn sync(root: &Path, selection: &Selection, owned: &[OwnedFile]) -> Result<(), SyncError> {
+fn sync(
+    root: &Path,
+    selection: &Selection,
+    owned: &[OwnedFile],
+    files: &FileEffects,
+) -> Result<(), SyncError> {
     owned::validate_links(owned)?;
 
     // The lock lives in the folder, so refuse a symlinked folder before creating it.
-    check_parent_folders(root, RECORD_FILE)?;
+    check_parent_folders(root, RECORD_FILE, files)?;
 
     let _lock = Lock::acquire(&root.join(owned::DOCS_FOLDER), LOCK_FILE)?;
-    let plan = plan(root, selection, owned)?;
+    let plan = plan(root, selection, owned, files)?;
 
-    execute(root, plan)
+    execute(root, plan, files)
 }
 
-fn plan(root: &Path, selection: &Selection, owned: &[OwnedFile]) -> Result<Plan, SyncError> {
-    let record = Record::read(root)?;
+fn plan(
+    root: &Path,
+    selection: &Selection,
+    owned: &[OwnedFile],
+    files: &FileEffects,
+) -> Result<Plan, SyncError> {
+    let record = Record::read(root, files)?;
 
     let owned_paths: BTreeSet<&str> = owned.iter().map(|file| file.path.as_str()).collect();
     let owned_keys: BTreeSet<&str> = owned
@@ -291,34 +307,35 @@ fn plan(root: &Path, selection: &Selection, owned: &[OwnedFile]) -> Result<Plan,
         .copied()
         .chain(recorded_paths.iter().map(String::as_str))
     {
-        check_parent_folders(root, path)?;
-        check_regular_file(root, path)?;
+        check_parent_folders(root, path, files)?;
+        check_regular_file(root, path, files)?;
     }
 
-    check_parent_folders(root, agents_block::PATH)?;
-    check_regular_file(root, agents_block::PATH)?;
+    check_parent_folders(root, agents_block::PATH, files)?;
+    check_regular_file(root, agents_block::PATH, files)?;
     let mut staging: BTreeSet<String> = check_extra_files(root, &owned_paths, &recorded_paths)?
         .into_iter()
         .collect();
 
-    let (mut writes, files) = plan_writes(root, owned, record.as_ref())?;
-    let agents = plan_block(root, selection, owned, record.as_ref(), &mut writes)?;
+    let (mut writes, hashes) = plan_writes(root, owned, record.as_ref(), files)?;
+    let agents = plan_block(root, selection, owned, record.as_ref(), &mut writes, files)?;
 
-    if let Some(write) = package_pins::plan(root)? {
+    if let Some(write) = package_pins::plan(root, files)? {
         writes.push(write);
     }
 
     staging.extend(stale_staging_beside(
         root,
         writes.iter().map(|(path, _)| path.as_str()),
+        files,
     )?);
 
-    let deletes = plan_deletes(root, record.as_ref(), &owned_keys)?;
+    let deletes = plan_deletes(root, record.as_ref(), &owned_keys, files)?;
     let record = Record {
         schema: RECORD_SCHEMA,
         version: selection.version.clone(),
         agents,
-        files,
+        files: hashes,
     };
 
     Ok(Plan {
@@ -335,8 +352,9 @@ fn plan_block(
     owned: &[OwnedFile],
     record: Option<&Record>,
     writes: &mut Vec<(String, String)>,
+    files: &FileEffects,
 ) -> Result<Option<String>, SyncError> {
-    let Some(existing) = read_existing(root, agents_block::PATH)? else {
+    let Some(existing) = read_existing(root, agents_block::PATH, files)? else {
         return Ok(None);
     };
     let existing = String::from_utf8(existing).map_err(|_| SyncError::NotText {
@@ -345,7 +363,7 @@ fn plan_block(
     let argv = full_check::read(root).ok().flatten();
     let block = agents_block::render(selection, argv.as_deref());
 
-    validate_block_links(root, &block, owned)?;
+    validate_block_links(root, &block, owned, files)?;
 
     let digest = hash(block.as_bytes());
 
@@ -380,7 +398,12 @@ fn plan_block(
     Ok(Some(digest))
 }
 
-fn validate_block_links(root: &Path, block: &str, owned: &[OwnedFile]) -> Result<(), SyncError> {
+fn validate_block_links(
+    root: &Path,
+    block: &str,
+    owned: &[OwnedFile],
+    files: &FileEffects,
+) -> Result<(), SyncError> {
     let owned_paths: BTreeSet<&str> = owned.iter().map(|file| file.path.as_str()).collect();
 
     for target in owned::link_targets(block) {
@@ -395,7 +418,7 @@ fn validate_block_links(root: &Path, block: &str, owned: &[OwnedFile]) -> Result
             continue;
         }
 
-        if !root.join(&resolved).is_file() {
+        if !(files.is_file)(&root.join(&resolved)) {
             return Err(SyncError::BlockLink { target });
         }
     }
@@ -407,16 +430,17 @@ fn plan_writes(
     root: &Path,
     owned: &[OwnedFile],
     record: Option<&Record>,
+    files: &FileEffects,
 ) -> Result<PlannedWrites, SyncError> {
     let mut writes = Vec::new();
-    let mut files = BTreeMap::new();
+    let mut hashes = BTreeMap::new();
 
     for file in owned {
         let key = owned::record_key(&file.path).expect("an owned path is under docs/stomme");
 
-        files.insert(key.to_string(), hash(file.content.as_bytes()));
+        hashes.insert(key.to_string(), hash(file.content.as_bytes()));
 
-        let Some(existing) = read_existing(root, &file.path)? else {
+        let Some(existing) = read_existing(root, &file.path, files)? else {
             writes.push((file.path.clone(), file.content.to_string()));
             continue;
         };
@@ -436,13 +460,14 @@ fn plan_writes(
         writes.push((file.path.clone(), file.content.to_string()));
     }
 
-    Ok((writes, files))
+    Ok((writes, hashes))
 }
 
 fn plan_deletes(
     root: &Path,
     record: Option<&Record>,
     owned_keys: &BTreeSet<&str>,
+    files: &FileEffects,
 ) -> Result<Vec<String>, SyncError> {
     let Some(record) = record else {
         return Ok(Vec::new());
@@ -455,7 +480,7 @@ fn plan_deletes(
         }
 
         let path = owned::project_path(key);
-        let Some(existing) = read_existing(root, &path)? else {
+        let Some(existing) = read_existing(root, &path, files)? else {
             continue;
         };
 
@@ -471,29 +496,33 @@ fn plan_deletes(
     Ok(deletes)
 }
 
-fn execute(root: &Path, plan: Plan) -> Result<(), SyncError> {
+fn execute(root: &Path, plan: Plan, files: &FileEffects) -> Result<(), SyncError> {
     for path in &plan.staging {
-        remove_file(root, path)?;
+        remove_file(root, path, files)?;
     }
 
     for (path, content) in &plan.writes {
-        write_file(root, path, content)?;
+        write_file(root, path, content, files)?;
     }
 
     for path in &plan.deletes {
-        remove_file(root, path)?;
+        remove_file(root, path, files)?;
     }
 
-    write_record(root, &plan.record)
+    write_record(root, &plan.record, files)
 }
 
-pub(crate) fn check_parent_folders(root: &Path, path: &str) -> Result<(), SyncError> {
+pub(crate) fn check_parent_folders(
+    root: &Path,
+    path: &str,
+    files: &FileEffects,
+) -> Result<(), SyncError> {
     let parts: Vec<&str> = path.split('/').collect();
 
     for end in 1..parts.len() {
         let relative = parts[..end].join("/");
 
-        match fs::symlink_metadata(root.join(&relative)) {
+        match (files.inspect)(&root.join(&relative)) {
             Ok(metadata) if metadata.file_type().is_symlink() => {
                 return Err(SyncError::SymlinkedFolder { path: relative });
             }
@@ -514,8 +543,8 @@ pub(crate) fn check_parent_folders(root: &Path, path: &str) -> Result<(), SyncEr
     Ok(())
 }
 
-fn check_regular_file(root: &Path, path: &str) -> Result<(), SyncError> {
-    if let Some(metadata) = metadata(root, path)?
+fn check_regular_file(root: &Path, path: &str, files: &FileEffects) -> Result<(), SyncError> {
+    if let Some(metadata) = metadata(root, path, files)?
         && !metadata.is_file()
     {
         return Err(SyncError::NotAFile {
@@ -552,6 +581,7 @@ fn check_extra_files(
 pub(crate) fn stale_staging_beside<'a>(
     base: &Path,
     paths: impl IntoIterator<Item = &'a str>,
+    files: &FileEffects,
 ) -> Result<Vec<String>, SyncError> {
     let mut folders = BTreeSet::new();
     let mut staging = BTreeSet::new();
@@ -565,17 +595,21 @@ pub(crate) fn stale_staging_beside<'a>(
     }
 
     for folder in folders {
-        staging.extend(stale_staging_in(base, &folder)?);
+        staging.extend(stale_staging_in(base, &folder, files)?);
     }
 
     Ok(staging.into_iter().collect())
 }
 
-fn stale_staging_in(base: &Path, folder: &Path) -> Result<Vec<String>, SyncError> {
+fn stale_staging_in(
+    base: &Path,
+    folder: &Path,
+    files: &FileEffects,
+) -> Result<Vec<String>, SyncError> {
     let mut paths = Vec::new();
 
-    let entries = match fs::read_dir(folder) {
-        Ok(entries) => entries,
+    let names = match (files.list_folder)(folder) {
+        Ok(names) => names,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(paths),
         Err(source) => {
             return Err(SyncError::Read {
@@ -585,30 +619,32 @@ fn stale_staging_in(base: &Path, folder: &Path) -> Result<Vec<String>, SyncError
         }
     };
 
-    for entry in entries {
-        let entry = entry.map_err(|source| SyncError::Read {
-            path: synced_tree::describe_relative(base, folder),
-            source,
-        })?;
-
-        let Some(name) = entry.file_name().to_str().map(str::to_string) else {
+    for name in names {
+        let Some(text) = name.to_str() else {
             continue;
         };
 
-        if !is_staging_name(&name) {
+        if !is_staging_name(text) {
             continue;
         }
 
-        let file_type = entry.file_type().map_err(|source| SyncError::Read {
-            path: synced_tree::describe_relative(base, &entry.path()),
-            source,
-        })?;
+        let entry = folder.join(&name);
+        let metadata = match (files.inspect)(&entry) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            Err(source) => {
+                return Err(SyncError::Read {
+                    path: synced_tree::describe_relative(base, &entry),
+                    source,
+                });
+            }
+        };
 
-        if !file_type.is_file() {
+        if !metadata.is_file() {
             continue;
         }
 
-        let Some(relative) = synced_tree::relative_path(base, &entry.path()) else {
+        let Some(relative) = synced_tree::relative_path(base, &entry) else {
             continue;
         };
 
@@ -650,8 +686,12 @@ fn synced_files(root: &Path) -> Result<Vec<String>, SyncError> {
     Ok(paths)
 }
 
-fn metadata(root: &Path, path: &str) -> Result<Option<fs::Metadata>, SyncError> {
-    match fs::symlink_metadata(root.join(path)) {
+fn metadata(
+    root: &Path,
+    path: &str,
+    files: &FileEffects,
+) -> Result<Option<fs::Metadata>, SyncError> {
+    match (files.inspect)(&root.join(path)) {
         Ok(metadata) => Ok(Some(metadata)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(source) => Err(SyncError::Read {
@@ -661,8 +701,12 @@ fn metadata(root: &Path, path: &str) -> Result<Option<fs::Metadata>, SyncError> 
     }
 }
 
-fn read_existing(root: &Path, path: &str) -> Result<Option<Vec<u8>>, SyncError> {
-    let Some(metadata) = metadata(root, path)? else {
+fn read_existing(
+    root: &Path,
+    path: &str,
+    files: &FileEffects,
+) -> Result<Option<Vec<u8>>, SyncError> {
+    let Some(metadata) = metadata(root, path, files)? else {
         return Ok(None);
     };
 
@@ -672,7 +716,7 @@ fn read_existing(root: &Path, path: &str) -> Result<Option<Vec<u8>>, SyncError> 
         });
     }
 
-    let bytes = fs::read(root.join(path)).map_err(|source| SyncError::Read {
+    let bytes = (files.read)(&root.join(path)).map_err(|source| SyncError::Read {
         path: path.to_string(),
         source,
     })?;
@@ -680,10 +724,16 @@ fn read_existing(root: &Path, path: &str) -> Result<Option<Vec<u8>>, SyncError> 
     Ok(Some(bytes))
 }
 
-pub(crate) fn write_file(root: &Path, path: &str, content: &str) -> Result<(), SyncError> {
+pub(crate) fn write_file(
+    root: &Path,
+    path: &str,
+    content: &str,
+    files: &FileEffects,
+) -> Result<(), SyncError> {
     // Publishing an unchanged target would move its modification time, which file watchers report
     // as a change.
-    let unchanged = read_existing(root, path)?.is_some_and(|bytes| bytes == content.as_bytes());
+    let unchanged =
+        read_existing(root, path, files)?.is_some_and(|bytes| bytes == content.as_bytes());
 
     if unchanged {
         return Ok(());
@@ -692,23 +742,27 @@ pub(crate) fn write_file(root: &Path, path: &str, content: &str) -> Result<(), S
     let target = root.join(path);
 
     if let Some(parent) = target.parent() {
-        fs::create_dir_all(parent).map_err(|source| SyncError::Write {
+        (files.create_folder)(parent).map_err(|source| SyncError::Write {
             path: path.to_string(),
             source,
         })?;
     }
 
-    let staging = stage(root, &target, content, path)?;
+    let staging = stage(root, &target, content, path, files)?;
 
     staging.publish(&target, path)
 }
 
-fn stage(root: &Path, target: &Path, content: &str, path: &str) -> Result<Staging, SyncError> {
-    let permissions = writable_permissions(root, path)?;
-    let (staging, mut file) = create_staging(target, permissions.as_ref(), path)?;
-    let written = file
-        .write_all(content.as_bytes())
-        .and_then(|()| file.sync_all());
+fn stage(
+    root: &Path,
+    target: &Path,
+    content: &str,
+    path: &str,
+    files: &FileEffects,
+) -> Result<Staging, SyncError> {
+    let permissions = writable_permissions(root, path, files)?;
+    let (staging, mut file) = create_staging(target, permissions.as_ref(), path, files)?;
+    let written = (files.fill)(&mut file, permissions.as_ref(), content.as_bytes());
 
     drop(file);
 
@@ -720,8 +774,12 @@ fn stage(root: &Path, target: &Path, content: &str, path: &str) -> Result<Stagin
     Ok(staging)
 }
 
-fn writable_permissions(root: &Path, path: &str) -> Result<Option<fs::Permissions>, SyncError> {
-    let Some(metadata) = metadata(root, path)? else {
+fn writable_permissions(
+    root: &Path,
+    path: &str,
+    files: &FileEffects,
+) -> Result<Option<fs::Permissions>, SyncError> {
+    let Some(metadata) = metadata(root, path, files)? else {
         return Ok(None);
     };
 
@@ -731,13 +789,10 @@ fn writable_permissions(root: &Path, path: &str) -> Result<Option<fs::Permission
 
     // Sync replaces the target instead of writing into it, which would succeed on a file the user
     // made read-only. Probing the open keeps the refusal the in-place write gave.
-    fs::OpenOptions::new()
-        .write(true)
-        .open(root.join(path))
-        .map_err(|source| SyncError::Write {
-            path: path.to_string(),
-            source,
-        })?;
+    (files.open_for_write)(&root.join(path)).map_err(|source| SyncError::Write {
+        path: path.to_string(),
+        source,
+    })?;
 
     Ok(Some(metadata.permissions()))
 }
@@ -746,6 +801,7 @@ fn create_staging(
     target: &Path,
     permissions: Option<&fs::Permissions>,
     path: &str,
+    files: &FileEffects,
 ) -> Result<(Staging, fs::File), SyncError> {
     let folder = target.parent().expect("a synced path has a parent folder");
     let process = std::process::id();
@@ -753,23 +809,14 @@ fn create_staging(
     for attempt in 0..STAGING_ATTEMPTS {
         let staging = folder.join(staging_name(target, process, attempt));
 
-        let Some(file) = create_exclusive(&staging, permissions, path)? else {
+        let Some(file) = create_exclusive(files, &staging, permissions, path)? else {
             continue;
         };
 
-        let staging = Staging { path: staging };
-
-        // The umask can clear bits the creation mode asked for.
-        if let Some(permissions) = permissions
-            && let Err(source) = file.set_permissions(permissions.clone())
-        {
-            drop(file);
-
-            return Err(SyncError::Write {
-                path: path.to_string(),
-                source,
-            });
-        }
+        let staging = Staging {
+            path: staging,
+            files: *files,
+        };
 
         return Ok((staging, file));
     }
@@ -793,41 +840,29 @@ fn staging_name(target: &Path, process: u32, attempt: u32) -> String {
 }
 
 fn create_exclusive(
+    files: &FileEffects,
     staging: &Path,
     permissions: Option<&fs::Permissions>,
     path: &str,
 ) -> Result<Option<fs::File>, SyncError> {
-    let mut options = fs::OpenOptions::new();
-    options.write(true).create_new(true);
-
-    #[cfg(unix)]
-    if let Some(permissions) = permissions {
-        use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
-
-        options.mode(permissions.mode() & 0o7777);
+    match (files.create_new)(staging, permissions) {
+        Ok(file) => Ok(Some(file)),
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(None),
+        Err(source) => Err(SyncError::Write {
+            path: path.to_string(),
+            source,
+        }),
     }
-
-    let file = match options.open(staging) {
-        Ok(file) => file,
-        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => return Ok(None),
-        Err(source) => {
-            return Err(SyncError::Write {
-                path: path.to_string(),
-                source,
-            });
-        }
-    };
-
-    Ok(Some(file))
 }
 
 struct Staging {
     path: PathBuf,
+    files: FileEffects,
 }
 
 impl Staging {
     fn publish(self, target: &Path, path: &str) -> Result<(), SyncError> {
-        fs::rename(&self.path, target).map_err(|source| SyncError::Write {
+        (self.files.rename)(&self.path, target).map_err(|source| SyncError::Write {
             path: path.to_string(),
             source,
         })
@@ -840,7 +875,7 @@ impl Drop for Staging {
         reason = "no caller can take the cleanup error after a failed write"
     )]
     fn drop(&mut self) {
-        if let Err(error) = fs::remove_file(&self.path)
+        if let Err(error) = (self.files.remove)(&self.path)
             && error.kind() != io::ErrorKind::NotFound
         {
             eprintln!(
@@ -851,8 +886,8 @@ impl Drop for Staging {
     }
 }
 
-pub(crate) fn remove_file(root: &Path, path: &str) -> Result<(), SyncError> {
-    match fs::remove_file(root.join(path)) {
+pub(crate) fn remove_file(root: &Path, path: &str, files: &FileEffects) -> Result<(), SyncError> {
+    match (files.remove)(&root.join(path)) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(source) => Err(SyncError::Remove {
@@ -862,10 +897,10 @@ pub(crate) fn remove_file(root: &Path, path: &str) -> Result<(), SyncError> {
     }
 }
 
-fn write_record(root: &Path, record: &Record) -> Result<(), SyncError> {
+fn write_record(root: &Path, record: &Record, files: &FileEffects) -> Result<(), SyncError> {
     let text = toml::to_string(record).expect("the ownership record serializes");
 
-    write_file(root, RECORD_FILE, &text)
+    write_file(root, RECORD_FILE, &text, files)
 }
 
 #[cfg(test)]

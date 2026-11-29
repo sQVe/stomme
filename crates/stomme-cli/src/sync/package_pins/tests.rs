@@ -17,7 +17,7 @@ fn project_with(manifest: &str) -> TempDir {
 }
 
 fn planned_text(root: &Path) -> String {
-    let (path, text) = plan(root)
+    let (path, text) = plan(root, &FileEffects::filesystem())
         .expect("plan the package pins")
         .expect("a write is planned");
 
@@ -75,28 +75,37 @@ fn sync_sets_a_declared_stomme_package_to_its_pinned_version() {
 fn sync_plans_nothing_when_the_pins_already_match() {
     let root = project_with(&json!({ "dependencies": pins() }).to_string());
 
-    assert_eq!(plan(root.path()).expect("plan the package pins"), None);
+    assert_eq!(
+        plan(root.path(), &FileEffects::filesystem()).expect("plan the package pins"),
+        None
+    );
 }
 
 #[test]
 fn sync_plans_nothing_without_a_package_json() {
     let root = tempfile::tempdir().expect("create a temporary directory");
 
-    assert_eq!(plan(root.path()).expect("plan the package pins"), None);
+    assert_eq!(
+        plan(root.path(), &FileEffects::filesystem()).expect("plan the package pins"),
+        None
+    );
 }
 
 #[test]
 fn sync_never_adds_an_undeclared_stomme_package() {
     let root = project_with(&json!({ "dependencies": { "left-pad": "1.0.0" } }).to_string());
 
-    assert_eq!(plan(root.path()).expect("plan the package pins"), None);
+    assert_eq!(
+        plan(root.path(), &FileEffects::filesystem()).expect("plan the package pins"),
+        None
+    );
 }
 
 #[test]
 fn sync_refuses_a_package_json_that_is_not_valid_json() {
     let root = project_with("{ not json");
 
-    let error = plan(root.path()).expect_err("plan refuses");
+    let error = plan(root.path(), &FileEffects::filesystem()).expect_err("plan refuses");
 
     assert!(
         matches!(error, SyncError::PackageManifest { ref reason } if reason.contains("is not valid JSON")),
@@ -109,7 +118,7 @@ fn sync_refuses_a_stomme_package_whose_version_is_not_a_string() {
     let root =
         project_with(&json!({ "devDependencies": { "@sqve/stomme-ts-style": 1 } }).to_string());
 
-    let error = plan(root.path()).expect_err("plan refuses");
+    let error = plan(root.path(), &FileEffects::filesystem()).expect_err("plan refuses");
 
     assert!(
         matches!(error, SyncError::PackageManifest { ref reason } if reason.contains("@sqve/stomme-ts-style")),
@@ -121,7 +130,7 @@ fn sync_refuses_a_stomme_package_whose_version_is_not_a_string() {
 fn sync_refuses_a_package_json_whose_root_is_not_an_object() {
     let root = project_with("[]");
 
-    let error = plan(root.path()).expect_err("plan refuses");
+    let error = plan(root.path(), &FileEffects::filesystem()).expect_err("plan refuses");
 
     assert!(
         matches!(error, SyncError::PackageManifest { ref reason } if reason.contains("not a JSON object")),
@@ -133,7 +142,7 @@ fn sync_refuses_a_package_json_whose_root_is_not_an_object() {
 fn sync_refuses_dependencies_that_are_not_an_object() {
     let root = project_with(&json!({ "dependencies": "not an object" }).to_string());
 
-    let error = plan(root.path()).expect_err("plan refuses");
+    let error = plan(root.path(), &FileEffects::filesystem()).expect_err("plan refuses");
 
     assert!(
         matches!(error, SyncError::PackageManifest { ref reason } if reason.contains("dependencies")),
@@ -145,7 +154,7 @@ fn sync_refuses_dependencies_that_are_not_an_object() {
 fn sync_refuses_dev_dependencies_that_are_not_an_object() {
     let root = project_with(&json!({ "devDependencies": "not an object" }).to_string());
 
-    let error = plan(root.path()).expect_err("plan refuses");
+    let error = plan(root.path(), &FileEffects::filesystem()).expect_err("plan refuses");
 
     assert!(
         matches!(error, SyncError::PackageManifest { ref reason } if reason.contains("devDependencies")),
@@ -170,6 +179,7 @@ fn sync_writes_pins_and_a_second_sync_changes_nothing() {
         crate::layer::catalog(),
         &target,
         &crate::config::FileRead::filesystem(),
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect("check the project");
 
@@ -210,6 +220,7 @@ fn sync_with_an_invalid_package_json_writes_only_the_lock_file() {
         root.path(),
         crate::layer::catalog(),
         &crate::config::FileRead::filesystem(),
+        &crate::sync::FileEffects::filesystem(),
     )
     .expect_err("sync refuses");
 

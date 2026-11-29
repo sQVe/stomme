@@ -157,11 +157,12 @@ pub(crate) fn run(
     request: &Request,
     file: &FileRead,
     commit: impl Fn() -> Result<ReleaseCommit, InitError>,
+    files: &sync::FileEffects,
 ) -> Result<(), InitError> {
     let sources = assets::sources(request, catalog)?;
     let sources: Vec<&Source> = sources.iter().collect();
 
-    run_with_sources(root, catalog, request, &sources, file, commit)
+    run_with_sources(root, catalog, request, &sources, file, commit, files)
 }
 
 pub(crate) fn run_with_sources(
@@ -171,6 +172,7 @@ pub(crate) fn run_with_sources(
     sources: &[&Source],
     file: &FileRead,
     commit: impl Fn() -> Result<ReleaseCommit, InitError>,
+    files: &sync::FileEffects,
 ) -> Result<(), InitError> {
     plan::validate(root, catalog, request)?;
 
@@ -178,7 +180,7 @@ pub(crate) fn run_with_sources(
     let plan = plan::plan(request, sources, &commit)?;
 
     plan::execute(root, &plan)?;
-    sync::run(root, catalog, file)?;
+    sync::run(root, catalog, file, files)?;
 
     Ok(())
 }
