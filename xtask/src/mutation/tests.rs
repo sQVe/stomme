@@ -1580,6 +1580,34 @@ fn environment_prints_the_capped_profile_and_limit() {
 }
 
 #[test]
+fn environment_prints_the_machine_limit_and_succeeds() {
+    let total = total_memory().expect("read the machine memory");
+    let (jobs, _) = job_counts(available_cores());
+    let expected = test_memory_limit(total, jobs);
+    let mut stdout = Vec::new();
+    let mut stderr = Vec::new();
+
+    let exit = environment(&[], &mut stdout, &mut stderr);
+
+    assert_eq!(exit, ExitCode::SUCCESS);
+    assert!(stderr.is_empty(), "{stderr:?}");
+    assert_eq!(
+        String::from_utf8(stdout).expect("the environment is UTF-8"),
+        format!("NEXTEST_PROFILE=mutation\nMUTATION_TEST_MEMORY_BYTES={expected}\n")
+    );
+}
+
+#[test]
+fn run_dispatches_the_environment_command() {
+    let folder = TempDir::new().expect("create a folder for the report");
+
+    // `run` writes to the process stdout, so only the exit code is observable here.
+    let exit = run(folder.path(), &strings(&["environment"]));
+
+    assert_eq!(exit, ExitCode::SUCCESS);
+}
+
+#[test]
 fn environment_rejects_extra_arguments_without_stdout() {
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
