@@ -39,6 +39,9 @@ checks dependencies with cargo-deny, and runs mutation testing as advice.
   cargo-shear, clippy, nextest, rustdoc, and `stomme check` on the repository. It also runs
   `ts-typecheck`, `ts-style`, `ts-format`, `ts-build`, and `ts-test`, including packed package tests
   on Node and Bun. It reports all failed steps, rather than stopping at the first.
+- `cargo xtask check` runs the actionlint that `mise which actionlint` resolves from the root
+  `mise.toml`, never the first one on `PATH`. When the pin is missing, the step fails and names
+  the install commands, without installing anything.
 - The check changes no tracked files, but may rebuild ignored package output. Dependency
   installation stays separate so checks cannot silently change the lockfile.
 - All package steps belong to `Build`, which includes checks that compile code or need the
@@ -101,6 +104,13 @@ familiar and avoids another policy to maintain.
 
 Enable every pedantic lint and suppress unwanted ones. Rejected because individual lints make
 the chosen rules explicit without adding unrelated restrictions.
+
+### The first actionlint on PATH
+
+Run whichever `actionlint` PATH finds first. Rejected because the pin, not PATH order, decides the
+version, so a machine with an older binary would run a different check. The step does not install
+the pin itself: the check installs nothing, and a missing pin fails with the commands that install
+it.
 
 ### Survivors fail CI
 
