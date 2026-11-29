@@ -1,15 +1,16 @@
-use super::walk::MAX_DEPTH;
-use super::{DepthLimit, Resolver};
+use super::walk::{LookupFacts, MAX_DEPTH, Walk};
+use super::{DepthLimit, Meaning, Place, Resolver, Visibility};
 use crate::check::Problem;
 use crate::check::modules::check_file::check_file;
 use crate::check::modules::tests::{assert_problem, deep_alias_chain, problems};
 use crate::check::modules::use_paths::Namespace;
-use crate::check::modules::{Module, owner_module, read_modules, read_sources};
+use crate::check::modules::{Edition, Module, owner_module, read_modules, read_sources};
 use crate::check::source_files::{self, SourceFile, Tree};
 use crate::check::test_support::project;
 use crate::config::{self, Installation};
 use crate::layer::{self, Language};
 use crate::rule::Rule;
+use std::collections::BTreeSet;
 use tempfile::TempDir;
 
 const ATTENTION: &str = "ticket:src/fact/attention.rs";
@@ -3183,4 +3184,82 @@ fn generated_use_files(random: &mut fastrand::Rng, children: &[&str]) -> Vec<(St
     }
 
     files
+}
+
+#[test]
+fn memo_hit_is_rejected_while_its_touched_pair_is_open() {
+    let module = walk_module();
+    let mut walk = Walk::new(&module, 10);
+    let place = walk_place();
+    let pair = (place.path.clone(), "attention".to_string());
+    let key = (
+        place,
+        "attention".to_string(),
+        Visibility::All,
+        Namespace::Type,
+    );
+    let meanings = BTreeSet::from([Meaning::Item]);
+    let facts = LookupFacts {
+        touched: BTreeSet::from([pair.clone()]),
+        height: 1,
+    };
+
+    let open = walk.enter(pair);
+    walk.remember(key.clone(), meanings.clone(), facts);
+
+    assert_eq!(walk.remembered(&key), None);
+
+    walk.leave(open, false);
+
+    assert_eq!(walk.remembered(&key), Some(meanings));
+}
+
+#[test]
+fn memo_hit_raises_the_enclosing_lookup_height() {
+    let module = walk_module();
+    let mut walk = Walk::new(&module, 10);
+    let place = walk_place();
+    let outer = walk.enter((place.path.clone(), "outer".to_string()));
+    let inner = walk.enter((place.path.clone(), "inner".to_string()));
+    let key = (place, "inner".to_string(), Visibility::All, Namespace::Type);
+    let meanings = BTreeSet::from([Meaning::Item]);
+    let facts = LookupFacts {
+        touched: BTreeSet::new(),
+        height: 3,
+    };
+
+    walk.remember(key.clone(), meanings.clone(), facts);
+
+    assert_eq!(walk.remembered(&key), Some(meanings));
+
+    let inner_facts = walk
+        .leave(inner, false)
+        .expect("an inner lookup without a cut is cacheable");
+    let outer_facts = walk
+        .leave(outer, false)
+        .expect("an outer lookup without a cut is cacheable");
+
+    assert_eq!(inner_facts.height, 4);
+    assert_eq!(outer_facts.height, 5);
+}
+
+fn walk_module() -> Module {
+    Module {
+        name: "fact".to_string(),
+        entry: "src/fact.rs".to_string(),
+        path: vec!["fact".to_string()],
+        src_folder: "src".to_string(),
+        owner_folder: "src".to_string(),
+        public: BTreeSet::new(),
+        imports: BTreeSet::new(),
+        edition: Edition::Other,
+    }
+}
+
+fn walk_place() -> Place {
+    Place {
+        path: vec!["fact".to_string()],
+        folder: "src".to_string(),
+        file: None,
+    }
 }
