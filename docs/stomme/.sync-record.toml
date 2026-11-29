@@ -3,8 +3,8 @@ version = "0.2.10"
 agents = "d7de3d051e5670f07bf04075e751232785e1d598c9136d54cf92fb21fec94600"
 
 [files]
-"languages/rust/guide.md" = "1461932c26db7081a0cfe660bdcb5f2796638d6e748fea3748befad42cdd80cb"
-"ocr-rules.json" = "3acb8eb24b0eeea4a9af117dca47e177b82a5a4dafe46d68ffdf50a17c90cef0"
+"languages/rust/guide.md" = "408ed40550da8c815e18dff77b74675f37fa36e7e549520980020e3b1c2f268a"
+"ocr-rules.json" = "535b5bc39c6604584e306c28a0e713c4cdc30b30ced10ede219a57f0ac397541"
 "shared/adr/0001-documentation-scope.md" = "4b32e3d006224eb541fb43852692cd7bf05a279c33b366cec856e246ba191297"
 "shared/adr/0002-capability-modules.md" = "70beb0336937fbcd9ded53b535068c0de8bef4f6b0959a133278017bf114831c"
 "shared/adr/0003-owner-folders-and-file-names.md" = "0d26b102337e44c74af89e4f935d8db6db5d7594d8f0a1b860d7d7393fe0d727"
