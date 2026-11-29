@@ -575,6 +575,7 @@ struct Observation {
     stdout: String,
     output: String,
     coverage: Option<String>,
+    unposted_coverage: Option<String>,
     resume_errors: Option<String>,
     ocr_arguments: Option<String>,
 }
@@ -610,16 +611,16 @@ impl Observation {
         last_output(&self.output, "coverage_verdict")
     }
 
+    fn unposted_coverage_verdict(&self) -> Option<String> {
+        last_output(&self.output, "unposted_coverage_verdict")
+    }
+
     fn post_fingerprint(&self) -> Option<String> {
         last_output(&self.output, "post_fingerprint")
     }
 
     fn route_severity_below(&self) -> Option<String> {
         last_output(&self.output, "route_severity_below")
-    }
-
-    fn coverage_outside_comment(&self) -> Option<String> {
-        last_output(&self.output, "coverage_outside_comment")
     }
 }
 
@@ -654,8 +655,8 @@ impl Classifier {
         remove_stale(&output_file).expect("remove the stale output file");
         remove_stale(&results.join("ocr-coverage.md")).expect("remove the stale coverage file");
         remove_stale(&results.join("ocr-coverage.err")).expect("remove the stale coverage errors");
-        remove_stale(&results.join("ocr-first-coverage.md"))
-            .expect("remove the stale first coverage");
+        remove_stale(&results.join("ocr-unposted-coverage.md"))
+            .expect("remove the stale unposted coverage");
         remove_stale(&results.join("ocr-resume.json")).expect("remove the stale resume result");
         remove_stale(&results.join("ocr-resume-coverage.md"))
             .expect("remove the stale resume coverage");
@@ -729,6 +730,7 @@ impl Classifier {
             stdout: String::from_utf8_lossy(&completed.stdout).into_owned(),
             output: read(&output_file).unwrap_or_default(),
             coverage: read(&results.join("ocr-coverage.md")),
+            unposted_coverage: read(&results.join("ocr-unposted-coverage.md")),
             resume_errors: read(&results.join("ocr-resume.err")),
             ocr_arguments: read(&root.join("ocr-arguments")),
         }
@@ -1030,22 +1032,33 @@ fn workflow_passes_the_coverage_verdict_from_the_classifier_to_the_insert() {
     let classify = step_text(OCR_REVIEW, CLASSIFY_STEP);
     let insert = step_text(OCR_REVIEW, COVERAGE_STEP);
 
-    for source in ["$final", "$resumed"] {
-        let line =
-            format!("echo \"coverage_verdict=$(verdict \"{source}\")\" >> \"$GITHUB_OUTPUT\"");
-
-        assert!(
-            classify.lines().any(|candidate| candidate.trim() == line),
-            "the classifier records the {source} verdict:\n{classify}"
-        );
-    }
-
-    let mapping = "COVERAGE_VERDICT: ${{ steps.outcome.outputs.coverage_verdict }}";
+    let posted = "echo \"coverage_verdict=$(verdict \"$final\")\" >> \"$GITHUB_OUTPUT\"";
 
     assert!(
-        insert.lines().any(|candidate| candidate.trim() == mapping),
-        "the insert reads the recorded verdict:\n{insert}"
+        classify.lines().any(|candidate| candidate.trim() == posted),
+        "the classifier records the posted result's verdict:\n{classify}"
     );
+    assert!(
+        !classify.contains("coverage_verdict=$(verdict \"$resumed\")"),
+        "the recorded verdict never describes a resume the run did not post:\n{classify}"
+    );
+    let unposted = "echo \"unposted_coverage_verdict=$resume_verdict\" >> \"$GITHUB_OUTPUT\"";
+
+    assert!(
+        classify
+            .lines()
+            .any(|candidate| candidate.trim() == unposted),
+        "the classifier records the unposted resume's verdict:\n{classify}"
+    );
+    for mapping in [
+        "COVERAGE_VERDICT: ${{ steps.outcome.outputs.coverage_verdict }}",
+        "UNPOSTED_COVERAGE_VERDICT: ${{ steps.outcome.outputs.unposted_coverage_verdict }}",
+    ] {
+        assert!(
+            insert.lines().any(|candidate| candidate.trim() == mapping),
+            "the insert reads {mapping}:\n{insert}"
+        );
+    }
 }
 
 #[test]
@@ -1791,6 +1804,49 @@ fn classifier_keeps_the_first_coverage_when_the_resume_is_unusable() {
     );
 }
 
+#[test]
+fn classifier_keeps_the_first_coverage_after_a_rejected_resume() {
+    let classifier = Classifier::new();
+    let observation = classifier.run(Run {
+        first: 2,
+        result: Some(SESSION_RESULT),
+        resumed: 1,
+        fingerprint: FINGERPRINT,
+        ..Run::default()
+    });
+
+    let coverage = observation
+        .coverage
+        .as_deref()
+        .expect("the first result keeps its coverage");
+    assert!(coverage.contains("ocr-result.json"), "{coverage}");
+    assert!(!coverage.contains("ocr-resume.json"), "{coverage}");
+    assert_eq!(observation.coverage_verdict().as_deref(), Some("partial"));
+    let unposted = observation
+        .unposted_coverage
+        .as_deref()
+        .expect("the rejected resume keeps its own coverage");
+    assert!(unposted.contains("ocr-resume.json"), "{unposted}");
+    assert_eq!(
+        observation.unposted_coverage_verdict().as_deref(),
+        Some("failed")
+    );
+    assert!(!observation.post_resumed());
+    assert_eq!(
+        observation.post_fingerprint().as_deref(),
+        Some(""),
+        "the marker does not advance past a rejected resume"
+    );
+
+    let (exit, stdout) = classifier.report(Report {
+        status: "1",
+        ..Report::default()
+    });
+
+    assert_eq!(exit, 1);
+    assert!(stdout.contains("ocr-resume.json: not reviewed"), "{stdout}");
+}
+
 fn checkpoint_result(
     fingerprint: &str,
     head: &str,
@@ -2468,9 +2524,11 @@ struct CoverageObservation {
 #[derive(Clone, Copy)]
 struct CoverageRun<'a> {
     coverage: Option<&'a str>,
+    unposted: Option<&'a str>,
     comment: Option<&'a str>,
     comment_url: Option<&'a str>,
     verdict: &'a str,
+    unposted_verdict: &'a str,
     head: &'a str,
     note: Option<&'a str>,
 }
@@ -2479,9 +2537,11 @@ impl Default for CoverageRun<'_> {
     fn default() -> Self {
         Self {
             coverage: None,
+            unposted: None,
             comment: None,
             comment_url: None,
             verdict: "complete",
+            unposted_verdict: "",
             head: HEAD_SHA,
             note: None,
         }
@@ -2490,6 +2550,7 @@ impl Default for CoverageRun<'_> {
 
 struct CoverageOutputs {
     coverage: PathBuf,
+    unposted: PathBuf,
     comment: PathBuf,
     updated: PathBuf,
     get: PathBuf,
@@ -2503,6 +2564,7 @@ impl CoverageOutputs {
     fn new(root: &Path) -> Self {
         Self {
             coverage: root.join("ocr-coverage.md"),
+            unposted: root.join("ocr-unposted-coverage.md"),
             comment: root.join("comment.json"),
             updated: root.join("updated.txt"),
             get: root.join("get.txt"),
@@ -2513,9 +2575,10 @@ impl CoverageOutputs {
         }
     }
 
-    fn all(&self) -> [&Path; 8] {
+    fn all(&self) -> [&Path; 9] {
         [
             &self.coverage,
+            &self.unposted,
             &self.comment,
             &self.updated,
             &self.get,
@@ -2595,6 +2658,10 @@ impl Coverage {
             fs::write(&outputs.coverage, coverage).expect("write the coverage file");
         }
 
+        if let Some(unposted) = run.unposted {
+            fs::write(&outputs.unposted, unposted).expect("write the unposted coverage file");
+        }
+
         if let Some(body) = run.comment {
             let comment = serde_json::json!({
                 "id": 1,
@@ -2624,6 +2691,10 @@ impl Coverage {
                 run.comment_url.unwrap_or_default().to_string(),
             ),
             ("COVERAGE_VERDICT", run.verdict.to_string()),
+            (
+                "UNPOSTED_COVERAGE_VERDICT",
+                run.unposted_verdict.to_string(),
+            ),
             ("HEAD_SHA", run.head.to_string()),
             ("SCOPE_NOTE", run.note.unwrap_or_default().to_string()),
         ];
@@ -2902,10 +2973,12 @@ fn coverage_ignores_the_first_comment_for_an_unposted_resume() {
         "the coverage section names one comment:\n{coverage}"
     );
     assert!(
-        coverage.contains(
-            "steps.outcome.outputs.coverage_outside_comment != 'true' && steps.post.outputs.summary_comment_url"
-        ),
-        "the coverage of an unposted resume cannot edit the comment of the first result:\n{coverage}"
+        coverage.contains("COMMENT_URL: ${{ steps.post.outputs.summary_comment_url }}"),
+        "the coverage section names the comment this run posted:\n{coverage}"
+    );
+    assert!(
+        !OCR_REVIEW.contains("coverage_outside_comment"),
+        "no step treats a classified result as outside the comment"
     );
 }
 
@@ -2930,17 +3003,103 @@ fn classifier_keeps_an_unposted_resume_out_of_the_comment() {
         ..Run::default()
     });
 
-    assert_eq!(
-        rejected.coverage_outside_comment().as_deref(),
-        Some("true"),
-        "the coverage command rejected the resumed result, so no comment describes it"
+    assert!(
+        rejected.unposted_coverage.is_some(),
+        "the coverage command rejected the resumed result, so it goes only to the job summary"
     );
     assert_eq!(
-        unusable.coverage_outside_comment(),
-        None,
-        "an unusable resume keeps the first result's coverage in the comment it posted"
+        unusable.unposted_coverage, None,
+        "an unusable resume writes no coverage of its own"
     );
-    assert_eq!(posted.coverage_outside_comment(), None);
+    assert_eq!(
+        posted.unposted_coverage, None,
+        "a posted resume needs no unposted section"
+    );
+    assert_eq!(unusable.unposted_coverage_verdict(), None);
+    assert_eq!(posted.unposted_coverage_verdict(), None);
+}
+
+#[test]
+fn coverage_inserts_the_posted_section_and_keeps_the_unposted_one_in_the_job_summary() {
+    let coverage = Coverage::new();
+    let observation = coverage.run(CoverageRun {
+        coverage: Some("first coverage"),
+        unposted: Some("resume coverage"),
+        comment: Some("<!-- ocr-summary -->\nSummary text"),
+        comment_url: Some("https://github.com/owner/repository/pull/7#issuecomment-42"),
+        verdict: "partial",
+        unposted_verdict: "failed",
+        ..CoverageRun::default()
+    });
+
+    let updated = observation.updated.expect("the posted comment is updated");
+    assert!(
+        updated.contains(&verdict_line(HEAD_SHA, "partial")),
+        "{updated}"
+    );
+    assert!(updated.contains("first coverage"), "{updated}");
+    assert!(!updated.contains("resume coverage"), "{updated}");
+    assert!(!updated.contains("Unposted resume"), "{updated}");
+
+    let summary = observation
+        .summary
+        .expect("both sections go to the job summary");
+    let posted_at = summary
+        .find("first coverage")
+        .expect("the posted section is in the summary");
+    let unposted_at = summary
+        .find("### Unposted resume")
+        .expect("the unposted section is labelled");
+    assert!(posted_at < unposted_at, "{summary}");
+    assert!(summary.contains("failed"), "{summary}");
+    assert!(summary.contains("resume coverage"), "{summary}");
+    assert!(
+        !summary.contains("stomme-ocr-coverage-verdict"),
+        "{summary}"
+    );
+}
+
+#[test]
+fn coverage_writes_the_unposted_section_without_a_comment() {
+    let coverage = Coverage::new();
+    let cases = [
+        (
+            "a partial resume",
+            "partial",
+            "The coverage command classified it as partial.",
+        ),
+        (
+            "an empty verdict",
+            "",
+            "The coverage command classified it as failed.",
+        ),
+    ];
+
+    for (name, verdict, sentence) in cases {
+        let observation = coverage.run(CoverageRun {
+            coverage: Some("first coverage"),
+            unposted: Some("resume coverage"),
+            unposted_verdict: verdict,
+            ..CoverageRun::default()
+        });
+
+        let summary = observation
+            .summary
+            .expect("both sections go to the job summary");
+        assert!(summary.contains("first coverage"), "{name}: {summary}");
+        assert!(summary.contains("### Unposted resume"), "{name}: {summary}");
+        assert!(summary.contains("resume coverage"), "{name}: {summary}");
+        assert!(summary.contains(sentence), "{name}: {summary}");
+        assert_eq!(observation.get, None, "{name}");
+        assert_eq!(observation.update, None, "{name}");
+        assert!(
+            observation.info.contains(
+                "This run posted no summary comment; the coverage section is only in the job summary."
+            ),
+            "{name}: {}",
+            observation.info
+        );
+    }
 }
 
 #[test]

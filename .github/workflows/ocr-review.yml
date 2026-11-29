@@ -451,8 +451,8 @@ jobs:
           fi
           first_final="$final"
           echo "final=$final" >> "$GITHUB_OUTPUT"
-          # The verdict names the classification of the coverage file that the
-          # insert step puts into the summary comment, not the job result.
+          # The verdict describes the coverage file of the result this run
+          # posts, not the job result.
           echo "coverage_verdict=$(verdict "$final")" >> "$GITHUB_OUTPUT"
           # Findings below the floor go to the summary comment. A scoped review
           # posts only the lines a fix push added, so its medium findings are
@@ -548,9 +548,9 @@ jobs:
             classified=1
             posted=1
             coverage_source=resumed
-            mv /tmp/ocr-resume-coverage.md /tmp/ocr-coverage.md
+            mv /tmp/ocr-resume-coverage.md /tmp/ocr-unposted-coverage.md
             mv /tmp/ocr-resume-coverage.err /tmp/ocr-coverage.err 2>/dev/null || true
-            echo "coverage_verdict=$(verdict "$resumed")" >> "$GITHUB_OUTPUT"
+            resume_verdict="$(verdict "$resumed")"
             session_id="$(jq -r '.session_id // empty' "$result" 2>/dev/null || true)"
           done
 
@@ -574,11 +574,14 @@ jobs:
             post_fingerprint="$FINGERPRINT"
           fi
           echo "post_fingerprint=$post_fingerprint" >> "$GITHUB_OUTPUT"
-          # The coverage section describes the result this run classified last.
-          # A resumed result the coverage command rejects is reported, but never
-          # posted, so its section goes only to the job summary.
-          if [ "$coverage_source" = "resumed" ] && [ "$post_resumed" = "0" ]; then
-            echo "coverage_outside_comment=true" >> "$GITHUB_OUTPUT"
+          # The coverage file and its verdict describe the result this run posts.
+          # A resumed result that this run classified but did not post keeps its
+          # own file, which goes only to the job summary.
+          if [ "$post_resumed" = "1" ]; then
+            mv /tmp/ocr-unposted-coverage.md /tmp/ocr-coverage.md
+            echo "coverage_verdict=$(verdict "$final")" >> "$GITHUB_OUTPUT"
+          elif [ "$coverage_source" = "resumed" ]; then
+            echo "unposted_coverage_verdict=$resume_verdict" >> "$GITHUB_OUTPUT"
           fi
 
           if [ "$final" = "0" ] && [ "$ocr_exit" = "0" ]; then
@@ -662,39 +665,55 @@ jobs:
       - name: Add the coverage section
         if: always() && steps.range.outputs.mode != 'noop'
         env:
-          # The section describes the result this run classified last, so it
-          # goes into a comment only when that result is the one the post
-          # posted.
-          COMMENT_URL: ${{ steps.outcome.outputs.coverage_outside_comment != 'true' && steps.post.outputs.summary_comment_url || '' }}
+          # The posted result's coverage section goes into the comment this run
+          # posted. A resumed result this run did not post keeps its own section
+          # in the job summary.
+          COMMENT_URL: ${{ steps.post.outputs.summary_comment_url }}
           COVERAGE_VERDICT: ${{ steps.outcome.outputs.coverage_verdict }}
+          UNPOSTED_COVERAGE_VERDICT: ${{ steps.outcome.outputs.unposted_coverage_verdict }}
           SCOPE_NOTE: ${{ steps.scope.outputs.note }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const path = require('path');
             const fs = require('fs');
+            const readText = (file) =>
+              fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : '';
             const coveragePath = '/tmp/ocr-coverage.md';
-            if (!fs.existsSync(coveragePath)) {
-              core.info('No coverage file; leaving the summary comment alone.');
-              return;
-            }
-            const coverage = fs.readFileSync(coveragePath, 'utf8').trim();
-            if (coverage === '') {
-              core.info('The coverage file is empty; leaving the summary comment alone.');
-              return;
-            }
+            const coverage = readText(coveragePath);
             // The scope note names the files and lines this run reviewed, which
             // the helper's own range line cannot: the reviewed base is a
             // synthetic commit of this clone, not a commit of the pull request.
             const note = (process.env.SCOPE_NOTE || '').trim();
-            const section = note ? `### Review scope\n\n${note}\n\n${coverage}` : coverage;
+            const scopeNote = note ? `### Review scope\n\n${note}\n\n` : '';
+            const section = coverage === '' ? '' : `${scopeNote}${coverage}`;
+            // The hidden verdict line exists only so a no-op run can parse the
+            // summary comment, and no step reads the job summary, so the
+            // unposted section names its verdict in prose instead.
+            const unpostedVerdict = process.env.UNPOSTED_COVERAGE_VERDICT || 'failed';
+            const unpostedCoverage = readText('/tmp/ocr-unposted-coverage.md');
+            const unpostedSection =
+              unpostedCoverage === ''
+                ? ''
+                : `### Unposted resume\n\nThis run did not post this resumed review. The coverage command classified it as ${unpostedVerdict}.\n\n${unpostedCoverage}`;
             const commentUrl = process.env.COMMENT_URL || '';
             const urlMatch = /#issuecomment-(\d+)$/.exec(commentUrl);
             const head = process.env.HEAD_SHA || '';
             if (urlMatch && !/^[0-9a-f]{40}$/.test(head)) {
               throw new Error(`HEAD_SHA is not a full commit SHA: "${head}"`);
             }
-            await core.summary.addRaw(section).write();
+            const sections = [section, unpostedSection].filter((part) => part !== '');
+            if (sections.length > 0) {
+              await core.summary.addRaw(sections.join('\n\n')).write();
+            }
+            if (section === '') {
+              core.info(
+                fs.existsSync(coveragePath)
+                  ? 'The coverage file is empty; leaving the summary comment alone.'
+                  : 'No coverage file; leaving the summary comment alone.',
+              );
+              return;
+            }
             if (!urlMatch) {
               core.info('This run posted no summary comment; the coverage section is only in the job summary.');
               return;
