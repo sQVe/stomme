@@ -536,6 +536,8 @@ jobs:
             if [ ! -s /tmp/ocr-resume-coverage.md ]; then
               posted=0
               final=1
+              # The reason describes the rejected resume, not the earlier result.
+              classified=0
               reason_errors=/tmp/ocr-resume-coverage.err
               if [ -s /tmp/ocr-resume.err ]; then
                 reason_errors=/tmp/ocr-resume.err
