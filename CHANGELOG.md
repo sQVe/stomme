@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.13
+
+- `stomme` 0.2.13.
+- `@sqve/stomme-ts-style` 0.4.0.
+- `@sqve/stomme-ts-imports` 0.2.13.
+- `@sqve/mutation` 0.2.0.
+
+Changes:
+
+- `refactor(sync): pass file effects through a function record`. `stomme sync`, `stomme init`,
+  `stomme guides`, and `stomme check` now reach the file system through a record of functions
+  instead of calling `std::fs` directly, and one adapter in `main` holds the real calls. A test can
+  now make a rename or a cleanup removal fail and read what the caller reports. A project sees the
+  same files and the same content (#120).
+- `refactor(sync): pass the remaining file reads through function records`. The sync lock,
+  `stomme guides`, the full check, the OCR rule file, and the synced-tree walk read through a record
+  as well, so a read or a lock that fails is covered by a test. The walk keeps its order, its error
+  variants, and its reported paths (#123).
+- Both changes are refactors, so an update to 0.2.13 changes nothing a project sees. They ship
+  because the shared guide on side effects already asks for this shape, and the tests build their
+  fakes on it, so a later change that adds a file effect follows the same record. The binary is
+  rebuilt for this release, and the embedded guides did not change, so a syncing project commits no
+  new guide. An updating project moves its pins to the `v0.2.13` release commit.
+
 ## 0.2.12
 
 - `stomme` 0.2.12.
