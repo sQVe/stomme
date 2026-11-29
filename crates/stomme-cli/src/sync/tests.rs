@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io;
 use std::path::Path;
 use std::sync::mpsc;
 use std::thread;
@@ -53,10 +54,15 @@ fn typescript_project(layers: &[&str]) -> TempDir {
 }
 
 fn sync_project(root: &Path) -> Result<(), SyncError> {
+    sync_with(root, &FileEffects::filesystem())
+}
+
+fn sync_with(root: &Path, files: &FileEffects) -> Result<(), SyncError> {
     run(
         root,
         crate::layer::catalog(),
         &crate::config::FileRead::filesystem(),
+        files,
     )
 }
 
@@ -215,7 +221,7 @@ fn sync_writes_the_ocr_rule_file() {
 
     assert_eq!(rule, &expected_guide_text(&guides));
 
-    let record = Record::read(root.path())
+    let record = Record::read(root.path(), &FileEffects::filesystem())
         .expect("read the record")
         .expect("the record exists");
     let key = crate::owned::record_key(path).expect("a project path");
@@ -439,7 +445,13 @@ fn sync_writes_nothing_when_the_generated_set_has_a_broken_link() {
         content: "[missing](./two.md)\n".to_string(),
     }];
 
-    let error = sync(root.path(), &selection(Language::Rust), &owned).expect_err("sync refuses");
+    let error = sync(
+        root.path(),
+        &selection(Language::Rust),
+        &owned,
+        &FileEffects::filesystem(),
+    )
+    .expect_err("sync refuses");
 
     assert!(
         matches!(error, SyncError::Link(LinkError::Broken { .. })),
@@ -752,6 +764,198 @@ fn sync_removes_a_stale_staging_file_beside_the_agents_block() {
     assert!(!stale.exists());
 }
 
+fn refuse_record_rename(from: &Path, to: &Path) -> io::Result<()> {
+    if to.ends_with(RECORD_FILE) {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "the fake refuses the record rename",
+        ));
+    }
+
+    fs::rename(from, to)
+}
+
+#[test]
+fn sync_reports_a_failed_rename_of_the_record() {
+    let root = rust_project(&[]);
+    let files = FileEffects {
+        rename: refuse_record_rename,
+        ..FileEffects::filesystem()
+    };
+
+    let error = sync_with(root.path(), &files).expect_err("sync refuses");
+
+    match &error {
+        SyncError::Write { path, source } => {
+            assert_eq!(path, RECORD_FILE);
+            assert_eq!(source.kind(), io::ErrorKind::PermissionDenied);
+        }
+        other => panic!("expected a Write error, got {other:?}"),
+    }
+
+    assert!(!root.path().join(RECORD_FILE).exists());
+
+    let staging: Vec<String> = snapshot(root.path())
+        .into_keys()
+        .filter(|path| path.rsplit('/').next().is_some_and(is_staging_name))
+        .collect();
+
+    assert_eq!(staging, Vec::<String>::new());
+}
+
+fn has_staging_name(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(is_staging_name)
+}
+
+fn refuse_staging_removal(path: &Path) -> io::Result<()> {
+    if has_staging_name(path) {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "the fake refuses the staging removal",
+        ));
+    }
+
+    fs::remove_file(path)
+}
+
+#[test]
+fn sync_reports_a_failed_removal_of_a_stale_staging_file() {
+    let root = rust_project(&[]);
+
+    sync_project(root.path()).expect("the first sync succeeds");
+
+    let path = "docs/stomme/shared/.stomme-staging.4242.0.coding.md";
+    let stale = root.path().join(path);
+
+    fs::write(&stale, "partial\n").expect("write the stale staging file");
+
+    let before = snapshot(root.path());
+    let files = FileEffects {
+        remove: refuse_staging_removal,
+        ..FileEffects::filesystem()
+    };
+
+    let error = sync_with(root.path(), &files).expect_err("sync refuses");
+
+    match &error {
+        SyncError::Remove {
+            path: actual,
+            source,
+        } => {
+            assert_eq!(actual, path);
+            assert_eq!(source.kind(), io::ErrorKind::PermissionDenied);
+        }
+        other => panic!("expected a Remove error, got {other:?}"),
+    }
+
+    assert_eq!(snapshot(root.path()), before);
+}
+
+fn inspect_vanished(path: &Path) -> io::Result<fs::Metadata> {
+    if has_staging_name(path) {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            "the fake hides the entry",
+        ));
+    }
+
+    fs::symlink_metadata(path)
+}
+
+#[test]
+fn stale_staging_in_skips_an_entry_that_vanished_after_the_listing() {
+    let root = tempfile::tempdir().expect("create a temporary directory");
+    let stale = root.path().join(format!("{STAGING_PREFIX}4242.0.notes"));
+
+    fs::write(&stale, "partial\n").expect("write the stale staging file");
+
+    let files = FileEffects {
+        inspect: inspect_vanished,
+        ..FileEffects::filesystem()
+    };
+    let paths = stale_staging_in(root.path(), root.path(), &files).expect("the listing succeeds");
+
+    assert_eq!(paths, Vec::<String>::new());
+}
+
+fn inspect_refused(path: &Path) -> io::Result<fs::Metadata> {
+    if has_staging_name(path) {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "the fake refuses the inspect",
+        ));
+    }
+
+    fs::symlink_metadata(path)
+}
+
+#[test]
+fn stale_staging_in_reports_an_entry_it_cannot_inspect() {
+    let root = tempfile::tempdir().expect("create a temporary directory");
+    let stale = root.path().join(format!("{STAGING_PREFIX}4242.0.notes"));
+
+    fs::write(&stale, "partial\n").expect("write the stale staging file");
+
+    let files = FileEffects {
+        inspect: inspect_refused,
+        ..FileEffects::filesystem()
+    };
+    let error = stale_staging_in(root.path(), root.path(), &files).expect_err("the inspect fails");
+
+    match &error {
+        SyncError::Read { path, source } => {
+            assert_eq!(path, ".stomme-staging.4242.0.notes");
+            assert_eq!(source.kind(), io::ErrorKind::PermissionDenied);
+        }
+        other => panic!("expected a Read error, got {other:?}"),
+    }
+}
+
+fn refuse_create_new(_: &Path, _: Option<&fs::Permissions>) -> io::Result<fs::File> {
+    Err(io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        "the fake refuses the create",
+    ))
+}
+
+#[test]
+fn create_exclusive_reports_an_error_other_than_a_taken_name() {
+    let root = tempfile::tempdir().expect("create a temporary directory");
+    let staging = root.path().join("staging");
+    let files = FileEffects {
+        create_new: refuse_create_new,
+        ..FileEffects::filesystem()
+    };
+
+    let error = create_exclusive(&files, &staging, None, "docs/stomme/shared/coding.md")
+        .expect_err("the create fails");
+
+    match &error {
+        SyncError::Write { path, source } => {
+            assert_eq!(path, "docs/stomme/shared/coding.md");
+            assert_eq!(source.kind(), io::ErrorKind::PermissionDenied);
+        }
+        other => panic!("expected a Write error, got {other:?}"),
+    }
+}
+
+#[test]
+fn check_regular_file_refuses_a_folder() {
+    let root = tempfile::tempdir().expect("create a temporary directory");
+
+    fs::create_dir(root.path().join("docs")).expect("create a folder");
+
+    let error = check_regular_file(root.path(), "docs", &FileEffects::filesystem())
+        .expect_err("a folder is not a regular file");
+
+    assert!(
+        matches!(error, SyncError::NotAFile { ref path } if path == "docs"),
+        "{error:?}"
+    );
+}
+
 #[test]
 fn sync_keeps_a_stale_staging_file_when_it_refuses() {
     let root = rust_project(&[]);
@@ -943,7 +1147,8 @@ fn write_file_uses_a_free_staging_name() {
     fs::create_dir_all(&folder).expect("create the folder");
     fs::write(&taken, "stale\n").expect("write the taken staging name");
 
-    write_file(root.path(), path, "current\n").expect("the write succeeds");
+    write_file(root.path(), path, "current\n", &FileEffects::filesystem())
+        .expect("the write succeeds");
 
     assert_eq!(
         fs::read_to_string(&target).expect("read the target"),
@@ -978,9 +1183,14 @@ fn create_exclusive_applies_the_permissions_before_the_first_write() {
         .expect("read the target metadata")
         .permissions();
 
-    let file = create_exclusive(&staging, Some(&permissions), path)
-        .expect("create the staging file")
-        .expect("the staging name is free");
+    let file = create_exclusive(
+        &FileEffects::filesystem(),
+        &staging,
+        Some(&permissions),
+        path,
+    )
+    .expect("create the staging file")
+    .expect("the staging name is free");
     let metadata = fs::metadata(&staging).expect("read the staging metadata");
 
     assert_eq!(metadata.permissions().mode() & 0o777, 0o600);
@@ -1115,7 +1325,7 @@ fn sync_writes_the_current_record_shape() {
 
     sync_project(root.path()).expect("sync succeeds");
 
-    let record = Record::read(root.path())
+    let record = Record::read(root.path(), &FileEffects::filesystem())
         .expect("read the record")
         .expect("the record exists");
 
@@ -1132,7 +1342,7 @@ fn sync_reads_the_frozen_previous_record() {
 
     install_record_fixture(root.path(), "previous.toml");
 
-    let record = Record::read(root.path())
+    let record = Record::read(root.path(), &FileEffects::filesystem())
         .expect("read the record")
         .expect("the record exists");
 
@@ -1169,7 +1379,7 @@ fn sync_rewrites_the_frozen_previous_record() {
 
     sync_project(root.path()).expect("sync succeeds");
 
-    let record = Record::read(root.path())
+    let record = Record::read(root.path(), &FileEffects::filesystem())
         .expect("read the record")
         .expect("the record exists");
     let block = crate::agents_block::render(&selection(Language::Rust), None);
@@ -1195,7 +1405,7 @@ fn sync_reads_the_frozen_current_record() {
 
     install_record_fixture(root.path(), "current.toml");
 
-    let record = Record::read(root.path())
+    let record = Record::read(root.path(), &FileEffects::filesystem())
         .expect("read the record")
         .expect("the record exists");
 

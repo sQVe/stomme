@@ -2,14 +2,17 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
-use super::{SyncError, read_existing};
+use super::{FileEffects, SyncError, read_existing};
 use crate::packages;
 
 const PACKAGE_JSON: &str = "package.json";
 const DEPENDENCY_FIELDS: [&str; 2] = ["dependencies", "devDependencies"];
 
-pub(super) fn plan(root: &Path) -> Result<Option<(String, String)>, SyncError> {
-    let Some(bytes) = read_existing(root, PACKAGE_JSON)? else {
+pub(super) fn plan(
+    root: &Path,
+    files: &FileEffects,
+) -> Result<Option<(String, String)>, SyncError> {
+    let Some(bytes) = read_existing(root, PACKAGE_JSON, files)? else {
         return Ok(None);
     };
     let text = String::from_utf8(bytes).map_err(|_| SyncError::NotText {

@@ -5,6 +5,7 @@ use std::path::Path;
 use crate::config::{self, CONFIG_FILE, Installation};
 use crate::layer::{Catalog, Language};
 use crate::rule::Rule;
+use crate::sync;
 
 mod adr_index;
 mod cargo_lock;
@@ -67,6 +68,7 @@ pub(crate) fn run(
     catalog: &Catalog,
     target: &TargetBranch,
     file: &config::FileRead,
+    files: &sync::FileEffects,
 ) -> anyhow::Result<Vec<Problem>> {
     let installation = config::read(root, catalog, file);
     let mut problems: Vec<Problem> = installation_problem(&installation).into_iter().collect();
@@ -76,7 +78,7 @@ pub(crate) fn run(
     };
 
     if let Some(selection) = selection {
-        problems.extend(synced_files::check(root, selection, catalog)?);
+        problems.extend(synced_files::check(root, selection, catalog, files)?);
     }
 
     problems.extend(required_parts::check(root)?);

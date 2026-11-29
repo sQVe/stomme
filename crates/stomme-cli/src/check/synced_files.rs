@@ -20,6 +20,7 @@ pub(super) fn check(
     root: &Path,
     selection: &Selection,
     catalog: &Catalog,
+    files: &sync::FileEffects,
 ) -> anyhow::Result<Vec<Problem>> {
     let mut problems = Vec::new();
     let mut invalid_project_rules = false;
@@ -34,21 +35,21 @@ pub(super) fn check(
     };
     let owned = owned::owned_set(selection, catalog, project.as_ref());
 
-    if let Some(problem) = parent_problem(root, RECORD_FILE) {
+    if let Some(problem) = parent_problem(root, RECORD_FILE, files) {
         problems.push(problem);
 
         return Ok(problems);
     }
 
     for file in &owned {
-        if let Some(problem) = parent_problem(root, &file.path) {
+        if let Some(problem) = parent_problem(root, &file.path, files) {
             problems.push(problem);
 
             return Ok(problems);
         }
     }
 
-    let record = match Record::read(root) {
+    let record = match Record::read(root, files) {
         Ok(Some(record)) => record,
         Ok(None) => {
             problems.push(problem(RECORD_FILE, "is missing; run `stomme sync`"));
@@ -316,8 +317,8 @@ fn block_problem(path: &str, message: &str) -> Problem {
     }
 }
 
-fn parent_problem(root: &Path, path: &str) -> Option<Problem> {
-    let error = sync::check_parent_folders(root, path).err()?;
+fn parent_problem(root: &Path, path: &str, files: &sync::FileEffects) -> Option<Problem> {
+    let error = sync::check_parent_folders(root, path, files).err()?;
     let path = match &error {
         sync::SyncError::SymlinkedFolder { path }
         | sync::SyncError::NotAFile { path }

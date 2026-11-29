@@ -32,8 +32,13 @@ mod test_support;
 
 #[cfg(test)]
 fn sync_project(root: &std::path::Path) {
-    sync::run(root, layer::catalog(), &config::FileRead::filesystem())
-        .expect("sync the fixture project");
+    sync::run(
+        root,
+        layer::catalog(),
+        &config::FileRead::filesystem(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("sync the fixture project");
 }
 
 const USAGE: &str = "Usage: stomme <check [--base <ref>]|sync|guides <dir>|init --name <name> --language <language> [--layers <layers>] [--roles <roles>]|ocr-coverage <result-file>|ocr-scope --reviewed <ref> --reviewed-base <ref> --base <ref> --head <ref>>\n\nCheck or sync the project in the current directory, write the guides to a folder, create a project, classify an Open Code Review result, or build the review scope since the last complete OCR review. The ocr-coverage command exits 0 when every selected file was reviewed, 2 for a partial review, and 1 for a failed run or an unusable file.";
@@ -146,8 +151,9 @@ fn run_check(target: check::TargetBranch) -> ExitCode {
 fn check_current_directory(target: check::TargetBranch) -> anyhow::Result<Vec<check::Problem>> {
     let root = env::current_dir().context("Could not read the current directory")?;
     let file = config::FileRead::filesystem();
+    let files = sync::FileEffects::filesystem();
 
-    check::run(&root, layer::catalog(), &target, &file)
+    check::run(&root, layer::catalog(), &target, &file, &files)
 }
 
 #[expect(clippy::print_stderr, reason = "errors are the command's output")]
@@ -160,7 +166,12 @@ fn run_sync() -> ExitCode {
         }
     };
 
-    match sync::run(&root, layer::catalog(), &config::FileRead::filesystem()) {
+    match sync::run(
+        &root,
+        layer::catalog(),
+        &config::FileRead::filesystem(),
+        &sync::FileEffects::filesystem(),
+    ) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("stomme: {error}");
@@ -184,7 +195,11 @@ fn run_guides(directory: &Path) -> ExitCode {
         }
     };
 
-    match guides::run(&directory, layer::catalog()) {
+    match guides::run(
+        &directory,
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    ) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("stomme: {error}");
@@ -227,6 +242,7 @@ fn run_init(arguments: &[OsString]) -> ExitCode {
         &request,
         &config::FileRead::filesystem(),
         init::release_commit_from_environment,
+        &sync::FileEffects::filesystem(),
     ) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

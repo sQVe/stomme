@@ -29,7 +29,11 @@ pub(crate) enum GuidesError {
     Read { path: String, source: io::Error },
 }
 
-pub(crate) fn run(directory: &Path, catalog: &Catalog) -> Result<(), GuidesError> {
+pub(crate) fn run(
+    directory: &Path,
+    catalog: &Catalog,
+    effects: &sync::FileEffects,
+) -> Result<(), GuidesError> {
     let files = owned::bundle_set(catalog);
 
     owned::validate_links(&files)?;
@@ -37,19 +41,19 @@ pub(crate) fn run(directory: &Path, catalog: &Catalog) -> Result<(), GuidesError
 
     let label = directory.join(sync::LOCK_NAME).display().to_string();
     let _lock = sync::Lock::acquire(directory, &label)?;
-    let record = Record::read_file(&directory.join(BUNDLE_RECORD), BUNDLE_RECORD)?;
-    let plan = plan(directory, &files, record.as_ref())?;
+    let record = Record::read_file(&directory.join(BUNDLE_RECORD), BUNDLE_RECORD, effects)?;
+    let plan = plan(directory, &files, record.as_ref(), effects)?;
 
     for path in &plan.stale {
-        sync::remove_file(directory, path)?;
+        sync::remove_file(directory, path, effects)?;
     }
 
     for (path, content) in &plan.writes {
-        sync::write_file(directory, path, content)?;
+        sync::write_file(directory, path, content, effects)?;
     }
 
     for path in &plan.deletes {
-        sync::remove_file(directory, path)?;
+        sync::remove_file(directory, path, effects)?;
     }
 
     let record = Record {
@@ -60,7 +64,7 @@ pub(crate) fn run(directory: &Path, catalog: &Catalog) -> Result<(), GuidesError
     };
     let text = toml::to_string(&record).expect("the bundle record serializes");
 
-    sync::write_file(directory, BUNDLE_RECORD, &text)?;
+    sync::write_file(directory, BUNDLE_RECORD, &text, effects)?;
 
     Ok(())
 }
@@ -87,6 +91,7 @@ fn plan(
     directory: &Path,
     files: &[OwnedFile],
     record: Option<&Record>,
+    effects: &sync::FileEffects,
 ) -> Result<Plan, GuidesError> {
     let mut writes = Vec::new();
     let mut hashes = BTreeMap::new();
@@ -95,7 +100,7 @@ fn plan(
         let key = owned::record_key(&file.path).expect("a bundle path is under docs/stomme");
 
         hashes.insert(key.to_string(), sync::hash(file.content.as_bytes()));
-        sync::check_parent_folders(directory, key)?;
+        sync::check_parent_folders(directory, key, effects)?;
 
         match existing(directory, key)? {
             Some(bytes) => {
@@ -127,8 +132,9 @@ fn plan(
     let stale = sync::stale_staging_beside(
         directory,
         hashes.keys().chain(record_keys).map(String::as_str),
+        effects,
     )?;
-    let deletes = plan_deletes(directory, record, &hashes)?;
+    let deletes = plan_deletes(directory, record, &hashes, effects)?;
 
     Ok(Plan {
         writes,
@@ -142,6 +148,7 @@ fn plan_deletes(
     directory: &Path,
     record: Option<&Record>,
     hashes: &BTreeMap<String, String>,
+    effects: &sync::FileEffects,
 ) -> Result<Vec<String>, GuidesError> {
     let Some(record) = record else {
         return Ok(Vec::new());
@@ -153,7 +160,7 @@ fn plan_deletes(
             continue;
         }
 
-        sync::check_parent_folders(directory, key)?;
+        sync::check_parent_folders(directory, key, effects)?;
         candidates.push(key);
     }
 
