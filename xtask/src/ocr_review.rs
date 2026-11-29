@@ -405,7 +405,7 @@ fn step_shell(workflow: &str, step: &str) -> Vec<String> {
     let (lines, start, end) = step_range(workflow, step);
     let key_indent = lines[start + 1..end]
         .iter()
-        .filter(|line| !line.trim().is_empty())
+        .filter(|line| !line.trim().is_empty() && !line.trim_start().starts_with('#'))
         .map(|line| indentation(line))
         .min()
         .expect("the step has a key");
@@ -1230,6 +1230,16 @@ defaults:
 ";
 
     assert_eq!(step_shell(workflow, "Example"), ["bash", "-e"]);
+}
+
+#[test]
+fn step_shell_ignores_a_comment_above_the_next_step() {
+    let workflow = "      - name: Example\n        shell: bash -euo pipefail {0}\n        run: echo\n      # a divider above the next step\n";
+
+    assert_eq!(
+        step_shell(workflow, "Example"),
+        ["bash", "-euo", "pipefail"]
+    );
 }
 
 #[test]
