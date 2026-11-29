@@ -139,6 +139,19 @@ impl Fixture {
         self.tool("git", &script)
     }
 
+    fn git_with_quoted_tracked_path(&self, unquoted: &str, quoted: &str) -> String {
+        let script = format!(
+            "printf '%s\\n' \"$*\" >> \"$(dirname \"$0\")/git.log\"\n\
+             case \"$*\" in\n\
+             *ls-files*) :;;\n\
+             *core.quotePath=false*) printf '%s' '{unquoted}';;\n\
+             *) printf '%s' '{quoted}';;\n\
+             esac"
+        );
+
+        self.tool("git", &script)
+    }
+
     fn git_calls(&self) -> Vec<String> {
         let log = fs::read_to_string(self.folder.path().join("git.log")).expect("read git.log");
 
@@ -908,6 +921,24 @@ fn report_asks_git_not_to_quote_the_untracked_path() {
 
     assert_eq!(status(&report), (Some("pass"), 0));
     assert!(no_index.contains("-c core.quotePath=false"), "{no_index}");
+}
+
+#[test]
+fn report_asks_git_not_to_quote_the_tracked_path() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let cargo = fixture.cargo(r#"[{"file":"café.rs"}]"#, 0, "exit 0");
+    let unquoted = "diff --git a/café.rs b/café.rs\n--- a/café.rs\n+++ b/café.rs\n@@ -0,0 +1 @@\n+fn added() {}\n";
+    let quoted = "diff --git \"a/caf\\303\\251.rs\" \"b/caf\\303\\251.rs\"\n--- \"a/caf\\303\\251.rs\"\n+++ \"b/caf\\303\\251.rs\"\n@@ -0,0 +1 @@\n+fn added() {}\n";
+    let git = fixture.git_with_quoted_tracked_path(unquoted, quoted);
+
+    let report = fixture.report(&["changed", "main"], &cargo, &git);
+    let written =
+        fs::read_to_string(root.join("in-diff.log")).expect("read the diff the run received");
+
+    assert_eq!(status(&report), (Some("pass"), 0));
+    assert!(written.contains("+++ b/café.rs"), "{written}");
+    assert!(!written.contains("\\303"), "{written}");
 }
 
 #[test]

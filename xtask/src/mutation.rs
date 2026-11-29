@@ -84,6 +84,8 @@ const KILOBYTE: u64 = 1024;
 const MEMORY_HEADROOM: u64 = 2;
 const MUTATION_PROFILE: &str = "mutation";
 const TEST_MEMORY_VARIABLE: &str = "MUTATION_TEST_MEMORY_BYTES";
+// cargo mutants rejects a quoted path in a diff header, so no diff may carry one.
+const GIT_DIFF_ARGUMENTS: [&str; 3] = ["-c", "core.quotePath=false", "diff"];
 
 impl Scope {
     fn arguments(&self) -> Vec<String> {
@@ -159,7 +161,8 @@ fn write_diff(
 
 fn tracked_diff(git: &str, root: &Path, base: &str) -> anyhow::Result<Vec<u8>> {
     let diff = Command::new(git)
-        .args(["diff", "--no-ext-diff", base, "--"])
+        .args(GIT_DIFF_ARGUMENTS)
+        .args(["--no-ext-diff", base, "--"])
         .current_dir(root)
         .stderr(Stdio::inherit())
         .output()
@@ -174,15 +177,8 @@ fn tracked_diff(git: &str, root: &Path, base: &str) -> anyhow::Result<Vec<u8>> {
 
 fn untracked_diff(git: &str, root: &Path, path: &Path) -> anyhow::Result<Vec<u8>> {
     let diff = Command::new(git)
-        .args([
-            "-c",
-            "core.quotePath=false",
-            "diff",
-            "--no-ext-diff",
-            "--no-index",
-            "--",
-            "/dev/null",
-        ])
+        .args(GIT_DIFF_ARGUMENTS)
+        .args(["--no-ext-diff", "--no-index", "--", "/dev/null"])
         .arg(path)
         .current_dir(root)
         .stderr(Stdio::inherit())
