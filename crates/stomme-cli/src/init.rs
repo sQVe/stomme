@@ -174,7 +174,7 @@ pub(crate) fn run_with_sources(
     commit: impl Fn() -> Result<ReleaseCommit, InitError>,
     files: &sync::FileEffects,
 ) -> Result<(), InitError> {
-    plan::validate(root, catalog, request, files)?;
+    plan::validate(root, catalog, request, files.folder_read())?;
 
     let commit = commit()?;
     let plan = plan::plan(request, sources, &commit)?;

@@ -8,7 +8,7 @@ use super::assets::Source;
 use super::{InitError, ReleaseCommit, Request, VERSION, merge};
 use crate::config::{CONFIG_FILE, SCHEMA};
 use crate::layer::{self, Catalog, Language};
-use crate::sync;
+use crate::synced_tree;
 
 const CONFIG_OWNER: &str = "init";
 const KEPT_ENTRY: &str = ".git";
@@ -33,12 +33,12 @@ pub(crate) fn validate(
     root: &Path,
     catalog: &Catalog,
     request: &Request,
-    files: &sync::FileEffects,
+    listing: synced_tree::FolderRead,
 ) -> Result<(), InitError> {
     validate_name(request)?;
     layer::select(catalog, request.language, request.layers.clone())?;
     validate_roles(request)?;
-    check_empty(root, files)
+    check_empty(root, listing)
 }
 
 pub(crate) fn plan(
@@ -129,13 +129,13 @@ fn validate_roles(request: &Request) -> Result<(), InitError> {
     Ok(())
 }
 
-fn check_empty(root: &Path, files: &sync::FileEffects) -> Result<(), InitError> {
+fn check_empty(root: &Path, listing: synced_tree::FolderRead) -> Result<(), InitError> {
     let read_error = |source| InitError::Read {
         path: root.display().to_string(),
         source,
     };
 
-    for entry in (files.list_entries)(root).map_err(read_error)? {
+    for entry in (listing.list)(root).map_err(read_error)? {
         let entry = entry.map_err(read_error)?;
 
         if entry.name != KEPT_ENTRY {
