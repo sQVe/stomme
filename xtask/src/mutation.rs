@@ -891,22 +891,46 @@ fn environment(arguments: &[String], stdout: &mut impl Write, stderr: &mut impl 
     }
 }
 
-#[expect(
-    clippy::print_stdout,
-    reason = "the mutation report is the command's stdout output"
-)]
 pub(crate) fn run(root: &Path, arguments: &[String]) -> ExitCode {
-    if arguments.first().map(String::as_str) == Some("environment") {
-        let mut stdout = io::stdout().lock();
-        let mut stderr = io::stderr().lock();
+    let mut stdout = io::stdout().lock();
+    let mut stderr = io::stderr().lock();
 
-        return environment(&arguments[1..], &mut stdout, &mut stderr);
+    run_with_output(root, arguments, &mut stdout, &mut stderr)
+}
+
+fn run_with_output(
+    root: &Path,
+    arguments: &[String],
+    stdout: &mut impl Write,
+    stderr: &mut impl Write,
+) -> ExitCode {
+    if arguments.first().map(String::as_str) == Some("environment") {
+        return environment(&arguments[1..], stdout, stderr);
     }
 
     let (report, exit) = report(root, arguments, "cargo", "git");
+    let report_text = report.to_string();
 
-    println!("{report}");
-    ExitCode::from(exit)
+    write_report(&report_text, exit, stdout, stderr)
+}
+
+fn write_report(
+    report: &str,
+    exit: u8,
+    stdout: &mut impl Write,
+    stderr: &mut impl Write,
+) -> ExitCode {
+    match writeln!(stdout, "{report}") {
+        Ok(()) => ExitCode::from(exit),
+        Err(error) => {
+            write_message(
+                stderr,
+                &format!("stomme: could not write the report: {error}\n"),
+            );
+
+            ExitCode::FAILURE
+        }
+    }
 }
 
 #[cfg(test)]
