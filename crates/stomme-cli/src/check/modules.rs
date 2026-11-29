@@ -189,7 +189,7 @@ fn read_workspace_edition(
     let Some(workspace) = manifest
         .package
         .as_ref()
-        .and_then(|package| package.workspace.as_deref())
+        .and_then(|package_section| package_section.workspace.as_deref())
     else {
         return read_inherited_edition(root, package, manifest, problems);
     };
@@ -299,7 +299,13 @@ fn read_manifest(
 }
 
 fn package_folder(src_folder: &str) -> &str {
-    src_folder.strip_suffix("/src").unwrap_or_default()
+    if src_folder == "src" {
+        return "";
+    }
+
+    src_folder
+        .strip_suffix("/src")
+        .expect("a `src_folder` is `src` or ends with `/src`")
 }
 
 fn parent_folder(folder: &str) -> Option<&str> {

@@ -10,6 +10,7 @@ use serde::Deserialize;
 use serde::de::{DeserializeOwned, Error as _, IgnoredAny, MapAccess, Visitor};
 use toml_datetime::de::VisitMap;
 
+use super::source_files;
 use super::{Problem, Rule, describe_toml_error};
 use crate::layer::policy::LintTable;
 
@@ -159,13 +160,11 @@ pub(super) fn read_manifest<T: DeserializeOwned>(
     path: &str,
     missing: &str,
 ) -> anyhow::Result<Result<T, Problem>> {
-    let message = match read_toml_file(root, path)? {
-        Some(Ok(manifest)) => return Ok(Ok(manifest)),
-        Some(Err(reason)) => format!("is not a valid manifest: {reason}"),
-        None => missing.to_string(),
-    };
-
-    Ok(Err(config_problem(path.to_string(), message)))
+    match read_toml_file(root, path)? {
+        Some(Ok(manifest)) => Ok(Ok(manifest)),
+        Some(Err(reason)) => Ok(Err(invalid_manifest_problem(path.to_string(), &reason))),
+        None => Ok(Err(config_problem(path.to_string(), missing.to_string()))),
+    }
 }
 
 // Returns `None` for a missing file, so each caller decides what a missing file means.
@@ -193,18 +192,11 @@ pub(super) fn read_package_manifest(
     root: &Path,
     folder: &str,
 ) -> anyhow::Result<Result<Option<PackageManifest>, Problem>> {
-    let path = if folder.is_empty() {
-        ROOT_MANIFEST.to_string()
-    } else {
-        format!("{folder}/{ROOT_MANIFEST}")
-    };
+    let path = source_files::join(folder, ROOT_MANIFEST);
 
     match read_toml_file::<PackageManifest>(root, &path)? {
         Some(Ok(manifest)) => Ok(Ok(Some(manifest))),
-        Some(Err(reason)) => {
-            let message = format!("is not a valid manifest: {reason}");
-            Ok(Err(config_problem(path, message)))
-        }
+        Some(Err(reason)) => Ok(Err(invalid_manifest_problem(path, &reason))),
         None => Ok(Ok(None)),
     }
 }
@@ -216,6 +208,10 @@ pub(super) fn config_problem(path: String, message: String) -> Problem {
         message,
         key: None,
     }
+}
+
+pub(super) fn invalid_manifest_problem(path: String, reason: &str) -> Problem {
+    config_problem(path, format!("is not a valid manifest: {reason}"))
 }
 
 impl RootManifest {

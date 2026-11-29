@@ -3051,7 +3051,10 @@ fn coverage_inserts_the_posted_section_and_keeps_the_unposted_one_in_the_job_sum
         .find("### Unposted resume")
         .expect("the unposted section is labelled");
     assert!(posted_at < unposted_at, "{summary}");
-    assert!(summary.contains("failed"), "{summary}");
+    assert!(
+        summary.contains("The coverage command classified it as failed."),
+        "{summary}"
+    );
     assert!(summary.contains("resume coverage"), "{summary}");
     assert!(
         !summary.contains("stomme-ocr-coverage-verdict"),

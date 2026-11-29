@@ -7,7 +7,9 @@ use super::scopes::{self, ExportVisibility, Scope, Target};
 use super::use_paths::{BindingTable, Namespace};
 use super::{Module, is_crate_root, is_under_bin, keeps_exports, module_path, owner_module};
 use crate::check::source_files::{SourceFile, Tree};
-use walk::{LOOKUP_BUDGET, MAX_DEPTH, Walk};
+use walk::{LOOKUP_BUDGET, Walk};
+
+pub(super) const MAX_DEPTH: usize = walk::MAX_DEPTH;
 
 #[derive(Debug, thiserror::Error)]
 #[error("a module path needs more than {limit} nested lookups")]
@@ -198,9 +200,9 @@ impl<'a> Resolver<'a> {
             meanings.extend(self.glob_meanings(place, scope, name, visibility, namespace, walk));
         }
 
-        let child_module_returned = !children.is_empty();
+        let children_returned = !children.is_empty();
         meanings.extend(children);
-        let facts = walk.leave(open, child_module_returned);
+        let facts = walk.leave(open, children_returned);
 
         if let Some(facts) = facts {
             walk.remember(memo_key, meanings.clone(), facts);
@@ -218,13 +220,14 @@ impl<'a> Resolver<'a> {
             return false;
         };
         let exported = scope.keeps_exports
-            && scope.exports.iter().any(|export| {
-                export.name == name && export.visibility != ExportVisibility::Restricted
-            });
+            && scope
+                .exports
+                .iter()
+                .any(|export| export.name == name && may_see(Visibility::Crate, export.visibility));
         let glob_binds_publicly = scope
             .globs
             .iter()
-            .any(|glob| glob.visibility != ExportVisibility::Restricted);
+            .any(|glob| may_see(Visibility::Crate, glob.visibility));
 
         exported || glob_binds_publicly || scope.public_modules.contains(name)
     }
@@ -241,12 +244,7 @@ impl<'a> Resolver<'a> {
         let mut shadows_glob = false;
 
         for export in scope.exports.iter().filter(|export| export.name == name) {
-            let visible = match visibility {
-                Visibility::All => true,
-                Visibility::Crate => export.visibility != ExportVisibility::Restricted,
-            };
-
-            if !visible {
+            if !may_see(visibility, export.visibility) {
                 continue;
             }
 
@@ -273,12 +271,7 @@ impl<'a> Resolver<'a> {
         let mut meanings = BTreeSet::new();
 
         for glob in &scope.globs {
-            let visible = match visibility {
-                Visibility::All => true,
-                Visibility::Crate => glob.visibility != ExportVisibility::Restricted,
-            };
-
-            if !visible {
+            if !may_see(visibility, glob.visibility) {
                 continue;
             }
 
@@ -342,9 +335,11 @@ impl<'a> Resolver<'a> {
             return table;
         };
 
-        for (scope_path, scope) in scopes {
+        let under_file = scopes.range(file_path.to_vec()..);
+
+        for (scope_path, scope) in under_file {
             let Some(inline_path) = scope_path.strip_prefix(file_path) else {
-                continue;
+                break;
             };
 
             if inline_path != scope.inline_path {
@@ -541,6 +536,13 @@ fn may_name_module(meanings: &BTreeSet<Meaning>) -> bool {
     meanings
         .iter()
         .any(|meaning| !matches!(meaning, Meaning::Item))
+}
+
+fn may_see(visibility: Visibility, item_visibility: ExportVisibility) -> bool {
+    match visibility {
+        Visibility::All => true,
+        Visibility::Crate => item_visibility != ExportVisibility::Restricted,
+    }
 }
 
 fn terminal_files(place: &Place, meanings: &BTreeSet<Meaning>) -> Vec<String> {

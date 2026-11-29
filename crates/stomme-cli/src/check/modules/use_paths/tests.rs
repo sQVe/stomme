@@ -285,6 +285,17 @@ fn a_use_alias_binds_only_inside_its_inline_module() {
 }
 
 #[test]
+fn a_use_alias_binds_inside_its_inline_module() {
+    let paths = paths("mod a {\n    use crate::config as cfg;\n    cfg::parse();\n}\n");
+    let segments: Vec<Vec<String>> = paths.into_iter().map(|path| path.segments).collect();
+
+    assert_eq!(
+        segments,
+        expected(&[&["crate", "config"], &["crate", "config", "parse"]])
+    );
+}
+
+#[test]
 fn a_glob_is_not_bound_as_a_prefix() {
     let paths = paths("use crate::config::*;\nconfig::parse();\n");
     let segments: Vec<Vec<String>> = paths.into_iter().map(|path| path.segments).collect();
@@ -404,6 +415,36 @@ fn edition_2015_reads_no_leading_colon_after_a_double_reference_generic() {
 }
 
 #[test]
+fn edition_2015_reads_no_leading_colon_after_a_mut_double_reference_generic() {
+    let paths = paths_in(
+        "fn f() {\n    let _ = Foo<&mut &&u8>::bar();\n}\n",
+        Edition::Rust2015,
+    );
+
+    assert!(paths.is_empty());
+}
+
+#[test]
+fn edition_2015_reads_no_leading_colon_after_a_lifetime_double_reference_generic() {
+    let paths = paths_in(
+        "fn f() {\n    let _ = Foo<&'a &&u8>::bar();\n}\n",
+        Edition::Rust2015,
+    );
+
+    assert!(paths.is_empty());
+}
+
+#[test]
+fn edition_2015_reads_no_leading_colon_after_a_triple_reference_generic() {
+    let paths = paths_in(
+        "fn f() {\n    let _ = Foo<&&&u8>::bar();\n}\n",
+        Edition::Rust2015,
+    );
+
+    assert!(paths.is_empty());
+}
+
+#[test]
 fn edition_2015_reads_no_leading_colon_after_an_associated_type_binding() {
     let paths = paths_in(
         "fn f() {\n    let _ = Foo<Item = &&u8>::bar();\n}\n",
@@ -446,4 +487,31 @@ fn a_leading_colon_after_a_cast_is_a_path_in_edition_2015() {
         paths[0].segments,
         expected(&[&["crate", "config", "Ty"]])[0]
     );
+}
+
+#[test]
+fn a_leading_colon_after_const_in_a_pointer_type_is_a_path_in_edition_2015() {
+    let paths = paths_in(
+        "type Pointer = *const ::std::ffi::c_void;\n",
+        Edition::Rust2015,
+    );
+    let segments: Vec<Vec<String>> = paths.into_iter().map(|path| path.segments).collect();
+
+    assert_eq!(segments, expected(&[&["crate", "std", "ffi", "c_void"]]));
+}
+
+#[test]
+fn a_leading_colon_after_mut_in_a_pointer_type_is_a_path_in_edition_2015() {
+    let paths = paths_in("type Pointer = *mut ::T;\n", Edition::Rust2015);
+    let segments: Vec<Vec<String>> = paths.into_iter().map(|path| path.segments).collect();
+
+    assert_eq!(segments, expected(&[&["crate", "T"]]));
+}
+
+#[test]
+fn a_leading_colon_after_dyn_is_a_path_in_edition_2015() {
+    let paths = paths_in("fn f(value: &dyn ::T) {}\n", Edition::Rust2015);
+    let segments: Vec<Vec<String>> = paths.into_iter().map(|path| path.segments).collect();
+
+    assert_eq!(segments, expected(&[&["crate", "T"]]));
 }
