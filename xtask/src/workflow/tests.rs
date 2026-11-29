@@ -1030,6 +1030,36 @@ fn ci_shards_the_mutation_changed_job_across_four_runners() {
 }
 
 #[test]
+fn ci_caps_the_test_memory_of_the_mutation_audit() {
+    let job = workflow_job(CI, "mutation-audit");
+    let steps = job_steps(CI, "mutation-audit");
+    let select = workflow_step(&steps, "Select the capped test profile");
+    let script = step_script(select);
+
+    assert_eq!(
+        script,
+        "cargo xtask mutation environment >> \"$GITHUB_ENV\""
+    );
+
+    let select_at = workflow_step_index(&steps, "Select the capped test profile");
+    let mutate_at = workflow_step_index(&steps, "Mutate the whole workspace");
+
+    assert!(select_at < mutate_at, "the cap is selected before the run");
+
+    let mutate = workflow_step(&steps, "Mutate the whole workspace");
+    let mutate_script = step_script(mutate);
+
+    assert!(
+        mutate_script.contains("cargo mutants --workspace --test-tool nextest"),
+        "{mutate_script}"
+    );
+
+    for name in ["MUTATION_TEST_MEMORY_BYTES", "NEXTEST_PROFILE"] {
+        assert!(!job.contains(name), "the job holds a second copy of {name}");
+    }
+}
+
+#[test]
 fn ci_shard_records_memory_while_it_mutates() {
     let steps = job_steps(CI, "mutation-shard");
     let mutate = workflow_step(&steps, "Mutate the pull request's diff");

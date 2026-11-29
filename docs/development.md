@@ -179,9 +179,11 @@ lost. The command selects the `mutation` nextest profile, and its wrapper script
 `xtask/scripts/cap-test-memory.sh` kills the test and every process it started when any of them uses
 more than `MUTATION_TEST_MEMORY_BYTES`. The cap is per process and is half of the machine's memory
 from `/proc/meminfo` divided by the job count, so a 16 GB runner with four jobs caps each process at
-2 GiB. The wrapper measures resident memory, not the address space a process reserves: the package
-tooling that the init tests run reserves far more than it uses, and a limit on that fails those
-tests. A normal test run selects the default profile and is unchanged.
+2 GiB. `cargo xtask mutation environment` prints the same profile and cap as `NAME=value` lines,
+which the weekly audit appends to `$GITHUB_ENV` before it runs `cargo mutants` directly. The wrapper
+measures resident memory, not the address space a process reserves: the package tooling that the
+init tests run reserves far more than it uses, and a limit on that fails those tests. A normal test
+run selects the default profile and is unchanged.
 
 `--shard <index>/<count>` runs one shard of the mutants, with the index counting from 0. Every shard
 of one run needs the same arguments and the same count. A shard runs a round-robin share of the
@@ -199,8 +201,9 @@ advisories fail cargo-deny without a code change.
   against the pull request's base with `--shard <index>/4`, and upload their JSON report and
   cargo-mutants log. The job with that name merges the shard reports and lists all survivors in the
   job summary. Survivors pass the job; an error, an unmutated file, or a failed shard fails it.
-- `Mutation audit` runs on the weekly schedule and on manual runs from `main`. It runs
-  `cargo mutants --workspace` and uploads `mutants.out` as an artifact. Survivors and timeouts
+- `Mutation audit` runs on the weekly schedule and on manual runs from `main`. It takes the
+  `mutation` profile and the memory cap from `cargo xtask mutation environment`, runs
+  `cargo mutants --workspace`, and uploads `mutants.out` as an artifact. Survivors and timeouts
   pass the job; other cargo-mutants failures fail it.
 
 The mutation jobs also run `pnpm install --frozen-lockfile`, because their nextest run includes

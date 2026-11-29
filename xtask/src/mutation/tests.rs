@@ -1210,6 +1210,25 @@ fn mutants_command_runs_the_tests_in_the_capped_profile() {
 }
 
 #[test]
+fn environment_prints_the_capped_profile_and_limit() {
+    assert_eq!(
+        environment_output(2147483648),
+        "NEXTEST_PROFILE=mutation\nMUTATION_TEST_MEMORY_BYTES=2147483648\n"
+    );
+}
+
+#[test]
+fn environment_rejects_extra_arguments_without_stdout() {
+    let mut stdout = Vec::new();
+    let mut stderr = Vec::new();
+    let exit = environment(&strings(&["extra"]), &mut stdout, &mut stderr);
+
+    assert_eq!(exit, ExitCode::FAILURE);
+    assert!(stdout.is_empty(), "{stdout:?}");
+    assert!(!stderr.is_empty(), "the error goes to stderr");
+}
+
+#[test]
 fn nextest_profile_runs_every_test_through_the_cap_script() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../.config/nextest.toml");
     let text = fs::read_to_string(&path).expect("read the nextest configuration");
