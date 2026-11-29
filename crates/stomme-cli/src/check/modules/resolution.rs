@@ -152,7 +152,7 @@ impl<'a> Resolver<'a> {
         namespace: Namespace,
         walk: &mut Walk,
     ) -> BTreeSet<Meaning> {
-        if !walk.spend() {
+        if walk.exhausted {
             return BTreeSet::new();
         }
 
@@ -184,6 +184,11 @@ impl<'a> Resolver<'a> {
 
         if let Some(meanings) = walk.remembered(&memo_key) {
             return meanings;
+        }
+
+        // A memo hit returns an answer the walk already computed and spends nothing.
+        if !walk.spend() {
+            return BTreeSet::new();
         }
 
         if !walk.can_look_up() {
