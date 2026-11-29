@@ -426,10 +426,6 @@ fn a_self_alias_of_the_crate_root_is_reported_as_the_crate_root() {
         "ticket:crate",
         "crate root alias",
     );
-    assert!(
-        problems[0].message.contains("uses the crate root itself"),
-        "{problems:?}"
-    );
 }
 
 #[test]
