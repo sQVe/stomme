@@ -20,6 +20,7 @@ use std::process::ExitCode;
 const USAGE: &str = "\
 Usage:
   cargo xtask check [tidy|build]
+  cargo xtask mutation environment
   cargo xtask mutation changed <base> [--max-mutants N] [--shard K/N]
   cargo xtask mutation audit <file>... [--max-mutants N] [--shard K/N]
   cargo xtask ocr-smoke

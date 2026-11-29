@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{self, Write as _};
+use std::io::{self, Write};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
@@ -316,6 +316,26 @@ fn test_memory_limit(total: u64, jobs: usize) -> u64 {
     total / MEMORY_HEADROOM / jobs as u64
 }
 
+fn machine_test_memory_limit() -> anyhow::Result<u64> {
+    let (jobs, _) = job_counts(available_cores());
+
+    Ok(test_memory_limit(total_memory()?, jobs))
+}
+
+fn test_environment(limit: u64) -> [(&'static str, String); 2] {
+    [
+        ("NEXTEST_PROFILE", MUTATION_PROFILE.to_string()),
+        (TEST_MEMORY_VARIABLE, limit.to_string()),
+    ]
+}
+
+fn environment_output(limit: u64) -> String {
+    test_environment(limit)
+        .into_iter()
+        .map(|(name, value)| format!("{name}={value}\n"))
+        .collect()
+}
+
 fn parse_total_memory(contents: &str) -> Result<u64, MemoryError> {
     let total = contents
         .lines()
@@ -452,12 +472,14 @@ fn copy_debug_log(source: &Path, destination: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn write_diagnostic(message: &str) {
-    let mut stderr = io::stderr().lock();
-
-    match stderr.write_all(message.as_bytes()) {
+fn write_message(writer: &mut impl Write, message: &str) {
+    match writer.write_all(message.as_bytes()) {
         Ok(()) | Err(_) => {}
     }
+}
+
+fn write_diagnostic(message: &str) {
+    write_message(&mut io::stderr().lock(), message);
 }
 
 type CopyFile = dyn Fn(&Path, &Path) -> io::Result<()>;
@@ -574,8 +596,7 @@ impl Mutants<'_> {
         command
             .env("TMPDIR", self.run.join(TMP_DIRECTORY))
             .env("NEXTEST_TEST_THREADS", threads.to_string())
-            .env("NEXTEST_PROFILE", MUTATION_PROFILE)
-            .env(TEST_MEMORY_VARIABLE, process_memory_limit.to_string())
+            .envs(test_environment(process_memory_limit))
             .args(["mutants", "--workspace", "--no-shuffle", "--jobs"])
             .arg(jobs.to_string())
             .arg("--output")
@@ -594,8 +615,7 @@ impl Mutants<'_> {
     }
 
     fn run(&self, scope: &Scope) -> anyhow::Result<()> {
-        let (jobs, _) = job_counts(available_cores());
-        let limit = test_memory_limit(total_memory()?, jobs);
+        let limit = machine_test_memory_limit()?;
         let status = self
             .command(scope, limit)
             .status()
@@ -729,11 +749,51 @@ fn report_with_cleanup(
     }
 }
 
+fn environment(arguments: &[String], stdout: &mut impl Write, stderr: &mut impl Write) -> ExitCode {
+    if let Some(argument) = arguments.first() {
+        write_message(
+            stderr,
+            &format!("stomme: mutation environment takes no arguments, got {argument}.\n"),
+        );
+
+        return ExitCode::FAILURE;
+    }
+
+    let limit = match machine_test_memory_limit() {
+        Ok(limit) => limit,
+        Err(error) => {
+            write_message(stderr, &format!("stomme: {error:#}\n"));
+
+            return ExitCode::FAILURE;
+        }
+    };
+    let output = environment_output(limit);
+
+    match stdout.write_all(output.as_bytes()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            write_message(
+                stderr,
+                &format!("stomme: could not write the environment: {error}\n"),
+            );
+
+            ExitCode::FAILURE
+        }
+    }
+}
+
 #[expect(
     clippy::print_stdout,
     reason = "the mutation report is the command's stdout output"
 )]
 pub(crate) fn run(root: &Path, arguments: &[String]) -> ExitCode {
+    if arguments.first().map(String::as_str) == Some("environment") {
+        let mut stdout = io::stdout().lock();
+        let mut stderr = io::stderr().lock();
+
+        return environment(&arguments[1..], &mut stdout, &mut stderr);
+    }
+
     let (report, exit) = report(root, arguments, "cargo", "git");
 
     println!("{report}");

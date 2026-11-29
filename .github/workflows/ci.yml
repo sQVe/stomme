@@ -257,6 +257,9 @@ jobs:
           herdr=$(mise where http:herdr-app)
           echo "$herdr/herdr-app" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile
+      - name: Select the capped test profile
+        run: |
+          cargo xtask mutation environment >> "$GITHUB_ENV"
       - name: Mutate the whole workspace
         run: |
           status=0
