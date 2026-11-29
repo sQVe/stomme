@@ -93,9 +93,10 @@ fn read_role_packages(
         let manifest = match cargo_manifest::read_toml_file::<Manifest>(root, &manifest_path)? {
             Some(Ok(manifest)) => manifest,
             Some(Err(reason)) => {
-                let message = format!("is not a valid manifest: {reason}");
-
-                return Ok(Err(config_problem(manifest_path, message)));
+                return Ok(Err(cargo_manifest::invalid_manifest_problem(
+                    manifest_path,
+                    &reason,
+                )));
             }
             None => continue,
         };
