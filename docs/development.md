@@ -11,10 +11,12 @@
    ```
 
    Install [mise](https://mise.jdx.dev), then install `actionlint` from the root pin and add its
-   folder to `PATH`. Run these commands in the repository root:
+   folder to `PATH`. The pin builds `actionlint` from source at a fixed commit with the Go version
+   pinned beside it. Run these commands in the repository root:
 
    ```sh
-   mise install aqua:rhysd/actionlint
+   mise install go
+   mise install go:github.com/rhysd/actionlint/cmd/actionlint
    export PATH="$(dirname "$(mise which actionlint)"):$PATH"
    actionlint --version
    ```
