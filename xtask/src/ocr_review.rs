@@ -397,6 +397,73 @@ fn step_block(workflow: &str, step: &str, key: &str) -> String {
     format!("{}\n", text.join("\n"))
 }
 
+fn step_shell(workflow: &str, step: &str) -> Vec<String> {
+    assert!(
+        !declares_defaults_shell(workflow),
+        "the workflow declares defaults.run.shell, so step_shell must resolve defaults before its fallback is valid"
+    );
+    let (lines, start, end) = step_range(workflow, step);
+    let key_indent = lines[start + 1..end]
+        .iter()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| indentation(line))
+        .min()
+        .expect("the step has a key");
+    let shell = lines[start + 1..end].iter().find_map(|line| {
+        if indentation(line) != key_indent {
+            return None;
+        }
+
+        line.trim_start().strip_prefix("shell:").map(str::trim)
+    });
+    let specification = shell.unwrap_or("bash -e {0}");
+
+    specification
+        .split_whitespace()
+        .filter(|token| *token != "{0}")
+        .map(str::to_string)
+        .collect()
+}
+
+fn declares_defaults_shell(workflow: &str) -> bool {
+    let lines: Vec<&str> = workflow.lines().collect();
+
+    (0..lines.len()).any(|index| {
+        let line = lines[index];
+        let base = indentation(line);
+        let supported_level = matches!(base, 0 | 2 | 4);
+        let is_defaults = line.trim() == "defaults:";
+
+        supported_level && is_defaults && defaults_block_has_run_shell(&lines, index, base)
+    })
+}
+
+fn defaults_block_has_run_shell(lines: &[&str], defaults: usize, base: usize) -> bool {
+    let block = &lines[defaults + 1..];
+    let end = block
+        .iter()
+        .position(|line| !line.trim().is_empty() && indentation(line) <= base)
+        .unwrap_or(block.len());
+    let block = &block[..end];
+    let run = block
+        .iter()
+        .position(|line| indentation(line) == base + 2 && line.trim() == "run:");
+
+    let Some(run) = run else {
+        return false;
+    };
+
+    let run_body = &block[run + 1..];
+    let run_end = run_body
+        .iter()
+        .position(|line| !line.trim().is_empty() && indentation(line) <= base + 2)
+        .unwrap_or(run_body.len());
+
+    run_body[..run_end]
+        .iter()
+        .any(|line| indentation(line) == base + 4 && line.trim_start().starts_with("shell:"))
+}
+
 fn search_path(folder: &Path) -> String {
     let inherited = std::env::var("PATH").unwrap_or_default();
 
@@ -566,6 +633,16 @@ impl Default for Run<'_> {
     }
 }
 
+fn classify_command(root: &Path) -> Command {
+    let mut command = Command::new("/bin/bash");
+    command
+        .arg("-e")
+        .arg(root.join("classify.sh"))
+        .current_dir(root);
+
+    command
+}
+
 struct Classifier {
     folder: TempDir,
 }
@@ -669,11 +746,8 @@ impl Classifier {
             fs::write(&result_file, result).expect("write the result file");
         }
 
-        let mut command = Command::new("/bin/bash");
+        let mut command = classify_command(root);
         command
-            .arg("-e")
-            .arg(root.join("classify.sh"))
-            .current_dir(root)
             .env_clear()
             .env("PATH", search_path(&root.join("bin")))
             .env("GITHUB_OUTPUT", &output_file)
@@ -1059,6 +1133,103 @@ fn workflow_passes_the_coverage_verdict_from_the_classifier_to_the_insert() {
             "the insert reads {mapping}:\n{insert}"
         );
     }
+}
+
+#[test]
+fn harness_runs_the_classifier_under_the_step_shell() {
+    let folder = temporary_directory();
+    let command = classify_command(folder.path());
+    let program = Path::new(command.get_program());
+    let shell = program
+        .file_name()
+        .and_then(|name| name.to_str())
+        .expect("the shell program has a UTF-8 file name");
+    let arguments: Vec<String> = command
+        .get_args()
+        .map(|argument| argument.to_string_lossy().into_owned())
+        .collect();
+    let (script, flags) = arguments
+        .split_last()
+        .expect("the classify command names its script");
+    let expected = step_shell(OCR_REVIEW, CLASSIFY_STEP);
+    let (expected_shell, expected_flags) = expected
+        .split_first()
+        .expect("the step names a shell program");
+
+    assert_eq!(shell, expected_shell.as_str());
+    assert_eq!(flags, expected_flags);
+    assert!(script.ends_with("classify.sh"));
+}
+
+#[test]
+fn step_shell_reads_only_the_step_key() {
+    let default = "      - name: Example\n        run: |\n          shell: sh\n";
+    let explicit =
+        "      - name: Example\n        shell: bash -euo pipefail {0}\n        run: echo\n";
+
+    assert_eq!(step_shell(default, "Example"), ["bash", "-e"]);
+    assert_eq!(
+        step_shell(explicit, "Example"),
+        ["bash", "-euo", "pipefail"]
+    );
+}
+
+#[test]
+#[should_panic(expected = "the workflow declares defaults.run.shell")]
+fn step_shell_rejects_a_workflow_default_shell() {
+    let workflow = "\
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+      - name: Example
+        run: echo
+";
+
+    step_shell(workflow, "Example");
+}
+
+#[test]
+#[should_panic(expected = "the workflow declares defaults.run.shell")]
+fn step_shell_rejects_a_job_default_shell() {
+    let workflow = "\
+jobs:
+  defaults:
+    run:
+      shell: bash -euo pipefail {0}
+      - name: Example
+        run: echo
+";
+
+    step_shell(workflow, "Example");
+}
+
+#[test]
+#[should_panic(expected = "the workflow declares defaults.run.shell")]
+fn step_shell_rejects_a_job_default_shell_in_the_workflow_shape() {
+    let workflow = "\
+jobs:
+  review:
+    defaults:
+      run:
+        shell: bash -euo pipefail {0}
+      - name: Example
+        run: echo
+";
+
+    step_shell(workflow, "Example");
+}
+
+#[test]
+fn step_shell_ignores_defaults_without_a_shell() {
+    let workflow = "\
+defaults:
+  run:
+    working-directory: .
+      - name: Example
+        run: echo
+";
+
+    assert_eq!(step_shell(workflow, "Example"), ["bash", "-e"]);
 }
 
 #[test]
