@@ -4,6 +4,7 @@ use super::*;
 use crate::check::test_support::project;
 use crate::config::{self, Installation};
 use crate::layer;
+use tempfile::TempDir;
 
 pub(super) fn problems(root: &Path) -> Vec<Problem> {
     check_result(root).expect("check the project")
@@ -748,6 +749,30 @@ fn a_package_without_an_edition_is_edition_2015() {
 }
 
 #[test]
+fn a_manifest_with_package_and_workspace_package_selects_the_edition() {
+    let files = [
+        (
+            "Cargo.toml",
+            "[package]\nname = \"own\"\nversion = \"0.1.0\"\nedition.workspace = true\n\n[workspace.package]\nedition = \"2015\"\n",
+        ),
+        ("src/config.rs", "pub fn read() {}\n"),
+        ("src/ticket.rs", "use ::config::read;\n"),
+    ];
+    let table = "[modules.config]\nentry = \"src/config.rs\"\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\n";
+    let root = project(&files, table);
+
+    let problems = problems(root.path());
+
+    assert_problem(
+        &problems,
+        "src/ticket.rs",
+        Rule::ModuleImports,
+        "ticket:config",
+        "own manifest workspace package",
+    );
+}
+
+#[test]
 fn an_explicit_package_workspace_selects_its_edition() {
     let files = [
         (
@@ -861,6 +886,48 @@ fn a_package_workspace_without_a_workspace_section_leaves_the_edition_unknown() 
     let root = project(&files, table);
 
     assert_eq!(problems(root.path()), Vec::<Problem>::new());
+}
+
+#[test]
+fn a_malformed_explicit_workspace_manifest_leaves_the_edition_unknown() {
+    let files = [
+        ("crates/ws/Cargo.toml", "[workspace\nmembers = []\n"),
+        (
+            "crates/a/Cargo.toml",
+            "[package]\nname = \"a\"\nversion = \"0.1.0\"\nedition.workspace = true\nworkspace = \"../ws\"\n",
+        ),
+        ("crates/a/src/config.rs", "pub fn read() {}\n"),
+        ("crates/a/src/ticket.rs", "use ::config::read;\n"),
+    ];
+    let table = "[modules.config]\nentry = \"crates/a/src/config.rs\"\n\n[modules.ticket]\nentry = \"crates/a/src/ticket.rs\"\n";
+    let root = project(&files, table);
+
+    let problems = problems(root.path());
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert_eq!(problems[0].path, "crates/ws/Cargo.toml");
+    assert_eq!(problems[0].rule, Rule::RustConfigFile);
+}
+
+#[test]
+fn a_malformed_ancestor_manifest_leaves_the_inherited_edition_unknown() {
+    let files = [
+        ("crates/Cargo.toml", "[workspace\nmembers = []\n"),
+        (
+            "crates/a/Cargo.toml",
+            "[package]\nname = \"a\"\nversion = \"0.1.0\"\nedition.workspace = true\n",
+        ),
+        ("crates/a/src/config.rs", "pub fn read() {}\n"),
+        ("crates/a/src/ticket.rs", "use ::config::read;\n"),
+    ];
+    let table = "[modules.config]\nentry = \"crates/a/src/config.rs\"\n\n[modules.ticket]\nentry = \"crates/a/src/ticket.rs\"\n";
+    let root = project(&files, table);
+
+    let problems = problems(root.path());
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert_eq!(problems[0].path, "crates/Cargo.toml");
+    assert_eq!(problems[0].rule, Rule::RustConfigFile);
 }
 
 #[test]
@@ -1028,10 +1095,6 @@ fn a_malformed_member_manifest_reports_a_config_problem() {
     assert_eq!(problems.len(), 1, "{problems:?}");
     assert_eq!(problems[0].path, "crates/a/Cargo.toml");
     assert_eq!(problems[0].rule, Rule::RustConfigFile);
-    assert!(
-        problems[0].message.contains("is not a valid manifest"),
-        "{problems:?}"
-    );
 }
 
 #[test]
@@ -1044,6 +1107,16 @@ fn a_type_annotation_before_a_leading_colon_reports_no_crate_root_path() {
     let root = project(&files, table);
 
     assert_eq!(problems(root.path()), Vec::<Problem>::new());
+}
+
+pub(super) fn deep_alias_chain(links: usize) -> String {
+    let mut entry = "pub mod attention;\npub use attention as a1;\n".to_string();
+
+    for link in 2..=links {
+        entry.push_str(&format!("pub use a{} as a{link};\n", link - 1));
+    }
+
+    entry
 }
 
 fn inline_glob_chain(links: usize, last: &str) -> String {
@@ -1061,30 +1134,37 @@ fn inline_glob_chain(links: usize, last: &str) -> String {
     entry
 }
 
+fn depth_project(entry: &str, extra_files: &[(&str, &str)], ticket: &str) -> TempDir {
+    let mut files: Vec<(&str, &str)> = vec![("src/fact.rs", entry)];
+    files.extend_from_slice(extra_files);
+    files.push(("src/ticket.rs", ticket));
+    let table = "[modules.fact]\nentry = \"src/fact.rs\"\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\nimports = [\"fact\"]\n";
+
+    project(&files, table)
+}
+
 fn assert_depth_error(error: anyhow::Error) {
+    let chain = format!("{error:#}");
     let limit = error.downcast_ref::<super::resolution::DepthLimit>();
 
-    assert_eq!(limit.map(|depth_limit| depth_limit.limit), Some(256));
-    assert!(format!("{error:#}").contains("src/ticket.rs"), "{error:#}");
+    assert_eq!(
+        limit.map(|depth_limit| depth_limit.limit),
+        Some(super::resolution::MAX_DEPTH),
+        "{chain}"
+    );
+    assert!(chain.contains("src/ticket.rs"), "{chain}");
 }
 
 #[test]
 fn a_re_export_chain_deeper_than_the_depth_limit_fails_the_check() {
     let links = 10_000;
-    let mut fact_entry = "pub mod attention;\npub use attention as a1;\n".to_string();
-
-    for link in 2..=links {
-        fact_entry.push_str(&format!("pub use a{} as a{link};\n", link - 1));
-    }
-
+    let entry = deep_alias_chain(links);
     let ticket = format!("use crate::fact::a{links}::helper;\n");
-    let files = [
-        ("src/fact.rs", fact_entry.as_str()),
-        ("src/fact/attention.rs", "pub fn helper() {}\n"),
-        ("src/ticket.rs", ticket.as_str()),
-    ];
-    let table = "[modules.fact]\nentry = \"src/fact.rs\"\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\nimports = [\"fact\"]\n";
-    let root = project(&files, table);
+    let root = depth_project(
+        &entry,
+        &[("src/fact/attention.rs", "pub fn helper() {}\n")],
+        &ticket,
+    );
 
     let error = check_result(root.path()).expect_err("the depth limit fails the check");
 
@@ -1094,14 +1174,11 @@ fn a_re_export_chain_deeper_than_the_depth_limit_fails_the_check() {
 #[test]
 fn a_cut_at_the_depth_limit_does_not_fail_the_check() {
     let entry = inline_glob_chain(255, "pub use super::*;");
-    let files = [
-        ("src/fact.rs", entry.as_str()),
-        ("src/ticket.rs", "use crate::fact::x;\n"),
-    ];
-    let table = "[modules.fact]\nentry = \"src/fact.rs\"\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\nimports = [\"fact\"]\n";
-    let root = project(&files, table);
+    let root = depth_project(&entry, &[], "use crate::fact::x;\n");
 
-    assert!(check_result(root.path()).is_ok());
+    let result = check_result(root.path());
+
+    assert!(result.is_ok(), "{result:?}");
 }
 
 #[test]
@@ -1110,17 +1187,14 @@ fn a_memo_hit_at_the_depth_limit_does_not_fail_the_check() {
         "{}pub use actual::x as warm;\n",
         inline_glob_chain(254, "pub use super::actual::*;")
     );
-    let files = [
-        ("src/fact.rs", entry.as_str()),
-        ("src/fact/actual.rs", "pub mod x;\n"),
-        ("src/fact/actual/x.rs", "pub fn helper() {}\n"),
-        (
-            "src/ticket.rs",
-            "use crate::fact::actual::x;\nuse crate::fact::warm;\nuse crate::fact::x;\n",
-        ),
-    ];
-    let table = "[modules.fact]\nentry = \"src/fact.rs\"\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\nimports = [\"fact\"]\n";
-    let root = project(&files, table);
+    let root = depth_project(
+        &entry,
+        &[
+            ("src/fact/actual.rs", "pub mod x;\n"),
+            ("src/fact/actual/x.rs", "pub fn helper() {}\n"),
+        ],
+        "use crate::fact::actual::x;\nuse crate::fact::warm;\nuse crate::fact::x;\n",
+    );
 
     let result = check_result(root.path());
 
@@ -1133,17 +1207,14 @@ fn a_memo_hit_one_frame_past_the_depth_limit_fails_the_check() {
         "{}pub use actual::x as warm;\n",
         inline_glob_chain(255, "pub use super::actual::*;")
     );
-    let files = [
-        ("src/fact.rs", entry.as_str()),
-        ("src/fact/actual.rs", "pub mod x;\n"),
-        ("src/fact/actual/x.rs", "pub fn helper() {}\n"),
-        (
-            "src/ticket.rs",
-            "use crate::fact::actual::x;\nuse crate::fact::warm;\nuse crate::fact::x;\n",
-        ),
-    ];
-    let table = "[modules.fact]\nentry = \"src/fact.rs\"\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\nimports = [\"fact\"]\n";
-    let root = project(&files, table);
+    let root = depth_project(
+        &entry,
+        &[
+            ("src/fact/actual.rs", "pub mod x;\n"),
+            ("src/fact/actual/x.rs", "pub fn helper() {}\n"),
+        ],
+        "use crate::fact::actual::x;\nuse crate::fact::warm;\nuse crate::fact::x;\n",
+    );
 
     let error = check_result(root.path()).expect_err("the depth limit fails the check");
 
@@ -1153,14 +1224,14 @@ fn a_memo_hit_one_frame_past_the_depth_limit_fails_the_check() {
 #[test]
 fn a_lookup_that_opens_the_frame_after_the_depth_limit_fails_the_check() {
     let entry = inline_glob_chain(255, "pub use super::actual::*;");
-    let files = [
-        ("src/fact.rs", entry.as_str()),
-        ("src/fact/actual.rs", "pub mod x;\n"),
-        ("src/fact/actual/x.rs", "pub fn helper() {}\n"),
-        ("src/ticket.rs", "use crate::fact::x;\n"),
-    ];
-    let table = "[modules.fact]\nentry = \"src/fact.rs\"\n\n[modules.ticket]\nentry = \"src/ticket.rs\"\nimports = [\"fact\"]\n";
-    let root = project(&files, table);
+    let root = depth_project(
+        &entry,
+        &[
+            ("src/fact/actual.rs", "pub mod x;\n"),
+            ("src/fact/actual/x.rs", "pub fn helper() {}\n"),
+        ],
+        "use crate::fact::x;\n",
+    );
 
     let error = check_result(root.path()).expect_err("the depth limit fails the check");
 

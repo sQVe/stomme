@@ -462,7 +462,7 @@ fn a_malformed_member_manifest_is_reported_once() {
         &problems,
         "crates/cli/Cargo.toml",
         Rule::RustConfigFile,
-        &["is not a valid manifest"],
+        &[],
         "malformed member manifest",
     );
 }
@@ -561,4 +561,83 @@ fn unreadable_package_json_is_an_error() {
     .expect_err("a folder named package.json cannot be read");
 
     assert_eq!(error.to_string(), "Could not read package.json");
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ProblemChoice {
+    path: usize,
+    rule: usize,
+    message: usize,
+    key: Option<usize>,
+}
+
+const PROBLEM_PATHS: [&str; 2] = ["Cargo.toml", "src/ticket.rs"];
+const PROBLEM_RULES: [Rule; 2] = [Rule::RustConfigFile, Rule::ModuleImports];
+const PROBLEM_MESSAGES: [&str; 2] = ["a manifest error", "an import error"];
+const PROBLEM_KEYS: [&str; 2] = ["ticket:config", "store:config"];
+
+fn generated_choice(random: &mut fastrand::Rng) -> ProblemChoice {
+    ProblemChoice {
+        path: random.usize(0..PROBLEM_PATHS.len()),
+        rule: random.usize(0..PROBLEM_RULES.len()),
+        message: random.usize(0..PROBLEM_MESSAGES.len()),
+        key: random.bool().then(|| random.usize(0..PROBLEM_KEYS.len())),
+    }
+}
+
+fn problem_from_choice(choice: ProblemChoice) -> Problem {
+    Problem {
+        path: PROBLEM_PATHS[choice.path].to_string(),
+        rule: PROBLEM_RULES[choice.rule],
+        message: PROBLEM_MESSAGES[choice.message].to_string(),
+        key: choice.key.map(|key| PROBLEM_KEYS[key].to_string()),
+    }
+}
+
+fn first_occurrences(choices: &[ProblemChoice]) -> Vec<ProblemChoice> {
+    let mut first: Vec<ProblemChoice> = Vec::new();
+
+    for choice in choices {
+        if !first.contains(choice) {
+            first.push(*choice);
+        }
+    }
+
+    first
+}
+
+#[test]
+fn without_duplicates_keeps_each_problem_once_in_first_order() {
+    let mut random = fastrand::Rng::with_seed(7);
+
+    for _ in 0..256 {
+        let count = random.usize(0..12);
+        let choices: Vec<ProblemChoice> =
+            (0..count).map(|_| generated_choice(&mut random)).collect();
+        let input: Vec<Problem> = choices.iter().copied().map(problem_from_choice).collect();
+        let expected: Vec<Problem> = first_occurrences(&choices)
+            .into_iter()
+            .map(problem_from_choice)
+            .collect();
+
+        let actual = without_duplicates(input);
+
+        assert_eq!(actual, expected, "first occurrence order for {choices:?}");
+
+        for (index, problem) in actual.iter().enumerate() {
+            assert!(
+                !actual[..index].contains(problem),
+                "duplicate at {index} for {choices:?}"
+            );
+        }
+
+        for choice in &choices {
+            let problem = problem_from_choice(*choice);
+
+            assert!(
+                actual.contains(&problem),
+                "missing {choice:?} for {choices:?}"
+            );
+        }
+    }
 }

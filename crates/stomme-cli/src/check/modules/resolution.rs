@@ -7,7 +7,9 @@ use super::scopes::{self, ExportVisibility, Scope, Target};
 use super::use_paths::{BindingTable, Namespace};
 use super::{Module, is_crate_root, is_under_bin, keeps_exports, module_path, owner_module};
 use crate::check::source_files::{SourceFile, Tree};
-use walk::{LOOKUP_BUDGET, MAX_DEPTH, Walk};
+use walk::{LOOKUP_BUDGET, Walk};
+
+pub(super) const MAX_DEPTH: usize = walk::MAX_DEPTH;
 
 #[derive(Debug, thiserror::Error)]
 #[error("a module path needs more than {limit} nested lookups")]
