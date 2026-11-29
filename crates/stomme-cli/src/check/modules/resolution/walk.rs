@@ -1,11 +1,21 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::Module;
+use super::super::use_paths::Namespace;
+use super::{Meaning, Module, Place, Visibility};
 
 pub(super) type Pair = (Vec<String>, String);
 
-const LOOKUP_BUDGET: usize = 10_000;
+pub(super) const LOOKUP_BUDGET: usize = 10_000;
 pub(super) const MAX_DEPTH: usize = 256;
+
+type MemoKey = (Place, String, Visibility, Namespace);
+type Memo = BTreeMap<MemoKey, MemoEntry>;
+
+struct MemoEntry {
+    meanings: BTreeSet<Meaning>,
+    touched: BTreeSet<Pair>,
+    height: usize,
+}
 
 // State of one `reached_files` call.
 pub(super) struct Walk<'a> {
@@ -16,6 +26,9 @@ pub(super) struct Walk<'a> {
     lowest_cut: Option<usize>,
     // One frame per open lookup, holding the pairs its computation touched.
     frames: Vec<Frame>,
+    // The walk drops the memo when it ends, so it holds at most one entry per key the walk looked
+    // up: at most LOOKUP_BUDGET entries, each keeping only the pairs that walk looked up.
+    memo: Memo,
     remaining: usize,
     pub(super) exhausted: bool,
     pub(super) depth_exceeded: bool,
@@ -32,16 +45,51 @@ pub(super) struct LookupFacts {
 }
 
 impl<'a> Walk<'a> {
-    pub(super) fn new(module: &'a Module) -> Self {
+    pub(super) fn new(module: &'a Module, budget: usize) -> Self {
         Self {
             module,
             open: BTreeMap::new(),
             lowest_cut: None,
             frames: Vec::new(),
-            remaining: LOOKUP_BUDGET,
+            memo: Memo::new(),
+            remaining: budget,
             exhausted: false,
             depth_exceeded: false,
         }
+    }
+
+    // A memo hit must not answer a pair whose computation touched a pair that is open now; the
+    // cached value came from a different context.
+    pub(super) fn remembered(&mut self, key: &MemoKey) -> Option<BTreeSet<Meaning>> {
+        let entry = self.memo.get(key)?;
+
+        if self.any_open(&entry.touched) {
+            return None;
+        }
+
+        let meanings = entry.meanings.clone();
+        let height = entry.height;
+
+        self.record_hit(key, height);
+
+        Some(meanings)
+    }
+
+    // A partial entry cannot reach a result: reached_files drops the result on either flag.
+    pub(super) fn remember(
+        &mut self,
+        key: MemoKey,
+        meanings: BTreeSet<Meaning>,
+        facts: LookupFacts,
+    ) {
+        self.memo.insert(
+            key,
+            MemoEntry {
+                meanings,
+                touched: facts.touched,
+                height: facts.height,
+            },
+        );
     }
 
     pub(super) fn spend(&mut self) -> bool {
@@ -56,22 +104,26 @@ impl<'a> Walk<'a> {
         true
     }
 
-    pub(super) fn any_open(&self, pairs: &BTreeSet<Pair>) -> bool {
+    fn any_open(&self, pairs: &BTreeSet<Pair>) -> bool {
         pairs.iter().any(|pair| self.open.contains_key(pair))
     }
 
     // Records a memo hit whose computation would have opened `height` frames below the current
     // stack.
-    pub(super) fn record_hit(&mut self, touched: &BTreeSet<Pair>, height: usize) {
+    fn record_hit(&mut self, key: &MemoKey, height: usize) {
         if self.open.len() + height > MAX_DEPTH {
             self.depth_exceeded = true;
         }
+
+        let Some(entry) = self.memo.get(key) else {
+            return;
+        };
 
         let Some(frame) = self.frames.last_mut() else {
             return;
         };
 
-        frame.touched.extend(touched.iter().cloned());
+        frame.touched.extend(entry.touched.iter().cloned());
         frame.height = frame.height.max(height + 1);
     }
 
