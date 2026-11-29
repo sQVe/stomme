@@ -42,6 +42,13 @@ const STEPS: &[Step] = &[
         environment: &[("RUST_LOG", "warn")],
     },
     Step {
+        name: "actionlint",
+        group: Group::Tidy,
+        program: "actionlint",
+        arguments: &[],
+        environment: &[],
+    },
+    Step {
         name: "cargo-deny",
         group: Group::Tidy,
         program: "cargo",
@@ -251,7 +258,14 @@ mod tests {
     fn steps_group_every_check() {
         assert_eq!(
             names(Group::Tidy),
-            ["rustfmt", "typos", "taplo", "cargo-deny", "cargo-shear"]
+            [
+                "rustfmt",
+                "typos",
+                "taplo",
+                "actionlint",
+                "cargo-deny",
+                "cargo-shear"
+            ]
         );
         assert_eq!(
             names(Group::Build),
@@ -293,6 +307,18 @@ mod tests {
                 assert!(step.environment.contains(&("RUSTDOCFLAGS", "-D warnings")));
             }
         }
+    }
+
+    #[test]
+    fn actionlint_step_runs_actionlint_without_arguments() {
+        let step = STEPS
+            .iter()
+            .find(|step| step.name == "actionlint")
+            .expect("the check has an actionlint step");
+
+        assert_eq!(step.group, Group::Tidy);
+        assert_eq!(step.program, "actionlint");
+        assert!(step.arguments.is_empty());
     }
 
     #[test]
