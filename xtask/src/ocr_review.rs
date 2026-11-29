@@ -1600,6 +1600,42 @@ fn classifier_retries_a_failed_run_whose_files_all_failed_on_the_provider() {
 }
 
 #[test]
+fn classifier_reports_a_rejected_resume_after_a_provider_failure() {
+    let classifier = Classifier::new();
+    let observation = classifier.run(Run {
+        ocr_exit: Some(1),
+        first: 1,
+        result: Some(FAILED_PROVIDER_RESULT),
+        resume_result: Some(SESSION_RESULT),
+        resume_unusable: true,
+        ..Run::default()
+    });
+    let reason = observation
+        .reason()
+        .expect("the rejected resume reports a reason");
+
+    assert_eq!(observation.exit, 0);
+    assert_eq!(observation.final_status().as_deref(), Some("1"));
+    assert_eq!(
+        observation.resume_calls(),
+        1,
+        "the provider failure is retried once"
+    );
+    assert!(!observation.post_resumed());
+    assert!(reason.contains("is not a usable OCR result"), "{reason}");
+    assert!(!reason.contains("review provider"), "{reason}");
+
+    let (exit, stdout) = classifier.report(Report {
+        status: "1",
+        reason: &reason,
+        ..Report::default()
+    });
+
+    assert_eq!(exit, 1);
+    assert!(stdout.contains(&reason), "{stdout}");
+}
+
+#[test]
 fn classifier_reports_the_coverage_error_of_a_rejected_first_result() {
     let classifier = Classifier::new();
     let observation = classifier.run(Run {
