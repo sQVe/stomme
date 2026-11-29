@@ -2576,7 +2576,8 @@ fn a_starved_walk_does_not_take_a_deep_memo_hit() {
     let caller = ["fact".to_string()];
     let resolved = ["fact".to_string(), "x".to_string(), "again".to_string()];
     // The chain spends one unit per link plus x and tail, and the terminal lookup spends one
-    // more, so this budget runs out at the cheap export below.
+    // more, so this budget runs out at the cheap export below. One unit more lets the walk pass
+    // that export, so it reaches the depth limit instead of running out.
     let budget = MAX_DEPTH + 1;
     let tail = "pub use crate::fact::cheap as again;\npub use crate::fact::x as again;\n";
     let fixture = deep_alias_chain_fixture(MAX_DEPTH - 2, tail);
@@ -2587,6 +2588,13 @@ fn a_starved_walk_does_not_take_a_deep_memo_hit() {
         .expect("a starved walk reports nothing instead of the depth limit");
 
     assert!(reached.is_empty(), "the starved walk reaches no file");
+
+    let deeper = fixture.resolver_with_budget(budget + 1);
+    let error = deeper
+        .reached_files(fact, &caller, &resolved, Namespace::Type)
+        .expect_err("a walk one unit deeper reports the depth limit");
+
+    assert!(matches!(error, DepthLimit { limit: MAX_DEPTH }));
 }
 
 #[test]
