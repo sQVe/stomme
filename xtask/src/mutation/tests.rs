@@ -132,6 +132,12 @@ impl Fixture {
                printf 'misplaced quotePath flag: %s\\n' \"$*\" >&2\n\
                exit 129\n\
              fi\n\
+             case \" $* \" in\n\
+             *\" --no-index \"*) ;;\n\
+             *\" --no-renames \"*) ;;\n\
+             *) printf 'missing --no-renames: %s\\n' \"$*\" >&2\n\
+               exit 130;;\n\
+             esac\n\
              case \"$*\" in\n\
              *--name-only*)\n\
                if [ -f \"$(dirname \"$0\")/changed\" ]; then cat \"$(dirname \"$0\")/changed\"; fi\n\
@@ -1116,8 +1122,55 @@ fn changed_diff_with_real_git_leaves_out_quoted_paths() {
     assert_eq!(messages.borrow().as_slice(), [expected]);
 }
 
+#[test]
+fn changed_diff_with_real_git_skips_a_renamed_quoted_path() {
+    let folder = crate::test_support::temporary_directory();
+    let fixture = Fixture { folder };
+    let root = fixture.folder.path();
+    let cargo = fixture.cargo(r#"[{"file":"ok.rs"}]"#, 0, "exit 0");
+    let quoted = "we\"ird.rs";
+    let expected = format!(
+        "stomme: skipping the changed Rust source {quoted:?}: git quotes its path in a diff header, and cargo mutants cannot read every quoted path\n",
+        quoted = Path::new(quoted)
+    );
+    let messages = Rc::new(RefCell::new(Vec::new()));
+    let recorded = Rc::clone(&messages);
+    let cleanup = Cleanup {
+        copy: Box::new(allowed_copy),
+        remove: Box::new(allowed_remove),
+        diagnose: Box::new(move |message| recorded.borrow_mut().push(message.to_string())),
+    };
+
+    for path in ["ok.rs", quoted] {
+        fs::write(root.join(path), "fn before() {}\n").expect("write a committed file");
+    }
+
+    run_git(root, &["init", "--quiet"]);
+    run_git(root, &["add", "--all"]);
+    run_git(root, &["commit", "--quiet", "-m", "initial"]);
+    run_git(root, &["mv", quoted, "renamed.rs"]);
+
+    fs::write(root.join("ok.rs"), "fn after() {}\n").expect("change a committed file");
+
+    let report = fixture.report_with_cleanup(&["changed", "HEAD"], &cargo, "git", cleanup);
+    let written =
+        fs::read_to_string(root.join("in-diff.log")).expect("read the diff the run received");
+
+    assert_eq!(status(&report), (Some("pass"), 0));
+    assert!(written.contains("diff --git a/ok.rs b/ok.rs"), "{written}");
+    assert!(
+        !written
+            .lines()
+            .any(|line| line.starts_with("diff --git \"")),
+        "{written}"
+    );
+    assert_eq!(messages.borrow().as_slice(), [expected]);
+}
+
 fn run_git(root: &Path, arguments: &[&str]) {
-    let status = Command::new("git")
+    let mut command = Command::new("git");
+
+    command
         .args([
             "-c",
             "user.name=stomme",
@@ -1127,11 +1180,16 @@ fn run_git(root: &Path, arguments: &[&str]) {
             "commit.gpgsign=false",
         ])
         .args(arguments)
-        .current_dir(root)
-        .status()
-        .expect("start git");
+        .current_dir(root);
+    crate::git_isolation::isolate_git(&mut command);
 
-    assert!(status.success(), "git {arguments:?} failed");
+    let output = command.output().expect("start git");
+
+    assert!(
+        output.status.success(),
+        "git {arguments:?} failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]

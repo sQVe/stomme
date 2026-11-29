@@ -170,9 +170,10 @@ fn tracked_diff(
 ) -> anyhow::Result<Vec<u8>> {
     let mut command = Command::new(git);
 
+    // A rename is diffed as a delete plus an add, so a quoted old path cannot reach a header.
     command
         .args(GIT_DIFF_ARGUMENTS)
-        .args(["--no-ext-diff", base, "--", "*.rs"]);
+        .args(["--no-renames", "--no-ext-diff", base, "--", "*.rs"]);
 
     for path in skipped {
         let mut exclude = OsString::from(":(exclude,literal)");
@@ -215,9 +216,19 @@ fn untracked_diff(git: &str, root: &Path, path: &Path) -> anyhow::Result<Vec<u8>
 }
 
 fn list_changed(git: &str, root: &Path, base: &str) -> anyhow::Result<Vec<PathBuf>> {
+    // Without --no-renames, git lists only a rename's destination path, so the old path never
+    // reaches the skip list.
     let listing = Command::new(git)
         .args(GIT_DIFF_ARGUMENTS)
-        .args(["--name-only", "-z", "--no-ext-diff", base, "--", "*.rs"])
+        .args([
+            "--name-only",
+            "-z",
+            "--no-renames",
+            "--no-ext-diff",
+            base,
+            "--",
+            "*.rs",
+        ])
         .current_dir(root)
         .stderr(Stdio::inherit())
         .output()
