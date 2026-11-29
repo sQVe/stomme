@@ -404,6 +404,10 @@ fn workflow_manager_dependency_is_in_the_stomme_group() {
         string_list(group, "matchPackageNames").contains(&package_name),
         "the stomme group matches the workflow manager package {package_name}"
     );
+    assert!(
+        group.get("matchManagers").is_none() && group.get("matchFileNames").is_none(),
+        "the stomme group applies to every manager and file, including the workflow manager"
+    );
 }
 
 #[test]
