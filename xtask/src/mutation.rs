@@ -136,7 +136,26 @@ fn write_diff(
     root: &Path,
     output: &Path,
     base: &str,
+    untracked: &[String],
 ) -> anyhow::Result<Option<PathBuf>> {
+    let mut contents = tracked_diff(git, root, base)?;
+
+    for path in untracked {
+        contents.extend(untracked_diff(git, root, path)?);
+    }
+
+    if contents.is_empty() {
+        return Ok(None);
+    }
+
+    let path = output.join("changes.diff");
+
+    fs::write(&path, &contents).with_context(|| format!("Could not write {}", path.display()))?;
+
+    Ok(Some(path))
+}
+
+fn tracked_diff(git: &str, root: &Path, base: &str) -> anyhow::Result<Vec<u8>> {
     let diff = Command::new(git)
         .args(["diff", "--no-ext-diff", base, "--"])
         .current_dir(root)
@@ -148,26 +167,98 @@ fn write_diff(
         anyhow::bail!("git diff {base} failed with {}.", diff.status);
     }
 
-    if diff.stdout.is_empty() {
-        return Ok(None);
+    Ok(diff.stdout)
+}
+
+fn untracked_diff(git: &str, root: &Path, path: &str) -> anyhow::Result<Vec<u8>> {
+    let diff = Command::new(git)
+        .args([
+            "diff",
+            "--no-ext-diff",
+            "--no-index",
+            "--",
+            "/dev/null",
+            path,
+        ])
+        .current_dir(root)
+        .stderr(Stdio::inherit())
+        .output()
+        .with_context(|| format!("Could not start git diff --no-index for {path}"))?;
+
+    // `--no-index` exits 1 when the two paths differ and 0 when they are identical.
+    match diff.status.code() {
+        Some(0 | 1) => Ok(diff.stdout),
+        _ => anyhow::bail!(
+            "git diff --no-index for {path} failed with {}.",
+            diff.status
+        ),
+    }
+}
+
+fn list_untracked(git: &str, root: &Path) -> anyhow::Result<Vec<String>> {
+    let listing = Command::new(git)
+        .args(["ls-files", "--others", "--exclude-standard", "-z"])
+        .current_dir(root)
+        .stderr(Stdio::inherit())
+        .output()
+        .context("Could not start git ls-files")?;
+
+    if !listing.status.success() {
+        anyhow::bail!("git ls-files failed with {}.", listing.status);
     }
 
-    let path = output.join("changes.diff");
+    let paths = listing
+        .stdout
+        .split(|byte| *byte == 0)
+        .filter(|path| !path.is_empty())
+        .map(|path| String::from_utf8_lossy(path).into_owned())
+        .collect();
 
-    fs::write(&path, &diff.stdout)
-        .with_context(|| format!("Could not write {}", path.display()))?;
+    Ok(paths)
+}
 
-    Ok(Some(path))
+fn shard_arguments(shard: Option<Shard>) -> Vec<String> {
+    let Some(shard) = shard else {
+        return Vec::new();
+    };
+
+    let argument = format!("{}/{}", shard.index, shard.count);
+
+    // Round-robin spreads each file's mutants over the shards, so one slow file does not lengthen
+    // a single shard.
+    vec![
+        "--shard".to_string(),
+        argument,
+        "--sharding".to_string(),
+        "round-robin".to_string(),
+    ]
+}
+
+fn shard_has_mutants(
+    cargo: &str,
+    root: &Path,
+    scope: &Scope,
+    shard: Option<Shard>,
+) -> anyhow::Result<bool> {
+    let Some(shard) = shard else {
+        return Ok(true);
+    };
+
+    let counts = count_mutants(cargo, root, scope, Some(shard))?;
+
+    Ok(!counts.is_empty())
 }
 
 fn count_mutants(
     cargo: &str,
     root: &Path,
     scope: &Scope,
+    shard: Option<Shard>,
 ) -> anyhow::Result<BTreeMap<String, usize>> {
     let listing = Command::new(cargo)
         .args(["mutants", "--workspace", "--list", "--json"])
         .args(scope.arguments())
+        .args(shard_arguments(shard))
         .current_dir(root)
         .stderr(Stdio::inherit())
         .output()
@@ -369,13 +460,32 @@ fn write_diagnostic(message: &str) {
     }
 }
 
+type CopyFile = dyn Fn(&Path, &Path) -> io::Result<()>;
+type RemoveFolder = dyn Fn(&Path) -> io::Result<()>;
+type Diagnose = dyn Fn(&str);
+
+struct Cleanup {
+    copy: Box<CopyFile>,
+    remove: Box<RemoveFolder>,
+    diagnose: Box<Diagnose>,
+}
+
+fn production_cleanup() -> Cleanup {
+    Cleanup {
+        copy: Box::new(copy_debug_log),
+        remove: Box::new(|path| fs::remove_dir_all(path)),
+        diagnose: Box::new(write_diagnostic),
+    }
+}
+
 struct RunFolder {
     path: PathBuf,
     root: PathBuf,
+    cleanup: Cleanup,
 }
 
 impl RunFolder {
-    fn create(root: &Path) -> anyhow::Result<Self> {
+    fn create(root: &Path, cleanup: Cleanup) -> anyhow::Result<Self> {
         let runs = root.join(RUNS_DIRECTORY);
         let logs = root.join(LOGS_DIRECTORY);
         let now = SystemTime::now();
@@ -397,6 +507,7 @@ impl RunFolder {
         Ok(Self {
             path,
             root: root.to_path_buf(),
+            cleanup,
         })
     }
 
@@ -418,14 +529,14 @@ impl RunFolder {
             .join(name)
             .with_extension("log");
 
-        if let Err(error) = copy_debug_log(&source, &destination) {
+        if let Err(error) = (self.cleanup.copy)(&source, &destination) {
             let message = format!(
                 "stomme: could not copy {} to {}: {error}\n",
                 source.display(),
                 destination.display()
             );
 
-            write_diagnostic(&message);
+            (self.cleanup.diagnose)(&message);
         }
     }
 }
@@ -434,13 +545,13 @@ impl Drop for RunFolder {
     fn drop(&mut self) {
         self.keep_debug_log();
 
-        if let Err(error) = fs::remove_dir_all(&self.path) {
+        if let Err(error) = (self.cleanup.remove)(&self.path) {
             let message = format!(
                 "stomme: could not remove {}: {error}\n",
                 self.path.display()
             );
 
-            write_diagnostic(&message);
+            (self.cleanup.diagnose)(&message);
         }
     }
 }
@@ -471,11 +582,7 @@ impl Mutants<'_> {
             .arg(self.run);
 
         if let Some(shard) = self.shard {
-            let argument = format!("{}/{}", shard.index, shard.count);
-
-            // Round-robin spreads each file's mutants over the shards, so one slow file does not
-            // lengthen a single shard.
-            command.args(["--shard", &argument, "--sharding", "round-robin"]);
+            command.args(shard_arguments(Some(shard)));
         }
 
         command
@@ -502,13 +609,24 @@ impl Mutants<'_> {
     }
 }
 
-fn mutate(root: &Path, request: &Request, cargo: &str, git: &str) -> anyhow::Result<Outcome> {
-    let run = RunFolder::create(root)?;
+fn mutate(
+    root: &Path,
+    request: &Request,
+    cargo: &str,
+    git: &str,
+    cleanup: Cleanup,
+) -> anyhow::Result<Outcome> {
+    let run = RunFolder::create(root, cleanup)?;
     let output = run.path();
 
     let scope = match &request.target {
         Target::Changed { base } => {
-            let Some(diff) = write_diff(git, root, output, base)? else {
+            let untracked = list_untracked(git, root)?;
+            let sources = untracked
+                .into_iter()
+                .filter(|path| path.ends_with(".rs"))
+                .collect::<Vec<_>>();
+            let Some(diff) = write_diff(git, root, output, base, &sources)? else {
                 return Ok(Outcome::Nothing);
             };
 
@@ -526,7 +644,7 @@ fn mutate(root: &Path, request: &Request, cargo: &str, git: &str) -> anyhow::Res
         },
     };
 
-    let counts = count_mutants(cargo, root, &scope)?;
+    let counts = count_mutants(cargo, root, &scope, None)?;
 
     if counts.is_empty() {
         return Ok(Outcome::Nothing);
@@ -541,15 +659,23 @@ fn mutate(root: &Path, request: &Request, cargo: &str, git: &str) -> anyhow::Res
         });
     }
 
+    let selected_scope = Scope {
+        files: selected,
+        ..scope
+    };
+
+    if !shard_has_mutants(cargo, root, &selected_scope, request.shard)? {
+        return Ok(Outcome::Ran {
+            survivors: Vec::new(),
+            unmutated,
+        });
+    }
+
     let mutants = Mutants {
         cargo,
         root,
         run: output,
         shard: request.shard,
-    };
-    let selected_scope = Scope {
-        files: selected,
-        ..scope
     };
 
     mutants.run(&selected_scope)?;
@@ -567,16 +693,27 @@ fn run_request(
     arguments: &[String],
     cargo: &str,
     git: &str,
+    cleanup: Cleanup,
 ) -> anyhow::Result<(Mode, Outcome)> {
     let request = parse_request(arguments)?;
 
-    let outcome = mutate(root, &request, cargo, git)?;
+    let outcome = mutate(root, &request, cargo, git, cleanup)?;
 
     Ok((request.target.mode(), outcome))
 }
 
 fn report(root: &Path, arguments: &[String], cargo: &str, git: &str) -> (Value, u8) {
-    match run_request(root, arguments, cargo, git) {
+    report_with_cleanup(root, arguments, cargo, git, production_cleanup())
+}
+
+fn report_with_cleanup(
+    root: &Path,
+    arguments: &[String],
+    cargo: &str,
+    git: &str,
+    cleanup: Cleanup,
+) -> (Value, u8) {
+    match run_request(root, arguments, cargo, git, cleanup) {
         Ok((_, Outcome::Nothing)) => (report_value("nothing", None, &[], &[]), 0),
         Ok((
             mode,

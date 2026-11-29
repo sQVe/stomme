@@ -158,8 +158,11 @@ cargo xtask mutation changed main --shard 1/4
 ```
 
 `.cargo/mutants.toml` leaves out test code and test helpers. A missed mutant is a survivor: add a
-test that fails when that line changes. The command exits 0 when every mutant is caught, 2 for
-survivors in changed mode, and 1 for an error or an unmutated file. Each run gets its own folder,
+test that fails when that line changes. A mutant that times out is also a survivor, because no test
+caught it in time. `changed` mode mutates the tracked files in the diff against the base and every
+untracked source file that git does not ignore, so a file the diff does not show is still mutated.
+The command exits 0 when every mutant is caught, 2 for survivors in changed mode, and 1 for an
+error or an unmutated file. Each run gets its own folder,
 `target/mutants/runs/run-<pid>`, which holds its `changes.diff`, its cargo-mutants output
 `target/mutants/runs/run-<pid>/mutants.out` with its logs, and the build copies under its `tmp`.
 The run removes its own folder when it ends, pass or fail, and keeps its cargo-mutants debug log at
