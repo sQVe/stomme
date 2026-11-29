@@ -114,11 +114,14 @@ impl Fixture {
     ) -> String {
         let listing = match untracked.is_empty() {
             true => ":".to_string(),
-            false => untracked
-                .iter()
-                .map(|path| format!("printf '%s\\0' '{path}'"))
-                .collect::<Vec<_>>()
-                .join("\n"),
+            false => {
+                let formats = untracked
+                    .iter()
+                    .map(|path| format!("{path}\\0"))
+                    .collect::<String>();
+
+                format!("printf '{formats}'")
+            }
         };
         let script = format!(
             "printf '%s\\n' \"$*\" >> \"$(dirname \"$0\")/git.log\"\n\
@@ -126,6 +129,7 @@ impl Fixture {
              *ls-files*) {listing}\nexit {listing_exit};;\n\
              *--no-index*)\n\
                for path in \"$@\"; do :; done\n\
+               [ -f \"$path\" ] || exit 128\n\
                printf 'diff --git a/%s b/%s\\nnew file mode 100644\\n--- /dev/null\\n+++ b/%s\\n@@ -0,0 +1 @@\\n+fn added() {{}}\\n' \"$path\" \"$path\" \"$path\"\n\
                exit 1;;\n\
              esac\n\
@@ -887,6 +891,37 @@ fn report_passes_no_ext_diff_to_the_untracked_diff() {
 }
 
 #[test]
+fn report_asks_git_not_to_quote_the_untracked_path() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let cargo = fixture.cargo(r#"[{"file":"new.rs"}]"#, 0, "exit 0");
+    let git = fixture.git("", &["new.rs"], 0);
+
+    fs::write(root.join("new.rs"), "").expect("write the untracked source file");
+
+    let report = fixture.report(&["changed", "main"], &cargo, &git);
+    let calls = fixture.git_calls();
+    let no_index = calls
+        .iter()
+        .find(|call| call.contains("--no-index"))
+        .unwrap_or_else(|| panic!("no --no-index call: {calls:?}"));
+
+    assert_eq!(status(&report), (Some("pass"), 0));
+    assert!(no_index.contains("-c core.quotePath=false"), "{no_index}");
+}
+
+#[test]
+fn report_fails_when_git_cannot_diff_an_untracked_source() {
+    let fixture = Fixture::new();
+    let cargo = fixture.cargo(r#"[{"file":"main.rs"}]"#, 0, "exit 0");
+    let git = fixture.git("", &["missing.rs"], 0);
+
+    let report = fixture.report(&["changed", "main"], &cargo, &git);
+
+    assert_eq!(status(&report), (Some("error"), 1));
+}
+
+#[test]
 fn report_skips_untracked_files_that_are_not_rust_sources() {
     let fixture = Fixture::new();
     let root = fixture.folder.path();
@@ -903,6 +938,51 @@ fn report_skips_untracked_files_that_are_not_rust_sources() {
     assert_eq!(status(&report), (Some("pass"), 0));
     assert!(written.contains("+++ b/main.rs"), "{written}");
     assert!(!written.contains("notes.md"), "{written}");
+}
+
+#[test]
+fn report_continues_past_an_untracked_path_that_is_not_utf8() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let cargo = fixture.cargo(r#"[{"file":"new.rs"}]"#, 0, "exit 0");
+    let git = fixture.git("", &["new.rs", "\\351.rs"], 0);
+    let skipped = Path::new(OsStr::from_bytes(b"\xe9.rs"));
+
+    fs::write(root.join("new.rs"), "").expect("write the untracked source file");
+    fs::write(root.join(skipped), "").expect("write the untracked non-UTF-8 source file");
+
+    let report = fixture.report(&["changed", "main"], &cargo, &git);
+    let written =
+        fs::read_to_string(root.join("in-diff.log")).expect("read the diff the run received");
+
+    assert_eq!(status(&report), (Some("pass"), 0));
+    assert!(written.contains("+++ b/new.rs"), "{written}");
+    assert!(!written.contains('\u{FFFD}'), "{written}");
+}
+
+#[test]
+fn report_names_an_untracked_path_that_is_not_utf8() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let cargo = fixture.cargo(r#"[{"file":"new.rs"}]"#, 0, "exit 0");
+    let git = fixture.git("", &["new.rs", "\\351.rs"], 0);
+    let messages = Rc::new(RefCell::new(Vec::new()));
+    let recorded = Rc::clone(&messages);
+    let cleanup = Cleanup {
+        copy: Box::new(allowed_copy),
+        remove: Box::new(allowed_remove),
+        diagnose: Box::new(move |message| recorded.borrow_mut().push(message.to_string())),
+    };
+
+    fs::write(root.join("new.rs"), "").expect("write the untracked source file");
+
+    let report = fixture.report_with_cleanup(&["changed", "main"], &cargo, &git, cleanup);
+
+    assert_eq!(status(&report), (Some("pass"), 0));
+    assert_eq!(
+        messages.borrow().as_slice(),
+        ["stomme: skipping the untracked Rust source \"\\xE9.rs\": its path is not valid UTF-8\n"]
+    );
 }
 
 fn count_flag(call: &str, flag: &str) -> usize {
