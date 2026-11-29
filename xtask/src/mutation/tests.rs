@@ -1616,7 +1616,7 @@ fn environment_prints_the_machine_limit_and_succeeds() {
     assert!(stderr.is_empty(), "{stderr:?}");
     assert_eq!(
         String::from_utf8(stdout).expect("the environment is UTF-8"),
-        format!("NEXTEST_PROFILE=mutation\nMUTATION_TEST_MEMORY_BYTES={expected}\n")
+        environment_output(expected)
     );
 }
 
@@ -1638,7 +1638,7 @@ fn run_dispatches_the_environment_command() {
 
     assert_eq!(
         String::from_utf8(stdout).expect("the environment is UTF-8"),
-        format!("NEXTEST_PROFILE=mutation\nMUTATION_TEST_MEMORY_BYTES={expected}\n")
+        environment_output(expected)
     );
     assert!(stderr.is_empty(), "{stderr:?}");
     assert_eq!(exit, ExitCode::SUCCESS);
@@ -1679,14 +1679,14 @@ fn write_report_writes_the_report_and_keeps_the_exit_code() {
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
 
-    let exit = write_report("report", 0, &mut stdout, &mut stderr);
+    let exit = write_report("report", 2, &mut stdout, &mut stderr);
 
     assert!(stderr.is_empty(), "{stderr:?}");
     assert_eq!(
         String::from_utf8(stdout).expect("the report is UTF-8"),
         "report\n"
     );
-    assert_eq!(exit, ExitCode::SUCCESS);
+    assert_eq!(exit, ExitCode::from(2));
 }
 
 #[test]
