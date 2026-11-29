@@ -23,12 +23,3 @@ pub(crate) fn write_executable(path: &Path, text: &str) {
     permissions.set_mode(0o755);
     fs::set_permissions(path, permissions).expect("make the fake command executable");
 }
-
-pub(crate) fn running_as_root() -> bool {
-    std::process::Command::new("id")
-        .arg("-u")
-        .output()
-        .ok()
-        .and_then(|output| String::from_utf8(output.stdout).ok())
-        .is_some_and(|uid| uid.trim() == "0")
-}

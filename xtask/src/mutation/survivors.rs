@@ -34,7 +34,12 @@ pub(super) fn read_survivors(root: &Path, output: &Path) -> anyhow::Result<Vec<S
 
     outcomes
         .iter()
-        .filter(|outcome| outcome["summary"] == "MissedMutant")
+        .filter(|outcome| {
+            matches!(
+                outcome["summary"].as_str(),
+                Some("MissedMutant" | "Timeout")
+            )
+        })
         .map(|outcome| read_survivor(root, &outcome["scenario"]["Mutant"]))
         .collect()
 }
@@ -42,11 +47,11 @@ pub(super) fn read_survivors(root: &Path, output: &Path) -> anyhow::Result<Vec<S
 fn read_survivor(root: &Path, mutant: &Value) -> anyhow::Result<Survivor> {
     let file = mutant["file"]
         .as_str()
-        .ok_or_else(|| anyhow::anyhow!("A missed mutant has no file."))?;
+        .ok_or_else(|| anyhow::anyhow!("A reported mutant has no file."))?;
     let start = read_position(&mutant["span"]["start"])
-        .ok_or_else(|| anyhow::anyhow!("A missed mutant has no start."))?;
+        .ok_or_else(|| anyhow::anyhow!("A reported mutant has no start."))?;
     let end = read_position(&mutant["span"]["end"])
-        .ok_or_else(|| anyhow::anyhow!("A missed mutant has no end."))?;
+        .ok_or_else(|| anyhow::anyhow!("A reported mutant has no end."))?;
 
     let source =
         fs::read_to_string(root.join(file)).with_context(|| format!("Could not read {file}"))?;
@@ -127,7 +132,6 @@ mod tests {
             { "scenario": "Baseline", "summary": "Success" },
             mutant("CaughtMutant", "||"),
             mutant("MissedMutant", ">"),
-            mutant("Timeout", "<"),
         ] });
 
         fs::create_dir_all(output.join("mutants.out")).expect("create output");
@@ -148,6 +152,42 @@ mod tests {
                 mutator: "BinaryOperator".to_string(),
                 original: "<=".to_string(),
                 replacement: ">".to_string(),
+            }]
+        );
+    }
+
+    #[test]
+    fn read_survivors_keeps_timed_out_mutants() {
+        let root = crate::test_support::temporary_directory();
+        let output = root.path().join("out");
+        let outcomes = json!({ "outcomes": [{
+            "summary": "Timeout",
+            "scenario": { "Mutant": {
+                "file": "lib.rs",
+                "genre": "BinaryOperator",
+                "replacement": "<",
+                "span": { "start": { "line": 1, "column": 3 }, "end": { "line": 1, "column": 5 } },
+            } },
+        }] });
+
+        fs::create_dir_all(output.join("mutants.out")).expect("create output");
+        fs::write(root.path().join("lib.rs"), "a <= b\n").expect("write source");
+        fs::write(
+            output.join("mutants.out/outcomes.json"),
+            outcomes.to_string(),
+        )
+        .expect("write outcomes");
+
+        let survivors = read_survivors(root.path(), &output).expect("survivors parse");
+
+        assert_eq!(
+            survivors,
+            vec![Survivor {
+                file: "lib.rs".to_string(),
+                line: 1,
+                mutator: "BinaryOperator".to_string(),
+                original: "<=".to_string(),
+                replacement: "<".to_string(),
             }]
         );
     }

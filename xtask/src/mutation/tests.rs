@@ -1,13 +1,15 @@
+use std::cell::RefCell;
 use std::ffi::OsStr;
 use std::num::NonZeroUsize;
 use std::os::unix::fs::PermissionsExt as _;
+use std::rc::Rc;
 
 use tempfile::TempDir;
 
 use serde_json::json;
 
 use super::*;
-use crate::test_support::{running_as_root, strings};
+use crate::test_support::strings;
 
 const LISTING: &str =
     r#"[{"file":"a.rs"},{"file":"a.rs"},{"file":"b.rs"},{"file":"b.rs"},{"file":"c.rs"}]"#;
@@ -65,17 +67,33 @@ impl Fixture {
     }
 
     fn cargo(&self, listing: &str, list_exit: u8, run: &str) -> String {
+        self.cargo_with_sharded_listing(listing, listing, list_exit, run)
+    }
+
+    fn cargo_with_sharded_listing(
+        &self,
+        listing: &str,
+        sharded: &str,
+        list_exit: u8,
+        run: &str,
+    ) -> String {
         let outcomes = write_outcomes(EMPTY_OUTCOMES);
         let script = format!(
             "printf '%s\\n' \"$*\" >> \"$(dirname \"$0\")/cargo.log\"\n\
-             case \"$*\" in *--list*) printf '%s' '{listing}'; exit {list_exit};; esac\n\
+             case \"$*\" in *--list*)\n\
+               case \"$*\" in *--shard*) printf '%s' '{sharded}';; *) printf '%s' '{listing}';; esac\n\
+               exit {list_exit};;\n\
+             esac\n\
              output=\n\
+             in_diff=\n\
              while [ \"$#\" -gt 0 ]; do\n\
                if [ \"$1\" = --output ]; then shift; output=$1; fi\n\
+               if [ \"$1\" = --in-diff ]; then shift; in_diff=$1; fi\n\
                shift\n\
              done\n\
              mkdir -p \"$output/mutants.out\"\n\
              printf 'debug\\n' > \"$output/mutants.out/debug.log\"\n\
+             if [ -n \"$in_diff\" ]; then cat \"$in_diff\" > \"$(dirname \"$0\")/in-diff.log\"; fi\n\
              {outcomes}\n\
              {run}"
         );
@@ -83,8 +101,44 @@ impl Fixture {
         self.tool("cargo", &script)
     }
 
-    fn git(&self, diff: &str, exit: u8) -> String {
-        self.tool("git", &format!("printf '%s' '{diff}'\nexit {exit}"))
+    fn git(&self, diff: &str, untracked: &[&str], exit: u8) -> String {
+        self.git_with_listing_exit(diff, untracked, exit, 0)
+    }
+
+    fn git_with_listing_exit(
+        &self,
+        diff: &str,
+        untracked: &[&str],
+        diff_exit: u8,
+        listing_exit: u8,
+    ) -> String {
+        let listing = match untracked.is_empty() {
+            true => ":".to_string(),
+            false => untracked
+                .iter()
+                .map(|path| format!("printf '%s\\0' '{path}'"))
+                .collect::<Vec<_>>()
+                .join("\n"),
+        };
+        let script = format!(
+            "printf '%s\\n' \"$*\" >> \"$(dirname \"$0\")/git.log\"\n\
+             case \"$*\" in\n\
+             *ls-files*) {listing}\nexit {listing_exit};;\n\
+             *--no-index*)\n\
+               for path in \"$@\"; do :; done\n\
+               printf 'diff --git a/%s b/%s\\nnew file mode 100644\\n--- /dev/null\\n+++ b/%s\\n@@ -0,0 +1 @@\\n+fn added() {{}}\\n' \"$path\" \"$path\" \"$path\"\n\
+               exit 1;;\n\
+             esac\n\
+             printf '%s' '{diff}'\nexit {diff_exit}"
+        );
+
+        self.tool("git", &script)
+    }
+
+    fn git_calls(&self) -> Vec<String> {
+        let log = fs::read_to_string(self.folder.path().join("git.log")).expect("read git.log");
+
+        log.lines().map(str::to_string).collect()
     }
 
     fn cargo_calls(&self) -> Vec<String> {
@@ -97,11 +151,101 @@ impl Fixture {
         report(self.folder.path(), &strings(arguments), cargo, git)
     }
 
+    fn report_with_cleanup(
+        &self,
+        arguments: &[&str],
+        cargo: &str,
+        git: &str,
+        cleanup: Cleanup,
+    ) -> (Value, u8) {
+        report_with_cleanup(self.folder.path(), &strings(arguments), cargo, git, cleanup)
+    }
+
     fn audit(&self, cargo: &str) -> (Value, u8) {
-        let git = self.git("", 0);
+        let git = self.git("", &[], 0);
 
         self.report(&["audit", "a.rs"], cargo, &git)
     }
+}
+
+#[test]
+fn cleanup_reports_a_failed_copy_or_removal() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let run = run_folder(root);
+    let debug_log = run.join(MUTANTS_OUTPUT).join(DEBUG_LOG);
+    let kept_log = log_file(root);
+    let messages = Rc::new(RefCell::new(Vec::new()));
+    let cases = [
+        (
+            "copy",
+            Cleanup {
+                copy: Box::new(failed_copy),
+                remove: Box::new(allowed_remove),
+                diagnose: Box::new(|_| {}),
+            },
+            format!(
+                "stomme: could not copy {} to {}: denied\n",
+                debug_log.display(),
+                kept_log.display()
+            ),
+        ),
+        (
+            "removal",
+            Cleanup {
+                copy: Box::new(allowed_copy),
+                remove: Box::new(failed_remove),
+                diagnose: Box::new(|_| {}),
+            },
+            format!("stomme: could not remove {}: denied\n", run.display()),
+        ),
+    ];
+
+    for (name, cleanup, expected) in cases {
+        let recorded = Rc::clone(&messages);
+        let cleanup = Cleanup {
+            diagnose: Box::new(move |message| recorded.borrow_mut().push(message.to_string())),
+            ..cleanup
+        };
+        let cargo = fixture.cargo(LISTING, 0, "exit 0");
+        let git = fixture.git("", &[], 0);
+
+        let report = fixture.report_with_cleanup(&["audit", "a.rs"], &cargo, &git, cleanup);
+
+        assert_eq!(status(&report), (Some("pass"), 0), "{name}");
+        assert_eq!(messages.borrow().as_slice(), [expected], "{name}");
+
+        messages.borrow_mut().clear();
+    }
+}
+
+fn failed_copy(_: &Path, _: &Path) -> io::Result<()> {
+    Err(denied())
+}
+
+fn allowed_copy(_: &Path, _: &Path) -> io::Result<()> {
+    Ok(())
+}
+
+fn failed_remove(_: &Path) -> io::Result<()> {
+    Err(denied())
+}
+
+fn allowed_remove(_: &Path) -> io::Result<()> {
+    Ok(())
+}
+
+fn denied() -> io::Error {
+    io::Error::new(io::ErrorKind::PermissionDenied, "denied")
+}
+
+fn running_as_root() -> bool {
+    std::process::Command::new("id")
+        .arg("-u")
+        .output()
+        .ok()
+        .and_then(|output| String::from_utf8(output.stdout).ok())
+        .is_some_and(|uid| uid.trim() == "0")
 }
 
 fn status(report: &(Value, u8)) -> (Option<&str>, u8) {
@@ -457,7 +601,7 @@ fn run_folder_creation_fails_before_it_creates_the_folder_when_the_logs_cannot_b
         .expect("create the mutants folder");
     fs::write(&logs, "").expect("write a file where the logs folder belongs");
 
-    let error = match RunFolder::create(root) {
+    let error = match RunFolder::create(root, production_cleanup()) {
         Ok(_) => panic!("a file cannot be swept as a logs folder"),
         Err(error) => error,
     };
@@ -483,7 +627,8 @@ fn run_folder_creation_replaces_a_dangling_own_folder_symlink() {
     std::os::unix::fs::symlink(root.join("missing"), &run)
         .expect("link the run folder to a missing path");
 
-    let folder = RunFolder::create(root).expect("a dangling own folder is replaced");
+    let folder =
+        RunFolder::create(root, production_cleanup()).expect("a dangling own folder is replaced");
 
     assert!(
         folder.path().join(TMP_DIRECTORY).is_dir(),
@@ -495,7 +640,18 @@ fn run_folder_creation_replaces_a_dangling_own_folder_symlink() {
 fn report_fails_when_git_diff_fails() {
     let fixture = Fixture::new();
     let cargo = fixture.cargo(LISTING, 0, "exit 0");
-    let git = fixture.git("", 128);
+    let git = fixture.git("", &[], 128);
+
+    let report = fixture.report(&["changed", "main"], &cargo, &git);
+
+    assert_eq!(status(&report), (Some("error"), 1));
+}
+
+#[test]
+fn report_fails_when_git_ls_files_fails() {
+    let fixture = Fixture::new();
+    let cargo = fixture.cargo(LISTING, 0, "exit 0");
+    let git = fixture.git_with_listing_exit(DIFF, &["new.rs"], 0, 128);
 
     let report = fixture.report(&["changed", "main"], &cargo, &git);
 
@@ -506,7 +662,7 @@ fn report_fails_when_git_diff_fails() {
 fn report_finds_nothing_without_work() {
     let fixture = Fixture::new();
     let cargo = fixture.cargo("[]", 0, "exit 0");
-    let git = fixture.git("", 0);
+    let git = fixture.git("", &[], 0);
 
     let empty_diff = fixture.report(&["changed", "main"], &cargo, &git);
     let empty_listing = fixture.audit(&cargo);
@@ -524,7 +680,7 @@ fn report_finds_nothing_without_work() {
 fn report_finds_nothing_when_the_listing_prints_nothing() {
     let fixture = Fixture::new();
     let cargo = fixture.cargo("", 0, "exit 0");
-    let git = fixture.git(DIFF, 0);
+    let git = fixture.git(DIFF, &[], 0);
 
     let report = fixture.report(&["changed", "main"], &cargo, &git);
 
@@ -532,10 +688,114 @@ fn report_finds_nothing_when_the_listing_prints_nothing() {
 }
 
 #[test]
+fn report_passes_the_shard_to_the_listing_and_the_run() {
+    let fixture = Fixture::new();
+    let cargo = fixture.cargo(LISTING, 0, "exit 0");
+    let git = fixture.git("", &[], 0);
+
+    let report = fixture.report(&["audit", "a.rs", "--shard", "1/4"], &cargo, &git);
+    let calls = fixture.cargo_calls();
+    let sharded = "--shard 1/4 --sharding round-robin";
+
+    assert_eq!(status(&report), (Some("pass"), 0));
+    assert_eq!(calls.len(), 3);
+    assert!(!calls[0].contains("--shard"), "{}", calls[0]);
+    assert!(
+        calls[1].contains("--list") && calls[1].contains(sharded),
+        "{}",
+        calls[1]
+    );
+    assert!(
+        !calls[2].contains("--list") && calls[2].contains(sharded),
+        "{}",
+        calls[2]
+    );
+}
+
+#[test]
+fn report_runs_every_file_the_unsharded_listing_names() {
+    let fixture = Fixture::new();
+    let cargo = fixture.cargo_with_sharded_listing(LISTING, r#"[{"file":"c.rs"}]"#, 0, "exit 0");
+    let git = fixture.git("", &[], 0);
+
+    let report = fixture.report(&["audit", "a.rs", "--shard", "1/4"], &cargo, &git);
+    let calls = fixture.cargo_calls();
+
+    assert_eq!(status(&report), (Some("pass"), 0));
+    assert_eq!(calls.len(), 3);
+    assert!(
+        calls[2].ends_with(" --file a.rs --file b.rs --file c.rs"),
+        "{}",
+        calls[2]
+    );
+}
+
+#[test]
+fn report_passes_an_empty_shard_without_running() {
+    struct Case {
+        name: &'static str,
+        cap: Option<&'static str>,
+        status: &'static str,
+        exit: u8,
+        unmutated: Value,
+    }
+
+    let cases = [
+        Case {
+            name: "without a cap",
+            cap: None,
+            status: "pass",
+            exit: 0,
+            unmutated: json!([]),
+        },
+        Case {
+            name: "with unmutated files",
+            cap: Some("4"),
+            status: "error",
+            exit: 1,
+            unmutated: json!(["c.rs"]),
+        },
+    ];
+
+    for case in cases {
+        let fixture = Fixture::new();
+        let cargo = fixture.cargo_with_sharded_listing(LISTING, "[]", 0, "exit 0");
+        let git = fixture.git(DIFF, &[], 0);
+        let mut arguments = vec!["changed", "main", "--shard", "1/4"];
+
+        if let Some(cap) = case.cap {
+            arguments.extend(["--max-mutants", cap]);
+        }
+
+        let report = fixture.report(&arguments, &cargo, &git);
+        let calls = fixture.cargo_calls();
+
+        assert_eq!(
+            status(&report),
+            (Some(case.status), case.exit),
+            "{}",
+            case.name
+        );
+        assert_eq!(report.0["unmutated"], case.unmutated, "{}", case.name);
+        assert_eq!(calls.len(), 2, "{}: {calls:?}", case.name);
+        assert!(
+            calls.iter().all(|call| call.contains("--list")),
+            "{}: a run started for an empty shard: {calls:?}",
+            case.name
+        );
+        assert!(
+            !log_file(fixture.folder.path()).exists(),
+            "{}: a run kept a debug log",
+            case.name
+        );
+    }
+}
+
+#[test]
 fn report_runs_the_selected_files_within_the_diff() {
     let fixture = Fixture::new();
     let cargo = fixture.cargo(LISTING, 0, "exit 0");
-    let git = fixture.git(DIFF, 0);
+    let git = fixture.git(DIFF, &[], 0);
     let diff = run_folder(fixture.folder.path()).join("changes.diff");
 
     let report = fixture.report(&["changed", "main", "--max-mutants", "4"], &cargo, &git);
@@ -559,10 +819,103 @@ fn report_runs_the_selected_files_within_the_diff() {
 }
 
 #[test]
+fn report_runs_an_untracked_file_in_changed_mode() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let cargo = fixture.cargo(r#"[{"file":"new.rs"}]"#, 0, "exit 0");
+    let git = fixture.git("", &["new.rs"], 0);
+    let diff = run_folder(root).join("changes.diff");
+
+    fs::write(root.join("new.rs"), "")
+        .expect("write the untracked source file a diff does not show");
+
+    let report = fixture.report(&["changed", "main"], &cargo, &git);
+    let calls = fixture.cargo_calls();
+
+    assert_eq!(status(&report), (Some("pass"), 0));
+    assert_eq!(calls.len(), 2);
+    assert!(
+        calls[0].ends_with(&format!("--list --json --in-diff {}", diff.display())),
+        "{}",
+        calls[0]
+    );
+    assert_eq!(count_flag(&calls[1], "--in-diff"), 1, "{}", calls[1]);
+}
+
+#[test]
+fn report_builds_one_diff_from_the_tracked_and_untracked_changes() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let cargo = fixture.cargo(r#"[{"file":"a.rs"},{"file":"new.rs"}]"#, 0, "exit 0");
+    let git = fixture.git(DIFF, &["new.rs"], 0);
+
+    fs::write(root.join("new.rs"), "").expect("write the untracked source file");
+
+    let report = fixture.report(&["changed", "main"], &cargo, &git);
+    let calls = fixture.cargo_calls();
+    let written =
+        fs::read_to_string(root.join("in-diff.log")).expect("read the diff the run received");
+
+    assert_eq!(status(&report), (Some("pass"), 0));
+    assert_eq!(calls.len(), 2);
+    assert_eq!(count_flag(&calls[0], "--in-diff"), 1, "{}", calls[0]);
+    assert_eq!(count_flag(&calls[0], "--file"), 0, "{}", calls[0]);
+    assert_eq!(count_flag(&calls[1], "--in-diff"), 1, "{}", calls[1]);
+    assert!(written.contains(DIFF), "{written}");
+    assert!(written.contains("+++ b/new.rs"), "{written}");
+    assert!(written.contains("+fn added() {}"), "{written}");
+}
+
+#[test]
+fn report_passes_no_ext_diff_to_the_untracked_diff() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let cargo = fixture.cargo(r#"[{"file":"new.rs"}]"#, 0, "exit 0");
+    let git = fixture.git("", &["new.rs"], 0);
+
+    fs::write(root.join("new.rs"), "").expect("write the untracked source file");
+
+    let report = fixture.report(&["changed", "main"], &cargo, &git);
+    let calls = fixture.git_calls();
+    let no_index = calls
+        .iter()
+        .find(|call| call.contains("--no-index"))
+        .unwrap_or_else(|| panic!("no --no-index call: {calls:?}"));
+
+    assert_eq!(status(&report), (Some("pass"), 0));
+    assert!(no_index.contains("--no-ext-diff"), "{no_index}");
+}
+
+#[test]
+fn report_skips_untracked_files_that_are_not_rust_sources() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let cargo = fixture.cargo(r#"[{"file":"main.rs"}]"#, 0, "exit 0");
+    let git = fixture.git("", &["notes.md", "main.rs"], 0);
+
+    fs::write(root.join("notes.md"), "").expect("write an untracked note");
+    fs::write(root.join("main.rs"), "").expect("write an untracked source file");
+
+    let report = fixture.report(&["changed", "main"], &cargo, &git);
+    let written =
+        fs::read_to_string(root.join("in-diff.log")).expect("read the diff the run received");
+
+    assert_eq!(status(&report), (Some("pass"), 0));
+    assert!(written.contains("+++ b/main.rs"), "{written}");
+    assert!(!written.contains("notes.md"), "{written}");
+}
+
+fn count_flag(call: &str, flag: &str) -> usize {
+    call.split_whitespace()
+        .filter(|argument| *argument == flag)
+        .count()
+}
+
+#[test]
 fn report_runs_the_requested_audit_files() {
     let fixture = Fixture::new();
     let cargo = fixture.cargo(r#"[{"file":"a.rs"},{"file":"b.rs"}]"#, 0, "exit 0");
-    let git = fixture.git("", 0);
+    let git = fixture.git("", &[], 0);
 
     let report = fixture.report(&["audit", "a.rs", "./b.rs"], &cargo, &git);
     let calls = fixture.cargo_calls();
@@ -602,7 +955,7 @@ fn report_keeps_survivor_exit_codes_for_each_requested_mode() {
         0,
         &format!("{}\nexit 0", write_outcomes(&outcomes.to_string())),
     );
-    let git = fixture.git(DIFF, 0);
+    let git = fixture.git(DIFF, &[], 0);
 
     for (arguments, exit) in [(["changed", "main"], 2), (["audit", "a.rs"], 0)] {
         let actual = fixture.report(&arguments, &cargo, &git);
@@ -613,11 +966,37 @@ fn report_keeps_survivor_exit_codes_for_each_requested_mode() {
 }
 
 #[test]
+fn report_reports_a_shard_whose_mutants_all_time_out() {
+    let fixture = Fixture::new();
+    let root = fixture.folder.path();
+    let outcomes = json!({ "outcomes": [{
+        "summary": "Timeout",
+        "scenario": { "Mutant": {
+            "file": "a.rs", "genre": "BinaryOperator", "replacement": ">",
+            "span": { "start": { "line": 1, "column": 6 }, "end": { "line": 1, "column": 8 } },
+        } },
+    }] });
+    fs::write(root.join("a.rs"), "left <= right\n").expect("write source");
+    let cargo = fixture.cargo(
+        r#"[{"file":"a.rs"}]"#,
+        0,
+        &format!("{}\nexit 3", write_outcomes(&outcomes.to_string())),
+    );
+    let git = fixture.git("", &[], 0);
+
+    let actual = fixture.report(&["audit", "a.rs", "--shard", "1/4"], &cargo, &git);
+
+    assert_eq!(status(&actual), (Some("survivors"), 0));
+    assert_eq!(actual.0["survivors"][0]["file"], "a.rs");
+    assert_eq!(actual.0["survivors"][0]["original"], "<=");
+}
+
+#[test]
 fn report_fails_when_a_tool_cannot_start() {
     let missing = "/nonexistent/stomme-missing-program";
     let fixture = Fixture::new();
     let cargo = fixture.cargo(LISTING, 0, "exit 0");
-    let git = fixture.git(DIFF, 0);
+    let git = fixture.git(DIFF, &[], 0);
 
     let without_git = fixture.report(&["changed", "main"], &cargo, missing);
     let without_cargo = fixture.report(&["audit", "a.rs"], missing, &git);
