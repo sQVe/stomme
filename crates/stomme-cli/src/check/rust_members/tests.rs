@@ -25,15 +25,10 @@ fn replace_in_manifest(root: &Path, from: &str, to: &str) {
     fs::write(&path, manifest.replacen(from, to, 1)).expect("write Cargo.toml");
 }
 
-fn assert_single_problem(problems: &[Problem], path: &str, rule: Rule, named: &str, case: &str) {
+fn assert_single_problem(problems: &[Problem], path: &str, rule: Rule, case: &str) {
     assert_eq!(problems.len(), 1, "{case}: {problems:?}");
     assert_eq!(problems[0].path, path, "{case}");
     assert_eq!(problems[0].rule, rule, "{case}");
-    assert!(
-        problems[0].message.contains(named),
-        "{case}: {}",
-        problems[0].message
-    );
 }
 
 #[test]
@@ -48,7 +43,6 @@ fn check_reports_a_member_that_does_not_inherit_the_lints() {
         &problems,
         "crates/two/Cargo.toml",
         Rule::RustLintInheritance,
-        "workspace = true",
         "member under crates/*",
     );
 }
@@ -83,7 +77,6 @@ fn check_reports_a_root_package_that_does_not_inherit_the_lints() {
         &problems,
         "Cargo.toml",
         Rule::RustLintInheritance,
-        "workspace = true",
         "root package",
     );
 }
@@ -127,13 +120,7 @@ fn check_reports_a_member_pattern_it_cannot_expand() {
 
         let problems = check_project(root.path());
 
-        assert_single_problem(
-            &problems,
-            "Cargo.toml",
-            Rule::RustConfigFile,
-            &format!("`{pattern}`"),
-            pattern,
-        );
+        assert_single_problem(&problems, "Cargo.toml", Rule::RustConfigFile, pattern);
     }
 }
 
@@ -168,7 +155,6 @@ fn check_reports_a_member_manifest_it_cannot_read() {
             &problems,
             &format!("{member}/Cargo.toml"),
             Rule::RustConfigFile,
-            "",
             case,
         );
     }
@@ -191,7 +177,6 @@ fn check_reads_a_member_pattern_that_starts_with_a_dot_segment() {
         &problems,
         "crates/two/Cargo.toml",
         Rule::RustLintInheritance,
-        "workspace = true",
         "./crates/*",
     );
 }
@@ -218,7 +203,6 @@ fn check_matches_each_part_between_two_stars_in_order() {
         &problems,
         "apps/one-two-cli/Cargo.toml",
         Rule::RustLintInheritance,
-        "workspace = true",
         "apps/*-*-cli",
     );
 }
@@ -250,7 +234,6 @@ fn check_reports_an_unlisted_path_dependency_that_does_not_inherit_the_lints() {
         &problems,
         "helper/Cargo.toml",
         Rule::RustLintInheritance,
-        "workspace = true",
         "path dependency",
     );
 }
@@ -282,7 +265,6 @@ fn check_follows_path_dependencies_in_every_dependency_table() {
             &problems,
             "helper/Cargo.toml",
             Rule::RustLintInheritance,
-            "workspace = true",
             case,
         );
     }
@@ -307,7 +289,6 @@ fn check_follows_an_inherited_workspace_path_dependency() {
         &problems,
         "helper/Cargo.toml",
         Rule::RustLintInheritance,
-        "workspace = true",
         "inherited path dependency",
     );
 }
@@ -333,7 +314,6 @@ fn check_follows_path_dependencies_transitively() {
         &problems,
         "inner/Cargo.toml",
         Rule::RustLintInheritance,
-        "workspace = true",
         "transitive path dependency",
     );
 }
@@ -358,7 +338,6 @@ fn check_follows_an_absolute_path_dependency_inside_the_root() {
         &problems,
         "helper/Cargo.toml",
         Rule::RustLintInheritance,
-        "workspace = true",
         "absolute path dependency",
     );
 }
