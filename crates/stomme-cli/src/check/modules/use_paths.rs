@@ -119,25 +119,31 @@ pub(super) fn paths(source: &str, edition: Edition, table: &BindingTable) -> Vec
     let all_tokens = code_tokens(source);
     let test_modules = test_modules(&all_tokens);
     let mut tokens = all_tokens.iter().peekable();
-    let mut paths = Vec::new();
-    let mut inline_modules = InlineModules::default();
+    let mut walker = Walker {
+        paths: Vec::new(),
+        inline_modules: InlineModules::default(),
+        table,
+        edition,
+    };
 
     while let Some(token) = tokens.next() {
         if let Some(declaration) = module_declaration(token, &tokens)
             && declaration.inline
         {
-            inline_modules.open(declaration.name, test_modules.contains(&token.index));
+            walker
+                .inline_modules
+                .open(declaration.name, test_modules.contains(&token.index));
         }
 
-        inline_modules.advance(token);
+        walker.inline_modules.advance(token);
 
         if is_use_keyword(token) {
-            read_use_declaration(&mut tokens, &mut paths, &inline_modules, table, edition);
+            walker.read_use_declaration(&mut tokens);
             continue;
         }
 
         if is_leading_colon_colon(token, &tokens, &all_tokens) {
-            push_leading_colon_paths(&mut tokens, &mut paths, &inline_modules, edition);
+            walker.push_leading_colon_paths(&mut tokens);
             continue;
         }
 
@@ -145,119 +151,104 @@ pub(super) fn paths(source: &str, edition: Edition, table: &BindingTable) -> Vec
             continue;
         }
 
-        push_value_path(
-            token,
-            &mut tokens,
-            &mut paths,
-            &inline_modules,
-            table,
-            edition,
-        );
+        walker.push_value_path(token, &mut tokens);
     }
 
-    paths
+    walker.paths
 }
 
-fn push_leading_colon_paths(
-    tokens: &mut TokenStream<'_>,
-    paths: &mut Vec<UsePath>,
-    inline_modules: &InlineModules,
+struct Walker<'table> {
+    paths: Vec<UsePath>,
+    inline_modules: InlineModules,
+    table: &'table BindingTable,
     edition: Edition,
-) {
-    tokens.next().expect("a leading path has its second colon");
-
-    if !edition.is_2015() {
-        return;
-    }
-
-    let modules = inline_modules.names();
-    let in_test_module = inline_modules.in_test();
-    let mut parser = Parser { tokens };
-    let leaves = parser.parse_segments();
-
-    for leaf in leaves {
-        let mut segments = vec!["crate".to_string()];
-        segments.extend(leaf.segments);
-        paths.push(UsePath {
-            segments,
-            line: leaf.line,
-            inline_modules: modules.clone(),
-            in_test_module,
-            namespace: Namespace::Value,
-            implicit_crate_root: true,
-        });
-    }
 }
 
-fn push_value_path(
-    token: &Token<'_>,
-    tokens: &mut TokenStream<'_>,
-    paths: &mut Vec<UsePath>,
-    inline_modules: &InlineModules,
-    table: &BindingTable,
-    edition: Edition,
-) {
-    if !followed_by_colon_colon(tokens) {
-        return;
+impl Walker<'_> {
+    fn push_leading_colon_paths(&mut self, tokens: &mut TokenStream<'_>) {
+        tokens.next().expect("a leading path has its second colon");
+
+        if !self.edition.is_2015() {
+            return;
+        }
+
+        let modules = self.inline_modules.names();
+        let in_test_module = self.inline_modules.in_test();
+        let mut parser = Parser { tokens };
+        let leaves = parser.parse_segments();
+
+        for leaf in leaves {
+            let mut segments = vec!["crate".to_string()];
+            segments.extend(leaf.segments);
+            self.paths.push(UsePath {
+                segments,
+                line: leaf.line,
+                inline_modules: modules.clone(),
+                in_test_module,
+                namespace: Namespace::Value,
+                implicit_crate_root: true,
+            });
+        }
     }
 
-    let inline_path = inline_modules.names();
-    let Some(root) = path_root(token, tokens, &inline_path, table, edition) else {
-        return;
-    };
-    let from_binding = !is_root_segment(token);
-    let in_test_module = inline_modules.in_test();
-    tokens
-        .next()
-        .expect("a checked path start has its first colon");
-    tokens
-        .next()
-        .expect("a checked path start has its second colon");
-    let mut parser = Parser { tokens };
-    let leaves = parser.parse_segments();
+    fn push_value_path(&mut self, token: &Token<'_>, tokens: &mut TokenStream<'_>) {
+        if !followed_by_colon_colon(tokens) {
+            return;
+        }
 
-    for leaf in leaves {
-        let mut segments = root.segments.clone();
-        segments.extend(leaf.segments);
-        let line = if from_binding { token.line } else { leaf.line };
-        paths.push(UsePath {
-            segments,
-            line,
-            inline_modules: inline_path.clone(),
-            in_test_module,
-            namespace: Namespace::Value,
-            implicit_crate_root: root.implicit_crate_root,
-        });
-    }
-}
-
-fn read_use_declaration(
-    tokens: &mut TokenStream<'_>,
-    paths: &mut Vec<UsePath>,
-    inline_modules: &InlineModules,
-    table: &BindingTable,
-    edition: Edition,
-) {
-    let modules = inline_modules.names();
-    let in_test_module = inline_modules.in_test();
-
-    for leaf in read_use_tree(tokens) {
-        let Some(segments) = use_path_segments(&leaf, edition, &modules, table) else {
-            continue;
+        let inline_path = self.inline_modules.names();
+        let Some(root) = path_root(token, &inline_path, self.table, self.edition) else {
+            return;
         };
-        let implicit_crate_root = edition.is_2015()
-            && leaf
-                .segments
-                .first()
-                .is_some_and(|first| !is_root_name(first));
-        paths.push(UsePath {
-            segments,
-            line: leaf.line,
-            inline_modules: modules.clone(),
-            in_test_module,
-            namespace: Namespace::Type,
-            implicit_crate_root,
-        });
+        let from_binding = !is_root_segment(token);
+        let in_test_module = self.inline_modules.in_test();
+        tokens
+            .next()
+            .expect("a checked path start has its first colon");
+        tokens
+            .next()
+            .expect("a checked path start has its second colon");
+        let mut parser = Parser { tokens };
+        let leaves = parser.parse_segments();
+
+        for leaf in leaves {
+            let mut segments = root.segments.clone();
+            segments.extend(leaf.segments);
+            let line = if from_binding { token.line } else { leaf.line };
+            self.paths.push(UsePath {
+                segments,
+                line,
+                inline_modules: inline_path.clone(),
+                in_test_module,
+                namespace: Namespace::Value,
+                implicit_crate_root: root.implicit_crate_root,
+            });
+        }
+    }
+
+    fn read_use_declaration(&mut self, tokens: &mut TokenStream<'_>) {
+        let modules = self.inline_modules.names();
+        let in_test_module = self.inline_modules.in_test();
+
+        for leaf in read_use_tree(tokens) {
+            let Some(segments) = use_path_segments(&leaf, self.edition, &modules, self.table)
+            else {
+                continue;
+            };
+            let implicit_crate_root = self.edition.is_2015()
+                && leaf
+                    .segments
+                    .first()
+                    .is_some_and(|first| !is_root_name(first));
+            self.paths.push(UsePath {
+                segments,
+                line: leaf.line,
+                inline_modules: modules.clone(),
+                in_test_module,
+                namespace: Namespace::Type,
+                implicit_crate_root,
+            });
+        }
     }
 }
 
@@ -266,7 +257,7 @@ fn is_use_keyword(token: &Token<'_>) -> bool {
 }
 
 fn is_root_segment(token: &Token<'_>) -> bool {
-    token.kind == TokenKind::Ident && matches!(token.text, "crate" | "self" | "super")
+    token.kind == TokenKind::Ident && is_root_name(token.text)
 }
 
 fn is_leading_colon_colon(
@@ -294,7 +285,7 @@ fn is_leading_colon_colon(
     let previous_ends_a_path = previous.is_some_and(|previous| ends_a_path(previous, all_tokens));
     let previous_is_identifier = previous.is_some_and(|previous| {
         matches!(previous.kind, TokenKind::Ident | TokenKind::RawIdent)
-            && !is_expression_keyword(previous)
+            && !is_keyword_that_cannot_end_a_path_segment(previous)
     });
 
     !previous_ends_a_path && !previous_is_identifier
@@ -318,7 +309,7 @@ fn closes_generic_arguments(token: &Token<'_>, all_tokens: &[Token<'_>]) -> bool
     for before in all_tokens[..token.index].iter().rev() {
         let nested = braces > 0 || parens > 0 || brackets > 0;
         let left = token_before(all_tokens, before.index);
-        let follows_opener = follows_a_type_argument_opener(all_tokens, before.index);
+        let follows_opener = follows_a_type_argument_opener(all_tokens, left);
         // The `>` of a `->` return type closes no generic.
         let arrow =
             before.kind == TokenKind::Gt && left.is_some_and(|left| left.kind == TokenKind::Minus);
@@ -388,22 +379,34 @@ fn starts_an_expression_operator(
     )
 }
 
-fn follows_a_type_argument_opener(all_tokens: &[Token<'_>], index: usize) -> bool {
-    let Some(left) = token_before(all_tokens, index) else {
-        return false;
-    };
+fn follows_a_type_argument_opener(all_tokens: &[Token<'_>], left: Option<&Token<'_>>) -> bool {
+    let mut current = left;
 
-    match left.kind {
-        TokenKind::Lt
-        | TokenKind::Comma
-        | TokenKind::OpenParen
-        | TokenKind::OpenBracket
-        | TokenKind::Colon
-        | TokenKind::Eq => true,
-        TokenKind::Gt => {
-            token_before(all_tokens, left.index).is_some_and(|token| token.kind == TokenKind::Minus)
+    loop {
+        let Some(token) = current else {
+            return false;
+        };
+
+        match token.kind {
+            TokenKind::And | TokenKind::Lifetime { .. } => {
+                current = token_before(all_tokens, token.index);
+            }
+            TokenKind::Ident if token.text == "mut" => {
+                current = token_before(all_tokens, token.index);
+            }
+            TokenKind::Lt
+            | TokenKind::Comma
+            | TokenKind::OpenParen
+            | TokenKind::OpenBracket
+            | TokenKind::Colon
+            | TokenKind::Eq => return true,
+            TokenKind::Gt => {
+                let before = token_before(all_tokens, token.index);
+
+                return before.is_some_and(|token| token.kind == TokenKind::Minus);
+            }
+            _ => return false,
         }
-        _ => false,
     }
 }
 
@@ -414,12 +417,14 @@ fn token_before<'tokens, 'source>(
     index.checked_sub(1).and_then(|index| all_tokens.get(index))
 }
 
-fn is_expression_keyword(token: &Token<'_>) -> bool {
+fn is_keyword_that_cannot_end_a_path_segment(token: &Token<'_>) -> bool {
     token.kind == TokenKind::Ident
         && matches!(
             token.text,
             "as" | "break"
+                | "const"
                 | "continue"
+                | "dyn"
                 | "else"
                 | "for"
                 | "if"
@@ -427,6 +432,7 @@ fn is_expression_keyword(token: &Token<'_>) -> bool {
                 | "in"
                 | "let"
                 | "match"
+                | "mut"
                 | "return"
                 | "while"
                 | "yield"
@@ -449,15 +455,10 @@ fn previous_is_colon_colon(token: &Token<'_>, all_tokens: &[Token<'_>]) -> bool 
 
 fn path_root(
     token: &Token<'_>,
-    tokens: &TokenStream<'_>,
     inline_path: &[String],
     table: &BindingTable,
     edition: Edition,
 ) -> Option<RootPath> {
-    if !followed_by_colon_colon(tokens) {
-        return None;
-    }
-
     if is_root_segment(token) {
         return Some(RootPath {
             segments: vec![token.text.to_string()],
