@@ -45,7 +45,6 @@ jobs:
           mise trust
           mise install go
           mise install go:github.com/rhysd/actionlint/cmd/actionlint
-          dirname "$(mise which actionlint)" >> "$GITHUB_PATH"
       - run: cargo xtask check tidy
 
   test:

@@ -10,16 +10,19 @@
    cargo install --locked cargo-nextest cargo-deny cargo-shear cargo-mutants typos-cli taplo-cli prek
    ```
 
-   Install [mise](https://mise.jdx.dev), then install `actionlint` from the root pin and add its
-   folder to `PATH`. The pin builds `actionlint` from source at a fixed commit with the Go version
-   pinned beside it. Run these commands in the repository root:
+   Install [mise](https://mise.jdx.dev), then install `actionlint` from the root pin. The pin
+   builds `actionlint` from source at a fixed commit with the Go version pinned beside it. Run
+   these commands in the repository root:
 
    ```sh
+   mise trust
    mise install go
    mise install go:github.com/rhysd/actionlint/cmd/actionlint
-   export PATH="$(dirname "$(mise which actionlint)"):$PATH"
-   actionlint --version
+   "$(mise which actionlint)" --version
    ```
+
+   `cargo xtask check` runs the binary `mise which actionlint` names, so `PATH` order does not
+   matter.
 
    Install `jq` as well. The workflow tests run the mutation job's report merge, which uses it.
 
