@@ -214,16 +214,19 @@ the token comes from the `MORPH_API_KEY` repository secret.
   same head cannot be reviewed again, so the change needs a new commit. A marker that an earlier
   workflow wrote can name a head that the coverage command counts as partly unreviewed, because
   OCR's own completeness allows waived files, and this read is what catches it.
-- The summary comment starts with the coverage section that the command prints, under the scope
-  note that names the files and lines this run reviewed. The workflow writes a hidden verdict line
-  above both that names the run's classification and the head the section covers, so a later run
-  reads the result and its head from the comment instead of its prose. A
-  section that names another head is not evidence for this one. The section names each unreviewed
-  file with OCR's reason, and it lists the excluded files in a collapsed block. The workflow puts
-  the same section at the top of the job summary, and inserts it after the marker of the summary
-  comment that this run posted, found by that post's URL, so the comment stays findable and keeps
-  its single checkpoint marker. A section that describes a result the run did not post goes only to
-  the job summary, and so does the section of a run that posted no summary comment.
+- The summary comment starts with the coverage section that the command prints for the result this
+  run posted, under the scope note that names the files and lines this run reviewed. The workflow
+  writes a hidden verdict line above both that names that result's classification and the head the
+  section covers, so a later run reads the result and its head from the comment instead of its
+  prose. A section that names another head is not evidence for this one. The section names each
+  unreviewed file with OCR's reason, and it lists the excluded files in a collapsed block. The
+  workflow puts the same section at the top of the job summary, and inserts it after the marker of
+  the summary comment that this run posted, found by that post's URL, so the comment stays findable
+  and keeps its single checkpoint marker. A resumed result that this run classified but did not
+  post keeps its own coverage section after the posted one in the job summary, under the visible
+  label `### Unposted resume` and without a hidden verdict line, because no step reads the job
+  summary. A run that posted no summary comment keeps the posted result's section in the job
+  summary alone.
 - Findings stay advisory, as with the size and mutation signals in
   [ADR 0009 (Advisory mutation testing and size as a review signal)](../stomme/shared/adr/0009-advisory-review-signals.md).
 - A finding at or above the severity floor is posted as an inline comment on its line. A finding
