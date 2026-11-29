@@ -9,7 +9,7 @@ use tempfile::TempDir;
 use serde_json::json;
 
 use super::*;
-use crate::test_support::strings;
+use crate::test_support::{strings, write_executable};
 
 const LISTING: &str =
     r#"[{"file":"a.rs"},{"file":"a.rs"},{"file":"b.rs"},{"file":"b.rs"},{"file":"c.rs"}]"#;
@@ -57,9 +57,7 @@ impl Fixture {
     fn tool(&self, name: &str, script: &str) -> String {
         let path = self.folder.path().join(name);
 
-        fs::write(&path, format!("#!/bin/sh\n{script}\n")).expect("write a fake tool");
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755))
-            .expect("make the fake tool runnable");
+        write_executable(&path, &format!("#!/bin/sh\n{script}\n"));
 
         path.to_str()
             .expect("the fake tool path is UTF-8")

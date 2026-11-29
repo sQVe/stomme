@@ -1,5 +1,4 @@
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -10,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::git_isolation::isolate_git;
-use crate::test_support::temporary_directory;
+use crate::test_support::{temporary_directory, write_executable};
 
 const TOKEN_ACTION: &str = "actions/create-github-app-token@64ab";
 const SYNC_GUARD: &str = "Check the trigger";
@@ -1627,16 +1626,10 @@ fn fake_gh(root: &Path) -> PathBuf {
     let gh = bin.join("gh");
 
     fs::create_dir_all(&bin).expect("create the fake bin folder");
-    fs::write(
+    write_executable(
         &gh,
         "#!/bin/sh\ncase \"$2\" in\n  /users/*) printf '42\\n' ;;\n  *) cat \"$FAKE_ARTIFACT\" ;;\nesac\n",
-    )
-    .expect("write the fake gh");
-
-    let mut permissions = fs::metadata(&gh).expect("read the fake gh").permissions();
-
-    permissions.set_mode(0o755);
-    fs::set_permissions(&gh, permissions).expect("make the fake gh executable");
+    );
 
     bin
 }
