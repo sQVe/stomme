@@ -2,8 +2,13 @@ use std::fs;
 
 use super::*;
 use crate::rule::Rule;
+use crate::sync;
 use crate::test_project::complete_project;
 use crate::test_support::write_file;
+
+fn files() -> full_check::FileRead {
+    sync::FileEffects::filesystem().full_check_read()
+}
 
 fn found(problems: &[Problem]) -> Vec<(&str, Rule)> {
     problems
@@ -16,7 +21,7 @@ fn found(problems: &[Problem]) -> Vec<(&str, Rule)> {
 fn check_passes_a_complete_project() {
     let root = complete_project();
 
-    assert_eq!(check(root.path()).expect("read the project"), []);
+    assert_eq!(check(root.path(), &files()).expect("read the project"), []);
 }
 
 #[test]
@@ -37,7 +42,7 @@ fn check_reports_each_missing_required_part() {
 
         fs::remove_file(root.path().join(part)).expect("remove the required part");
 
-        let problems = check(root.path()).expect("read the project");
+        let problems = check(root.path(), &files()).expect("read the project");
 
         assert_eq!(found(&problems), [(part, Rule::RequiredPart)], "{part}");
     }
@@ -50,7 +55,7 @@ fn check_reports_a_directory_in_place_of_a_required_part() {
     fs::remove_file(root.path().join("LICENSE")).expect("remove LICENSE");
     fs::create_dir(root.path().join("LICENSE")).expect("create a LICENSE directory");
 
-    let problems = check(root.path()).expect("read the project");
+    let problems = check(root.path(), &files()).expect("read the project");
 
     assert_eq!(found(&problems), [("LICENSE", Rule::RequiredPart)]);
 }
@@ -72,7 +77,7 @@ fn check_reports_a_tau_config_without_a_full_check_command() {
 
         write_file(root.path(), ".pi/tau.json", text);
 
-        let problems = check(root.path()).expect("read the project");
+        let problems = check(root.path(), &files()).expect("read the project");
 
         assert_eq!(
             found(&problems),

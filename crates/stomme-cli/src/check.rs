@@ -81,7 +81,7 @@ pub(crate) fn run(
         problems.extend(synced_files::check(root, selection, catalog, files)?);
     }
 
-    problems.extend(required_parts::check(root)?);
+    problems.extend(required_parts::check(root, &files.full_check_read())?);
     let package = package_json::read(root)?;
     problems.extend(package_pins::check(package.as_ref()));
     problems.extend(adr_index::check(root, ADR_FOLDER)?);

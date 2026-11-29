@@ -17,7 +17,10 @@ const REQUIRED_PARTS: &[&str] = &[
     "LICENSE",
 ];
 
-pub(super) fn check(root: &Path) -> anyhow::Result<Vec<Problem>> {
+pub(super) fn check(
+    root: &Path,
+    tau_config: &full_check::FileRead,
+) -> anyhow::Result<Vec<Problem>> {
     let mut problems: Vec<Problem> = REQUIRED_PARTS
         .iter()
         .filter(|part| !root.join(part).is_file())
@@ -29,13 +32,16 @@ pub(super) fn check(root: &Path) -> anyhow::Result<Vec<Problem>> {
         })
         .collect();
 
-    problems.extend(full_check_problem(root)?);
+    problems.extend(full_check_problem(root, tau_config)?);
 
     Ok(problems)
 }
 
-fn full_check_problem(root: &Path) -> anyhow::Result<Option<Problem>> {
-    match full_check::read(root) {
+fn full_check_problem(
+    root: &Path,
+    tau_config: &full_check::FileRead,
+) -> anyhow::Result<Option<Problem>> {
+    match full_check::read(root, tau_config) {
         Ok(_) => Ok(None),
         Err(FullCheckError::Read { path, source }) => {
             Err(source).with_context(|| format!("Could not read {path}"))

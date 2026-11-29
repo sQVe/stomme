@@ -120,7 +120,7 @@ pub(crate) fn run(
         Installation::NoStomme => return Err(SyncError::NoStomme),
         Installation::Broken(reason) => return Err(SyncError::Broken { reason }),
     };
-    let project = ocr_rules::read_project(root)?;
+    let project = ocr_rules::read_project(root, &files.ocr_rules_read())?;
     let owned = owned::owned_set(&selection, catalog, project.as_ref());
 
     sync(root, &selection, &owned, files)
@@ -274,7 +274,7 @@ fn sync(
     // The lock lives in the folder, so refuse a symlinked folder before creating it.
     check_parent_folders(root, RECORD_FILE, files)?;
 
-    let _lock = Lock::acquire(&root.join(owned::DOCS_FOLDER), LOCK_FILE)?;
+    let _lock = Lock::acquire(&root.join(owned::DOCS_FOLDER), LOCK_FILE, files)?;
     let plan = plan(root, selection, owned, files)?;
 
     execute(root, plan, files)
@@ -313,9 +313,10 @@ fn plan(
 
     check_parent_folders(root, agents_block::PATH, files)?;
     check_regular_file(root, agents_block::PATH, files)?;
-    let mut staging: BTreeSet<String> = check_extra_files(root, &owned_paths, &recorded_paths)?
-        .into_iter()
-        .collect();
+    let mut staging: BTreeSet<String> =
+        check_extra_files(root, &owned_paths, &recorded_paths, files)?
+            .into_iter()
+            .collect();
 
     let (mut writes, hashes) = plan_writes(root, owned, record.as_ref(), files)?;
     let agents = plan_block(root, selection, owned, record.as_ref(), &mut writes, files)?;
@@ -360,7 +361,9 @@ fn plan_block(
     let existing = String::from_utf8(existing).map_err(|_| SyncError::NotText {
         path: agents_block::PATH.to_string(),
     })?;
-    let argv = full_check::read(root).ok().flatten();
+    let argv = full_check::read(root, &files.full_check_read())
+        .ok()
+        .flatten();
     let block = agents_block::render(selection, argv.as_deref());
 
     validate_block_links(root, &block, owned, files)?;
@@ -559,10 +562,11 @@ fn check_extra_files(
     root: &Path,
     owned: &BTreeSet<&str>,
     recorded: &BTreeSet<String>,
+    files: &FileEffects,
 ) -> Result<Vec<String>, SyncError> {
     let mut staging = Vec::new();
 
-    for path in synced_files(root)? {
+    for path in synced_files(root, files)? {
         if owned.contains(path.as_str()) || recorded.contains(&path) {
             continue;
         }
@@ -671,10 +675,10 @@ fn is_staging_name(name: &str) -> bool {
     process.is_some() && attempt.is_some() && has_name
 }
 
-fn synced_files(root: &Path) -> Result<Vec<String>, SyncError> {
+fn synced_files(root: &Path, files: &FileEffects) -> Result<Vec<String>, SyncError> {
     let mut paths = Vec::new();
 
-    for item in synced_tree::files(root, &[RECORD_FILE, LOCK_FILE]) {
+    for item in synced_tree::files(root, &[RECORD_FILE, LOCK_FILE], files.folder_read()) {
         match item {
             Ok(path) => paths.push(path),
             Err(WalkError::MissingRoot { .. }) => return Ok(Vec::new()),

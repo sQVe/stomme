@@ -24,7 +24,7 @@ pub(super) fn check(
 ) -> anyhow::Result<Vec<Problem>> {
     let mut problems = Vec::new();
     let mut invalid_project_rules = false;
-    let project = match ocr_rules::read_project(root) {
+    let project = match ocr_rules::read_project(root, &files.ocr_rules_read()) {
         Ok(project) => project,
         Err(error) => {
             problems.push(problem(ocr_rules::PROJECT_RULE_FILE, &error.to_string()));
@@ -113,8 +113,8 @@ pub(super) fn check(
         }
     }
 
-    check_block(root, selection, &record, &mut problems)?;
-    check_extra_files(root, &known_paths, &mut problems)?;
+    check_block(root, selection, &record, &mut problems, files)?;
+    check_extra_files(root, &known_paths, &mut problems, files)?;
 
     Ok(problems)
 }
@@ -124,6 +124,7 @@ fn check_block(
     selection: &Selection,
     record: &Record,
     problems: &mut Vec<Problem>,
+    files: &sync::FileEffects,
 ) -> anyhow::Result<()> {
     let path = root.join(agents_block::PATH);
     let metadata = match fs::symlink_metadata(&path) {
@@ -155,7 +156,9 @@ fn check_block(
             return Ok(());
         }
     };
-    let argv = full_check::read(root).ok().flatten();
+    let argv = full_check::read(root, &files.full_check_read())
+        .ok()
+        .flatten();
     let block = agents_block::render(selection, argv.as_deref());
     let range = match agents_block::find(&text) {
         Ok(Some(range)) => range,
@@ -278,8 +281,9 @@ fn check_extra_files(
     root: &Path,
     known: &BTreeSet<&str>,
     problems: &mut Vec<Problem>,
+    files: &sync::FileEffects,
 ) -> anyhow::Result<()> {
-    for item in synced_tree::files(root, &[RECORD_FILE, sync::LOCK_FILE]) {
+    for item in synced_tree::files(root, &[RECORD_FILE, sync::LOCK_FILE], files.folder_read()) {
         let relative = match item {
             Ok(relative) => relative,
             Err(WalkError::Read { path, source } | WalkError::MissingRoot { path, source }) => {

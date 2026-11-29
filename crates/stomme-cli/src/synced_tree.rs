@@ -1,4 +1,4 @@
-use std::fs;
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -11,18 +11,35 @@ pub(crate) enum WalkError {
     NotUtf8 { path: String },
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct FolderRead {
+    pub(crate) list: fn(&Path) -> io::Result<Vec<io::Result<FolderEntry>>>,
+}
+
+#[derive(Debug)]
+pub(crate) struct FolderEntry {
+    pub(crate) name: OsString,
+    pub(crate) is_folder: io::Result<bool>,
+}
+
 pub(crate) struct Files<'a> {
     root: &'a Path,
     skip: &'a [&'a str],
+    folders_read: FolderRead,
     pending: Option<PathBuf>,
-    folders: Vec<(PathBuf, fs::ReadDir)>,
+    folders: Vec<(PathBuf, std::vec::IntoIter<io::Result<FolderEntry>>)>,
     done: bool,
 }
 
-pub(crate) fn files<'a>(root: &'a Path, skip: &'a [&'a str]) -> Files<'a> {
+pub(crate) fn files<'a>(
+    root: &'a Path,
+    skip: &'a [&'a str],
+    folders_read: FolderRead,
+) -> Files<'a> {
     Files {
         root,
         skip,
+        folders_read,
         pending: Some(root.join(DOCS_FOLDER)),
         folders: Vec::new(),
         done: false,
@@ -38,8 +55,8 @@ impl Iterator for Files<'_> {
         }
 
         if let Some(folder) = self.pending.take() {
-            match fs::read_dir(&folder) {
-                Ok(entries) => self.folders.push((folder, entries)),
+            match (self.folders_read.list)(&folder) {
+                Ok(entries) => self.folders.push((folder, entries.into_iter())),
                 Err(source) if source.kind() == io::ErrorKind::NotFound => {
                     self.done = true;
                     return Some(Err(WalkError::MissingRoot {
@@ -73,7 +90,7 @@ impl Iterator for Files<'_> {
                     }));
                 }
             };
-            let path = entry.path();
+            let path = folder.join(&entry.name);
             let Some(relative) = relative_path(self.root, &path) else {
                 return Some(Err(WalkError::NotUtf8 {
                     path: describe_relative(self.root, &path),
@@ -84,8 +101,8 @@ impl Iterator for Files<'_> {
                 continue;
             }
 
-            let file_type = match entry.file_type() {
-                Ok(file_type) => file_type,
+            let is_folder = match entry.is_folder {
+                Ok(is_folder) => is_folder,
                 Err(source) => {
                     self.done = true;
                     return Some(Err(WalkError::Read {
@@ -95,9 +112,9 @@ impl Iterator for Files<'_> {
                 }
             };
 
-            if file_type.is_dir() {
-                match fs::read_dir(&path) {
-                    Ok(entries) => self.folders.push((path, entries)),
+            if is_folder {
+                match (self.folders_read.list)(&path) {
+                    Ok(entries) => self.folders.push((path, entries.into_iter())),
                     Err(source) => {
                         self.done = true;
                         return Some(Err(WalkError::Read {
@@ -167,6 +184,7 @@ mod tests {
     use std::fs;
 
     use super::*;
+    use crate::sync::FileEffects;
 
     #[test]
     fn files_returns_relative_paths_and_skips_the_record_and_the_lock() {
@@ -179,7 +197,7 @@ mod tests {
         fs::write(root.path().join("docs/stomme/.sync-lock"), "").expect("write the lock file");
 
         let skip = ["docs/stomme/.sync-record.toml", "docs/stomme/.sync-lock"];
-        let mut found = files(root.path(), &skip)
+        let mut found = files(root.path(), &skip, FileEffects::filesystem().folder_read())
             .collect::<Result<Vec<_>, _>>()
             .expect("walk the synced tree");
 
@@ -191,7 +209,11 @@ mod tests {
     #[test]
     fn files_reports_a_missing_synced_folder() {
         let root = tempfile::tempdir().expect("create a temporary directory");
-        let mut files = files(root.path(), &[".sync-record.toml"]);
+        let mut files = files(
+            root.path(),
+            &[".sync-record.toml"],
+            FileEffects::filesystem().folder_read(),
+        );
 
         let error = files
             .next()
@@ -221,9 +243,13 @@ mod tests {
         fs::set_permissions(&folder, fs::Permissions::from_mode(0o000))
             .expect("make the folder unreadable");
 
-        let error = files(root.path(), &[".sync-record.toml"])
-            .find_map(Result::err)
-            .expect("the walk reports the unreadable folder");
+        let error = files(
+            root.path(),
+            &[".sync-record.toml"],
+            FileEffects::filesystem().folder_read(),
+        )
+        .find_map(Result::err)
+        .expect("the walk reports the unreadable folder");
 
         fs::set_permissions(&folder, fs::Permissions::from_mode(0o700))
             .expect("restore the folder permissions");
@@ -234,6 +260,69 @@ mod tests {
 
         assert_eq!(path, "docs/stomme/café");
         assert_eq!(source.kind(), io::ErrorKind::PermissionDenied);
+    }
+
+    #[test]
+    fn files_reports_an_entry_error_at_the_folder_path() {
+        let root = tempfile::tempdir().expect("create a temporary directory");
+        let folders_read = FolderRead { list: fake_listing };
+
+        let error = files(root.path(), &[".sync-record.toml"], folders_read)
+            .next()
+            .expect("the walk yields the failing listing")
+            .expect_err("the listing fails");
+
+        let WalkError::Read { path, source } = error else {
+            panic!("expected a read error, got {error:?}");
+        };
+
+        assert_eq!(path, "docs/stomme/sub");
+        assert_eq!(source.kind(), io::ErrorKind::PermissionDenied);
+    }
+
+    #[test]
+    fn files_reports_a_failed_file_type_at_the_entry_path() {
+        let root = tempfile::tempdir().expect("create a temporary directory");
+        let folders_read = FolderRead {
+            list: fake_broken_entry,
+        };
+
+        let error = files(root.path(), &[".sync-record.toml"], folders_read)
+            .next()
+            .expect("the walk yields the failing entry")
+            .expect_err("the file type fails");
+
+        let WalkError::Read { path, source } = error else {
+            panic!("expected a read error, got {error:?}");
+        };
+
+        assert_eq!(path, "docs/stomme/broken");
+        assert_eq!(source.kind(), io::ErrorKind::PermissionDenied);
+    }
+
+    fn fake_listing(folder: &Path) -> io::Result<Vec<io::Result<FolderEntry>>> {
+        let name = folder.file_name().and_then(|name| name.to_str());
+
+        match name {
+            Some("stomme") => Ok(vec![Ok(FolderEntry {
+                name: "sub".into(),
+                is_folder: Ok(true),
+            })]),
+            Some("sub") => Ok(vec![Err(io::Error::from(io::ErrorKind::PermissionDenied))]),
+            _ => Ok(Vec::new()),
+        }
+    }
+
+    fn fake_broken_entry(folder: &Path) -> io::Result<Vec<io::Result<FolderEntry>>> {
+        let name = folder.file_name().and_then(|name| name.to_str());
+
+        match name {
+            Some("stomme") => Ok(vec![Ok(FolderEntry {
+                name: "broken".into(),
+                is_folder: Err(io::Error::from(io::ErrorKind::PermissionDenied)),
+            })]),
+            _ => Ok(Vec::new()),
+        }
     }
 
     #[cfg(unix)]

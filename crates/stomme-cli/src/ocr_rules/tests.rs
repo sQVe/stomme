@@ -1,9 +1,11 @@
 use std::collections::BTreeMap;
 use std::fs;
+use std::io;
 use std::path::Path;
 
 use super::*;
 use crate::rule::{Enforcement, Rule};
+use crate::sync;
 
 #[test]
 fn render_without_project_rules_writes_one_language_entry() {
@@ -80,7 +82,7 @@ fn read_project_without_file_returns_none() {
     let root = tempfile::tempdir().expect("create a temporary directory");
 
     assert!(
-        read_project(root.path())
+        read_project(root.path(), &files())
             .expect("read the project rules")
             .is_none()
     );
@@ -88,7 +90,7 @@ fn read_project_without_file_returns_none() {
     fs::create_dir(root.path().join(".opencodereview")).expect("create the rule folder");
 
     assert!(
-        read_project(root.path())
+        read_project(root.path(), &files())
             .expect("read the project rules")
             .is_none()
     );
@@ -98,7 +100,7 @@ fn read_project_without_file_returns_none() {
 fn read_project_refuses_invalid_json() {
     let root = project("{");
 
-    let error = read_project(root.path()).expect_err("refuse invalid JSON");
+    let error = read_project(root.path(), &files()).expect_err("refuse invalid JSON");
 
     assert!(matches!(
         error,
@@ -114,7 +116,7 @@ fn read_project_refuses_invalid_utf8() {
     bytes.extend_from_slice(br#""}]}"#);
 
     let root = project_bytes(&bytes);
-    let error = read_project(root.path()).expect_err("refuse invalid UTF-8");
+    let error = read_project(root.path(), &files()).expect_err("refuse invalid UTF-8");
 
     assert!(matches!(
         error,
@@ -126,7 +128,7 @@ fn read_project_refuses_invalid_utf8() {
 fn read_project_refuses_a_root_array() {
     let root = project("[[]]");
 
-    let error = read_project(root.path()).expect_err("refuse an array root");
+    let error = read_project(root.path(), &files()).expect_err("refuse an array root");
 
     assert!(matches!(
         error,
@@ -139,7 +141,7 @@ fn read_project_refuses_a_root_array() {
 fn read_project_refuses_null_rules() {
     let root = project(r#"{"rules":null}"#);
 
-    let error = read_project(root.path()).expect_err("refuse null rules");
+    let error = read_project(root.path(), &files()).expect_err("refuse null rules");
 
     assert!(matches!(
         error,
@@ -152,7 +154,7 @@ fn read_project_refuses_null_rules() {
 fn read_project_refuses_unknown_key() {
     let root = project(r#"{"rules":[],"model":"x"}"#);
 
-    let error = read_project(root.path()).expect_err("refuse an unknown key");
+    let error = read_project(root.path(), &files()).expect_err("refuse an unknown key");
 
     assert!(matches!(
         error,
@@ -165,7 +167,7 @@ fn read_project_refuses_unknown_key() {
 fn read_project_refuses_a_duplicate_member() {
     let root = project(r#"{"rules":[{"path":" ","path":"src/**","rule":"x"}]}"#);
 
-    let error = read_project(root.path()).expect_err("refuse a duplicate path");
+    let error = read_project(root.path(), &files()).expect_err("refuse a duplicate path");
 
     assert!(matches!(
         error,
@@ -178,7 +180,7 @@ fn read_project_refuses_a_duplicate_member() {
 fn read_project_refuses_a_nested_merge_system_rule() {
     let root = project(r#"{"rules":[{"path":"src/**","rule":"x","merge_system_rule":true}]}"#);
 
-    let error = read_project(root.path()).expect_err("refuse a nested merge flag");
+    let error = read_project(root.path(), &files()).expect_err("refuse a nested merge flag");
 
     assert!(matches!(
         error,
@@ -191,7 +193,7 @@ fn read_project_refuses_a_nested_merge_system_rule() {
 fn read_project_refuses_empty_path() {
     let root = project(r#"{"rules":[{"path":"src/**","rule":"x"},{"path":" ","rule":"y"}]}"#);
 
-    let error = read_project(root.path()).expect_err("refuse an empty path");
+    let error = read_project(root.path(), &files()).expect_err("refuse an empty path");
 
     assert!(matches!(
         error,
@@ -203,7 +205,7 @@ fn read_project_refuses_empty_path() {
 fn read_project_refuses_empty_rule() {
     let root = project(r#"{"rules":[{"path":"src/**","rule":""}]}"#);
 
-    let error = read_project(root.path()).expect_err("refuse an empty rule");
+    let error = read_project(root.path(), &files()).expect_err("refuse an empty rule");
 
     assert!(matches!(
         error,
@@ -215,7 +217,7 @@ fn read_project_refuses_empty_rule() {
 fn read_project_refuses_a_whitespace_path() {
     let root = project(r#"{"rules":[{"path":"  \t","rule":"x"}]}"#);
 
-    let error = read_project(root.path()).expect_err("refuse a whitespace path");
+    let error = read_project(root.path(), &files()).expect_err("refuse a whitespace path");
 
     assert!(matches!(
         error,
@@ -227,7 +229,7 @@ fn read_project_refuses_a_whitespace_path() {
 fn read_project_refuses_a_whitespace_rule() {
     let root = project(r#"{"rules":[{"path":"src/**","rule":" \n\t"}]}"#);
 
-    let error = read_project(root.path()).expect_err("refuse a whitespace rule");
+    let error = read_project(root.path(), &files()).expect_err("refuse a whitespace rule");
 
     assert!(matches!(
         error,
@@ -274,7 +276,7 @@ fn read_project_refuses_an_unreadable_rule_file() {
     fs::set_permissions(&path, fs::Permissions::from_mode(0o000))
         .expect("remove the rule file permissions");
 
-    let result = read_project(root.path());
+    let result = read_project(root.path(), &files());
 
     drop(restore);
 
@@ -293,7 +295,7 @@ fn read_project_refuses_a_root_that_is_not_a_folder() {
 
     fs::write(&root, "").expect("write the project root file");
 
-    let error = read_project(&root).expect_err("refuse a root that is not a folder");
+    let error = read_project(&root, &files()).expect_err("refuse a root that is not a folder");
 
     assert!(matches!(
         error,
@@ -314,7 +316,7 @@ fn read_project_refuses_a_symlinked_file() {
     fs::create_dir(root.path().join(".opencodereview")).expect("create the rule folder");
     symlink(&target, root.path().join(PROJECT_RULE_FILE)).expect("create the symlink");
 
-    let error = read_project(root.path()).expect_err("refuse a symlinked rule file");
+    let error = read_project(root.path(), &files()).expect_err("refuse a symlinked rule file");
 
     assert!(matches!(
         error,
@@ -337,7 +339,7 @@ fn read_project_refuses_a_symlinked_folder() {
     .expect("write the outside rule file");
     symlink(outside.path(), root.path().join(".opencodereview")).expect("create the symlink");
 
-    let error = read_project(root.path()).expect_err("refuse a symlinked rule folder");
+    let error = read_project(root.path(), &files()).expect_err("refuse a symlinked rule folder");
 
     assert!(matches!(
         error,
@@ -349,7 +351,7 @@ fn read_project_refuses_a_symlinked_folder() {
 fn read_project_refuses_positional_rules() {
     let root = project(r#"{"rules":[["src/**","x"]]}"#);
 
-    let error = read_project(root.path()).expect_err("refuse positional rules");
+    let error = read_project(root.path(), &files()).expect_err("refuse positional rules");
 
     assert!(matches!(
         error,
@@ -372,7 +374,7 @@ fn read_project_accepts_a_filter_only_file() {
 fn read_project_refuses_an_unknown_language() {
     let root = project(r#"{"rules":[{"path":"packages/**","rule":"x","language":"python"}]}"#);
 
-    let error = read_project(root.path()).expect_err("refuse an unknown language");
+    let error = read_project(root.path(), &files()).expect_err("refuse an unknown language");
 
     assert!(matches!(
         error,
@@ -491,7 +493,7 @@ fn render_appends_the_guide_text_to_a_project_rule() {
 fn read_project_refuses_a_null_language() {
     let root = project(r#"{"rules":[{"path":"packages/**","rule":"x","language":null}]}"#);
 
-    let error = read_project(root.path()).expect_err("refuse a null language");
+    let error = read_project(root.path(), &files()).expect_err("refuse a null language");
 
     assert!(matches!(
         error,
@@ -1140,8 +1142,37 @@ fn project_bytes(bytes: &[u8]) -> tempfile::TempDir {
     root
 }
 
+#[test]
+fn read_project_reports_a_failed_read_of_the_rule_file() {
+    let root = project(r#"{"rules":[]}"#);
+    let files = FileRead {
+        inspect: inspect_entry,
+        read: fail_with_permission_denied,
+    };
+
+    let error = super::read_project(root.path(), &files).expect_err("the rule file read fails");
+
+    assert!(matches!(
+        error,
+        OcrRulesError::Read { path, source }
+            if path == PROJECT_RULE_FILE && source.kind() == io::ErrorKind::PermissionDenied
+    ));
+}
+
+fn fail_with_permission_denied(_path: &Path) -> io::Result<Vec<u8>> {
+    Err(io::Error::from(io::ErrorKind::PermissionDenied))
+}
+
+fn inspect_entry(path: &Path) -> io::Result<fs::Metadata> {
+    fs::symlink_metadata(path)
+}
+
+fn files() -> FileRead {
+    sync::FileEffects::filesystem().ocr_rules_read()
+}
+
 fn read_rules(root: &Path) -> ProjectRules {
-    read_project(root)
+    read_project(root, &files())
         .expect("read the project rules")
         .expect("the project has a rule file")
 }

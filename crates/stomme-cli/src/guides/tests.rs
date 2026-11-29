@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::fs;
+use std::io;
 use std::path::Path;
 use std::sync::mpsc;
 use std::thread;
@@ -802,4 +803,43 @@ fn guides_refuses_a_symlinked_parent() {
         "{error:?}"
     );
     assert_eq!(snapshot(outside.path()), BTreeMap::new());
+}
+
+#[test]
+fn run_reports_a_failed_read_of_a_bundle_file() {
+    let root = tempfile::tempdir().expect("create a temporary directory");
+
+    run(
+        root.path(),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("write the bundle");
+
+    let files = sync::FileEffects {
+        read: fail_unless_record,
+        ..sync::FileEffects::filesystem()
+    };
+
+    let before = snapshot(root.path());
+    let error = run(root.path(), layer::catalog(), &files).expect_err("the read fails");
+    let bundle = owned::bundle_set(layer::catalog());
+    let key = owned::record_key(&bundle[0].path).expect("a bundle path is under docs/stomme");
+
+    assert!(matches!(
+        error,
+        GuidesError::Read { path, source }
+            if path == key && source.kind() == io::ErrorKind::PermissionDenied
+    ));
+    assert_eq!(snapshot(root.path()), before);
+}
+
+fn fail_unless_record(path: &Path) -> io::Result<Vec<u8>> {
+    let is_record = path.file_name().is_some_and(|name| name == BUNDLE_RECORD);
+
+    if is_record {
+        return fs::read(path);
+    }
+
+    Err(io::Error::from(io::ErrorKind::PermissionDenied))
 }

@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fs;
 use std::io;
 use std::path::Path;
 
@@ -37,10 +36,10 @@ pub(crate) fn run(
     let files = owned::bundle_set(catalog);
 
     owned::validate_links(&files)?;
-    check_directory(directory)?;
+    check_directory(directory, effects)?;
 
     let label = directory.join(sync::LOCK_NAME).display().to_string();
-    let _lock = sync::Lock::acquire(directory, &label)?;
+    let _lock = sync::Lock::acquire(directory, &label, effects)?;
     let record = Record::read_file(&directory.join(BUNDLE_RECORD), BUNDLE_RECORD, effects)?;
     let plan = plan(directory, &files, record.as_ref(), effects)?;
 
@@ -69,10 +68,10 @@ pub(crate) fn run(
     Ok(())
 }
 
-fn check_directory(directory: &Path) -> Result<(), GuidesError> {
+fn check_directory(directory: &Path, effects: &sync::FileEffects) -> Result<(), GuidesError> {
     let path = directory.display().to_string();
 
-    match fs::symlink_metadata(directory) {
+    match (effects.inspect)(directory) {
         Ok(metadata) if metadata.is_dir() => Ok(()),
         Ok(_) => Err(GuidesError::NotADirectory { path }),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
@@ -102,7 +101,7 @@ fn plan(
         hashes.insert(key.to_string(), sync::hash(file.content.as_bytes()));
         sync::check_parent_folders(directory, key, effects)?;
 
-        match existing(directory, key)? {
+        match existing(directory, key, effects)? {
             Some(bytes) => {
                 let actual = sync::hash(&bytes);
 
@@ -167,7 +166,7 @@ fn plan_deletes(
     let mut deletes = Vec::new();
 
     for key in candidates {
-        let Some(bytes) = existing(directory, key)? else {
+        let Some(bytes) = existing(directory, key, effects)? else {
             continue;
         };
         let recorded = &record.files[key];
@@ -184,14 +183,18 @@ fn plan_deletes(
     Ok(deletes)
 }
 
-fn existing(directory: &Path, key: &str) -> Result<Option<Vec<u8>>, GuidesError> {
+fn existing(
+    directory: &Path,
+    key: &str,
+    effects: &sync::FileEffects,
+) -> Result<Option<Vec<u8>>, GuidesError> {
     let path = directory.join(key);
 
-    match fs::symlink_metadata(&path) {
+    match (effects.inspect)(&path) {
         Ok(metadata) if !metadata.is_file() => Err(GuidesError::NotAFile {
             path: key.to_string(),
         }),
-        Ok(_) => fs::read(&path)
+        Ok(_) => (effects.read)(&path)
             .map(Some)
             .map_err(|source| GuidesError::Read {
                 path: key.to_string(),
