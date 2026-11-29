@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.10
+
+- `stomme` 0.2.10.
+- `@sqve/stomme-ts-style` 0.4.0.
+- `@sqve/stomme-ts-imports` 0.2.10.
+- `@sqve/mutation` 0.2.0.
+
+Changes:
+
+- `stomme check` keys the module memo by the walk context it depends on. `lookup` cached a value under
+  place, name, visibility, and namespace although the value also depended on which pairs were open
+  on the walk stack, so one `use` reported a different private file depending on which uses ran
+  before it. A memo entry now carries the pairs its computation touched and the stack height it
+  reached, and a hit is used only when none of those pairs is open. The stored height also lets a hit
+  report the depth limit its own computation would have reached (#99).
+- The OCR workflow posts the coverage of the result the run posted. A run that resumed a partial
+  review posted the first result, but the coverage command rejected the resumed result and the
+  classify step had already replaced the first result's coverage with the rejected one, so the posted
+  summary comment had no coverage section. The classify step now keeps the posted result's coverage
+  file and verdict, and a classified resume the run did not post keeps its own file and verdict,
+  which only the job summary shows (#100).
+- The binary changes in this release, so an update to 0.2.10 brings the `stomme check` memo fix. A
+  reusable workflow file changed as well, and it carries the OCR coverage fix, so an updating project
+  moves its pins to the `v0.2.10` release commit.
+
 ## 0.2.9
 
 - `stomme` 0.2.9.
