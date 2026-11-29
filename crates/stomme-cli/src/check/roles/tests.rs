@@ -21,6 +21,21 @@ enum Setup {
     None,
     File,
     Folder,
+    AbsoluteFolder,
+}
+
+impl Setup {
+    fn creates_file(&self) -> bool {
+        matches!(self, Setup::File)
+    }
+
+    fn creates_folder(&self) -> bool {
+        matches!(self, Setup::Folder | Setup::AbsoluteFolder)
+    }
+
+    fn uses_absolute_path(&self) -> bool {
+        matches!(self, Setup::AbsoluteFolder)
+    }
 }
 
 struct Case {
@@ -92,6 +107,15 @@ fn check_reports_each_broken_role() {
             key: None,
         },
         Case {
+            name: "absolute path inside the project",
+            role: "cli",
+            path: "crates/cli",
+            setup: Setup::AbsoluteFolder,
+            rule: Rule::RolePath,
+            problem_path: "stomme.toml",
+            key: None,
+        },
+        Case {
             name: "folder under another name",
             role: "cli",
             path: "crates/tool",
@@ -104,14 +128,26 @@ fn check_reports_each_broken_role() {
 
     for case in cases {
         let root = tempfile::tempdir().expect("create a temporary directory");
-        let roles = BTreeMap::from([(case.role.to_string(), case.path.to_string())]);
+        let folder = root.path().join(case.path);
+        let role_path = if case.setup.uses_absolute_path() {
+            folder.to_string_lossy().into_owned()
+        } else {
+            case.path.to_string()
+        };
+        let roles = BTreeMap::from([(case.role.to_string(), role_path)]);
 
-        match case.setup {
-            Setup::None => {}
-            Setup::File => write_file(root.path(), case.path, ""),
-            Setup::Folder => {
-                fs::create_dir_all(root.path().join(case.path)).expect("create the role folder");
-            }
+        if case.setup.creates_file() {
+            write_file(root.path(), case.path, "");
+        }
+        if case.setup.creates_folder() {
+            fs::create_dir_all(&folder).expect("create the role folder");
+        }
+        if case.setup.uses_absolute_path() {
+            assert!(
+                folder.is_dir(),
+                "{}: the absolute case needs an existing folder",
+                case.name
+            );
         }
 
         let problems = check(root.path(), &roles);
