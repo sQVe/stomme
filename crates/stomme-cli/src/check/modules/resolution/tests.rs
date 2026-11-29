@@ -1,4 +1,4 @@
-use super::walk::{LookupFacts, MAX_DEPTH, Walk};
+use super::walk::{LOOKUP_BUDGET, LookupFacts, MAX_DEPTH, Walk};
 use super::{DepthLimit, Meaning, Place, Resolver, Visibility};
 use crate::check::Problem;
 use crate::check::modules::check_file::check_file;
@@ -2572,6 +2572,24 @@ fn a_memo_hit_inside_one_walk_raises_the_depth_limit() {
 }
 
 #[test]
+fn a_starved_walk_does_not_take_a_deep_memo_hit() {
+    let caller = ["fact".to_string()];
+    let resolved = ["fact".to_string(), "x".to_string(), "again".to_string()];
+    // The chain spends one unit per link plus x and tail, and the terminal lookup spends one
+    // more, so this budget runs out at the cheap export below.
+    let budget = MAX_DEPTH + 1;
+    let tail = "pub use crate::fact::cheap as again;\npub use crate::fact::x as again;\n";
+    let fixture = deep_alias_chain_fixture(MAX_DEPTH - 2, tail);
+    let resolver = fixture.resolver_with_budget(budget);
+    let fact = fixture.module("fact");
+    let reached = resolver
+        .reached_files(fact, &caller, &resolved, Namespace::Type)
+        .expect("a starved walk reports nothing instead of the depth limit");
+
+    assert!(reached.is_empty(), "the starved walk reaches no file");
+}
+
+#[test]
 fn a_use_reports_the_same_keys_whether_or_not_another_use_reached_the_budget() {
     let fixture = budget_fixture();
     let mut resolved_alone = false;
@@ -2638,13 +2656,16 @@ fn a_starved_use_reports_nothing_while_another_use_resolves() {
 }
 
 const HUB_KEY: &str = "ticket:src/fact/hub/middle/actual/x.rs";
+// Each glob line is three lookup calls, and the fixture's calls in total exceed LOOKUP_BUDGET.
+// The memo answers the repeats, so the walk only exhausts when it charges every call.
+const OVER_BUDGET_GLOBS: usize = LOOKUP_BUDGET / 3 + 1;
 
 #[test]
 fn a_graph_over_the_lookup_budget_reports_the_same_private_file_key() {
     let small = hub_glob_fixture(3);
     let small_resolver = small.resolver();
     let small_keys = small.keys_in_file(&small_resolver, "src/ticket.rs");
-    let large = hub_glob_fixture(4_999);
+    let large = hub_glob_fixture(OVER_BUDGET_GLOBS);
     let large_resolver = large.resolver();
     let large_keys = large.keys_in_file(&large_resolver, "src/ticket.rs");
     let expected = vec![("src/ticket.rs".to_string(), Some(HUB_KEY.to_string()))];
@@ -2655,7 +2676,7 @@ fn a_graph_over_the_lookup_budget_reports_the_same_private_file_key() {
 
 #[test]
 fn the_lookup_budget_still_starves_a_graph_of_the_same_shape() {
-    let fixture = hub_glob_fixture(4_999);
+    let fixture = hub_glob_fixture(OVER_BUDGET_GLOBS);
     let starved = fixture.resolver_with_budget(4);
     let keys = fixture.keys_in_file(&starved, "src/ticket.rs");
 
@@ -2703,6 +2724,14 @@ fn with_deep_alias_chain<F>(links: usize, check: F)
 where
     F: FnOnce(&Resolver, &Module),
 {
+    let tail = "pub use crate::fact::x as again;\npub fn helper() {}\n";
+    let fixture = deep_alias_chain_fixture(links, tail);
+    let resolver = fixture.resolver();
+
+    check(&resolver, fixture.module("fact"));
+}
+
+fn deep_alias_chain_fixture(links: usize, tail: &str) -> Fixture {
     let mut fact_entry = "pub mod tail;\n".to_string();
     fact_entry.push_str(&format!("pub use self::tail as c{links};\n"));
 
@@ -2713,16 +2742,11 @@ where
     fact_entry.push_str("pub use self::c1 as x;\n");
 
     let extra_files = [
-        (
-            "src/fact/tail.rs",
-            "pub use crate::fact::x as again;\npub fn helper() {}\n",
-        ),
+        ("src/fact/tail.rs", tail),
         ("src/ticket.rs", "use crate::fact::x::again;\n"),
     ];
-    let fixture = fixture(&fact_entry, &extra_files, ALIAS_CHAIN_TABLE);
-    let resolver = fixture.resolver();
 
-    check(&resolver, fixture.module("fact"));
+    fixture(&fact_entry, &extra_files, ALIAS_CHAIN_TABLE)
 }
 
 fn budget_fixture() -> Fixture {
