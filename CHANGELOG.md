@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.12
+
+- `stomme` 0.2.12.
+- `@sqve/stomme-ts-style` 0.4.0.
+- `@sqve/stomme-ts-imports` 0.2.12.
+- `@sqve/mutation` 0.2.0.
+
+Changes:
+
+- `refactor(check): clear the collected module check review findings`. The module check is split
+  into smaller functions, shares one visibility rule, one manifest-path helper and one
+  invalid-manifest diagnostic, and its tests share fixtures. The same change reads `const`, `mut`
+  and `dyn` paths and nested double references, so an edition-2015 leading-colon path after a
+  pointer type or `dyn` is now reported, and one after a generic that holds a double reference is
+  no longer reported (#106).
+- `fix(check): report private files over the lookup budget`. A module graph that needed more than the
+  lookup budget cold reported nothing, so a `use` that reached a private file hid the key. The budget
+  now charges only a lookup that computes a new answer, so a memo hit spends nothing, and the same
+  graph reports the same key as a smaller graph of the same shape (#110).
+- The binary changes in this release, so an update to 0.2.12 brings both changes. The embedded
+  guides did not change in this release, so a syncing project commits no new guide. An updating
+  project moves its pins to the `v0.2.12` release commit.
+
 ## 0.2.11
 
 - `stomme` 0.2.11.
