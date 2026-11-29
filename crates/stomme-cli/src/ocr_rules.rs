@@ -126,13 +126,22 @@ pub(crate) enum OcrRulesError {
     NotAFile { path: String },
 }
 
-pub(crate) fn read_project(root: &Path) -> Result<Option<ProjectRules>, OcrRulesError> {
-    if !check_folder(root)? {
+#[derive(Clone, Copy)]
+pub(crate) struct FileRead {
+    pub(crate) inspect: fn(&Path) -> io::Result<fs::Metadata>,
+    pub(crate) read: fn(&Path) -> io::Result<Vec<u8>>,
+}
+
+pub(crate) fn read_project(
+    root: &Path,
+    files: &FileRead,
+) -> Result<Option<ProjectRules>, OcrRulesError> {
+    if !check_folder(root, files)? {
         return Ok(None);
     }
 
     let path = root.join(PROJECT_RULE_FILE);
-    let Some(metadata) = entry_metadata(&path)? else {
+    let Some(metadata) = entry_metadata(&path, files)? else {
         return Ok(None);
     };
 
@@ -140,7 +149,7 @@ pub(crate) fn read_project(root: &Path) -> Result<Option<ProjectRules>, OcrRules
         return Err(not_a_file());
     }
 
-    let bytes = fs::read(&path).map_err(read_error)?;
+    let bytes = (files.read)(&path).map_err(read_error)?;
     let value: Value =
         serde_json::from_slice(&bytes).map_err(|error| OcrRulesError::InvalidJson {
             path: PROJECT_RULE_FILE.to_string(),
@@ -233,20 +242,20 @@ fn read_error(source: io::Error) -> OcrRulesError {
     }
 }
 
-fn check_folder(root: &Path) -> Result<bool, OcrRulesError> {
+fn check_folder(root: &Path, files: &FileRead) -> Result<bool, OcrRulesError> {
     let folder = Path::new(PROJECT_RULE_FILE)
         .parent()
         .expect("the project rule file lies inside a folder");
 
-    match entry_metadata(&root.join(folder))? {
+    match entry_metadata(&root.join(folder), files)? {
         Some(metadata) if metadata.is_dir() => Ok(true),
         Some(_) => Err(not_a_file()),
         None => Ok(false),
     }
 }
 
-fn entry_metadata(path: &Path) -> Result<Option<fs::Metadata>, OcrRulesError> {
-    match fs::symlink_metadata(path) {
+fn entry_metadata(path: &Path, files: &FileRead) -> Result<Option<fs::Metadata>, OcrRulesError> {
+    match (files.inspect)(path) {
         Ok(metadata) => Ok(Some(metadata)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(source) => Err(read_error(source)),

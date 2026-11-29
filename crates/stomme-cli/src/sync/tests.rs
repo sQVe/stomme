@@ -1461,3 +1461,59 @@ fn sync_refuses_a_current_record_with_an_unsafe_key() {
         "{error:?}"
     );
 }
+
+#[test]
+fn acquire_reports_a_failed_open_of_the_lock_file() {
+    let folder = tempfile::tempdir().expect("create a temporary directory");
+    let label = "docs/stomme/.sync-lock";
+    let files = FileEffects {
+        open_lock: fail_open,
+        ..FileEffects::filesystem()
+    };
+
+    let error = match Lock::acquire(folder.path(), label, &files) {
+        Err(error) => error,
+        Ok(_) => panic!("the open succeeds"),
+    };
+
+    assert!(matches!(
+        error,
+        SyncError::Lock { path, source }
+            if path == label && source.kind() == io::ErrorKind::PermissionDenied
+    ));
+    assert!(!folder.path().join(LOCK_NAME).exists());
+}
+
+#[test]
+fn acquire_reports_a_failed_wait_after_would_block() {
+    let folder = tempfile::tempdir().expect("create a temporary directory");
+    let label = "docs/stomme/.sync-lock";
+    let files = FileEffects {
+        try_lock: report_would_block,
+        wait_for_lock: fail_wait,
+        ..FileEffects::filesystem()
+    };
+
+    let error = match Lock::acquire(folder.path(), label, &files) {
+        Err(error) => error,
+        Ok(_) => panic!("the wait succeeds"),
+    };
+
+    assert!(matches!(
+        error,
+        SyncError::Lock { path, source }
+            if path == label && source.kind() == io::ErrorKind::Other
+    ));
+}
+
+fn fail_open(_path: &Path) -> io::Result<fs::File> {
+    Err(io::Error::from(io::ErrorKind::PermissionDenied))
+}
+
+fn report_would_block(_file: &fs::File) -> Result<(), fs::TryLockError> {
+    Err(fs::TryLockError::WouldBlock)
+}
+
+fn fail_wait(_file: &fs::File) -> io::Result<()> {
+    Err(io::Error::other("the wait fails"))
+}

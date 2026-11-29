@@ -1,4 +1,3 @@
-use std::fs;
 use std::io;
 use std::path::Path;
 
@@ -19,14 +18,20 @@ pub(crate) enum FullCheckError {
     LineBreak,
 }
 
-pub(crate) fn read(root: &Path) -> Result<Option<Vec<String>>, FullCheckError> {
+#[derive(Clone, Copy)]
+pub(crate) struct FileRead {
+    pub(crate) is_file: fn(&Path) -> bool,
+    pub(crate) read: fn(&Path) -> io::Result<String>,
+}
+
+pub(crate) fn read(root: &Path, files: &FileRead) -> Result<Option<Vec<String>>, FullCheckError> {
     let path = root.join(TAU_CONFIG);
 
-    if !path.is_file() {
+    if !(files.is_file)(&path) {
         return Ok(None);
     }
 
-    let text = fs::read_to_string(&path).map_err(|source| FullCheckError::Read {
+    let text = (files.read)(&path).map_err(|source| FullCheckError::Read {
         path: TAU_CONFIG.to_string(),
         source,
     })?;
