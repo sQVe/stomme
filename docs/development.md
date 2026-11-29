@@ -10,6 +10,15 @@
    cargo install --locked cargo-nextest cargo-deny cargo-shear cargo-mutants typos-cli taplo-cli prek
    ```
 
+   Install [mise](https://mise.jdx.dev), then install `actionlint` from the root pin and add its
+   folder to `PATH`. Run these commands in the repository root:
+
+   ```sh
+   mise install aqua:rhysd/actionlint
+   export PATH="$(dirname "$(mise which actionlint)"):$PATH"
+   actionlint --version
+   ```
+
    Install `jq` as well. The workflow tests run the mutation job's report merge, which uses it.
 
 3. Install Node, pnpm, and Bun. Use the Node major and Bun version in
@@ -19,8 +28,8 @@
    The init tests also need `herdr-app` on `PATH`, at the version pinned by the `http:herdr-app`
    table in
    [foundation/layers/herdr/skeleton/merge/mise.toml](../foundation/layers/herdr/skeleton/merge/mise.toml).
-   Install [mise](https://mise.jdx.dev). Then run these commands in the repository root. They trust
-   the mise file, install `herdr-app`, and add its folder to `PATH`, as CI does:
+   Run these commands in the repository root. They trust the mise file, install `herdr-app`, and
+   add its folder to `PATH`, as CI does:
 
    ```sh
    (cd foundation/layers/herdr/skeleton/merge && mise trust && mise install http:herdr-app)
@@ -95,8 +104,8 @@ Run every check before you open a pull request:
 cargo xtask check
 ```
 
-It changes no tracked files. It runs rustfmt, typos, taplo, cargo-deny, cargo-shear, clippy,
-nextest, rustdoc, and `stomme check`, and reports every failed check at the end.
+It changes no tracked files. It runs rustfmt, typos, taplo, actionlint, cargo-deny, cargo-shear,
+clippy, nextest, rustdoc, and `stomme check`, and reports every failed check at the end.
 Warnings fail clippy, the Rust tests, and rustdoc. Every Cargo build runs with `--locked`, so a
 stale `Cargo.lock` fails too.
 

@@ -37,6 +37,14 @@ jobs:
       - uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
         with:
           tool: cargo-deny,cargo-shear,typos,taplo
+      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
+        with:
+          install: false
+      - name: Install actionlint
+        run: |
+          mise trust
+          mise install aqua:rhysd/actionlint
+          dirname "$(mise which actionlint)" >> "$GITHUB_PATH"
       - run: cargo xtask check tidy
 
   test:
