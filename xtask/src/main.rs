@@ -4,6 +4,8 @@ mod mutation;
 #[cfg(test)]
 mod ocr_review;
 mod ocr_smoke;
+#[cfg(test)]
+mod package_versions;
 mod release_check;
 mod release_gate;
 mod release_pin;
