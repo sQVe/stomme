@@ -35,9 +35,26 @@ fn read_text(path: &Path) -> io::Result<String> {
 fn manifest_paths(root: &Path) -> io::Result<Vec<PathBuf>> {
     let folder = root.join(PACKAGES_FOLDER);
     let entries = fs::read_dir(folder)?;
-    let paths = entries.map(|entry| entry.map(|entry| entry.path().join(MANIFEST_FILE)));
+    let mut paths = Vec::new();
 
-    paths.collect()
+    for entry in entries {
+        let path = entry?.path().join(MANIFEST_FILE);
+
+        match fs::metadata(&path) {
+            Ok(_) => paths.push(path),
+            Err(error) if is_missing_manifest(&error) => continue,
+            Err(error) => return Err(error),
+        }
+    }
+
+    Ok(paths)
+}
+
+fn is_missing_manifest(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+    )
 }
 
 fn check_package_versions(source: &Source, root: &Path) -> anyhow::Result<Vec<String>> {

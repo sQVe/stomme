@@ -4,6 +4,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::*;
+use crate::test_support::temporary_directory;
 use crate::workspace_root;
 
 const ROOT: &str = "/repository";
@@ -239,4 +240,21 @@ fn package_versions_match_the_real_repository() {
         .expect("read the repository package versions");
 
     assert_eq!(failures, Vec::<String>::new());
+}
+
+#[test]
+fn manifest_paths_skip_entries_without_a_manifest() {
+    let root = temporary_directory();
+    let packages = root.path().join(PACKAGES_FOLDER);
+    let style = packages.join("style");
+    let notes = packages.join("notes");
+    std::fs::create_dir_all(&style).expect("create the style folder");
+    std::fs::create_dir_all(&notes).expect("create the notes folder");
+    std::fs::write(style.join(MANIFEST_FILE), manifest(STYLE, "1.0.0"))
+        .expect("write the style manifest");
+    std::fs::write(packages.join("README.md"), "# packages").expect("write a plain file");
+
+    let paths = manifest_paths(root.path()).expect("list the manifests");
+
+    assert_eq!(paths, [style.join(MANIFEST_FILE)]);
 }
