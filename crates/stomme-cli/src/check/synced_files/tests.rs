@@ -698,14 +698,17 @@ fn check_reports_a_failed_read_of_the_agents_block() {
         .expect("the I/O error is in the chain");
 
     assert_eq!(cause.kind(), io::ErrorKind::PermissionDenied);
-    assert!(
-        error.to_string().contains(crate::agents_block::PATH),
-        "{error}"
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "Could not read {}",
+            root.path().join(crate::agents_block::PATH).display()
+        )
     );
 }
 
 fn deny_agents_block(path: &Path) -> io::Result<Vec<u8>> {
-    if path.ends_with(crate::agents_block::PATH) {
+    if is_agents_block(path) {
         return Err(io::Error::from(io::ErrorKind::PermissionDenied));
     }
 
@@ -734,8 +737,8 @@ fn check_reports_a_failed_read_of_the_tau_config() {
 
     assert_eq!(cause.kind(), io::ErrorKind::PermissionDenied);
     assert_eq!(
-        format!("{error:#}").matches(full_check::TAU_CONFIG).count(),
-        1
+        error.to_string(),
+        format!("Could not read {}", full_check::TAU_CONFIG)
     );
 }
 
@@ -769,11 +772,14 @@ fn check_reports_a_failed_read_of_an_owned_file() {
         .expect("the I/O error is in the chain");
 
     assert_eq!(cause.kind(), io::ErrorKind::PermissionDenied);
-    assert!(error.to_string().contains(path), "{error}");
+    assert_eq!(
+        error.to_string(),
+        format!("Could not read {}", root.path().join(path).display())
+    );
 }
 
 fn deny_owned_file(path: &Path) -> io::Result<Vec<u8>> {
-    if path.ends_with("docs/stomme/shared/coding.md") {
+    if is_owned_file(path) {
         return Err(io::Error::from(io::ErrorKind::PermissionDenied));
     }
 
@@ -801,14 +807,17 @@ fn check_reports_a_failed_metadata_lookup_of_the_agents_block() {
         .expect("the I/O error is in the chain");
 
     assert_eq!(cause.kind(), io::ErrorKind::PermissionDenied);
-    assert!(
-        error.to_string().contains(crate::agents_block::PATH),
-        "{error}"
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "Could not read {}",
+            root.path().join(crate::agents_block::PATH).display()
+        )
     );
 }
 
 fn deny_agents_block_metadata(path: &Path) -> io::Result<fs::Metadata> {
-    if path.ends_with(crate::agents_block::PATH) {
+    if is_agents_block(path) {
         return Err(io::Error::from(io::ErrorKind::PermissionDenied));
     }
 
@@ -837,15 +846,26 @@ fn check_reports_a_failed_metadata_lookup_of_an_owned_file() {
         .expect("the I/O error is in the chain");
 
     assert_eq!(cause.kind(), io::ErrorKind::PermissionDenied);
-    assert!(error.to_string().contains(path), "{error}");
+    assert_eq!(
+        error.to_string(),
+        format!("Could not read {}", root.path().join(path).display())
+    );
 }
 
 fn deny_owned_file_metadata(path: &Path) -> io::Result<fs::Metadata> {
-    if path.ends_with("docs/stomme/shared/coding.md") {
+    if is_owned_file(path) {
         return Err(io::Error::from(io::ErrorKind::PermissionDenied));
     }
 
     fs::symlink_metadata(path)
+}
+
+fn is_agents_block(path: &Path) -> bool {
+    path.ends_with(crate::agents_block::PATH)
+}
+
+fn is_owned_file(path: &Path) -> bool {
+    path.ends_with("docs/stomme/shared/coding.md")
 }
 
 #[test]
