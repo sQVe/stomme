@@ -1,7 +1,6 @@
 use std::cell::RefCell;
 use std::ffi::OsStr;
 use std::num::NonZeroUsize;
-use std::os::unix::fs::PermissionsExt as _;
 use std::rc::Rc;
 
 use tempfile::TempDir;
@@ -277,15 +276,6 @@ impl Write for RejectingWriter {
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
-}
-
-fn running_as_root() -> bool {
-    std::process::Command::new("id")
-        .arg("-u")
-        .output()
-        .ok()
-        .and_then(|output| String::from_utf8(output.stdout).ok())
-        .is_some_and(|uid| uid.trim() == "0")
 }
 
 fn status(report: &(Value, u8)) -> (Option<&str>, u8) {
@@ -614,32 +604,20 @@ fn remove_entry_ignores_a_missing_folder() {
 
 #[test]
 fn remove_entry_fails_when_the_file_cannot_be_removed() {
-    if running_as_root() {
-        return;
-    }
-
     let fixture = Fixture::new();
-    let folder = fixture.folder.path().join("locked");
-    let file = folder.join("file");
+    let parent = fixture.folder.path().join("parent");
+    let file = parent.join("file");
 
-    fs::create_dir_all(&folder).expect("create a folder to lock");
-    fs::write(&file, "content").expect("write a file in the folder");
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o555))
-        .expect("remove the write permission from the folder");
+    fs::write(&parent, "content").expect("write a regular file");
 
-    let result = remove_entry(&file);
-
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755))
-        .expect("restore the write permission of the folder");
-
-    let error = result.expect_err("a file in a read-only folder cannot be removed");
+    let error = remove_entry(&file).expect_err("a file below a regular file cannot be removed");
     let source = error
         .downcast_ref::<io::Error>()
         .expect("the removal error is kept");
 
-    assert_eq!(source.kind(), io::ErrorKind::PermissionDenied);
+    assert_eq!(source.kind(), io::ErrorKind::NotADirectory);
     assert_eq!(
-        fs::read_to_string(&file).expect("read the file after the failed removal"),
+        fs::read_to_string(&parent).expect("read the file after the failed removal"),
         "content"
     );
 }
@@ -1622,7 +1600,7 @@ fn environment_prints_the_machine_limit_and_succeeds() {
 
 #[test]
 fn run_dispatches_the_environment_command() {
-    let folder = TempDir::new().expect("create a folder for the report");
+    let folder = crate::test_support::temporary_directory();
     let total = total_memory().expect("read the machine memory");
     let (jobs, _) = job_counts(available_cores());
     let expected = test_memory_limit(total, jobs);
