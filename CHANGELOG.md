@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.2.14
+
+- `stomme` 0.2.14.
+- `@sqve/stomme-ts-style` 1.0.0.
+- `@sqve/stomme-ts-imports` 0.2.14.
+- `@sqve/mutation` 0.2.0.
+
+Changes:
+
+- `fix(packages): keep packages.toml in step with local package versions`. The pin for
+  `@sqve/stomme-ts-style` moves to 1.0.0, the version `packages/style/package.json` declares and
+  npm serves. A new test compares every pin in `packages.toml` with the local `package.json` that
+  carries the same name, so `cargo xtask check` fails and names the package, the pinned version,
+  the manifest version, and the manifest path when they disagree. A pin with no local manifest,
+  such as `@sqve/mutation`, is skipped. `stomme check` embeds `packages.toml`, so it now asks a
+  project that declares the package for style 1.0.0, which requires `vite-plus` 1.6.0 (#133).
+- `refactor(stomme-cli): pass the remaining check and init file calls through records`. The managed
+  `AGENTS.md` block, each owned file, the required-part file test, and `stomme init`'s empty-folder
+  check now reach the file system through the records their modules already take, so a test can
+  make each one fail. `stomme check` now reports a `.pi/tau.json` read error when it checks the
+  managed block, before it walks the synced tree, and `stomme init` lists the whole folder before
+  it rejects a non-empty one (#132).
+- `fix(ocr): report a rejected resume instead of the provider failure`. A resumed OCR review that
+  the coverage check rejects after the first attempt failed on the provider reported the first
+  attempt's provider failure and dropped the rejection. The run now reports the resumed attempt's
+  own reason: its recorded failure, its coverage rejection, or the last line of its error output.
+  No retry, posting, marker, or coverage-verdict rule changes (#131).
+- `fix(check): run the actionlint that mise.toml pins`. The `actionlint` step ran the first
+  `actionlint` on `PATH`, so the pin did not decide the version, and a host with 1.7.12 could hang
+  writing a large script to shellcheck's stdin. The step now runs the absolute path that `mise which
+  actionlint` resolves from the root `mise.toml`. When mise is missing or `mise which` fails, the
+  step fails, names the pin and its install commands, and runs no other `actionlint`. CI and the
+  setup guide drop their manual `PATH` step (#125).
+- The other five changes are tests. The classifier harness is tied to the workflow step it runs,
+  the check tests assert the lint name, the member pattern, and the absolute role path guard, and
+  the mutation helpers are asserted through their own output and write their fake commands through
+  a child process (#126 to #130).
+- The binary changes in this release, so an update to 0.2.14 brings the style package pin. A
+  reusable workflow file changed as well, and it carries the OCR fix. The embedded guides did not
+  change, so a syncing project commits no new guide. An updating project moves its pins to the
+  `v0.2.14` release commit.
+
 ## 0.2.13
 
 - `stomme` 0.2.13.
