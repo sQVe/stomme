@@ -105,20 +105,17 @@ fn read_manifest(root: &Path, path: &Path, text: &str) -> anyhow::Result<Manifes
 }
 
 fn disagreements(pins: &BTreeMap<String, String>, manifests: &[Manifest]) -> Vec<String> {
-    let by_name: BTreeMap<&str, &Manifest> = manifests
-        .iter()
-        .map(|manifest| (manifest.name.as_str(), manifest))
-        .collect();
     let mut failures = Vec::new();
 
-    for (name, pinned) in pins {
-        let Some(manifest) = by_name.get(name.as_str()) else {
+    for manifest in manifests {
+        let Some(pinned) = pins.get(&manifest.name) else {
             continue;
         };
 
         if manifest.version != *pinned {
             failures.push(format!(
-                "{name} is pinned to {pinned} in {PIN_FILE} but {} declares {}",
+                "{} is pinned to {pinned} in {PIN_FILE} but {} declares {}",
+                manifest.name,
                 manifest.path.display(),
                 manifest.version
             ));

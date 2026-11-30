@@ -85,26 +85,62 @@ fn failures() -> Vec<String> {
     check_package_versions(&source(), Path::new(ROOT)).expect("run the check")
 }
 
+struct ExpectedFailure<'a> {
+    path: &'a str,
+    fragments: &'a [&'a str],
+}
+
+fn assert_failures(name: &str, failures: &[String], expected: &[ExpectedFailure]) {
+    assert_eq!(failures.len(), expected.len(), "{name}: {failures:?}");
+
+    for expected in expected {
+        let matching: Vec<&String> = failures
+            .iter()
+            .filter(|failure| failure.contains(expected.path))
+            .collect();
+
+        assert_eq!(matching.len(), 1, "{name}: {}: {failures:?}", expected.path);
+
+        for fragment in expected.fragments {
+            assert!(
+                matching[0].contains(*fragment),
+                "{name}: {}: {failures:?}",
+                expected.path
+            );
+        }
+    }
+}
+
 #[test]
 fn package_versions_decide_each_pin() {
-    let cases = [
+    let cases: [(&str, Fake, &[ExpectedFailure]); 6] = [
         (
             "every pin agrees",
             fake(
                 &[(STYLE, "1.0.0"), (IMPORTS, "0.2.13")],
-                &[("style", STYLE, "1.0.0"), ("imports", IMPORTS, "0.2.13")],
+                &[
+                    ("style", STYLE, "1.0.0"),
+                    ("imports", IMPORTS, "0.2.13"),
+                    ("other", "@sqve/other", "9.9.9"),
+                ],
             ),
-            0,
+            &[],
         ),
         (
             "the style pin disagrees",
             fake(&[(STYLE, "0.4.0")], &[("style", STYLE, "1.0.0")]),
-            1,
+            &[ExpectedFailure {
+                path: STYLE_MANIFEST,
+                fragments: &[STYLE, "0.4.0", "1.0.0"],
+            }],
         ),
         (
             "the imports pin disagrees",
             fake(&[(IMPORTS, "0.2.12")], &[("imports", IMPORTS, "0.2.13")]),
-            1,
+            &[ExpectedFailure {
+                path: IMPORTS_MANIFEST,
+                fragments: &[IMPORTS, "0.2.12", "0.2.13"],
+            }],
         ),
         (
             "only the pin that disagrees is reported",
@@ -112,7 +148,38 @@ fn package_versions_decide_each_pin() {
                 &[(STYLE, "1.0.0"), (IMPORTS, "0.2.12")],
                 &[("style", STYLE, "1.0.0"), ("imports", IMPORTS, "0.2.13")],
             ),
-            1,
+            &[ExpectedFailure {
+                path: IMPORTS_MANIFEST,
+                fragments: &[IMPORTS, "0.2.12", "0.2.13"],
+            }],
+        ),
+        (
+            "one of two manifests with the same name is off the pin",
+            fake(
+                &[(STYLE, "1.0.0")],
+                &[("style", STYLE, "1.0.1"), ("style2", STYLE, "1.0.0")],
+            ),
+            &[ExpectedFailure {
+                path: STYLE_MANIFEST,
+                fragments: &[STYLE, "1.0.0", "1.0.1"],
+            }],
+        ),
+        (
+            "both manifests with the same name are off the pin",
+            fake(
+                &[(STYLE, "1.0.0")],
+                &[("style", STYLE, "1.0.1"), ("style2", STYLE, "1.0.2")],
+            ),
+            &[
+                ExpectedFailure {
+                    path: STYLE_MANIFEST,
+                    fragments: &[STYLE, "1.0.0", "1.0.1"],
+                },
+                ExpectedFailure {
+                    path: "packages/style2/package.json",
+                    fragments: &[STYLE, "1.0.0", "1.0.2"],
+                },
+            ],
         ),
     ];
 
@@ -121,7 +188,7 @@ fn package_versions_decide_each_pin() {
 
         let failures = failures();
 
-        assert_eq!(failures.len(), expected, "{name}: {failures:?}");
+        assert_failures(name, &failures, expected);
     }
 }
 
