@@ -6,6 +6,7 @@ use std::path::Path;
 use super::*;
 use crate::config::{self, Installation};
 use crate::layer;
+use crate::synced_tree::FolderEntry;
 
 fn arguments(values: &[&str]) -> Vec<OsString> {
     values.iter().map(OsString::from).collect()
@@ -530,4 +531,125 @@ fn run_validates_the_request_before_resolving_the_commit() {
     );
     assert!(!resolved.get());
     assert_eq!(entries(root.path()), Vec::<String>::new());
+}
+
+#[test]
+fn run_reports_a_failed_listing_of_the_folder() {
+    let root = empty_folder();
+    let request = request(Language::Rust, &[], &[]);
+    let resolved = std::cell::Cell::new(false);
+    let files = crate::sync::FileEffects {
+        list_entries: deny_listing,
+        ..crate::sync::FileEffects::filesystem()
+    };
+
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &request,
+        &config::FileRead::filesystem(),
+        || {
+            resolved.set(true);
+
+            Ok(test_commit())
+        },
+        &files,
+    )
+    .expect_err("the folder cannot be listed");
+
+    assert!(
+        matches!(
+            &error,
+            InitError::Read { path, source }
+                if *path == root.path().display().to_string()
+                    && source.kind() == io::ErrorKind::PermissionDenied
+        ),
+        "{error:?}"
+    );
+    assert!(!resolved.get());
+    assert_eq!(entries(root.path()), Vec::<String>::new());
+}
+
+fn deny_listing(_root: &Path) -> io::Result<Vec<io::Result<crate::synced_tree::FolderEntry>>> {
+    Err(io::Error::from(io::ErrorKind::PermissionDenied))
+}
+
+#[test]
+fn run_refuses_a_disallowed_entry_before_a_failed_entry() {
+    let root = empty_folder();
+    let request = request(Language::Rust, &[], &[]);
+    let files = crate::sync::FileEffects {
+        list_entries: disallowed_then_denied,
+        ..crate::sync::FileEffects::filesystem()
+    };
+
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &request,
+        &config::FileRead::filesystem(),
+        || Ok(test_commit()),
+        &files,
+    )
+    .expect_err("the folder is not empty");
+
+    assert!(
+        matches!(
+            &error,
+            InitError::NotEmpty { path } if *path == root.path().display().to_string()
+        ),
+        "{error:?}"
+    );
+    assert_eq!(entries(root.path()), Vec::<String>::new());
+}
+
+#[test]
+fn run_reports_a_failed_entry_after_the_kept_entry() {
+    let root = empty_folder();
+    let request = request(Language::Rust, &[], &[]);
+    let files = crate::sync::FileEffects {
+        list_entries: kept_then_denied,
+        ..crate::sync::FileEffects::filesystem()
+    };
+
+    let error = run(
+        root.path(),
+        layer::catalog(),
+        &request,
+        &config::FileRead::filesystem(),
+        || Ok(test_commit()),
+        &files,
+    )
+    .expect_err("the entry cannot be read");
+
+    assert!(
+        matches!(
+            &error,
+            InitError::Read { path, source }
+                if *path == root.path().display().to_string()
+                    && source.kind() == io::ErrorKind::PermissionDenied
+        ),
+        "{error:?}"
+    );
+    assert_eq!(entries(root.path()), Vec::<String>::new());
+}
+
+fn disallowed_then_denied(_root: &Path) -> io::Result<Vec<io::Result<FolderEntry>>> {
+    Ok(vec![
+        Ok(FolderEntry {
+            name: "notes.txt".into(),
+            is_folder: Ok(false),
+        }),
+        Err(io::Error::from(io::ErrorKind::PermissionDenied)),
+    ])
+}
+
+fn kept_then_denied(_root: &Path) -> io::Result<Vec<io::Result<FolderEntry>>> {
+    Ok(vec![
+        Ok(FolderEntry {
+            name: ".git".into(),
+            is_folder: Ok(true),
+        }),
+        Err(io::Error::from(io::ErrorKind::PermissionDenied)),
+    ])
 }

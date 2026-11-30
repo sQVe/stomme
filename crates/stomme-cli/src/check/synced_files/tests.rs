@@ -1,4 +1,5 @@
 use std::fs;
+use std::io;
 use std::path::Path;
 
 use super::*;
@@ -674,4 +675,228 @@ fn check_reports_an_agents_block_record_hash_that_differs() {
             .contains("does not match the ownership record"),
         "{problem:?}"
     );
+}
+
+#[test]
+fn check_reports_a_failed_read_of_the_agents_block() {
+    let root = complete_project();
+    let files = sync::FileEffects {
+        read: deny_agents_block,
+        ..sync::FileEffects::filesystem()
+    };
+
+    let error = check(
+        root.path(),
+        &selection(root.path()),
+        layer::catalog(),
+        &files,
+    )
+    .expect_err("the read fails");
+    let cause = error
+        .chain()
+        .find_map(|cause| cause.downcast_ref::<io::Error>())
+        .expect("the I/O error is in the chain");
+
+    assert_eq!(cause.kind(), io::ErrorKind::PermissionDenied);
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "Could not read {}",
+            root.path().join(crate::agents_block::PATH).display()
+        )
+    );
+}
+
+fn deny_agents_block(path: &Path) -> io::Result<Vec<u8>> {
+    if is_agents_block(path) {
+        return Err(io::Error::from(io::ErrorKind::PermissionDenied));
+    }
+
+    fs::read(path)
+}
+
+#[test]
+fn check_reports_a_failed_read_of_the_tau_config() {
+    let root = complete_project();
+    let files = sync::FileEffects {
+        read_text: deny_tau_config,
+        ..sync::FileEffects::filesystem()
+    };
+
+    let error = check(
+        root.path(),
+        &selection(root.path()),
+        layer::catalog(),
+        &files,
+    )
+    .expect_err("the read fails");
+    let cause = error
+        .chain()
+        .find_map(|cause| cause.downcast_ref::<io::Error>())
+        .expect("the I/O error is in the chain");
+
+    assert_eq!(cause.kind(), io::ErrorKind::PermissionDenied);
+    assert_eq!(
+        error.to_string(),
+        format!("Could not read {}", full_check::TAU_CONFIG)
+    );
+}
+
+fn deny_tau_config(path: &Path) -> io::Result<String> {
+    if path.ends_with(full_check::TAU_CONFIG) {
+        return Err(io::Error::from(io::ErrorKind::PermissionDenied));
+    }
+
+    fs::read_to_string(path)
+}
+
+#[test]
+fn check_reports_a_failed_read_of_an_owned_file() {
+    let root = complete_project();
+    let path = "docs/stomme/shared/coding.md";
+    let files = sync::FileEffects {
+        read: deny_owned_file,
+        ..sync::FileEffects::filesystem()
+    };
+
+    let error = check(
+        root.path(),
+        &selection(root.path()),
+        layer::catalog(),
+        &files,
+    )
+    .expect_err("the read fails");
+    let cause = error
+        .chain()
+        .find_map(|cause| cause.downcast_ref::<io::Error>())
+        .expect("the I/O error is in the chain");
+
+    assert_eq!(cause.kind(), io::ErrorKind::PermissionDenied);
+    assert_eq!(
+        error.to_string(),
+        format!("Could not read {}", root.path().join(path).display())
+    );
+}
+
+fn deny_owned_file(path: &Path) -> io::Result<Vec<u8>> {
+    if is_owned_file(path) {
+        return Err(io::Error::from(io::ErrorKind::PermissionDenied));
+    }
+
+    fs::read(path)
+}
+
+#[test]
+fn check_reports_a_failed_metadata_lookup_of_the_agents_block() {
+    let root = complete_project();
+    let files = sync::FileEffects {
+        inspect: deny_agents_block_metadata,
+        ..sync::FileEffects::filesystem()
+    };
+
+    let error = check(
+        root.path(),
+        &selection(root.path()),
+        layer::catalog(),
+        &files,
+    )
+    .expect_err("the metadata lookup fails");
+    let cause = error
+        .chain()
+        .find_map(|cause| cause.downcast_ref::<io::Error>())
+        .expect("the I/O error is in the chain");
+
+    assert_eq!(cause.kind(), io::ErrorKind::PermissionDenied);
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "Could not read {}",
+            root.path().join(crate::agents_block::PATH).display()
+        )
+    );
+}
+
+fn deny_agents_block_metadata(path: &Path) -> io::Result<fs::Metadata> {
+    if is_agents_block(path) {
+        return Err(io::Error::from(io::ErrorKind::PermissionDenied));
+    }
+
+    fs::symlink_metadata(path)
+}
+
+#[test]
+fn check_reports_a_failed_metadata_lookup_of_an_owned_file() {
+    let root = complete_project();
+    let path = "docs/stomme/shared/coding.md";
+    let files = sync::FileEffects {
+        inspect: deny_owned_file_metadata,
+        ..sync::FileEffects::filesystem()
+    };
+
+    let error = check(
+        root.path(),
+        &selection(root.path()),
+        layer::catalog(),
+        &files,
+    )
+    .expect_err("the metadata lookup fails");
+    let cause = error
+        .chain()
+        .find_map(|cause| cause.downcast_ref::<io::Error>())
+        .expect("the I/O error is in the chain");
+
+    assert_eq!(cause.kind(), io::ErrorKind::PermissionDenied);
+    assert_eq!(
+        error.to_string(),
+        format!("Could not read {}", root.path().join(path).display())
+    );
+}
+
+fn deny_owned_file_metadata(path: &Path) -> io::Result<fs::Metadata> {
+    if is_owned_file(path) {
+        return Err(io::Error::from(io::ErrorKind::PermissionDenied));
+    }
+
+    fs::symlink_metadata(path)
+}
+
+fn is_agents_block(path: &Path) -> bool {
+    path.ends_with(crate::agents_block::PATH)
+}
+
+fn is_owned_file(path: &Path) -> bool {
+    path.ends_with("docs/stomme/shared/coding.md")
+}
+
+#[test]
+fn check_does_not_fail_when_the_tau_config_has_no_full_check_command() {
+    let cases = [
+        ("missing", "{}"),
+        ("invalid json", "{ not json"),
+        (
+            "line break",
+            r#"{"fullCheck":{"argv":["cargo","xtask\ncheck"]}}"#,
+        ),
+    ];
+
+    for (case, text) in cases {
+        let root = complete_project();
+
+        write_file(root.path(), full_check::TAU_CONFIG, text);
+
+        let problems = check(
+            root.path(),
+            &selection(root.path()),
+            layer::catalog(),
+            &sync::FileEffects::filesystem(),
+        )
+        .unwrap_or_else(|error| panic!("{case}: {error:?}"));
+        let block_problems: Vec<&Problem> = problems
+            .iter()
+            .filter(|problem| problem.path == crate::agents_block::PATH)
+            .collect();
+
+        assert_eq!(block_problems.len(), 1, "{case}: {problems:?}");
+        assert_eq!(block_problems[0].rule, Rule::AgentsBlock, "{case}");
+    }
 }

@@ -1,5 +1,4 @@
 use std::collections::BTreeSet;
-use std::fs;
 use std::io;
 use std::path::Path;
 
@@ -8,7 +7,7 @@ use anyhow::Context as _;
 use super::Problem;
 use crate::agents_block;
 use crate::config::Selection;
-use crate::full_check;
+use crate::full_check::{self, FullCheckError};
 use crate::layer::Catalog;
 use crate::ocr_rules;
 use crate::owned;
@@ -89,7 +88,7 @@ pub(super) fn check(
         .collect();
 
     for file in &owned {
-        let Some(actual) = read_owned_file(root, file, &mut problems)? else {
+        let Some(actual) = read_owned_file(root, file, &mut problems, files)? else {
             continue;
         };
 
@@ -127,7 +126,7 @@ fn check_block(
     files: &sync::FileEffects,
 ) -> anyhow::Result<()> {
     let path = root.join(agents_block::PATH);
-    let metadata = match fs::symlink_metadata(&path) {
+    let metadata = match (files.inspect)(&path) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
         Err(error) => {
@@ -144,7 +143,8 @@ fn check_block(
         return Ok(());
     }
 
-    let bytes = fs::read(&path).with_context(|| format!("Could not read {}", path.display()))?;
+    let bytes =
+        (files.read)(&path).with_context(|| format!("Could not read {}", path.display()))?;
     let text = match String::from_utf8(bytes) {
         Ok(text) => text,
         Err(_) => {
@@ -156,9 +156,17 @@ fn check_block(
             return Ok(());
         }
     };
-    let argv = full_check::read(root, &files.full_check_read())
-        .ok()
-        .flatten();
+    let argv = match full_check::read(root, &files.full_check_read()) {
+        Ok(argv) => argv,
+        Err(FullCheckError::Read { path, source }) => {
+            return Err(source).with_context(|| format!("Could not read {path}"));
+        }
+        Err(
+            FullCheckError::Missing
+            | FullCheckError::InvalidJson { .. }
+            | FullCheckError::LineBreak,
+        ) => None,
+    };
     let block = agents_block::render(selection, argv.as_deref());
     let range = match agents_block::find(&text) {
         Ok(Some(range)) => range,
@@ -208,9 +216,10 @@ fn read_owned_file(
     root: &Path,
     file: &owned::OwnedFile,
     problems: &mut Vec<Problem>,
+    files: &sync::FileEffects,
 ) -> anyhow::Result<Option<String>> {
     let path = root.join(&file.path);
-    let metadata = match fs::symlink_metadata(&path) {
+    let metadata = match (files.inspect)(&path) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             problems.push(problem(&file.path, "is missing; run `stomme sync`"));
@@ -231,7 +240,8 @@ fn read_owned_file(
         return Ok(None);
     }
 
-    let bytes = fs::read(&path).with_context(|| format!("Could not read {}", path.display()))?;
+    let bytes =
+        (files.read)(&path).with_context(|| format!("Could not read {}", path.display()))?;
 
     Ok(Some(sync::hash(&bytes)))
 }
