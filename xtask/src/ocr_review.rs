@@ -608,7 +608,6 @@ struct Run<'a> {
     first_unusable: bool,
     stderr_line: Option<&'a str>,
     range_from: &'a str,
-    scope_mode: &'a str,
     fingerprint: &'a str,
 }
 
@@ -627,7 +626,6 @@ impl Default for Run<'_> {
             first_unusable: false,
             stderr_line: None,
             range_from: "range-from",
-            scope_mode: "",
             fingerprint: "",
         }
     }
@@ -695,10 +693,6 @@ impl Observation {
     fn post_fingerprint(&self) -> Option<String> {
         last_output(&self.output, "post_fingerprint")
     }
-
-    fn route_severity_below(&self) -> Option<String> {
-        last_output(&self.output, "route_severity_below")
-    }
 }
 
 impl Classifier {
@@ -756,7 +750,6 @@ impl Classifier {
             .env("HEAD_SHA", "head-sha")
             .env("EFFORT", "medium")
             .env("RANGE_FROM", run.range_from)
-            .env("SCOPE_MODE", run.scope_mode)
             .env("FINGERPRINT", run.fingerprint)
             .env("OCR_RULE", "docs/stomme/ocr-rules.json")
             .env("STOMME_FIRST_CODE", run.first.to_string())
@@ -951,8 +944,8 @@ fn workflow_classifies_the_review_of_every_run() {
     assert!(classify.contains("steps.range.outputs.mode != 'noop'"));
     assert!(classify.contains("RANGE_FROM: ${{ steps.scope.outputs.base }}"));
     assert!(
-        classify.contains("SCOPE_MODE: ${{ steps.scope.outputs.mode }}"),
-        "the routing floor follows the kind of review this run made"
+        !classify.contains("SCOPE_MODE"),
+        "no finding is routed by severity, so the classifier ignores the kind of review"
     );
     assert!(
         classify.contains("FINGERPRINT: ${{ steps.range.outputs.fingerprint }}"),
@@ -3408,6 +3401,7 @@ struct Post {
 struct PostObservation {
     exit: i32,
     recorded: Option<serde_json::Value>,
+    summary: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -3416,7 +3410,6 @@ struct PostRun<'a> {
     stderr: &'a str,
     fingerprint: &'a str,
     carry: &'a str,
-    route: &'a str,
 }
 
 impl Default for PostRun<'_> {
@@ -3426,7 +3419,6 @@ impl Default for PostRun<'_> {
             stderr: "/tmp/ocr-stderr.log",
             fingerprint: "",
             carry: "",
-            route: "low",
         }
     }
 }
@@ -3444,12 +3436,15 @@ impl Post {
     fn run(&self, run: PostRun<'_>) -> PostObservation {
         let root = self.folder.path();
         let record = root.join("record.json");
+        let summary = root.join("summary.md");
         remove_stale(&record).expect("remove the stale record");
+        remove_stale(&summary).expect("remove the stale summary");
 
         let environment = [
             ("GITHUB_WORKSPACE", self.workspace.display().to_string()),
             ("PINNED_HELPER", posting_helper_path().display().to_string()),
             ("RECORD_LOG", record.display().to_string()),
+            ("SUMMARY_LOG", summary.display().to_string()),
             ("PR_NUMBER", "7".to_string()),
             ("OCR_STICKY_SUMMARY", "true".to_string()),
             ("OCR_INCREMENTAL", "true".to_string()),
@@ -3462,7 +3457,6 @@ impl Post {
             ("STDERR_PATH", run.stderr.to_string()),
             ("CHECKPOINT_FINGERPRINT", run.fingerprint.to_string()),
             ("CHECKPOINT_CARRY", run.carry.to_string()),
-            ("ROUTE_SEVERITY_BELOW", run.route.to_string()),
         ];
         let completed = run_github_script(root, &environment);
 
@@ -3476,8 +3470,128 @@ impl Post {
             exit: completed.status.code().expect("the script exits normally"),
             recorded: read(&record)
                 .map(|text| serde_json::from_str(&text).expect("the helper records JSON")),
+            summary: read(&summary),
         }
     }
+
+    /// Posts `result` and returns the result file the helper was given, parsed.
+    fn post_result(&self, result: &str) -> (serde_json::Value, PostObservation) {
+        let path = self.folder.path().join("ocr-result.json");
+        fs::write(&path, result).expect("write the result");
+        let observation = self.run(PostRun {
+            result: path.to_str().expect("the temporary path is UTF-8"),
+            ..PostRun::default()
+        });
+        let recorded = observation
+            .recorded
+            .as_ref()
+            .expect("the helper records its options");
+        let posted = recorded["resultPath"]
+            .as_str()
+            .expect("the helper gets a result path");
+        let posted = read(Path::new(posted)).expect("the posted result exists");
+
+        (
+            serde_json::from_str(&posted).expect("the posted result is JSON"),
+            observation,
+        )
+    }
+}
+
+const SEVERITY_RESULT: &str = r#"{
+  "session_id": "session-1",
+  "message": "Found 6 issues.",
+  "comments": [
+    {"path": "a.rs", "start_line": 1, "end_line": 1, "content": "critical", "severity": "critical"},
+    {"path": "a.rs", "start_line": 2, "end_line": 2, "content": "high", "severity": "high"},
+    {"path": "a.rs", "start_line": 3, "end_line": 3, "content": "medium", "severity": "medium"},
+    {"path": "a.rs", "start_line": 4, "end_line": 4, "content": "low", "severity": "low"},
+    {"path": "a.rs", "start_line": 5, "end_line": 5, "content": "shouted low", "severity": " LOW "},
+    {"path": "a.rs", "start_line": 6, "end_line": 6, "content": "no severity"}
+  ]
+}"#;
+
+const ALL_LOW_RESULT: &str = r#"{
+  "message": "Found 2 issues.",
+  "comments": [
+    {"path": "a.rs", "start_line": 1, "end_line": 1, "content": "one", "severity": "low"},
+    {"path": "a.rs", "start_line": 2, "end_line": 2, "content": "two", "severity": "low"}
+  ]
+}"#;
+
+fn posted_contents(posted: &serde_json::Value) -> Vec<&str> {
+    posted["comments"]
+        .as_array()
+        .expect("the posted result has comments")
+        .iter()
+        .map(|comment| comment["content"].as_str().expect("a comment has content"))
+        .collect()
+}
+
+#[test]
+fn post_drops_low_findings_before_the_helper_reads_them() {
+    let (posted, _) = Post::new().post_result(SEVERITY_RESULT);
+
+    assert_eq!(
+        posted_contents(&posted),
+        ["critical", "high", "medium", "no severity"],
+        "a low finding never reaches the pull request, and a finding without a severity stays"
+    );
+    assert_eq!(posted["session_id"], "session-1");
+}
+
+#[test]
+fn post_says_nothing_remains_when_every_finding_was_low() {
+    let (posted, _) = Post::new().post_result(ALL_LOW_RESULT);
+
+    assert_eq!(posted["comments"], serde_json::json!([]));
+    assert_eq!(
+        posted["message"], "No medium-or-higher findings.",
+        "the original message counts the dropped findings"
+    );
+}
+
+#[test]
+fn post_keeps_the_message_when_no_finding_was_dropped() {
+    let (posted, _) = Post::new().post_result(r#"{"message": "Looks good."}"#);
+
+    assert_eq!(posted["message"], "Looks good.");
+}
+
+#[test]
+fn post_reports_the_dropped_count_only_in_the_job_summary() {
+    let (posted, observation) = Post::new().post_result(SEVERITY_RESULT);
+
+    let summary = observation
+        .summary
+        .expect("the post writes the job summary");
+    assert!(
+        summary.contains("Dropped 2 low findings"),
+        "the job summary counts the dropped findings:\n{summary}"
+    );
+    assert!(
+        !posted.to_string().contains("Dropped"),
+        "the pull request never learns about the dropped findings"
+    );
+}
+
+#[test]
+fn post_passes_an_unreadable_result_through_unchanged() {
+    let post = Post::new();
+    let path = post.folder.path().join("ocr-result.json");
+    fs::write(&path, "not json").expect("write the result");
+    let observation = post.run(PostRun {
+        result: path.to_str().expect("the temporary path is UTF-8"),
+        ..PostRun::default()
+    });
+
+    assert_eq!(
+        observation
+            .recorded
+            .expect("the helper records its options")["resultPath"],
+        path.to_str().expect("the temporary path is UTF-8"),
+        "the helper reports an unreadable result itself"
+    );
 }
 
 #[test]
@@ -3523,57 +3637,6 @@ fn the_posts_advance_the_marker_only_on_a_complete_coverage() {
 }
 
 #[test]
-fn a_full_review_routes_only_low_findings_to_the_summary() {
-    let threshold = route_threshold(Run {
-        result: Some(SESSION_RESULT),
-        ..Run::default()
-    });
-
-    assert_eq!(threshold, "low");
-    assert_eq!(
-        routed(&threshold),
-        ["low"],
-        "a medium finding is at the floor and stays inline"
-    );
-}
-
-#[test]
-fn a_scoped_review_routes_medium_findings_to_the_summary() {
-    let threshold = route_threshold(Run {
-        result: Some(SESSION_RESULT),
-        scope_mode: "scoped",
-        ..Run::default()
-    });
-
-    assert_eq!(threshold, "medium");
-    assert_eq!(
-        routed(&threshold),
-        ["medium", "low"],
-        "a high finding is at the floor and stays inline"
-    );
-}
-
-// The pinned helper's severity order, most severe first. It routes a finding
-// whose severity ranks at or below the threshold.
-const SEVERITIES: [&str; 4] = ["critical", "high", "medium", "low"];
-
-fn route_threshold(run: Run<'_>) -> String {
-    Classifier::new()
-        .run(run)
-        .route_severity_below()
-        .expect("the classifier names the severity below which it routes")
-}
-
-fn routed(threshold: &str) -> Vec<&'static str> {
-    let rank = SEVERITIES
-        .iter()
-        .position(|severity| *severity == threshold)
-        .expect("the threshold is one of the helper's severities");
-
-    SEVERITIES[rank..].to_vec()
-}
-
-#[test]
 fn post_passes_the_posting_helper_its_options() {
     let post = Post::new();
     let observation = post.run(PostRun::default());
@@ -3592,8 +3655,9 @@ fn post_passes_the_posting_helper_its_options() {
         "aabbccddeeff00112233445566778899aabbccdd"
     );
     assert_eq!(
-        recorded["routeSeverityBelow"], "low",
-        "the helper moves findings below the floor to the summary comment"
+        recorded.get("routeSeverityBelow"),
+        None,
+        "every finding the post keeps goes inline, so nothing is routed by severity"
     );
 }
 
@@ -3619,7 +3683,6 @@ fn resumed_post_passes_the_posting_helper_its_options() {
     let observation = post.run(PostRun {
         result: "/tmp/ocr-resume.json",
         stderr: "/tmp/ocr-resume.err",
-        route: "medium",
         ..PostRun::default()
     });
 
@@ -3636,7 +3699,6 @@ fn resumed_post_passes_the_posting_helper_its_options() {
             "stderrPath": "/tmp/ocr-resume.err",
             "stickySummary": true,
             "incremental": true,
-            "routeSeverityBelow": "medium",
             "checkpointEnabled": true,
             "checkpointCarry": "",
             "checkpointBaseRef": "main",
@@ -3679,7 +3741,6 @@ fn post_keeps_the_old_marker_of_a_partial_review() {
         stderr: "/tmp/ocr-resume.err",
         fingerprint: "",
         carry: "<!-- ocr-checkpoint:v1 marker -->",
-        ..PostRun::default()
     });
     let recorded = observation
         .recorded
