@@ -231,16 +231,17 @@ the token comes from the `MORPH_API_KEY` repository secret.
   summary alone.
 - Findings stay advisory, as with the size and mutation signals in
   [ADR 0009 (Advisory mutation testing and size as a review signal)](../stomme/shared/adr/0009-advisory-review-signals.md).
-- A finding at or above the severity floor is posted as an inline comment on its line. A finding
-  below the floor goes to the summary comment, which names its file, its lines, and the reason it
-  was routed. The floor is `medium` on a full review and `high` on a scoped one, so the workflow
-  passes the helper's `routeSeverityBelow` the value `low` or `medium`.
-- The floor keeps a first review's findings inline, where a reader meets them on the line they
-  describe, and moves the medium and low findings of a scoped review to the summary, because those
-  describe the lines a fix push added. A thread blocks the merge under the ruleset's required
-  thread resolution, so a finding below the floor would make every fix push commission another
-  review. Pull request #91 ran 13 reviewed heads in 90 minutes and opened 83 threads, and 103 of
-  the 176 findings across pull requests #83 to #93 were low.
+- The post drops every `low` finding before the posting helper reads the result, and posts every
+  other finding as an inline comment on its line. The helper can only route a finding by severity,
+  not drop it, so the post step hands it a filtered copy of the result. A finding with no severity
+  stays. When the filter leaves nothing, the summary says no medium-or-higher findings remain,
+  because OCR's own message counts the dropped ones. The job summary, not the pull request, names how
+  many were dropped, and the uploaded result keeps them.
+- Lows are dropped rather than routed to the summary, because an agent fixes every finding it can
+  see, and each fix push then commissions new lows on the lines it added. Koja pull requests #197,
+  #198, #203, #205, and #208 ran 7 to 12 reviews each with lows in the summary, while the first full
+  review carried the real findings. Pull request #91 ran 13 reviewed heads in 90 minutes and opened
+  83 threads, and 103 of the 176 findings across pull requests #83 to #93 were low.
 - A finding with no line, and an inline post that GitHub rejects, still land in the summary comment
   with the reason.
 - Tau needs no review-bot entry, because OCR reviews every push without a request.
@@ -272,8 +273,8 @@ the token comes from the `MORPH_API_KEY` repository secret.
 - A model that stops early while OCR records the file as completed passes the check, because the
   check trusts OCR's coverage record.
 - Findings depend on a model, so the review does not replace a person's review.
-- A finding below the floor loses its line anchor in the conversation, so a reader scrolls to the
-  summary comment to find the line it names.
+- A real defect that the model labels low never reaches the pull request. Only the uploaded result
+  keeps it.
 - A file under two role roots matches two clauses, and a role root that is a symlink matches no
   clause for the real Git path, because the clause is a lexical prefix of the configured path.
   `stomme check` accepts both shapes today.
@@ -344,3 +345,15 @@ the same scope builder, so it buys no control over the review itself.
 Send the line mapping to `alibaba/open-code-review` as a change to its checkpoint logic. Rejected
 because the acceptance is unknown and nothing changes until a release, while the workflow can own
 the range without it. It stays an option for later and blocks nothing.
+
+### Route low findings to the summary comment
+
+Post findings below a severity floor in the summary instead of as threads. Rejected because an agent
+fixes the summary's findings too, so the loop of fix pushes and new low findings continued without
+threads.
+
+### Ask the model for medium and above in the rule text
+
+Tell the model in the generated rules to report only medium and higher findings. Rejected because
+the model sets the severity, and the instruction invites it to label a low finding medium. The
+filter is exact.
