@@ -306,16 +306,6 @@ jobs:
           echo "=== OCR stderr ==="
           cat /tmp/ocr-stderr.log
 
-      - name: Upload the review result
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: ocr-review-result-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            /tmp/ocr-result.json
-            /tmp/ocr-stderr.log
-          if-no-files-found: warn
-
       - name: Classify and resume the review
         id: outcome
         if: steps.range.outputs.mode != 'noop'
@@ -598,6 +588,20 @@ jobs:
             echo 'OCR_REASON'
           } >> "$GITHUB_OUTPUT"
 
+      - name: Upload the review result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ocr-review-result-${{ github.run_id }}-${{ github.run_attempt }}
+          # The unfiltered results, after the resume, so the low findings the
+          # post dropped stay available.
+          path: |
+            /tmp/ocr-result.json
+            /tmp/ocr-stderr.log
+            /tmp/ocr-resume.json
+            /tmp/ocr-resume.err
+          if-no-files-found: warn
+
       - name: Post the review
         id: post
         if: steps.review.outputs.exit_code == '0' || steps.scope.outputs.mode == 'empty' || steps.outcome.outputs.post_resumed == 'true'
@@ -638,8 +642,14 @@ jobs:
             } catch {
               result = null;
             }
-            if (result && typeof result === 'object') {
-              const comments = Array.isArray(result.comments) ? result.comments : [];
+            // Any other shape goes through unchanged too, so a change in OCR's
+            // output fails loudly in the helper instead of posting nothing.
+            const filterable = result !== null
+              && typeof result === 'object'
+              && !Array.isArray(result)
+              && (result.comments === undefined || Array.isArray(result.comments));
+            if (filterable) {
+              const comments = result.comments ?? [];
               const kept = comments.filter(
                 (comment) => String(comment?.severity ?? '').trim().toLowerCase() !== 'low',
               );

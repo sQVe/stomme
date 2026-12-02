@@ -16,6 +16,7 @@ const SCOPE_STEP: &str = "Build the review scope";
 const REVIEW_STEP: &str = "Run the review";
 const CLASSIFY_STEP: &str = "Classify and resume the review";
 const POST_STEP: &str = "Post the review";
+const UPLOAD_STEP: &str = "Upload the review result";
 const COVERAGE_STEP: &str = "Add the coverage section";
 const CHECKPOINT_STEP: &str = "Read the checkpointed coverage";
 const REPORT_STEP: &str = "Report the OCR result";
@@ -3572,6 +3573,76 @@ fn post_reports_the_dropped_count_only_in_the_job_summary() {
     assert!(
         !posted.to_string().contains("Dropped"),
         "the pull request never learns about the dropped findings"
+    );
+}
+
+#[test]
+fn post_leaves_the_uploaded_result_unfiltered() {
+    let post = Post::new();
+    let (posted, _) = post.post_result(SEVERITY_RESULT);
+    let uploaded = read(&post.folder.path().join("ocr-result.json"))
+        .expect("the post leaves the uploaded result on disk");
+    let uploaded: serde_json::Value =
+        serde_json::from_str(&uploaded).expect("the uploaded result is JSON");
+
+    assert_eq!(posted_contents(&posted).len(), 4);
+    assert_eq!(
+        posted_contents(&uploaded).len(),
+        6,
+        "the uploaded result keeps the low findings the post dropped"
+    );
+}
+
+#[test]
+fn post_passes_a_result_of_an_unknown_shape_through_unchanged() {
+    for result in [
+        r#"{"comments": {"path": "a.rs", "severity": "low"}}"#,
+        r#"{"comments": "none"}"#,
+        r#"[{"path": "a.rs", "severity": "low"}]"#,
+    ] {
+        let post = Post::new();
+        let path = post.folder.path().join("ocr-result.json");
+        fs::write(&path, result).expect("write the result");
+        let observation = post.run(PostRun {
+            result: path.to_str().expect("the temporary path is UTF-8"),
+            ..PostRun::default()
+        });
+
+        assert_eq!(
+            observation
+                .recorded
+                .expect("the helper records its options")["resultPath"],
+            path.to_str().expect("the temporary path is UTF-8"),
+            "the helper reports a result it cannot read itself: {result}"
+        );
+    }
+}
+
+#[test]
+fn workflow_uploads_the_resumed_result_after_the_resume() {
+    let upload = step_text(OCR_REVIEW, UPLOAD_STEP);
+    let order = |step: &str| {
+        OCR_REVIEW
+            .lines()
+            .position(|line| line == format!("      - name: {step}"))
+            .expect("the workflow has the step")
+    };
+
+    assert_eq!(step_guard(&upload), "always()");
+    for file in [
+        "/tmp/ocr-result.json",
+        "/tmp/ocr-stderr.log",
+        "/tmp/ocr-resume.json",
+        "/tmp/ocr-resume.err",
+    ] {
+        assert!(
+            upload.contains(&format!("            {file}\n")),
+            "the upload keeps {file}:\n{upload}"
+        );
+    }
+    assert!(
+        order(CLASSIFY_STEP) < order(UPLOAD_STEP),
+        "the upload runs after the resume, so it holds the resumed result"
     );
 }
 
