@@ -67,8 +67,9 @@
   an added suppression, and a deleted test case against the target branch; see
   [the ratchet guide](./stomme/shared/ratchet.md). `stomme guides <dir>` writes every
   shared file and guide, plus `.sync-record.toml`, to `<dir>` for a consumer without a project.
-  `stomme sync` also writes `docs/stomme/ocr-rules.json` from the guides and the optional
-  `.opencodereview/rule.json`, as [ADR 0017](./adr/0017-open-code-review.md) records.
+  `stomme sync` also writes `docs/stomme/ocr-rules.json` and its rule texts in
+  `docs/stomme/ocr-rules/` from the guides and the optional `.opencodereview/rule.json`, as
+  [ADR 0017](./adr/0017-open-code-review.md) records.
   `stomme ocr-coverage <result-file>` reads one Open Code Review JSON result and exits 0 when every
   selected file was reviewed, 2 for a partial review, and 1 for a failed run or an unusable file.
   `stomme ocr-scope --reviewed <ref> --reviewed-base <ref> --base <ref> --head <ref>` builds the

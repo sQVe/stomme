@@ -102,6 +102,11 @@ pub(super) fn check(
     }
 
     for key in record.files.keys() {
+        // Without valid project rules, the project's rule texts cannot be rendered to compare.
+        if invalid_project_rules && is_rule_text_key(key) {
+            continue;
+        }
+
         if !owned_keys.contains(key.as_str()) {
             let path = owned::project_path(key);
 
@@ -116,6 +121,12 @@ pub(super) fn check(
     check_extra_files(root, &known_paths, &mut problems, files)?;
 
     Ok(problems)
+}
+
+fn is_rule_text_key(key: &str) -> bool {
+    owned::record_key(ocr_rules::RULE_TEXT_FOLDER)
+        .and_then(|folder| key.strip_prefix(folder))
+        .is_some_and(|rest| rest.starts_with('/'))
 }
 
 fn check_block(

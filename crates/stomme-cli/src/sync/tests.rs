@@ -212,21 +212,31 @@ fn sync_writes_the_ocr_rule_file() {
     assert_eq!(rules[0]["path"], "**/*.rs");
     assert_eq!(rules[0]["merge_system_rule"], serde_json::Value::Bool(true));
 
-    let rule = rules[0]["rule"].as_str().expect("the rule is text");
+    let rule_text_path = "docs/stomme/ocr-rules/rust.md";
+    let rule_text =
+        fs::read_to_string(root.path().join(rule_text_path)).expect("read the rule text");
     let guides = [
         "docs/stomme/shared/coding.md",
         "docs/stomme/languages/rust/guide.md",
         "docs/stomme/layers/gpui/guide.md",
     ];
 
-    assert_eq!(rule, &expected_guide_text(&guides));
+    assert_eq!(rules[0]["rule"], "ocr-rules/rust.md");
+    assert_eq!(rule_text, format!("{}\n", expected_guide_text(&guides)));
 
     let record = Record::read(root.path(), &FileEffects::filesystem())
         .expect("read the record")
         .expect("the record exists");
-    let key = crate::owned::record_key(path).expect("a project path");
 
-    assert_eq!(record.files.get(key), Some(&hash(text.as_bytes())));
+    for (written, content) in [(path, &text), (rule_text_path, &rule_text)] {
+        let key = crate::owned::record_key(written).expect("a project path");
+
+        assert_eq!(
+            record.files.get(key),
+            Some(&hash(content.as_bytes())),
+            "{written}"
+        );
+    }
 }
 
 #[test]
@@ -238,8 +248,8 @@ fn sync_merges_project_ocr_rules() {
         root.path().join(PROJECT_RULE_FILE),
         r#"{
             "rules": [
-                { "path": "src/**", "rule": "Keep modules small." },
-                { "path": "tests/**", "rule": "Name the behavior." }
+                { "name":"source", "path": "src/**", "rule": "Keep modules small." },
+                { "name":"tests", "path": "tests/**", "rule": "Name the behavior." }
             ],
             "exclude": ["fixtures/**"]
         }"#,
@@ -263,18 +273,25 @@ fn sync_merges_project_ocr_rules() {
         "docs/stomme/languages/rust/guide.md",
     ];
     let guide_text = expected_guide_text(&guides);
-    let system_rule = rules[2]["rule"].as_str().expect("the rule is text");
+    let read_rule_text = |index: usize| {
+        let path = rules[index]["rule"].as_str().expect("the rule is a path");
 
-    assert_eq!(system_rule, &guide_text);
+        fs::read_to_string(root.path().join("docs/stomme").join(path)).expect("read the rule text")
+    };
 
-    for (index, marker) in ["Keep modules small.", "Name the behavior."]
-        .into_iter()
-        .enumerate()
-    {
-        let rule = rules[index]["rule"].as_str().expect("the rule is text");
-        let expected = format!("{marker}\n\n{guide_text}");
+    assert_eq!(rules[2]["rule"], "ocr-rules/rust.md");
+    assert_eq!(read_rule_text(2), format!("{guide_text}\n"));
 
-        assert_eq!(rule, &expected, "{marker}");
+    for (index, name, marker) in [
+        (0, "source", "Keep modules small."),
+        (1, "tests", "Name the behavior."),
+    ] {
+        assert_eq!(rules[index]["rule"], format!("ocr-rules/{name}.md"));
+        assert_eq!(
+            read_rule_text(index),
+            format!("{marker}\n\n{guide_text}\n"),
+            "{marker}"
+        );
     }
 
     assert_eq!(document["exclude"], serde_json::json!(["fixtures/**"]));
@@ -294,7 +311,7 @@ fn sync_refuses_an_invalid_project_rule_file() {
         }),
         (
             "an empty path",
-            r#"{"rules":[{"path":"","rule":"x"}]}"#,
+            r#"{"rules":[{"name":"rule-3", "path":"","rule":"x"}]}"#,
             |error| {
                 matches!(error, OcrRulesError::EmptyPath { path, index }
                     if path == PROJECT_RULE_FILE && *index == 1)
@@ -302,7 +319,7 @@ fn sync_refuses_an_invalid_project_rule_file() {
         ),
         (
             "a null language",
-            r#"{"rules":[{"path":"packages/**","rule":"x","language":null}]}"#,
+            r#"{"rules":[{"name":"rule-4", "path":"packages/**","rule":"x","language":null}]}"#,
             |error| {
                 matches!(error, OcrRulesError::LanguageNotString { path, index, value }
                     if path == PROJECT_RULE_FILE && *index == 1 && value == "null")
@@ -310,7 +327,7 @@ fn sync_refuses_an_invalid_project_rule_file() {
         ),
         (
             "an unknown language",
-            r#"{"rules":[{"path":"packages/**","rule":"x","language":"go"}]}"#,
+            r#"{"rules":[{"name":"rule-5", "path":"packages/**","rule":"x","language":"go"}]}"#,
             |error| {
                 matches!(error, OcrRulesError::UnknownLanguage { path, index, language }
                     if path == PROJECT_RULE_FILE && *index == 1 && language == "go")
@@ -1203,7 +1220,7 @@ fn add_project_rule(root: &Path) {
     fs::create_dir_all(root.join(".opencodereview")).expect("create the rule folder");
     fs::write(
         root.join(PROJECT_RULE_FILE),
-        r#"{ "rules": [{ "path": "src/**", "rule": "Keep modules small." }] }"#,
+        r#"{ "rules": [{ "name":"rule-6", "path": "src/**", "rule": "Keep modules small." }] }"#,
     )
     .expect("write the project rule file");
 }

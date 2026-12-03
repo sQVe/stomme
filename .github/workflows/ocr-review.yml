@@ -46,6 +46,49 @@ jobs:
           # computable and the scope command never meets a shallow clone.
           fetch-depth: 0
 
+      - name: Check the rule files
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            // OCR reads a rule that names a file as that file's text, resolved
+            // from the rule file's folder. When the file is missing, OCR only
+            // warns and reviews with its built-in rules, so fail here instead
+            // of reviewing without the guides.
+            const fs = require('fs');
+            const path = require('path');
+
+            const workspace = process.env.GITHUB_WORKSPACE || '.';
+            const rulePath = path.resolve(workspace, process.env.OCR_RULE || '');
+            let document;
+            try {
+              document = JSON.parse(fs.readFileSync(rulePath, 'utf8'));
+            } catch (error) {
+              core.info(`[rules] cannot read ${rulePath} (${error.message}); the range step decides.`);
+              return;
+            }
+
+            // OCR reads a rule as a file path when it has no space or line
+            // break and ends in .md, .markdown, or .txt, in any case.
+            const namesRuleFile = (rule) =>
+              typeof rule === 'string' && !/[ \n]/.test(rule) && /\.(md|markdown|txt)$/i.test(rule);
+            const ruleFiles = (Array.isArray(document.rules) ? document.rules : [])
+              .map((entry) => entry && entry.rule)
+              .filter(namesRuleFile);
+            const missing = ruleFiles.filter((file) => {
+              try {
+                return !fs.statSync(path.resolve(path.dirname(rulePath), file)).isFile();
+              } catch {
+                return true;
+              }
+            });
+
+            if (missing.length > 0) {
+              core.setFailed(`${process.env.OCR_RULE} names rule text files that are not regular files: ${missing.join(', ')}. Run \`stomme sync\` and commit the result.`);
+              return;
+            }
+
+            core.info(`[rules] ${ruleFiles.length} rule text files found.`);
+
       - name: Check out the OCR posting helper
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -105,9 +148,33 @@ jobs:
 
             const workspace = process.env.GITHUB_WORKSPACE || '.';
             const rulePath = path.resolve(workspace, process.env.OCR_RULE || '');
+            const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
+            // A rule that names a file reaches OCR as that file's text, so the
+            // digest covers each such file next to the rule file itself.
+            const ruleTextFiles = (text) => {
+              let document;
+              try {
+                document = JSON.parse(text);
+              } catch {
+                return [];
+              }
+
+              // OCR reads a rule as a file path when it has no space or line
+              // break and ends in .md, .markdown, or .txt, in any case.
+              const namesRuleFile = (rule) =>
+                typeof rule === 'string' && !/[ \n]/.test(rule) && /\.(md|markdown|txt)$/i.test(rule);
+              return (Array.isArray(document.rules) ? document.rules : [])
+                .map((entry) => entry && entry.rule)
+                .filter(namesRuleFile);
+            };
             let ruleDigest = 'none';
             try {
-              ruleDigest = crypto.createHash('sha256').update(fs.readFileSync(rulePath)).digest('hex');
+              const ruleText = fs.readFileSync(rulePath);
+              const parts = [sha256(ruleText)];
+              for (const file of ruleTextFiles(ruleText.toString('utf8'))) {
+                parts.push(file, sha256(fs.readFileSync(path.resolve(path.dirname(rulePath), file))));
+              }
+              ruleDigest = sha256(JSON.stringify(parts));
             } catch (error) {
               core.warning(`[range] cannot read ${rulePath} (${error.message}); reviewing the whole pull request.`);
               core.setOutput('fingerprint', '');

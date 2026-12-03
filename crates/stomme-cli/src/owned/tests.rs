@@ -79,6 +79,17 @@ fn validate_links_skips_files_that_are_not_markdown() {
     assert_eq!(validate_links(&files), Ok(()));
 }
 
+// Rule text quotes each guide under its own repository path, so its links resolve from there.
+#[test]
+fn validate_links_skips_rule_text_files() {
+    let files = [file(
+        "docs/stomme/ocr-rules/rust.md",
+        "[x](../../shared/adr/0005-results-and-parse-once.md)\n",
+    )];
+
+    assert_eq!(validate_links(&files), Ok(()));
+}
+
 #[test]
 fn validate_links_reports_a_link_outside_the_set() {
     let files = [file(
@@ -611,6 +622,43 @@ fn owned_set_reads_the_given_catalog() {
         files
             .iter()
             .any(|file| file.path == "docs/stomme/layers/one/guide.md")
+    );
+}
+
+#[test]
+fn owned_set_writes_the_rule_file_and_each_rule_text() {
+    let catalog = crate::layer::test_catalog(&[]);
+    let selection = Selection {
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        language: crate::layer::Language::Rust,
+        layers: BTreeSet::new(),
+        roles: BTreeMap::new(),
+        violations: Vec::new(),
+        extra_docs: Vec::new(),
+        modules: BTreeMap::new(),
+    };
+
+    let files = owned_set(&selection, &catalog, None);
+    let rule_file = files
+        .iter()
+        .find(|file| file.path == "docs/stomme/ocr-rules.json")
+        .expect("the rule file is owned");
+    let rule_text = files
+        .iter()
+        .find(|file| file.path == "docs/stomme/ocr-rules/rust.md")
+        .expect("the rule text is owned");
+
+    assert!(
+        rule_file
+            .content
+            .contains("\"rule\": \"ocr-rules/rust.md\""),
+        "{}",
+        rule_file.content
+    );
+    assert!(
+        rule_text
+            .content
+            .contains("File: docs/stomme/languages/rust/guide.md")
     );
 }
 

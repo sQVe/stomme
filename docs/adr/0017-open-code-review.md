@@ -60,8 +60,8 @@ required check whose findings are advice.
   `readCheckpointComment`. Every doubt reviews the whole pull request, and no doubt fails the job:
   - No valid marker, or a marker whose payload is not a complete review of this pull request.
   - A changed configuration. The fingerprint holds the OCR version, the model, the endpoint URL,
-    and the digest of the rule file. The workflow compares it before it looks at the base, so a
-    moved base never forces a full review on its own.
+    and the digest of the rule file and each rule text it names. The workflow compares it before it
+    looks at the base, so a moved base never forces a full review on its own.
   - A marker head that the clone cannot fetch by SHA, because a force push removed its ref. The
     run fetches it with `git fetch --filter=blob:none origin <sha>`, which keeps the history the
     scope command needs.
@@ -96,9 +96,18 @@ required check whose findings are advice.
 
 - `stomme sync` writes `docs/stomme/ocr-rules.json`, and the workflow passes it as OCR's `rule`
   input. It is the project's only rule file, so OCR never chooses between two.
-- The rule text inlines the general guide, the language guide, and the selected layer guides.
-  Inlined text reaches the model in the request, while a pointer to a guide depends on a read that
-  the model may skip.
+- Each entry's rule text is a Markdown file in `docs/stomme/ocr-rules/`: `<language>.md` for the
+  language entry and `<name>.md` for a project entry. The entry's `rule` names that file relative
+  to the rule file's folder, such as `ocr-rules/rust.md`, because OCR resolves a file-valued rule
+  from there. OCR loads the file into the request, so the model receives the whole text, while a
+  prose pointer to a guide depends on a read that the model may skip. A guide change then reads as
+  Markdown lines in a pull request, where an escaped JSON string hides it.
+- The rule text holds the general guide, the language guide, and the selected layer guides in
+  full.
+- OCR does not stop on a missing rule text: it warns and reviews with its built-in rules. So
+  `stomme check` reports a missing, edited, or extra rule text like any synced file, the workflow
+  fails before the review when the rule file names a file that is not a regular file, and the
+  fingerprint digest covers each rule text with the rule file.
 - The rule file holds one entry per language, not one entry per role. OCR groups files across
   roles, and each distinct rule text is sent as its own block, so per-role entries repeat the
   shared guides. For a project with language `rust`, layers `gpui` and `gpui-component`, and all
@@ -124,18 +133,26 @@ required check whose findings are advice.
 - A project entry keeps its composition: its own text first, then the same guide text with the
   clauses. An entry with `language` inlines the general and that language's guides and no layer
   guides, so it gets only the clauses those guides produce.
-- Rules that change findings stay inline. A file-valued rule saves no prompt space, because OCR
-  loads it into the prompt, and a prose pointer depends on a read that the model may skip.
-- The rule text for this repository measured 16,696 bytes before this change and 16,968 after,
-  summing the `rule` strings of `docs/stomme/ocr-rules.json` with
-  `jq '[.rules[].rule|length]|add'`.
+- The rule text for this repository measures 17,097 bytes, counted with
+  `cat docs/stomme/ocr-rules/*.md | wc -c`.
 
 ### Project rules
 
 A project may extend the rules in an optional `.opencodereview/rule.json`. It takes a subset of
-OCR's format: `rules` entries with `path`, `rule`, and an optional `language`, plus `include` and
-`exclude`. Other keys, `merge_system_rule` included, are refused. `language` is `rust` or
-`typescript`, and any other value is refused.
+OCR's format: `rules` entries with `name`, `path`, `rule`, and an optional `language`, plus
+`include` and `exclude`. Other keys, `merge_system_rule` included, are refused. `language` is
+`rust` or `typescript`, and any other value is refused.
+
+- `name` names the entry's rule text, `docs/stomme/ocr-rules/<name>.md`, so the file reads as what
+  it covers and keeps its name when entries move. It is required: lowercase letters and digits,
+  with single hyphens between words, unique in the file, and never `rust` or `typescript`, which
+  name the language entries.
+- A `rule` names a file when OCR would read it as one: no space or line break, ending in `.md`,
+  `.markdown`, or `.txt` in any case. Any other `rule` is the project text itself. The file
+  resolves from `.opencodereview/`, as OCR resolves a file-valued rule, and its text becomes the
+  project text. A file that is missing, not a regular file, outside the project, or reached through
+  a symbolic link is refused, never read as the literal rule. The workflow's rule file check and
+  the fingerprint digest use the same test.
 
 - stomme sets `merge_system_rule: true` on every entry, so OCR keeps its built-in rule. Every entry
   takes the same value, so a project cannot set it.

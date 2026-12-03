@@ -4,7 +4,9 @@ agents = "d7de3d051e5670f07bf04075e751232785e1d598c9136d54cf92fb21fec94600"
 
 [files]
 "languages/rust/guide.md" = "408ed40550da8c815e18dff77b74675f37fa36e7e549520980020e3b1c2f268a"
-"ocr-rules.json" = "535b5bc39c6604584e306c28a0e713c4cdc30b30ced10ede219a57f0ac397541"
+"ocr-rules.json" = "a33cdb6541f3c064f82e8b7144334a4e0f33ccc69245a77b6c9cddf4e75f159c"
+"ocr-rules/packages.md" = "94544dffb4807b686be4d3b2886748ead693ae0d8fd7562bb641d48be6971218"
+"ocr-rules/rust.md" = "c2441cf8d516c5a8ee7e1291ec44f7bfba5824624b31d023b8ced9b66335f8aa"
 "shared/adr/0001-documentation-scope.md" = "4b32e3d006224eb541fb43852692cd7bf05a279c33b366cec856e246ba191297"
 "shared/adr/0002-capability-modules.md" = "70beb0336937fbcd9ded53b535068c0de8bef4f6b0959a133278017bf114831c"
 "shared/adr/0003-owner-folders-and-file-names.md" = "0d26b102337e44c74af89e4f935d8db6db5d7594d8f0a1b860d7d7393fe0d727"

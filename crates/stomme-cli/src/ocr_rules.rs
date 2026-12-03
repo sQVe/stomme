@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
@@ -14,6 +14,9 @@ use crate::fence::{
 use crate::layer::Language;
 
 pub(crate) const RULE_FILE: &str = "docs/stomme/ocr-rules.json";
+pub(crate) const RULE_TEXT_FOLDER: &str = "docs/stomme/ocr-rules";
+// OCR resolves a file-valued rule from the folder of the rule file that names it.
+const RULE_TEXT_REFERENCE_FOLDER: &str = "ocr-rules";
 pub(crate) const PROJECT_RULE_FILE: &str = ".opencodereview/rule.json";
 
 const ROLE_ADR: &str =
@@ -33,6 +36,7 @@ pub(crate) struct ProjectRules {
 
 #[derive(Debug)]
 struct ProjectRule {
+    name: String,
     path: String,
     rule: String,
     language: Option<Language>,
@@ -52,6 +56,8 @@ struct ProjectRulesFile {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ProjectRuleFile {
+    #[serde(default)]
+    name: String,
     path: String,
     rule: String,
     #[serde(default, deserialize_with = "present_value")]
@@ -89,6 +95,16 @@ struct Rendered {
     exclude: Vec<String>,
 }
 
+pub(crate) struct RuleFiles {
+    pub(crate) json: String,
+    pub(crate) texts: Vec<RuleText>,
+}
+
+pub(crate) struct RuleText {
+    pub(crate) path: String,
+    pub(crate) content: String,
+}
+
 #[derive(Serialize)]
 struct Entry {
     path: String,
@@ -124,6 +140,57 @@ pub(crate) enum OcrRulesError {
     },
     #[error("{path} is not a regular file")]
     NotAFile { path: String },
+    #[error(
+        "{path} rule {index} has no name; add a lowercase name such as \"packages\", which names its rule text file"
+    )]
+    MissingName { path: String, index: usize },
+    #[error(
+        "{path} rule {index} has the name {name:?}; use lowercase letters and digits, with single hyphens between words"
+    )]
+    InvalidName {
+        path: String,
+        index: usize,
+        name: String,
+    },
+    #[error("{path} rule {index} repeats the name {name:?}; give each rule its own name")]
+    DuplicateName {
+        path: String,
+        index: usize,
+        name: String,
+    },
+    #[error(
+        "{path} rule {index} has the name {name:?}, which the language rule text uses; choose another name"
+    )]
+    LanguageName {
+        path: String,
+        index: usize,
+        name: String,
+    },
+    #[error("{path} rule {index} names {file}, which is not a relative path inside the project")]
+    RuleTextOutside {
+        path: String,
+        index: usize,
+        file: String,
+    },
+    #[error("could not read {file}, which {path} rule {index} names: {source}")]
+    RuleTextRead {
+        path: String,
+        index: usize,
+        file: String,
+        source: io::Error,
+    },
+    #[error("{file}, which {path} rule {index} names, is reached through a symbolic link")]
+    RuleTextThroughLink {
+        path: String,
+        index: usize,
+        file: String,
+    },
+    #[error("{file}, which {path} rule {index} names, is not a regular file")]
+    RuleTextNotAFile {
+        path: String,
+        index: usize,
+        file: String,
+    },
 }
 
 #[derive(Clone, Copy)]
@@ -167,9 +234,106 @@ pub(crate) fn read_project(
     }
 
     let file: ProjectRulesFile = serde_json::from_slice(&bytes).map_err(shape_error)?;
-    let project = ProjectRules::from_file(file)?;
+    let mut project = ProjectRules::from_file(file)?;
+
+    for (position, rule) in project.rules.iter_mut().enumerate() {
+        if let Some(file) = rule_text_file(&rule.rule) {
+            rule.rule = read_rule_text(root, file, position + 1, files)?;
+        }
+    }
 
     Ok(Some(project))
+}
+
+// OCR reads a rule as a file path when it has no space or line break and ends in one of these
+// extensions, in any case. Anything else is the rule's own text.
+const RULE_FILE_EXTENSIONS: [&str; 3] = [".md", ".markdown", ".txt"];
+
+fn rule_text_file(rule: &str) -> Option<&str> {
+    let lowercase = rule.to_ascii_lowercase();
+    let file_extension = RULE_FILE_EXTENSIONS
+        .iter()
+        .any(|extension| lowercase.ends_with(extension));
+
+    (file_extension && !rule.contains([' ', '\n'])).then_some(rule)
+}
+
+// The path without `.` and `..` parts, or None when it is absolute or leaves the project.
+fn inside_project(path: &Path) -> Option<PathBuf> {
+    let mut parts = Vec::new();
+
+    for component in path.components() {
+        match component {
+            Component::Normal(part) => parts.push(part),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                parts.pop()?;
+            }
+            Component::RootDir | Component::Prefix(_) => return None,
+        }
+    }
+
+    Some(parts.iter().collect())
+}
+
+fn read_rule_text(
+    root: &Path,
+    file: &str,
+    index: usize,
+    files: &FileRead,
+) -> Result<String, OcrRulesError> {
+    let folder = Path::new(PROJECT_RULE_FILE)
+        .parent()
+        .expect("the project rule file lies inside a folder");
+    let Some(relative) = inside_project(&folder.join(file)) else {
+        return Err(OcrRulesError::RuleTextOutside {
+            path: PROJECT_RULE_FILE.to_string(),
+            index,
+            file: file.to_string(),
+        });
+    };
+    let read_failure = |source| OcrRulesError::RuleTextRead {
+        path: PROJECT_RULE_FILE.to_string(),
+        index,
+        file: file.to_string(),
+        source,
+    };
+    let mut path = root.to_path_buf();
+    let mut parts = relative.components().peekable();
+
+    while let Some(part) = parts.next() {
+        path.push(part);
+
+        if parts.peek().is_none() {
+            break;
+        }
+
+        let folder = (files.inspect)(&path).map_err(read_failure)?;
+
+        if folder.file_type().is_symlink() {
+            return Err(OcrRulesError::RuleTextThroughLink {
+                path: PROJECT_RULE_FILE.to_string(),
+                index,
+                file: file.to_string(),
+            });
+        }
+    }
+
+    let metadata = (files.inspect)(&path).map_err(read_failure)?;
+
+    if !metadata.is_file() {
+        return Err(OcrRulesError::RuleTextNotAFile {
+            path: PROJECT_RULE_FILE.to_string(),
+            index,
+            file: file.to_string(),
+        });
+    }
+
+    let bytes = (files.read)(&path).map_err(read_failure)?;
+    let text = String::from_utf8(bytes)
+        .map_err(|error| read_failure(io::Error::new(io::ErrorKind::InvalidData, error)))?;
+
+    Ok(text.trim_end().to_string())
 }
 
 pub(crate) fn render(
@@ -177,20 +341,33 @@ pub(crate) fn render(
     guides: &Guides,
     roles: &BTreeMap<String, String>,
     project: Option<&ProjectRules>,
-) -> String {
+) -> RuleFiles {
     let selected = guides.selected(language);
     let selected_text = guide_text(&selected, &role_clauses(roles, &selected));
     let mut rules = Vec::new();
     let mut include = Vec::new();
     let mut exclude = Vec::new();
 
+    let mut texts = Vec::new();
+    let mut entry = |path: &str, name: &str, content: String| {
+        texts.push(RuleText {
+            path: format!("{RULE_TEXT_FOLDER}/{name}.md"),
+            content: format!("{content}\n"),
+        });
+        rules.push(Entry {
+            path: path.to_string(),
+            rule: format!("{RULE_TEXT_REFERENCE_FOLDER}/{name}.md"),
+            merge_system_rule: true,
+        });
+    };
+
     if let Some(project) = project {
         for rule in &project.rules {
-            rules.push(Entry {
-                path: rule.path.clone(),
-                rule: rule_text(rule, guides, roles, &selected_text),
-                merge_system_rule: true,
-            });
+            entry(
+                &rule.path,
+                &rule.name,
+                rule_text(rule, guides, roles, &selected_text),
+            );
         }
 
         for pattern in &project.include {
@@ -216,11 +393,11 @@ pub(crate) fn render(
         }
     }
 
-    rules.push(Entry {
-        path: language_glob(language).to_string(),
-        rule: selected_text,
-        merge_system_rule: true,
-    });
+    entry(
+        language_glob(language),
+        &language.to_string(),
+        selected_text,
+    );
 
     let document = Rendered {
         rules,
@@ -232,7 +409,7 @@ pub(crate) fn render(
         .expect("a document of strings, lists, and booleans serializes");
     text.push('\n');
 
-    text
+    RuleFiles { json: text, texts }
 }
 
 fn read_error(source: io::Error) -> OcrRulesError {
@@ -287,7 +464,21 @@ impl ProjectRules {
         let mut rules = Vec::with_capacity(file.rules.len());
 
         for (position, rule) in file.rules.into_iter().enumerate() {
-            rules.push(ProjectRule::from_file(rule, position + 1)?);
+            let index = position + 1;
+            let rule = ProjectRule::from_file(rule, index)?;
+
+            if rules
+                .iter()
+                .any(|earlier: &ProjectRule| earlier.name == rule.name)
+            {
+                return Err(OcrRulesError::DuplicateName {
+                    path: PROJECT_RULE_FILE.to_string(),
+                    index,
+                    name: rule.name,
+                });
+            }
+
+            rules.push(rule);
         }
 
         Ok(Self {
@@ -300,6 +491,8 @@ impl ProjectRules {
 
 impl ProjectRule {
     fn from_file(file: ProjectRuleFile, index: usize) -> Result<Self, OcrRulesError> {
+        check_name(&file.name, index)?;
+
         if file.path.trim().is_empty() {
             return Err(OcrRulesError::EmptyPath {
                 path: PROJECT_RULE_FILE.to_string(),
@@ -335,11 +528,46 @@ impl ProjectRule {
         };
 
         Ok(Self {
+            name: file.name,
             path: file.path,
             rule: file.rule,
             language,
         })
     }
+}
+
+fn check_name(name: &str, index: usize) -> Result<(), OcrRulesError> {
+    if name.is_empty() {
+        return Err(OcrRulesError::MissingName {
+            path: PROJECT_RULE_FILE.to_string(),
+            index,
+        });
+    }
+
+    let word = |word: &str| {
+        !word.is_empty()
+            && word
+                .chars()
+                .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit())
+    };
+
+    if !name.split('-').all(word) {
+        return Err(OcrRulesError::InvalidName {
+            path: PROJECT_RULE_FILE.to_string(),
+            index,
+            name: name.to_string(),
+        });
+    }
+
+    if Language::parse(name).is_some() {
+        return Err(OcrRulesError::LanguageName {
+            path: PROJECT_RULE_FILE.to_string(),
+            index,
+            name: name.to_string(),
+        });
+    }
+
+    Ok(())
 }
 
 impl Guides {

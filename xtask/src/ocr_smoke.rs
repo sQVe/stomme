@@ -17,6 +17,8 @@ const OCR_PACKAGE: &str = "@alibaba-group/open-code-review";
 const PACKAGE_JSON: &str = "package.json";
 const RULES: &str = "docs/stomme/ocr-rules.json";
 const CUSTOM_RULE_SOURCE: &str = "Custom (--rule)";
+// Every stomme rule text carries this line, and OCR's built-in text does not.
+const STOMME_RULE_MARKER: &str = "Apply stomme's coding guides below.";
 const COMMIT_DATE: &str = "2020-01-01T00:00:00Z";
 
 const BASE_LIB: &str = "\
@@ -150,6 +152,7 @@ struct PreviewFile {
 struct RuleCheck {
     source: String,
     pattern: String,
+    stomme_text: bool,
 }
 
 struct CommandOutput {
@@ -310,6 +313,12 @@ fn precedence_failure(
     expected_pattern: &str,
 ) -> Option<String> {
     let matches = checked.source == CUSTOM_RULE_SOURCE && checked.pattern == expected_pattern;
+    if matches && !checked.stomme_text {
+        return Some(format!(
+            "ocr-smoke: {case}: precedence failed: {path} got OCR's text instead of the stomme rule text"
+        ));
+    }
+
     if matches {
         return None;
     }
@@ -436,6 +445,7 @@ fn parse_rule_check(text: &str, stderr: &str) -> anyhow::Result<RuleCheck> {
     Ok(RuleCheck {
         source: field(text, "Source: ", stderr)?,
         pattern: field(text, "Pattern: ", stderr)?,
+        stomme_text: text.contains(STOMME_RULE_MARKER),
     })
 }
 
