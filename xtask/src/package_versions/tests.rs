@@ -114,7 +114,7 @@ fn assert_failures(name: &str, failures: &[String], expected: &[ExpectedFailure]
 
 #[test]
 fn package_versions_decide_each_pin() {
-    let cases: [(&str, Fake, &[ExpectedFailure]); 9] = [
+    let cases: [(&str, Fake, &[ExpectedFailure]); 11] = [
         (
             "every pin agrees",
             fake(
@@ -151,6 +151,22 @@ fn package_versions_decide_each_pin() {
             &[ExpectedFailure {
                 path: STYLE_MANIFEST,
                 fragments: &[STYLE, "1.0.0-beta.1", "1.0.0"],
+            }],
+        ),
+        (
+            "a pin with a leading zero must match",
+            fake(&[(STYLE, "01.0.0")], &[("style", STYLE, "2.0.0")]),
+            &[ExpectedFailure {
+                path: STYLE_MANIFEST,
+                fragments: &[STYLE, "01.0.0", "2.0.0"],
+            }],
+        ),
+        (
+            "a pin with a plus sign must match",
+            fake(&[(STYLE, "1.+0.0")], &[("style", STYLE, "2.0.0")]),
+            &[ExpectedFailure {
+                path: STYLE_MANIFEST,
+                fragments: &[STYLE, "1.+0.0", "2.0.0"],
             }],
         ),
         (
