@@ -1,5 +1,15 @@
 # @sqve/seam
 
+## 2.0.0
+
+### Major Changes
+
+- [#137](https://github.com/sQVe/stomme/pull/137)
+  [`5de1a9a`](https://github.com/sQVe/stomme/commit/5de1a9a86d75ee153c397e9edf6850bbe75ffbdb) Thanks
+  [@sQVe](https://github.com/sQVe)! - Rename the house rule plugin from `seam` to `stomme-style`, so
+  its rules are now `stomme-style/<rule>`, and rename the style switch from `SEAM_STYLE` to
+  `STOMME_STYLE`. Update disable comments and config that name `seam/<rule>`.
+
 ## 1.0.0
 
 ### Major Changes
