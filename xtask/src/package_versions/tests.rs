@@ -114,7 +114,7 @@ fn assert_failures(name: &str, failures: &[String], expected: &[ExpectedFailure]
 
 #[test]
 fn package_versions_decide_each_pin() {
-    let cases: [(&str, Fake, &[ExpectedFailure]); 6] = [
+    let cases: [(&str, Fake, &[ExpectedFailure]); 11] = [
         (
             "every pin agrees",
             fake(
@@ -128,57 +128,91 @@ fn package_versions_decide_each_pin() {
             &[],
         ),
         (
-            "the style pin disagrees",
-            fake(&[(STYLE, "0.4.0")], &[("style", STYLE, "1.0.0")]),
+            "a pin behind its unpublished package passes",
+            fake(&[(STYLE, "1.0.0")], &[("style", STYLE, "2.0.0")]),
+            &[],
+        ),
+        (
+            "a pin behind by a two-digit part passes",
+            fake(&[(STYLE, "1.9.0")], &[("style", STYLE, "1.10.0")]),
+            &[],
+        ),
+        (
+            "the style pin is ahead",
+            fake(&[(STYLE, "1.10.0")], &[("style", STYLE, "1.9.0")]),
             &[ExpectedFailure {
                 path: STYLE_MANIFEST,
-                fragments: &[STYLE, "0.4.0", "1.0.0"],
+                fragments: &[STYLE, "1.10.0", "1.9.0"],
             }],
         ),
         (
-            "the imports pin disagrees",
-            fake(&[(IMPORTS, "0.2.12")], &[("imports", IMPORTS, "0.2.13")]),
+            "a pin that is not a plain version must match",
+            fake(&[(STYLE, "1.0.0-beta.1")], &[("style", STYLE, "1.0.0")]),
+            &[ExpectedFailure {
+                path: STYLE_MANIFEST,
+                fragments: &[STYLE, "1.0.0-beta.1", "1.0.0"],
+            }],
+        ),
+        (
+            "a pin with a leading zero must match",
+            fake(&[(STYLE, "01.0.0")], &[("style", STYLE, "2.0.0")]),
+            &[ExpectedFailure {
+                path: STYLE_MANIFEST,
+                fragments: &[STYLE, "01.0.0", "2.0.0"],
+            }],
+        ),
+        (
+            "a pin with a plus sign must match",
+            fake(&[(STYLE, "1.+0.0")], &[("style", STYLE, "2.0.0")]),
+            &[ExpectedFailure {
+                path: STYLE_MANIFEST,
+                fragments: &[STYLE, "1.+0.0", "2.0.0"],
+            }],
+        ),
+        (
+            "the imports pin is ahead",
+            fake(&[(IMPORTS, "0.2.14")], &[("imports", IMPORTS, "0.2.13")]),
             &[ExpectedFailure {
                 path: IMPORTS_MANIFEST,
-                fragments: &[IMPORTS, "0.2.12", "0.2.13"],
+                fragments: &[IMPORTS, "0.2.14", "0.2.13"],
             }],
         ),
         (
-            "only the pin that disagrees is reported",
+            "only the pin that is ahead is reported",
             fake(
-                &[(STYLE, "1.0.0"), (IMPORTS, "0.2.12")],
+                &[(STYLE, "1.0.0"), (IMPORTS, "0.2.14")],
                 &[("style", STYLE, "1.0.0"), ("imports", IMPORTS, "0.2.13")],
             ),
             &[ExpectedFailure {
                 path: IMPORTS_MANIFEST,
-                fragments: &[IMPORTS, "0.2.12", "0.2.13"],
+                fragments: &[IMPORTS, "0.2.14", "0.2.13"],
             }],
         ),
         (
-            "one of two manifests with the same name is off the pin",
+            "one of two manifests with the same name is behind the pin",
             fake(
-                &[(STYLE, "1.0.0")],
-                &[("style", STYLE, "1.0.1"), ("style2", STYLE, "1.0.0")],
+                &[(STYLE, "1.0.1")],
+                &[("style", STYLE, "1.0.0"), ("style2", STYLE, "1.0.1")],
             ),
             &[ExpectedFailure {
                 path: STYLE_MANIFEST,
-                fragments: &[STYLE, "1.0.0", "1.0.1"],
+                fragments: &[STYLE, "1.0.1", "1.0.0"],
             }],
         ),
         (
-            "both manifests with the same name are off the pin",
+            "both manifests with the same name are behind the pin",
             fake(
-                &[(STYLE, "1.0.0")],
-                &[("style", STYLE, "1.0.1"), ("style2", STYLE, "1.0.2")],
+                &[(STYLE, "1.0.2")],
+                &[("style", STYLE, "1.0.0"), ("style2", STYLE, "1.0.1")],
             ),
             &[
                 ExpectedFailure {
                     path: STYLE_MANIFEST,
-                    fragments: &[STYLE, "1.0.0", "1.0.1"],
+                    fragments: &[STYLE, "1.0.2", "1.0.0"],
                 },
                 ExpectedFailure {
                     path: "packages/style2/package.json",
-                    fragments: &[STYLE, "1.0.0", "1.0.2"],
+                    fragments: &[STYLE, "1.0.2", "1.0.1"],
                 },
             ],
         ),
@@ -195,7 +229,7 @@ fn package_versions_decide_each_pin() {
 
 #[test]
 fn package_versions_name_the_style_disagreement() {
-    install(fake(&[(STYLE, "0.4.0")], &[("style", STYLE, "1.0.0")]));
+    install(fake(&[(STYLE, "1.0.0")], &[("style", STYLE, "0.4.0")]));
 
     let failures = failures();
 
@@ -210,8 +244,8 @@ fn package_versions_name_the_style_disagreement() {
 #[test]
 fn package_versions_name_the_imports_disagreement() {
     install(fake(
-        &[(IMPORTS, "0.2.12")],
-        &[("imports", IMPORTS, "0.2.13")],
+        &[(IMPORTS, "0.2.13")],
+        &[("imports", IMPORTS, "0.2.12")],
     ));
 
     let failures = failures();

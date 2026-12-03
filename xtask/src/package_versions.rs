@@ -121,6 +121,41 @@ fn read_manifest(root: &Path, path: &Path, text: &str) -> anyhow::Result<Manifes
     })
 }
 
+fn version_part(part: &str) -> Option<u64> {
+    let digits_only = !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    let leading_zero = part.len() > 1 && part.starts_with('0');
+
+    if !digits_only || leading_zero {
+        return None;
+    }
+
+    part.parse().ok()
+}
+
+fn plain_version(version: &str) -> Option<[u64; 3]> {
+    let mut parts = version.split('.').map(version_part);
+    let major = parts.next()??;
+    let minor = parts.next()??;
+    let patch = parts.next()??;
+
+    if parts.next().is_some() {
+        return None;
+    }
+
+    Some([major, minor, patch])
+}
+
+// A pin names a version that npm already has, because `stomme init` installs it. A Changesets
+// release pull request raises the local version before npm has it, so the pin may trail the local
+// version until the binary release moves it. Only plain `major.minor.patch` versions are ordered.
+// A prerelease or any other form must match exactly, because no release here uses one.
+fn pin_is_valid(pinned: &str, local: &str) -> bool {
+    match (plain_version(pinned), plain_version(local)) {
+        (Some(pinned), Some(local)) => pinned <= local,
+        _ => pinned == local,
+    }
+}
+
 fn disagreements(pins: &BTreeMap<String, String>, manifests: &[Manifest]) -> Vec<String> {
     let mut failures = Vec::new();
 
@@ -129,9 +164,9 @@ fn disagreements(pins: &BTreeMap<String, String>, manifests: &[Manifest]) -> Vec
             continue;
         };
 
-        if manifest.version != *pinned {
+        if !pin_is_valid(pinned, &manifest.version) {
             failures.push(format!(
-                "{} is pinned to {pinned} in {PIN_FILE} but {} declares {}",
+                "{} is pinned to {pinned} in {PIN_FILE}, but {} declares {} and a pin may only trail it",
                 manifest.name,
                 manifest.path.display(),
                 manifest.version
