@@ -34,4 +34,4 @@ export const createPackSetup =
 const stylePackageDirectory = fileURLToPath(new URL('../', import.meta.url));
 
 // Packs once per run so every runtime's test file installs the same tarball.
-export default createPackSetup('seam-pack-', stylePackageDirectory);
+export default createPackSetup('style-pack-', stylePackageDirectory);

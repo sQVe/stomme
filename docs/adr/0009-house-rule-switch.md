@@ -11,12 +11,12 @@ written, these diagnostics bury the ordinary ones that point at bugs.
 
 ## Decision
 
-The exported `lint` config adds house rules only when `SEAM_STYLE` is `1`.
+The exported `lint` config adds house rules only when `STOMME_STYLE` is `1`.
 
 The `stomme-ts-style` command sets this shared switch for lint, so editors keep ordinary
 diagnostics without project-specific environment variables.
 
-House rules are the `seam` plugin rules, the Stylistic padding rules, `eslint/one-var`, and
+House rules are the `stomme-style` plugin rules, the Stylistic padding rules, `eslint/one-var`, and
 `eslint/no-cond-assign` with `always`. Unused disable directives are reported only with house
 rules. Without the plugin loaded, a directive for a house rule looks unused.
 

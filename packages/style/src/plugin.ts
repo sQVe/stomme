@@ -16,8 +16,8 @@ import { requireDisableReasonRule } from './rules/requireDisableReason.ts';
 import { requireSafetyCommentForTypeAssertionRule } from './rules/requireSafetyCommentForTypeAssertion.ts';
 import { typePlacementRule } from './rules/typePlacement.ts';
 
-const seamPlugin: Plugin = {
-  meta: { name: 'seam' },
+const stommeStylePlugin: Plugin = {
+  meta: { name: 'stomme-style' },
   rules: {
     'helper-before-use': helperBeforeUseRule,
     'max-condition-checks': maxConditionChecksRule,
@@ -37,4 +37,4 @@ const seamPlugin: Plugin = {
   },
 };
 
-export default seamPlugin;
+export default stommeStylePlugin;

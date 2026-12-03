@@ -70,7 +70,7 @@ export const loadingTests: PackageTests = (context) => {
     );
 
     const ordinary = await context.consumer.ordinaryLint([folder]);
-    const style = await context.consumer.seam([folder]);
+    const style = await context.consumer.styleLint([folder]);
 
     expect(ordinary.error).toBeUndefined();
     expect(diagnosticOutput(ordinary.stdout)).toBe('');
@@ -79,13 +79,13 @@ export const loadingTests: PackageTests = (context) => {
     expect(style.status).toBe(1);
 
     for (const rule of [
-      'seam(naming-convention)',
-      'seam(no-abbreviations)',
-      'seam(helper-before-use)',
-      'seam(no-reference-comments)',
-      'seam(require-disable-reason)',
-      'seam(no-unknown-type-aliases)',
-      'seam(require-safety-comment-for-type-assertion)',
+      'stomme-style(naming-convention)',
+      'stomme-style(no-abbreviations)',
+      'stomme-style(helper-before-use)',
+      'stomme-style(no-reference-comments)',
+      'stomme-style(require-disable-reason)',
+      'stomme-style(no-unknown-type-aliases)',
+      'stomme-style(require-safety-comment-for-type-assertion)',
       'padding-line-between-statements',
       'one-var',
       'no-cond-assign',
@@ -95,7 +95,7 @@ export const loadingTests: PackageTests = (context) => {
     }
 
     const namingDiagnostics = linesWith(style.stdout, 'view.tsx:')
-      .filter((line) => line.includes('seam(naming-convention)'))
+      .filter((line) => line.includes('stomme-style(naming-convention)'))
       .map((line) => /"(\w+)"/.exec(line)?.[1]);
 
     expect(namingDiagnostics).toEqual(expect.arrayContaining(['MAIN_VIEW', 'NotView']));
@@ -149,16 +149,16 @@ export const loadingTests: PackageTests = (context) => {
     onTestFinished(() => rm(project, { recursive: true, force: true }));
 
     const ordinary = await context.consumer.ordinaryLint(['cases'], project);
-    const style = await context.consumer.seam(['cases'], project);
+    const style = await context.consumer.styleLint(['cases'], project);
 
     expect(ordinary.error).toBeUndefined();
     expect(ordinary.status).toBe(1);
     expect(ordinary.stdout).toContain('local(no-forbidden-name)');
-    expect(ordinary.stdout).not.toContain('seam(');
+    expect(ordinary.stdout).not.toContain('stomme-style(');
     expect(style.error).toBeUndefined();
     expect(style.status).toBe(1);
     expect(style.stdout).toContain('local(no-forbidden-name)');
-    expect(style.stdout).toContain('seam(naming-convention)');
+    expect(style.stdout).toContain('stomme-style(naming-convention)');
   });
 
   it('loads the React and Vitest presets through extends', async ({ expect, onTestFinished }) => {
@@ -193,9 +193,9 @@ export const loadingTests: PackageTests = (context) => {
 
     const { folder } = await context.caseFolder(files, onTestFinished, 'presets');
     const presets = join(context.consumer.directory, 'presets');
-    const withPresets = await context.consumer.seam([folder], presets);
+    const withPresets = await context.consumer.styleLint([folder], presets);
     const base = await context.caseFolder(files, onTestFinished);
-    const withoutPresets = await context.consumer.seam([base.folder]);
+    const withoutPresets = await context.consumer.styleLint([base.folder]);
 
     expect(withPresets.stdout).toContain('(rules-of-hooks)');
     expect(withPresets.stdout).toContain('(no-focused-tests)');
@@ -226,7 +226,7 @@ export const loadingTests: PackageTests = (context) => {
     );
 
     const project = join(context.consumer.directory, 'react');
-    const result = await context.consumer.seam([folder], project);
+    const result = await context.consumer.styleLint([folder], project);
 
     expect(result.error).toBeUndefined();
     expect(diagnosticOutput(result.stdout)).toBe('');
@@ -242,7 +242,7 @@ export const behaviorTests: PackageTests = (context) => {
       onTestFinished,
     );
 
-    const result = await context.consumer.seam([folder]);
+    const result = await context.consumer.styleLint([folder]);
 
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(1);
@@ -258,8 +258,8 @@ export const behaviorTests: PackageTests = (context) => {
       onTestFinished,
     );
 
-    const clean = await context.consumer.seam([`${folder}/clean.ts`]);
-    const whole = await context.consumer.seam([folder]);
+    const clean = await context.consumer.styleLint([`${folder}/clean.ts`]);
+    const whole = await context.consumer.styleLint([folder]);
 
     expect(clean.status).toBe(0);
     expect(whole.status).toBe(1);
@@ -293,7 +293,7 @@ export const behaviorTests: PackageTests = (context) => {
     );
 
     const spacing = join(directory, 'spacing.ts');
-    const fix = await context.consumer.seam(['--fix', `${folder}/spacing.ts`]);
+    const fix = await context.consumer.styleLint(['--fix', `${folder}/spacing.ts`]);
 
     expect(fix.error).toBeUndefined();
     expect(fix.stdout + fix.stderr).not.toMatch(/\berror\b/);
@@ -318,12 +318,12 @@ export const behaviorTests: PackageTests = (context) => {
     );
 
     const fixed = await readFile(spacing, 'utf8');
-    const repeated = await context.consumer.seam(['--fix', `${folder}/spacing.ts`]);
+    const repeated = await context.consumer.styleLint(['--fix', `${folder}/spacing.ts`]);
 
     expect(repeated.status).toBe(0);
     expect(await readFile(spacing, 'utf8')).toBe(fixed);
 
-    const manual = await context.consumer.seam(['--fix', `${folder}/manual.ts`]);
+    const manual = await context.consumer.styleLint(['--fix', `${folder}/manual.ts`]);
 
     expect(manual.error).toBeUndefined();
     expect(manual.status).toBe(1);
@@ -346,7 +346,7 @@ export const behaviorTests: PackageTests = (context) => {
       onTestFinished,
     );
 
-    const result = await context.consumer.seam([`${folder}/sample.ts`, '--fix']);
+    const result = await context.consumer.styleLint([`${folder}/sample.ts`, '--fix']);
 
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(1);
@@ -398,12 +398,12 @@ export const behaviorTests: PackageTests = (context) => {
       onTestFinished,
     );
 
-    const check = await context.consumer.seam([folder]);
+    const check = await context.consumer.styleLint([folder]);
 
     expect(check.status).toBe(1);
     expect(linesWith(check.stdout, 'padding-line-between-statements')).toHaveLength(5);
 
-    const fix = await context.consumer.seam(['--fix', folder]);
+    const fix = await context.consumer.styleLint(['--fix', folder]);
 
     expect(fix.status).toBe(0);
 
@@ -447,7 +447,7 @@ export const behaviorTests: PackageTests = (context) => {
       ),
     );
 
-    expect((await context.consumer.seam([folder])).status).toBe(0);
+    expect((await context.consumer.styleLint([folder])).status).toBe(0);
   });
 
   it('passes a long function, a long file, and five parameters', async ({
@@ -469,7 +469,7 @@ export const behaviorTests: PackageTests = (context) => {
       onTestFinished,
     );
 
-    const result = await context.consumer.seam([folder]);
+    const result = await context.consumer.styleLint([folder]);
 
     expect(diagnosticOutput(result.stdout)).toBe('');
     expect(result.status).toBe(0);
@@ -491,7 +491,7 @@ export const behaviorTests: PackageTests = (context) => {
       onTestFinished,
     );
 
-    const result = await context.consumer.seam([folder]);
+    const result = await context.consumer.styleLint([folder]);
 
     expect(diagnosticOutput(result.stdout)).toBe('');
     expect(result.status).toBe(0);
@@ -511,8 +511,8 @@ export const behaviorTests: PackageTests = (context) => {
 
     const alone = await context.caseFolder({ 'use.ts': use }, onTestFinished);
 
-    const withSibling = await context.consumer.seam([alone.folder]);
-    const withOwn = await context.consumer.seam([together.folder]);
+    const withSibling = await context.consumer.styleLint([alone.folder]);
+    const withOwn = await context.consumer.styleLint([together.folder]);
 
     expect(diagnosticOutput(withSibling.stdout)).toBe('');
     expect(withSibling.status).toBe(0);
@@ -661,7 +661,7 @@ export const behaviorTests: PackageTests = (context) => {
     const files = Object.fromEntries(fixtureEntries);
 
     const { folder } = await context.caseFolder(files, onTestFinished);
-    const result = await context.consumer.seam([folder]);
+    const result = await context.consumer.styleLint([folder]);
 
     expect(result.status).toBe(1);
 
@@ -676,7 +676,7 @@ export const behaviorTests: PackageTests = (context) => {
 // Each runtime's test file installs its own consumer, and its tests run at the same time.
 export const describePackage = (runtime: Runtime, groups: PackageTests[]): void => {
   describeSharedPackage(runtime, groups, {
-    consumerPrefix: 'seam-consumer-',
+    consumerPrefix: 'style-consumer-',
     installConsumer,
   });
 };

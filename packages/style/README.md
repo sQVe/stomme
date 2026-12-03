@@ -63,7 +63,7 @@ comments without a reason, and blank lines between statements. Rules ported from
 `reduce`, `Reflect.apply` and `Reflect.get`, type aliases that hide `unknown`, and widen-then-assert
 casts. Outside tests, a type assertion needs a `SAFETY:` comment, or a one-line disable comment for
 `typescript/no-unsafe-type-assertion` with a reason after `--` that covers the line where the
-assertion starts. They load only when `SEAM_STYLE=1`, which the `stomme-ts-style` command sets.
+assertion starts. They load only when `STOMME_STYLE=1`, which the `stomme-ts-style` command sets.
 Editors and plain `vp lint` show the ordinary rules only.
 
 ### Presets
@@ -112,8 +112,8 @@ export default defineConfig({
 
 ### Plugin
 
-The `seam` plugin is also exported on its own, as `@sqve/stomme-ts-style/plugin`. Its rules are
-named `seam/<rule>`.
+The `stomme-style` plugin is also exported on its own, as `@sqve/stomme-ts-style/plugin`. Its rules
+are named `stomme-style/<rule>`.
 
 ## Development
 
