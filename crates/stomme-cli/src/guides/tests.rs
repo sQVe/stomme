@@ -101,6 +101,7 @@ fn guides_bundle_has_no_ocr_rule_file() {
     .expect("write the bundle");
 
     assert!(!root.path().join("ocr-rules.json").exists());
+    assert!(!root.path().join("ocr-rules").exists());
     assert!(!record(root.path()).files.contains_key("ocr-rules.json"));
 }
 

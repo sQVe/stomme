@@ -1,6 +1,7 @@
 {
   "rules": [
     {
+      "name": "packages",
       "path": "packages/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
       "rule": "Apply the TypeScript guide to the packages' source and tests, including their test helpers.",
       "language": "typescript"

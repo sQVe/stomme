@@ -135,7 +135,14 @@ pub(crate) fn owned_set(
     let rules = ocr_rules::render(selection.language, &guides, &selection.roles, project);
     let key = record_key(ocr_rules::RULE_FILE).expect("the rule file lies under docs/stomme");
 
-    files.push(owned(key, rules));
+    files.push(owned(key, rules.json));
+
+    for text in rules.texts {
+        let key = record_key(&text.path).expect("rule text lies under docs/stomme");
+
+        files.push(owned(key, text.content));
+    }
+
     files.sort_by(|left, right| left.path.cmp(&right.path));
 
     files
@@ -217,11 +224,17 @@ pub(crate) fn bundle_set(catalog: &Catalog) -> Vec<OwnedFile> {
     files
 }
 
+// Rule text quotes each guide under its own repository path, so its links resolve from there.
+fn is_rule_text(path: &str) -> bool {
+    path.strip_prefix(ocr_rules::RULE_TEXT_FOLDER)
+        .is_some_and(|rest| rest.starts_with('/'))
+}
+
 pub(crate) fn validate_links(files: &[OwnedFile]) -> Result<(), LinkError> {
     let index = OwnedIndex::new(files);
 
     for file in files {
-        if !file.path.ends_with(".md") {
+        if !file.path.ends_with(".md") || is_rule_text(&file.path) {
             continue;
         }
 

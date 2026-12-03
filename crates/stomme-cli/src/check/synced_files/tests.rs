@@ -48,7 +48,7 @@ fn check_reports_a_stale_ocr_rule_file() {
     write_file(
         root.path(),
         PROJECT_RULE_FILE,
-        r#"{"rules":[{"path":"src/**","rule":"Keep modules small."}]}"#,
+        r#"{"rules":[{"name":"rule-1", "path":"src/**","rule":"Keep modules small."}]}"#,
     );
 
     let problems = check(
@@ -105,13 +105,78 @@ fn check_reports_an_invalid_project_rule_file() {
 }
 
 #[test]
+fn check_reports_the_rule_text_of_a_renamed_project_rule() {
+    let root = complete_project();
+
+    write_file(
+        root.path(),
+        PROJECT_RULE_FILE,
+        r#"{"rules":[{"name":"before", "path":"src/**","rule":"Keep modules small."}]}"#,
+    );
+    crate::sync_project(root.path());
+    write_file(
+        root.path(),
+        PROJECT_RULE_FILE,
+        r#"{"rules":[{"name":"after", "path":"src/**","rule":"Keep modules small."}]}"#,
+    );
+
+    let problems = check(
+        root.path(),
+        &selection(root.path()),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("check the project");
+
+    assert!(
+        message(&problems, "docs/stomme/ocr-rules/before.md").contains("recorded but not owned"),
+        "{problems:?}"
+    );
+}
+
+#[test]
+fn check_reports_an_unowned_guide_while_the_project_rule_file_is_invalid() {
+    let root = complete_project();
+    let record = root.path().join("docs/stomme/.sync-record.toml");
+
+    write_file(
+        root.path(),
+        PROJECT_RULE_FILE,
+        r#"{"rules":[{"name":"source", "path":"src/**","rule":"Keep modules small."}]}"#,
+    );
+    crate::sync_project(root.path());
+    write_file(root.path(), PROJECT_RULE_FILE, "{ not json");
+
+    let text = fs::read_to_string(&record).expect("read the record");
+    let retired = format!("{text}\"shared/retired.md\" = \"{}\"\n", "0".repeat(64));
+    fs::write(&record, retired).expect("record a retired guide");
+
+    let problems = check(
+        root.path(),
+        &selection(root.path()),
+        layer::catalog(),
+        &sync::FileEffects::filesystem(),
+    )
+    .expect("check the project");
+
+    assert!(
+        message(&problems, "docs/stomme/shared/retired.md").contains("recorded but not owned"),
+        "{problems:?}"
+    );
+    assert!(
+        !reported(&problems, "docs/stomme/ocr-rules/source.md"),
+        "{problems:?}"
+    );
+}
+
+#[test]
 fn check_reports_an_invalid_project_rule_file_without_a_stale_rule_problem() {
     let root = complete_project();
 
     write_file(
         root.path(),
         PROJECT_RULE_FILE,
-        r#"{"rules":[{"path":"src/**","rule":"Keep modules small."}]}"#,
+        r#"{"rules":[{"name":"rule-2", "path":"src/**","rule":"Keep modules small."}]}"#,
     );
     crate::sync_project(root.path());
     write_file(root.path(), PROJECT_RULE_FILE, "{ not json");

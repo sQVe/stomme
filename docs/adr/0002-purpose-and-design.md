@@ -30,9 +30,11 @@ Projects own their capability names, module import tables, and project decisions
 holds the pinned version, language, layers, role paths, module table, and bounded exceptions.
 `docs/stomme/` holds synced shared text that projects never edit. Its layout mirrors the source
 tree under `foundation/`, with `shared/`, `languages/<language>/`, and `layers/<name>/`, so relative
-links keep working. The owned set also holds one generated file, `docs/stomme/ocr-rules.json`,
-built from the selection and the project's optional `.opencodereview/rule.json`. It is not part of
-the tree that mirrors `foundation/`, and link validation covers only the Markdown files.
+links keep working. The owned set also holds generated files, built from the selection and the
+project's optional `.opencodereview/rule.json`: `docs/stomme/ocr-rules.json` and one Markdown rule
+text per entry in `docs/stomme/ocr-rules/`. They are not part of the tree that mirrors
+`foundation/`. Link validation covers the other Markdown files, because a rule text quotes each
+guide under its own repository path.
 [ADR 0017](./0017-open-code-review.md) records the review and the rule file's format.
 `docs/stomme/.sync-record.toml` records the pinned version and a content hash for each synced path,
 and `sync` writes it last. `sync` replaces a synced file through a staging file beside it, named
@@ -69,7 +71,7 @@ its bundled guides only when stomme is absent, not broken. [ADR 0013](./0013-con
 defines the bundle and its record.
 
 `sync` writes only the owned set for the project's version, language, and layers, which includes
-the generated `docs/stomme/ocr-rules.json`. It also writes the managed `AGENTS.md` block and leaves
+the generated OCR rule file and rule texts. It also writes the managed `AGENTS.md` block and leaves
 the text outside its markers alone. It sets every stomme npm package the project already declares
 in `package.json` to the version recorded for the release, and never adds a package. It validates
 every relative link in that set's Markdown files before writing, refuses a file whose bytes match

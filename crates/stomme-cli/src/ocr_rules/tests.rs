@@ -44,8 +44,8 @@ fn render_puts_project_rules_first_with_guide_text() {
     let root = project(
         r#"{
             "rules": [
-                { "path": "src/**", "rule": "Keep modules small." },
-                { "path": "tests/**", "rule": "Name the behavior." }
+                { "name":"rule-1", "path": "src/**", "rule": "Keep modules small." },
+                { "name":"rule-2", "path": "tests/**", "rule": "Name the behavior." }
             ],
             "exclude": ["fixtures/**"]
         }"#,
@@ -110,7 +110,7 @@ fn read_project_refuses_invalid_json() {
 
 #[test]
 fn read_project_refuses_invalid_utf8() {
-    let mut bytes = br#"{"rules":[{"path":"src/**","rule":""#.to_vec();
+    let mut bytes = br#"{"rules":[{"name":"rule-3", "path":"src/**","rule":""#.to_vec();
 
     bytes.push(0xff);
     bytes.extend_from_slice(br#""}]}"#);
@@ -165,7 +165,7 @@ fn read_project_refuses_unknown_key() {
 
 #[test]
 fn read_project_refuses_a_duplicate_member() {
-    let root = project(r#"{"rules":[{"path":" ","path":"src/**","rule":"x"}]}"#);
+    let root = project(r#"{"rules":[{"name":"rule-4", "path":" ","path":"src/**","rule":"x"}]}"#);
 
     let error = read_project(root.path(), &files()).expect_err("refuse a duplicate path");
 
@@ -178,7 +178,9 @@ fn read_project_refuses_a_duplicate_member() {
 
 #[test]
 fn read_project_refuses_a_nested_merge_system_rule() {
-    let root = project(r#"{"rules":[{"path":"src/**","rule":"x","merge_system_rule":true}]}"#);
+    let root = project(
+        r#"{"rules":[{"name":"rule-5", "path":"src/**","rule":"x","merge_system_rule":true}]}"#,
+    );
 
     let error = read_project(root.path(), &files()).expect_err("refuse a nested merge flag");
 
@@ -191,7 +193,9 @@ fn read_project_refuses_a_nested_merge_system_rule() {
 
 #[test]
 fn read_project_refuses_empty_path() {
-    let root = project(r#"{"rules":[{"path":"src/**","rule":"x"},{"path":" ","rule":"y"}]}"#);
+    let root = project(
+        r#"{"rules":[{"name":"rule-6", "path":"src/**","rule":"x"},{"name":"rule-7", "path":" ","rule":"y"}]}"#,
+    );
 
     let error = read_project(root.path(), &files()).expect_err("refuse an empty path");
 
@@ -203,7 +207,7 @@ fn read_project_refuses_empty_path() {
 
 #[test]
 fn read_project_refuses_empty_rule() {
-    let root = project(r#"{"rules":[{"path":"src/**","rule":""}]}"#);
+    let root = project(r#"{"rules":[{"name":"rule-8", "path":"src/**","rule":""}]}"#);
 
     let error = read_project(root.path(), &files()).expect_err("refuse an empty rule");
 
@@ -215,7 +219,7 @@ fn read_project_refuses_empty_rule() {
 
 #[test]
 fn read_project_refuses_a_whitespace_path() {
-    let root = project(r#"{"rules":[{"path":"  \t","rule":"x"}]}"#);
+    let root = project(r#"{"rules":[{"name":"rule-9", "path":"  \t","rule":"x"}]}"#);
 
     let error = read_project(root.path(), &files()).expect_err("refuse a whitespace path");
 
@@ -227,7 +231,7 @@ fn read_project_refuses_a_whitespace_path() {
 
 #[test]
 fn read_project_refuses_a_whitespace_rule() {
-    let root = project(r#"{"rules":[{"path":"src/**","rule":" \n\t"}]}"#);
+    let root = project(r#"{"rules":[{"name":"rule-10", "path":"src/**","rule":" \n\t"}]}"#);
 
     let error = read_project(root.path(), &files()).expect_err("refuse a whitespace rule");
 
@@ -334,7 +338,7 @@ fn read_project_refuses_a_symlinked_folder() {
 
     fs::write(
         outside.path().join("rule.json"),
-        r#"{"rules":[{"path":"src/**","rule":"Outside marker"}]}"#,
+        r#"{"rules":[{"name":"rule-11", "path":"src/**","rule":"Outside marker"}]}"#,
     )
     .expect("write the outside rule file");
     symlink(outside.path(), root.path().join(".opencodereview")).expect("create the symlink");
@@ -372,7 +376,9 @@ fn read_project_accepts_a_filter_only_file() {
 
 #[test]
 fn read_project_refuses_an_unknown_language() {
-    let root = project(r#"{"rules":[{"path":"packages/**","rule":"x","language":"python"}]}"#);
+    let root = project(
+        r#"{"rules":[{"name":"rule-12", "path":"packages/**","rule":"x","language":"python"}]}"#,
+    );
 
     let error = read_project(root.path(), &files()).expect_err("refuse an unknown language");
 
@@ -386,12 +392,13 @@ fn read_project_refuses_an_unknown_language() {
 #[test]
 fn render_ends_with_a_newline_and_keeps_key_order() {
     let rendered = render(Language::Rust, &guides(), &BTreeMap::new(), None);
+    let json = &rendered.json;
 
-    assert!(rendered.ends_with('\n'));
+    assert!(json.ends_with('\n'));
 
-    let path = rendered.find("\"path\"").expect("an entry has a path");
-    let rule = rendered.find("\"rule\"").expect("an entry has a rule");
-    let merge = rendered
+    let path = json.find("\"path\"").expect("an entry has a path");
+    let rule = json.find("\"rule\"").expect("an entry has a rule");
+    let merge = json
         .find("\"merge_system_rule\"")
         .expect("an entry merges the system rule");
 
@@ -441,33 +448,32 @@ fn render_appends_the_guide_text_to_a_project_rule() {
     let root = project(
         r#"{
             "rules": [
-                { "path": "src/**", "rule": "Keep modules small." },
-                { "path": "tests/**", "rule": "Name the behavior." }
+                { "name":"source", "path": "src/**", "rule": "Keep modules small." },
+                { "name":"tests", "path": "tests/**", "rule": "Name the behavior." }
             ],
             "include": ["src/**"],
             "exclude": ["fixtures/**"]
         }"#,
     );
     let rules = read_rules(root.path());
-    let guide_text = r#"Apply stomme's coding guides below. Each guide starts with its repository path. Resolve its relative links from that path, and read linked files with file_read.\n\nFile: docs/stomme/shared/coding.md\n\nShared rules.\n\nFile: docs/stomme/languages/rust/guide.md\n\nRust rules.\n\nAlso apply the rules in the project's AGENTS.md and the decisions in docs/adr/ that cover the change. Read them with file_read."#;
-    let expected = format!(
-        r#"{{
+    let guide_text = "Apply stomme's coding guides below. Each guide starts with its repository path. Resolve its relative links from that path, and read linked files with file_read.\n\nFile: docs/stomme/shared/coding.md\n\nShared rules.\n\nFile: docs/stomme/languages/rust/guide.md\n\nRust rules.\n\nAlso apply the rules in the project's AGENTS.md and the decisions in docs/adr/ that cover the change. Read them with file_read.";
+    let expected = r#"{
   "rules": [
-    {{
+    {
       "path": "src/**",
-      "rule": "Keep modules small.\n\n{guide_text}",
+      "rule": "ocr-rules/source.md",
       "merge_system_rule": true
-    }},
-    {{
+    },
+    {
       "path": "tests/**",
-      "rule": "Name the behavior.\n\n{guide_text}",
+      "rule": "ocr-rules/tests.md",
       "merge_system_rule": true
-    }},
-    {{
+    },
+    {
       "path": "**/*.rs",
-      "rule": "{guide_text}",
+      "rule": "ocr-rules/rust.md",
       "merge_system_rule": true
-    }}
+    }
   ],
   "include": [
     "src/**",
@@ -480,18 +486,41 @@ fn render_appends_the_guide_text_to_a_project_rule() {
   "exclude": [
     "fixtures/**"
   ]
-}}
-"#
-    );
+}
+"#;
 
     let rendered = render(Language::Rust, &guides(), &BTreeMap::new(), Some(&rules));
+    let texts: Vec<(&str, &str)> = rendered
+        .texts
+        .iter()
+        .map(|text| (text.path.as_str(), text.content.as_str()))
+        .collect();
 
-    assert_eq!(rendered, expected);
+    assert_eq!(rendered.json, expected);
+    assert_eq!(
+        texts,
+        [
+            (
+                "docs/stomme/ocr-rules/source.md",
+                format!("Keep modules small.\n\n{guide_text}\n").as_str()
+            ),
+            (
+                "docs/stomme/ocr-rules/tests.md",
+                format!("Name the behavior.\n\n{guide_text}\n").as_str()
+            ),
+            (
+                "docs/stomme/ocr-rules/rust.md",
+                format!("{guide_text}\n").as_str()
+            ),
+        ]
+    );
 }
 
 #[test]
 fn read_project_refuses_a_null_language() {
-    let root = project(r#"{"rules":[{"path":"packages/**","rule":"x","language":null}]}"#);
+    let root = project(
+        r#"{"rules":[{"name":"rule-18", "path":"packages/**","rule":"x","language":null}]}"#,
+    );
 
     let error = read_project(root.path(), &files()).expect_err("refuse a null language");
 
@@ -507,8 +536,8 @@ fn render_inlines_the_named_language_guide_without_layer_guides() {
     let root = project(
         r#"{
             "rules": [
-                { "path": "crates/**", "rule": "Keep crates small." },
-                { "path": "packages/**", "rule": "Use the package guide.", "language": "typescript" }
+                { "name":"rule-19", "path": "crates/**", "rule": "Keep crates small." },
+                { "name":"rule-20", "path": "packages/**", "rule": "Use the package guide.", "language": "typescript" }
             ]
         }"#,
     );
@@ -554,9 +583,9 @@ fn render_lists_a_named_language_test_patterns_once_after_the_project_language()
         r#"{
             "include": ["packages/**"],
             "rules": [
-                { "path": "packages/**", "rule": "x", "language": "typescript" },
-                { "path": "packages/**", "rule": "y", "language": "typescript" },
-                { "path": "crates/**", "rule": "z", "language": "rust" }
+                { "name":"rule-21", "path": "packages/**", "rule": "x", "language": "typescript" },
+                { "name":"rule-22", "path": "packages/**", "rule": "y", "language": "typescript" },
+                { "name":"rule-23", "path": "crates/**", "rule": "z", "language": "rust" }
             ]
         }"#,
     );
@@ -996,7 +1025,9 @@ fn every_closed_role_has_a_marked_adr_block() {
 
 #[test]
 fn project_entry_puts_its_own_text_before_the_clauses() {
-    let root = project(r#"{"rules":[{"path":"crates/**","rule":"Keep crates small."}]}"#);
+    let root = project(
+        r#"{"rules":[{"name":"rule-24", "path":"crates/**","rule":"Keep crates small."}]}"#,
+    );
     let rules = read_rules(root.path());
     let roles = roles(&[("cli", "crates/stomme-cli")]);
 
@@ -1121,8 +1152,26 @@ fn guides() -> Guides {
     }
 }
 
-fn parse(rendered: &str) -> serde_json::Value {
-    serde_json::from_str(rendered).expect("the rendered text is JSON")
+// The rule file with each entry's rule path replaced by the text written to that path.
+fn parse(rendered: &RuleFiles) -> serde_json::Value {
+    let mut document: serde_json::Value =
+        serde_json::from_str(&rendered.json).expect("the rendered rule file is JSON");
+    let entries = document["rules"]
+        .as_array_mut()
+        .expect("the rules are a list");
+
+    for entry in entries {
+        let path = format!(
+            "docs/stomme/{}",
+            entry["rule"].as_str().expect("the rule is text")
+        );
+
+        if let Some(text) = rendered.texts.iter().find(|text| text.path == path) {
+            entry["rule"] = serde_json::Value::String(text.content.clone());
+        }
+    }
+
+    document
 }
 
 fn project(text: &str) -> tempfile::TempDir {
@@ -1175,4 +1224,212 @@ fn read_rules(root: &Path) -> ProjectRules {
     read_project(root, &files())
         .expect("read the project rules")
         .expect("the project has a rule file")
+}
+
+#[test]
+fn render_writes_each_rule_text_to_the_markdown_file_its_entry_names() {
+    let root = project(
+        r#"{"rules":[{"name":"packages","path":"packages/**","rule":"Keep modules small."}]}"#,
+    );
+    let rules = read_rules(root.path());
+
+    let rendered = render(Language::Rust, &guides(), &BTreeMap::new(), Some(&rules));
+    let document: serde_json::Value =
+        serde_json::from_str(&rendered.json).expect("the rendered rule file is JSON");
+    let entries = document["rules"].as_array().expect("the rules are a list");
+    let paths: Vec<&str> = rendered
+        .texts
+        .iter()
+        .map(|text| text.path.as_str())
+        .collect();
+
+    assert_eq!(entries[0]["rule"], "ocr-rules/packages.md");
+    assert_eq!(entries[1]["rule"], "ocr-rules/rust.md");
+    assert_eq!(
+        paths,
+        [
+            "docs/stomme/ocr-rules/packages.md",
+            "docs/stomme/ocr-rules/rust.md"
+        ]
+    );
+    assert!(
+        rendered.texts[0]
+            .content
+            .starts_with("Keep modules small.\n\nApply stomme's coding guides below.")
+    );
+    assert!(rendered.texts[1].content.starts_with(GUIDE_INTRO));
+
+    for text in &rendered.texts {
+        assert!(
+            text.content.ends_with(&format!("{GUIDE_OUTRO}\n")),
+            "{}",
+            text.path
+        );
+    }
+}
+
+#[test]
+fn read_project_refuses_a_rule_without_a_name() {
+    let root = project(r#"{"rules":[{"path":"src/**","rule":"x"}]}"#);
+
+    let error = read_project(root.path(), &files()).expect_err("refuse a rule without a name");
+
+    assert!(matches!(
+        &error,
+        OcrRulesError::MissingName { path, index } if path == PROJECT_RULE_FILE && *index == 1
+    ));
+    assert!(
+        error.to_string().contains("add a lowercase name"),
+        "{error}"
+    );
+}
+
+#[test]
+fn read_project_refuses_a_name_that_cannot_name_a_file() {
+    for name in ["Packages", "a/b", "-a", "a-", "a--b", "a b", ".."] {
+        let text = format!(r#"{{"rules":[{{"name":"{name}","path":"src/**","rule":"x"}}]}}"#);
+        let root = project(&text);
+
+        let error = read_project(root.path(), &files()).expect_err("refuse the name");
+
+        assert!(
+            matches!(
+                &error,
+                OcrRulesError::InvalidName { index, name: refused, .. }
+                    if *index == 1 && refused == name
+            ),
+            "{name}: {error}"
+        );
+    }
+}
+
+#[test]
+fn read_project_accepts_a_name_of_lowercase_words() {
+    let root = project(r#"{"rules":[{"name":"web-app2","path":"src/**","rule":"x"}]}"#);
+
+    read_rules(root.path());
+}
+
+#[test]
+fn read_project_refuses_a_duplicate_name() {
+    let root = project(
+        r#"{"rules":[
+            {"name":"web","path":"src/**","rule":"x"},
+            {"name":"web","path":"lib/**","rule":"y"}
+        ]}"#,
+    );
+
+    let error = read_project(root.path(), &files()).expect_err("refuse a duplicate name");
+
+    assert!(matches!(
+        &error,
+        OcrRulesError::DuplicateName { index, name, .. } if *index == 2 && name == "web"
+    ));
+}
+
+#[test]
+fn read_project_refuses_a_language_name() {
+    for name in ["rust", "typescript"] {
+        let text = format!(r#"{{"rules":[{{"name":"{name}","path":"src/**","rule":"x"}}]}}"#);
+        let root = project(&text);
+
+        let error = read_project(root.path(), &files()).expect_err("refuse a language name");
+
+        assert!(
+            matches!(
+                &error,
+                OcrRulesError::LanguageName { index, name: refused, .. }
+                    if *index == 1 && refused == name
+            ),
+            "{name}: {error}"
+        );
+    }
+}
+
+#[test]
+fn read_project_reads_a_markdown_rule_from_the_rule_file_folder() {
+    let root = project(
+        r#"{"rules":[
+            {"name":"web","path":"src/**","rule":"review.md"},
+            {"name":"docs","path":"docs/**","rule":"../docs/review.md"}
+        ]}"#,
+    );
+    fs::create_dir_all(root.path().join("docs")).expect("create the docs folder");
+    fs::write(
+        root.path().join(".opencodereview/review.md"),
+        "# Review\n\n- Keep modules small.\n\n",
+    )
+    .expect("write the rule text");
+    fs::write(root.path().join("docs/review.md"), "Name the behavior.\n")
+        .expect("write the rule text");
+    let rules = read_rules(root.path());
+
+    let rendered = render(Language::Rust, &guides(), &BTreeMap::new(), Some(&rules));
+
+    assert!(
+        rendered.texts[0].content.starts_with(
+            "# Review\n\n- Keep modules small.\n\nApply stomme's coding guides below."
+        ),
+        "{}",
+        rendered.texts[0].content
+    );
+    assert!(
+        rendered.texts[1]
+            .content
+            .starts_with("Name the behavior.\n\nApply stomme's coding guides below."),
+        "{}",
+        rendered.texts[1].content
+    );
+}
+
+#[test]
+fn read_project_refuses_a_missing_markdown_rule_file() {
+    let root = project(r#"{"rules":[{"name":"web","path":"src/**","rule":"review.md"}]}"#);
+
+    let error = read_project(root.path(), &files()).expect_err("refuse a missing rule text file");
+
+    assert!(
+        matches!(
+            &error,
+            OcrRulesError::RuleTextRead { index, file, .. }
+                if *index == 1 && file == "review.md"
+        ),
+        "{error}"
+    );
+}
+
+#[test]
+fn read_project_refuses_a_markdown_rule_folder() {
+    let root = project(r#"{"rules":[{"name":"web","path":"src/**","rule":"review.md"}]}"#);
+    fs::create_dir_all(root.path().join(".opencodereview/review.md")).expect("create a folder");
+
+    let error = read_project(root.path(), &files()).expect_err("refuse a folder");
+
+    assert!(
+        matches!(
+            &error,
+            OcrRulesError::RuleTextNotAFile { index, file, .. }
+                if *index == 1 && file == "review.md"
+        ),
+        "{error}"
+    );
+}
+
+#[test]
+fn read_project_refuses_a_markdown_rule_outside_the_project() {
+    for file in ["../../review.md", "/review.md", "docs/../../../review.md"] {
+        let text = format!(r#"{{"rules":[{{"name":"web","path":"src/**","rule":"{file}"}}]}}"#);
+        let root = project(&text);
+
+        let error = read_project(root.path(), &files()).expect_err("refuse the path");
+
+        assert!(
+            matches!(
+                &error,
+                OcrRulesError::RuleTextOutside { index, file: refused, .. }
+                    if *index == 1 && refused == file
+            ),
+            "{file}: {error}"
+        );
+    }
 }
