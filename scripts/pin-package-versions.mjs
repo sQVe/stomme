@@ -32,13 +32,13 @@ function pinLine(line, versions) {
     return line;
   }
 
-  const pin = /^("[^"]+" = )"[^"]*"$/.exec(line);
+  const pin = /^(\s*"[^"]+"\s*=\s*)"[^"]*"(\s*)$/.exec(line);
 
   if (pin === null) {
     throw new Error(`Cannot update the ${key[1]} pin in ${pinFile}: ${JSON.stringify(line)}`);
   }
 
-  return `${pin[1]}"${version}"`;
+  return `${pin[1]}"${version}"${pin[2]}`;
 }
 
 const versions = readLocalVersions();
