@@ -121,6 +121,29 @@ fn read_manifest(root: &Path, path: &Path, text: &str) -> anyhow::Result<Manifes
     })
 }
 
+fn plain_version(version: &str) -> Option<[u64; 3]> {
+    let mut parts = version.split('.').map(|part| part.parse::<u64>().ok());
+    let major = parts.next()??;
+    let minor = parts.next()??;
+    let patch = parts.next()??;
+
+    if parts.next().is_some() {
+        return None;
+    }
+
+    Some([major, minor, patch])
+}
+
+// A pin names a version that npm already has, because `stomme init` installs it. A Changesets
+// release pull request raises the local version before npm has it, so the pin may trail the local
+// version until the binary release moves it.
+fn pin_is_valid(pinned: &str, local: &str) -> bool {
+    match (plain_version(pinned), plain_version(local)) {
+        (Some(pinned), Some(local)) => pinned <= local,
+        _ => pinned == local,
+    }
+}
+
 fn disagreements(pins: &BTreeMap<String, String>, manifests: &[Manifest]) -> Vec<String> {
     let mut failures = Vec::new();
 
@@ -129,9 +152,9 @@ fn disagreements(pins: &BTreeMap<String, String>, manifests: &[Manifest]) -> Vec
             continue;
         };
 
-        if manifest.version != *pinned {
+        if !pin_is_valid(pinned, &manifest.version) {
             failures.push(format!(
-                "{} is pinned to {pinned} in {PIN_FILE} but {} declares {}",
+                "{} is pinned to {pinned} in {PIN_FILE}, but {} declares {} and a pin may only trail it",
                 manifest.name,
                 manifest.path.display(),
                 manifest.version

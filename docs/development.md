@@ -242,9 +242,13 @@ Commit the generated file with the code. The Changeset workflow checks that sour
 with `pnpm changeset:check`.
 
 The Package release workflow uses Changesets on `main`. It opens a version pull request with
-`pnpm changeset:version`, which also sets each `packages.toml` pin that names a local package to
-that package's new version. Merging that pull request runs `pnpm run release`, which checks the
+`pnpm changeset:version`. Merging that pull request runs `pnpm run release`, which checks the
 package before publishing. Do not publish from your local checkout.
+
+The version pull request leaves the package's pin in `packages.toml` behind, because `stomme init`
+installs the pinned version from npm, and npm has the new version only after the merge. The next
+binary release moves the pin. Until then, the package version test accepts a pin that trails the
+local version, never one ahead of it.
 
 `@sqve/stomme-ts-imports` has no changeset. Its version equals the binary's, so the release pull
 request that bumps the crate also bumps the package and its entry in `packages.toml`. The Package
