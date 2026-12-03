@@ -306,16 +306,6 @@ jobs:
           echo "=== OCR stderr ==="
           cat /tmp/ocr-stderr.log
 
-      - name: Upload the review result
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: ocr-review-result-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            /tmp/ocr-result.json
-            /tmp/ocr-stderr.log
-          if-no-files-found: warn
-
       - name: Classify and resume the review
         id: outcome
         if: steps.range.outputs.mode != 'noop'
@@ -323,7 +313,6 @@ jobs:
           STOMME: stomme
           MODEL_TOKEN: ${{ secrets.model-token }}
           RANGE_FROM: ${{ steps.scope.outputs.base }}
-          SCOPE_MODE: ${{ steps.scope.outputs.mode }}
           FINGERPRINT: ${{ steps.range.outputs.fingerprint }}
           OCR_EXIT_CODE: ${{ env.OCR_EXIT_CODE }}
         run: |
@@ -454,15 +443,6 @@ jobs:
           # The verdict describes the coverage file of the result this run
           # posts, not the job result.
           echo "coverage_verdict=$(verdict "$final")" >> "$GITHUB_OUTPUT"
-          # Findings below the floor go to the summary comment. A scoped review
-          # posts only the lines a fix push added, so its medium findings are
-          # that push's own noise, while the first full review keeps them
-          # inline.
-          if [ "$SCOPE_MODE" = "scoped" ]; then
-            echo "route_severity_below=medium" >> "$GITHUB_OUTPUT"
-          else
-            echo "route_severity_below=low" >> "$GITHUB_OUTPUT"
-          fi
 
           session_id="$(jq -r '.session_id // empty' "$result" 2>/dev/null || true)"
 
@@ -608,6 +588,20 @@ jobs:
             echo 'OCR_REASON'
           } >> "$GITHUB_OUTPUT"
 
+      - name: Upload the review result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ocr-review-result-${{ github.run_id }}-${{ github.run_attempt }}
+          # The unfiltered results, after the resume, so the low findings the
+          # post dropped stay available.
+          path: |
+            /tmp/ocr-result.json
+            /tmp/ocr-stderr.log
+            /tmp/ocr-resume.json
+            /tmp/ocr-resume.err
+          if-no-files-found: warn
+
       - name: Post the review
         id: post
         if: steps.review.outputs.exit_code == '0' || steps.scope.outputs.mode == 'empty' || steps.outcome.outputs.post_resumed == 'true'
@@ -623,7 +617,6 @@ jobs:
           # leaves the previous marker, so the next range only widens.
           CHECKPOINT_FINGERPRINT: ${{ steps.outcome.outputs.post_fingerprint }}
           CHECKPOINT_CARRY: ${{ steps.range.outputs.carry }}
-          ROUTE_SEVERITY_BELOW: ${{ steps.outcome.outputs.route_severity_below }}
         with:
           script: |
             const fs = require('fs');
@@ -636,19 +629,56 @@ jobs:
               'post-review-comments.js',
             );
             const { runPostReviewComments } = require(helper);
+
+            // Low findings never reach the pull request: an agent fixes
+            // whatever it can see, and each fix commissions more lows. The
+            // helper can only route by severity, so the post reads a filtered
+            // copy. A result that does not parse goes through unchanged, so
+            // the helper reports the failure itself.
+            let resultPath = process.env.RESULT_PATH;
+            let result;
+            try {
+              result = JSON.parse(fs.readFileSync(resultPath, 'utf8'));
+            } catch {
+              result = null;
+            }
+            // Any other shape goes through unchanged too, so a change in OCR's
+            // output fails loudly in the helper instead of posting nothing.
+            const filterable = result !== null
+              && typeof result === 'object'
+              && !Array.isArray(result)
+              && (result.comments === undefined || Array.isArray(result.comments));
+            if (filterable) {
+              const comments = result.comments ?? [];
+              const kept = comments.filter(
+                (comment) => String(comment?.severity ?? '').trim().toLowerCase() !== 'low',
+              );
+              const dropped = comments.length - kept.length;
+              result.comments = kept;
+              // The helper prints the message when no finding remains, and
+              // OCR's message counts the findings this step dropped.
+              if (dropped > 0 && kept.length === 0) {
+                result.message = 'No medium-or-higher findings.';
+              }
+              resultPath = resultPath.replace(/(\.json)?$/, '.posted.json');
+              fs.writeFileSync(resultPath, JSON.stringify(result));
+              if (dropped > 0) {
+                await core.summary
+                  .addRaw(`Dropped ${dropped} low findings before posting.\n`)
+                  .write();
+              }
+            }
+
             await runPostReviewComments({
               github,
               context,
               core,
               fs,
               prNumber: Number(process.env.PR_NUMBER),
-              resultPath: process.env.RESULT_PATH,
+              resultPath,
               stderrPath: process.env.STDERR_PATH,
               stickySummary: process.env.OCR_STICKY_SUMMARY === 'true',
               incremental: process.env.OCR_INCREMENTAL === 'true',
-              // A finding below the floor goes to the summary comment, where
-              // it names its file and line without opening a thread.
-              routeSeverityBelow: process.env.ROUTE_SEVERITY_BELOW || '',
               checkpointEnabled: process.env.OCR_CHECKPOINT_RANGE === 'true',
               checkpointCarry: process.env.CHECKPOINT_CARRY || '',
               checkpointBaseRef: process.env.BASE_REF || '',
