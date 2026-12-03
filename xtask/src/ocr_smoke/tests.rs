@@ -14,11 +14,29 @@ fn ocr(root: &Path, home: &Path) -> Ocr {
     }
 }
 
+// OCR reads each file-valued rule from the rule file's folder, so a moved rule file needs them.
+fn copy_rule_texts(source: &Path, folder: &Path) {
+    let texts = source
+        .parent()
+        .expect("the rule file lies in a folder")
+        .join("ocr-rules");
+    let copies = folder.join("ocr-rules");
+
+    fs::create_dir_all(&copies).expect("create the rule text folder");
+
+    for entry in fs::read_dir(texts).expect("read the rule text folder") {
+        let entry = entry.expect("read a rule text entry");
+
+        fs::copy(entry.path(), copies.join(entry.file_name())).expect("copy a rule text");
+    }
+}
+
 fn rules_without_include(source: &Path, folder: &Path) -> PathBuf {
     let text = fs::read_to_string(source).expect("read the rule file");
     let mut value: serde_json::Value = serde_json::from_str(&text).expect("parse the rule file");
     let object = value.as_object_mut().expect("the rule file is an object");
     object.remove("include");
+    copy_rule_texts(source, folder);
     let path = folder.join("without-include.json");
     let rendered = serde_json::to_string(&value).expect("render the rule file");
     fs::write(&path, rendered).expect("write the rule file");
@@ -47,6 +65,7 @@ fn rules_with_replaced_patterns(
         rule["path"] = serde_json::Value::String((*pattern).to_string());
     }
 
+    copy_rule_texts(source, folder);
     let path = folder.join("replaced-patterns.json");
     let rendered = serde_json::to_string(&value).expect("render the rule file");
     fs::write(&path, rendered).expect("write the rule file");
@@ -97,6 +116,28 @@ fn repository_case_passes_on_the_current_rules() {
 
     assert_eq!(outcome.admission, Vec::<String>::new());
     assert_eq!(outcome.precedence, Some(Vec::<String>::new()));
+}
+
+#[test]
+fn repository_case_fails_precedence_without_the_rule_text() {
+    let root = crate::workspace_root();
+    let home = temporary_directory();
+    let repository = build_repository().expect("build the pinned diff");
+    let rules = home.path().join("without-rule-texts.json");
+
+    fs::copy(root.join(RULES), &rules).expect("copy the rule file alone");
+
+    let outcome = run_repository_case(&root, home.path(), &repository, &rules);
+
+    assert_eq!(outcome.admission, Vec::<String>::new());
+    assert_eq!(
+        outcome.precedence,
+        Some(strings(&[
+            "ocr-smoke: repository: precedence failed: crates/demo/tests/add.rs got OCR's text instead of the stomme rule text",
+            "ocr-smoke: repository: precedence failed: packages/demo/tests/add.test.ts got OCR's text instead of the stomme rule text",
+            "ocr-smoke: repository: precedence failed: packages/demo/src/add.test.ts got OCR's text instead of the stomme rule text"
+        ]))
+    );
 }
 
 #[test]
@@ -360,6 +401,7 @@ fn precedence_fails_on_a_system_built_in_source() {
     let checked = RuleCheck {
         source: "System built-in".to_string(),
         pattern: "**/*.rs".to_string(),
+        stomme_text: true,
     };
 
     let failure = precedence_failure(
@@ -383,6 +425,7 @@ fn precedence_fails_on_a_wrong_pattern() {
     let checked = RuleCheck {
         source: CUSTOM_RULE_SOURCE.to_string(),
         pattern: "**/*.ts".to_string(),
+        stomme_text: true,
     };
 
     let failure = precedence_failure(
@@ -406,6 +449,7 @@ fn precedence_passes_on_the_language_rule() {
     let checked = RuleCheck {
         source: CUSTOM_RULE_SOURCE.to_string(),
         pattern: "**/*.rs".to_string(),
+        stomme_text: true,
     };
 
     assert_eq!(

@@ -11,6 +11,7 @@ const OCR_REVIEW: &str = include_str!("../../.github/workflows/ocr-review.yml");
 const OCR_CALLER: &str = include_str!("../../.github/workflows/ocr.yml");
 const POSTING_HELPER: &str = include_str!("../fixtures/ocr-post-review-comments-exports.js");
 const REFS_STEP: &str = "Resolve the review refs";
+const RULE_FILES_STEP: &str = "Check the rule files";
 const RANGE_STEP: &str = "Resolve the review range";
 const SCOPE_STEP: &str = "Build the review scope";
 const REVIEW_STEP: &str = "Run the review";
@@ -300,6 +301,10 @@ globalThis.core = {
   info: (line) => nodeFs.appendFileSync(process.env.INFO_LOG, `${line}\n`),
   warning: (line) => nodeFs.appendFileSync(process.env.WARNING_LOG, `${line}\n`),
   setOutput: (name, value) => nodeFs.appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`),
+  setFailed: (line) => {
+    nodeFs.appendFileSync(process.env.FAILED_LOG, `${line}\n`);
+    process.exitCode = 1;
+  },
   summary: {
     addRaw: (text) => {
       chunks.push(text);
@@ -1087,6 +1092,20 @@ fn workflow_reads_the_checkpointed_coverage_of_a_no_op_run() {
     assert!(
         order(RANGE_STEP) < order(CHECKPOINT_STEP),
         "the no-op route is chosen before its coverage is read"
+    );
+    assert!(
+        order("Check out the pull request") < order(RULE_FILES_STEP),
+        "the guard reads the rule files from the checkout"
+    );
+    assert!(
+        order(RULE_FILES_STEP) < order(REVIEW_STEP),
+        "a missing rule text fails before OCR reviews without it"
+    );
+    assert!(
+        !step_text(OCR_REVIEW, RULE_FILES_STEP)
+            .lines()
+            .any(|line| line.trim_start().starts_with("if: ")),
+        "every route checks the rule files"
     );
 
     let report = step_text(OCR_REVIEW, REPORT_STEP);
@@ -4129,4 +4148,140 @@ fn a_no_op_run_fails_without_a_readable_coverage_section() {
         assert!(stdout.contains(expected_detail), "{name}: {stdout}");
         assert!(stdout.contains("Push a new commit"), "{name}: {stdout}");
     }
+}
+
+struct RuleFilesObservation {
+    exit: i32,
+    failure: String,
+}
+
+fn check_rule_files(rule: &str, texts: &[(&str, &str)]) -> RuleFilesObservation {
+    let folder = temporary_directory();
+    let root = folder.path();
+    let workspace = root.join("workspace");
+    let failed_file = root.join("failed.txt");
+
+    write_github_script(root, RULE_FILES_STEP);
+    fs::create_dir_all(workspace.join("docs/stomme")).expect("create the rule folder");
+    fs::write(workspace.join("docs/stomme/ocr-rules.json"), rule).expect("write the rule file");
+
+    for (path, text) in texts {
+        let path = workspace.join(path);
+
+        fs::create_dir_all(path.parent().expect("a rule text has a folder"))
+            .expect("create the rule text folder");
+        fs::write(path, text).expect("write the rule text");
+    }
+
+    let environment = [
+        ("GITHUB_WORKSPACE", workspace.display().to_string()),
+        ("FAILED_LOG", failed_file.display().to_string()),
+        ("INFO_LOG", root.join("info.txt").display().to_string()),
+        (
+            "WARNING_LOG",
+            root.join("warning.txt").display().to_string(),
+        ),
+        ("OCR_RULE", "docs/stomme/ocr-rules.json".to_string()),
+    ];
+    let completed = run_github_script(root, &environment);
+
+    RuleFilesObservation {
+        exit: completed
+            .status
+            .code()
+            .expect("the rule file script exits normally"),
+        failure: read(&failed_file).unwrap_or_default(),
+    }
+}
+
+const RULE_TEXT_RULES: &str = r#"{"rules":[
+    {"path":"packages/**","rule":"ocr-rules/packages.md","merge_system_rule":true},
+    {"path":"**/*.rs","rule":"ocr-rules/rust.md","merge_system_rule":true}
+]}"#;
+
+#[test]
+fn rule_files_pass_when_every_rule_text_exists() {
+    let observation = check_rule_files(
+        RULE_TEXT_RULES,
+        &[
+            ("docs/stomme/ocr-rules/packages.md", "Packages.\n"),
+            ("docs/stomme/ocr-rules/rust.md", "Rust.\n"),
+        ],
+    );
+
+    assert_eq!(observation.exit, 0, "{}", observation.failure);
+    assert_eq!(observation.failure, "");
+}
+
+#[test]
+fn rule_files_fail_for_a_missing_rule_text() {
+    let observation = check_rule_files(
+        RULE_TEXT_RULES,
+        &[("docs/stomme/ocr-rules/rust.md", "Rust.\n")],
+    );
+
+    assert_eq!(observation.exit, 1);
+    assert!(
+        observation.failure.contains("ocr-rules/packages.md"),
+        "{}",
+        observation.failure
+    );
+    assert!(
+        !observation.failure.contains("rust.md"),
+        "{}",
+        observation.failure
+    );
+}
+
+#[test]
+fn rule_files_fail_for_a_rule_text_folder() {
+    let observation = check_rule_files(
+        r#"{"rules":[{"path":"**/*.rs","rule":"ocr-rules/rust.md"}]}"#,
+        &[("docs/stomme/ocr-rules/rust.md/keep", "")],
+    );
+
+    assert_eq!(observation.exit, 1);
+    assert!(
+        observation.failure.contains("ocr-rules/rust.md"),
+        "{}",
+        observation.failure
+    );
+}
+
+#[test]
+fn rule_files_pass_an_inline_rule() {
+    let observation = check_rule_files(
+        r#"{"rules":[{"path":"**/*.rs","rule":"Keep modules small."}]}"#,
+        &[],
+    );
+
+    assert_eq!(observation.exit, 0, "{}", observation.failure);
+}
+
+#[test]
+fn range_fingerprint_changes_with_a_rule_text() {
+    let range = Range::new();
+    let rule_text = range.workspace.join("docs/stomme/ocr-rules/rust.md");
+    let rules = r#"{"rules":[{"path":"**/*.rs","rule":"ocr-rules/rust.md"}]}"#;
+
+    fs::create_dir_all(rule_text.parent().expect("a rule text has a folder"))
+        .expect("create the rule text folder");
+    fs::write(&rule_text, "One.\n").expect("write the rule text");
+    let first = range.run(None, Some(rules)).output("fingerprint");
+    fs::write(&rule_text, "Two.\n").expect("write the rule text");
+    let second = range.run(None, Some(rules)).output("fingerprint");
+
+    assert_ne!(first, "");
+    assert_ne!(first, second, "a changed rule text changes what OCR says");
+}
+
+#[test]
+fn range_reviews_the_whole_pull_request_without_a_rule_text() {
+    let range = Range::new();
+    let rules = r#"{"rules":[{"path":"**/*.rs","rule":"ocr-rules/rust.md"}]}"#;
+    let observation = range.run(None, Some(rules));
+
+    assert_eq!(observation.output("mode"), "full");
+    assert_eq!(observation.output("reason"), "rule_unreadable");
+    assert_eq!(observation.output("fingerprint"), "");
 }
