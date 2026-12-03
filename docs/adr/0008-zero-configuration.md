@@ -25,8 +25,8 @@ There is no Bun preset until Oxlint's test rules recognize `bun:test`.
 `typescript/explicit-function-return-type` and `typescript/prefer-readonly-parameter-types` stay
 out of the package.
 
-`seam/no-abbreviations` replaces `eslint/id-denylist` so abbreviation checks cover words within
-names, while allowing object keys required by external APIs.
+`stomme-style/no-abbreviations` replaces `eslint/id-denylist` so abbreviation checks cover words
+within names, while allowing object keys required by external APIs.
 
 ## Consequences
 

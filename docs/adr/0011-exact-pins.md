@@ -32,8 +32,8 @@ stomme-ts-style pins `vite-plus`, `@stylistic/eslint-plugin`, `@oxlint/plugins`,
 ### Version alignment and loading
 
 `oxlint`, `oxlint-tsgolint`, `vitest`, and `@oxlint/plugins` match the versions Vite Plus declares,
-and a test fails when they differ. The `seam` plugin loads by absolute path from the package,
-under the name `seam`.
+and a test fails when they differ. The `stomme-style` plugin loads by absolute path from the
+package, under the name `stomme-style`.
 
 A Vite Plus upgrade requires a stomme-ts-style release. All pins change together and must pass
 the full check.

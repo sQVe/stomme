@@ -18,7 +18,7 @@ export const runVitePlus: RunVitePlus = (commandArguments, styleEnabled) => {
   return spawnSync(process.execPath, [executable, ...commandArguments], {
     stdio: 'inherit',
     // eslint-disable-next-line node/no-process-env -- Only the lint child enables house style.
-    env: { ...process.env, SEAM_STYLE: styleValue },
+    env: { ...process.env, STOMME_STYLE: styleValue },
   });
 };
 
@@ -33,7 +33,7 @@ const statusOf = (result: ChildResult): number => {
 const pathArguments = (paths: readonly string[]): string[] =>
   paths.length === 0 ? [] : ['--', ...paths];
 
-export const runSeam = (argumentsList: readonly string[], run: RunVitePlus): number => {
+export const runStyle = (argumentsList: readonly string[], run: RunVitePlus): number => {
   const fixing = argumentsList[0] === '--fix';
   const paths = fixing ? argumentsList.slice(1) : argumentsList;
   const lintArguments = ['lint', '--deny-warnings'];

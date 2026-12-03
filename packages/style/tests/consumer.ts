@@ -19,7 +19,7 @@ export interface CommandResult {
 
 export interface Consumer {
   directory: string;
-  seam: (argumentsList: string[], cwd?: string) => Promise<CommandResult>;
+  styleLint: (argumentsList: string[], cwd?: string) => Promise<CommandResult>;
   ordinaryLint: (argumentsList: string[], cwd?: string) => Promise<CommandResult>;
   typecheck: (project: string) => Promise<CommandResult>;
 }
@@ -104,7 +104,7 @@ const succeed = async (command: string, argumentsList: string[], cwd: string) =>
 
 // The style switch must come from the runner alone, never from the test's own environment.
 export const agentEnvironment = (agentName: string): NodeJS.ProcessEnv => {
-  const { SEAM_STYLE: _styleSwitch, ...environment } = process.env;
+  const { STOMME_STYLE: _styleSwitch, ...environment } = process.env;
 
   // Oxlint prints one line per diagnostic only when it detects an agent; otherwise the format
   // depends on the shell that runs the tests.
@@ -223,14 +223,14 @@ export const installConsumer = async (
 
   return {
     directory,
-    seam: (argumentsList, cwd = directory) =>
-      run(runtime.executable, [cli, ...argumentsList], cwd, agentEnvironment('seam-tests')),
+    styleLint: (argumentsList, cwd = directory) =>
+      run(runtime.executable, [cli, ...argumentsList], cwd, agentEnvironment('style-tests')),
     ordinaryLint: (argumentsList, cwd = directory) =>
       run(
         runtime.executable,
         [vitePlus, 'lint', '--deny-warnings', ...argumentsList],
         cwd,
-        agentEnvironment('seam-tests'),
+        agentEnvironment('style-tests'),
       ),
     typecheck: (project) => run(process.execPath, [typescriptCompiler, '-p', project], directory),
   };

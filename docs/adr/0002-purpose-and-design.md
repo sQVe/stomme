@@ -57,9 +57,9 @@ outside the project. The checks assume the checkout does not change while they r
 project.
 
 Side effects in Rust are records of functions declared by the consuming module, not
-single-implementation traits. Seam lives in stomme as `packages/style`, published as
-`@sqve/stomme-ts-style` with its own version. `@sqve/mutation` stays separate, and stomme pins
-its version.
+single-implementation traits. The TypeScript style package lives in stomme as `packages/style`,
+published as `@sqve/stomme-ts-style` with its own version. `@sqve/mutation` stays separate, and
+stomme pins its version.
 
 ### Distribution and enforcement
 
