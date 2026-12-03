@@ -25,14 +25,20 @@ function readLocalVersions() {
 }
 
 function pinLine(line, versions) {
-  const match = /^("([^"]+)" = )"[^"]*"$/.exec(line);
-  const version = match === null ? undefined : versions.get(match[2]);
+  const key = /^\s*"([^"]+)"\s*=/.exec(line);
+  const version = key === null ? undefined : versions.get(key[1]);
 
   if (version === undefined) {
     return line;
   }
 
-  return `${match[1]}"${version}"`;
+  const pin = /^("[^"]+" = )"[^"]*"$/.exec(line);
+
+  if (pin === null) {
+    throw new Error(`Cannot update the ${key[1]} pin in ${pinFile}: ${JSON.stringify(line)}`);
+  }
+
+  return `${pin[1]}"${version}"`;
 }
 
 const versions = readLocalVersions();
