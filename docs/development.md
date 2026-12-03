@@ -242,7 +242,8 @@ Commit the generated file with the code. The Changeset workflow checks that sour
 with `pnpm changeset:check`.
 
 The Package release workflow uses Changesets on `main`. It opens a version pull request with
-`pnpm changeset:version`. Merging that pull request runs `pnpm run release`, which checks the
+`pnpm changeset:version`, which also sets each `packages.toml` pin that names a local package to
+that package's new version. Merging that pull request runs `pnpm run release`, which checks the
 package before publishing. Do not publish from your local checkout.
 
 `@sqve/stomme-ts-imports` has no changeset. Its version equals the binary's, so the release pull
