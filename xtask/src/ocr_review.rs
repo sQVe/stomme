@@ -4285,3 +4285,69 @@ fn range_reviews_the_whole_pull_request_without_a_rule_text() {
     assert_eq!(observation.output("reason"), "rule_unreadable");
     assert_eq!(observation.output("fingerprint"), "");
 }
+
+#[test]
+fn rule_files_pass_an_inline_rule_that_mentions_a_markdown_file() {
+    let observation = check_rule_files(
+        r#"{"rules":[{"path":"**/*.rs","rule":"Read docs/foo.md"}]}"#,
+        &[],
+    );
+
+    assert_eq!(observation.exit, 0, "{}", observation.failure);
+}
+
+#[test]
+fn rule_files_fail_for_every_missing_file_ocr_reads() {
+    let observation = check_rule_files(
+        r#"{"rules":[
+            {"path":"a/**","rule":"ocr-rules/a.MD"},
+            {"path":"b/**","rule":"ocr-rules/b.txt"},
+            {"path":"c/**","rule":"ocr-rules/c.markdown"}
+        ]}"#,
+        &[],
+    );
+
+    assert_eq!(observation.exit, 1);
+
+    for file in ["ocr-rules/a.MD", "ocr-rules/b.txt", "ocr-rules/c.markdown"] {
+        assert!(
+            observation.failure.contains(file),
+            "{file}: {}",
+            observation.failure
+        );
+    }
+}
+
+#[test]
+fn range_fingerprint_changes_with_a_text_rule_file() {
+    let range = Range::new();
+    let rule_text = range.workspace.join("docs/stomme/ocr-rules/rust.TXT");
+    let rules = r#"{"rules":[{"path":"**/*.rs","rule":"ocr-rules/rust.TXT"}]}"#;
+
+    fs::create_dir_all(rule_text.parent().expect("a rule text has a folder"))
+        .expect("create the rule text folder");
+    fs::write(&rule_text, "One.\n").expect("write the rule text");
+    let first = range.run(None, Some(rules)).output("fingerprint");
+    fs::write(&rule_text, "Two.\n").expect("write the rule text");
+    let second = range.run(None, Some(rules)).output("fingerprint");
+
+    assert_ne!(first, "");
+    assert_ne!(first, second, "a changed rule text changes what OCR says");
+}
+
+#[test]
+fn range_fingerprint_ignores_a_file_an_inline_rule_mentions() {
+    let range = Range::new();
+    let mentioned = range.workspace.join("docs/stomme/docs/foo.md");
+    let rules = r#"{"rules":[{"path":"**/*.rs","rule":"Read docs/foo.md"}]}"#;
+    let first = range.run(None, Some(rules));
+
+    fs::create_dir_all(mentioned.parent().expect("the file has a folder"))
+        .expect("create the folder");
+    fs::write(&mentioned, "Changed.\n").expect("write the mentioned file");
+    let second = range.run(None, Some(rules));
+
+    assert_eq!(first.output("reason"), second.output("reason"));
+    assert_ne!(first.output("fingerprint"), "");
+    assert_eq!(first.output("fingerprint"), second.output("fingerprint"));
+}

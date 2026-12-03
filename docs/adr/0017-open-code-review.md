@@ -147,9 +147,12 @@ OCR's format: `rules` entries with `name`, `path`, `rule`, and an optional `lang
   it covers and keeps its name when entries move. It is required: lowercase letters and digits,
   with single hyphens between words, unique in the file, and never `rust` or `typescript`, which
   name the language entries.
-- A `rule` that ends in `.md` names a Markdown file, resolved from `.opencodereview/` as OCR
-  resolves a file-valued rule, and that file's text becomes the project text. A file that is
-  missing, not a regular file, or outside the project is refused, never read as the literal rule.
+- A `rule` names a file when OCR would read it as one: no space or line break, ending in `.md`,
+  `.markdown`, or `.txt` in any case. Any other `rule` is the project text itself. The file
+  resolves from `.opencodereview/`, as OCR resolves a file-valued rule, and its text becomes the
+  project text. A file that is missing, not a regular file, outside the project, or reached through
+  a symbolic link is refused, never read as the literal rule. The workflow's rule file check and
+  the fingerprint digest use the same test.
 
 - stomme sets `merge_system_rule: true` on every entry, so OCR keeps its built-in rule. Every entry
   takes the same value, so a project cannot set it.

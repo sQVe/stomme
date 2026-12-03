@@ -1433,3 +1433,65 @@ fn read_project_refuses_a_markdown_rule_outside_the_project() {
         );
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn read_project_refuses_a_markdown_rule_through_a_symlinked_folder() {
+    use std::os::unix::fs::symlink;
+
+    let root = project(r#"{"rules":[{"name":"web","path":"src/**","rule":"shared/team.md"}]}"#);
+    let outside = tempfile::tempdir().expect("create an outside directory");
+
+    fs::write(outside.path().join("team.md"), "Outside marker\n").expect("write the outside text");
+    symlink(outside.path(), root.path().join(".opencodereview/shared"))
+        .expect("create the symlink");
+
+    let error = read_project(root.path(), &files()).expect_err("refuse a linked folder");
+
+    assert!(
+        matches!(
+            &error,
+            OcrRulesError::RuleTextThroughLink { index, file, .. }
+                if *index == 1 && file == "shared/team.md"
+        ),
+        "{error}"
+    );
+}
+
+#[test]
+fn read_project_keeps_an_inline_rule_that_mentions_a_markdown_file() {
+    let root = project(r#"{"rules":[{"name":"web","path":"src/**","rule":"Read docs/foo.md"}]}"#);
+    let rules = read_rules(root.path());
+
+    let rendered = render(Language::Rust, &guides(), &BTreeMap::new(), Some(&rules));
+
+    assert!(
+        rendered.texts[0]
+            .content
+            .starts_with("Read docs/foo.md\n\nApply stomme's coding guides below."),
+        "{}",
+        rendered.texts[0].content
+    );
+}
+
+#[test]
+fn read_project_reads_every_rule_file_ocr_reads() {
+    for file in ["review.MD", "review.markdown", "review.txt", "review.TxT"] {
+        let text = format!(r#"{{"rules":[{{"name":"web","path":"src/**","rule":"{file}"}}]}}"#);
+        let root = project(&text);
+        fs::write(
+            root.path().join(".opencodereview").join(file),
+            "From the file.\n",
+        )
+        .expect("write the rule text");
+        let rules = read_rules(root.path());
+
+        let rendered = render(Language::Rust, &guides(), &BTreeMap::new(), Some(&rules));
+
+        assert!(
+            rendered.texts[0].content.starts_with("From the file.\n\n"),
+            "{file}: {}",
+            rendered.texts[0].content
+        );
+    }
+}

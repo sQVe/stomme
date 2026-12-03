@@ -67,10 +67,13 @@ jobs:
               return;
             }
 
+            // OCR reads a rule as a file path when it has no space or line
+            // break and ends in .md, .markdown, or .txt, in any case.
+            const namesRuleFile = (rule) =>
+              typeof rule === 'string' && !/[ \n]/.test(rule) && /\.(md|markdown|txt)$/i.test(rule);
             const ruleFiles = (Array.isArray(document.rules) ? document.rules : [])
               .map((entry) => entry && entry.rule)
-              .filter((rule) => typeof rule === 'string' && rule.trim().endsWith('.md') && !rule.includes('\n'))
-              .map((rule) => rule.trim());
+              .filter(namesRuleFile);
             const missing = ruleFiles.filter((file) => {
               try {
                 return !fs.statSync(path.resolve(path.dirname(rulePath), file)).isFile();
@@ -156,10 +159,13 @@ jobs:
                 return [];
               }
 
+              // OCR reads a rule as a file path when it has no space or line
+              // break and ends in .md, .markdown, or .txt, in any case.
+              const namesRuleFile = (rule) =>
+                typeof rule === 'string' && !/[ \n]/.test(rule) && /\.(md|markdown|txt)$/i.test(rule);
               return (Array.isArray(document.rules) ? document.rules : [])
                 .map((entry) => entry && entry.rule)
-                .filter((rule) => typeof rule === 'string' && rule.trim().endsWith('.md') && !rule.includes('\n'))
-                .map((rule) => rule.trim());
+                .filter(namesRuleFile);
             };
             let ruleDigest = 'none';
             try {

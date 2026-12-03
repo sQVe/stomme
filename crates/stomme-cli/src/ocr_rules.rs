@@ -179,6 +179,12 @@ pub(crate) enum OcrRulesError {
         file: String,
         source: io::Error,
     },
+    #[error("{file}, which {path} rule {index} names, is reached through a symbolic link")]
+    RuleTextThroughLink {
+        path: String,
+        index: usize,
+        file: String,
+    },
     #[error("{file}, which {path} rule {index} names, is not a regular file")]
     RuleTextNotAFile {
         path: String,
@@ -239,11 +245,17 @@ pub(crate) fn read_project(
     Ok(Some(project))
 }
 
-// A rule that names a Markdown file takes its text from that file, as OCR reads a file-valued rule.
-fn rule_text_file(rule: &str) -> Option<&str> {
-    let file = rule.trim();
+// OCR reads a rule as a file path when it has no space or line break and ends in one of these
+// extensions, in any case. Anything else is the rule's own text.
+const RULE_FILE_EXTENSIONS: [&str; 3] = [".md", ".markdown", ".txt"];
 
-    (file.ends_with(".md") && !file.contains('\n')).then_some(file)
+fn rule_text_file(rule: &str) -> Option<&str> {
+    let lowercase = rule.to_ascii_lowercase();
+    let file_extension = RULE_FILE_EXTENSIONS
+        .iter()
+        .any(|extension| lowercase.ends_with(extension));
+
+    (file_extension && !rule.contains([' ', '\n'])).then_some(rule)
 }
 
 // The path without `.` and `..` parts, or None when it is absolute or leaves the project.
@@ -280,13 +292,33 @@ fn read_rule_text(
             file: file.to_string(),
         });
     };
-    let path = root.join(relative);
     let read_failure = |source| OcrRulesError::RuleTextRead {
         path: PROJECT_RULE_FILE.to_string(),
         index,
         file: file.to_string(),
         source,
     };
+    let mut path = root.to_path_buf();
+    let mut parts = relative.components().peekable();
+
+    while let Some(part) = parts.next() {
+        path.push(part);
+
+        if parts.peek().is_none() {
+            break;
+        }
+
+        let folder = (files.inspect)(&path).map_err(read_failure)?;
+
+        if folder.file_type().is_symlink() {
+            return Err(OcrRulesError::RuleTextThroughLink {
+                path: PROJECT_RULE_FILE.to_string(),
+                index,
+                file: file.to_string(),
+            });
+        }
+    }
+
     let metadata = (files.inspect)(&path).map_err(read_failure)?;
 
     if !metadata.is_file() {
