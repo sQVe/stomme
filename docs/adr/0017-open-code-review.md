@@ -33,9 +33,7 @@ required check whose findings are advice.
 - The workflow runs the review itself. It installs the pinned OCR CLI, writes the provider
   settings with `ocr config set`, and runs
   `ocr review --from <base> --to <head> --rule docs/stomme/ocr-rules.json --format json`. It posts
-  with the pinned helper's `runPostReviewComments`, and the same helper reads and writes the
-  checkpoint. The action's review run and its range decision live in the workflow, so the range
-  rule can change without an input the action does not have.
+  with the pinned helper's `runPostReviewComments`.
 - Renovate bumps that pin in its `stomme` group, with the `stomme.toml` version and the binary pin,
   so the review settings move with the rules they enforce.
 - Every caller, stomme included, classifies the review with the released `stomme` binary that
@@ -44,53 +42,24 @@ required check whose findings are advice.
   reads the change only as data.
 - The checkout step passes no `ref`, so a pull request run checks out the merge commit. The rule
   file comes from the change, not from the base branch. The clone keeps its full history, because
-  the range needs the merge base and the scope command refuses a shallow clone.
+  the workflow needs the merge base.
 - A fork pull request gets no secrets, so it cannot run the review. Fork pull requests are not
   supported.
 - The workflow trusts whoever can push to the repository, because a branch pusher can edit the
   caller workflow in the change. It does not trust the code that a dependency update builds, so a
   dependency update cannot run next to the model token and a write token.
 
-### The review range
+### Review once
 
-- The first review of a pull request reviews the whole pull request from its merge base. A later
-  run reviews only the lines that the last complete review did not cover, whatever kind of push
-  came before it: fast-forward, amend, force push, or rebase.
-- The run reads the checkpoint marker from the sticky summary with the pinned helper's
-  `readCheckpointComment`. Every doubt reviews the whole pull request, and no doubt fails the job:
-  - No valid marker, or a marker whose payload is not a complete review of this pull request.
-  - A changed configuration. The fingerprint holds the OCR version, the model, the endpoint URL,
-    and the digest of the rule file and each rule text it names. The workflow compares it before it
-    looks at the base, so a moved base never forces a full review on its own.
-  - A marker head that the clone cannot fetch by SHA, because a force push removed its ref. The
-    run fetches it with `git fetch --filter=blob:none origin <sha>`, which keeps the history the
-    scope command needs.
-  - A `stomme ocr-scope` that is missing, fails, or prints no base commit.
-- The scope is computed from the two pull request diffs, `reviewed-base..reviewed` and
-  `base..head`, and a line keeps its coverage when the same text maps across, including a unique
-  moved copy. A plain range from the old head would include the base branch's own changes after a
-  rebase, and the review would then post on lines outside the pull request.
-- The scope is line-level, not file-level. A file-level reuse would hide the new lines of a file
-  that an earlier review already covered.
-- OCR sees the scope through a synthetic local parent of the head, made with `git replace --graft`,
-  so `ocr review --from <synthetic> --to <head>` reviews only the scope. This keeps OCR's ordinary
-  from/to interface, so stomme needs no custom diff reader, and the head SHA stays real, so inline
-  posts and the marker need no translation.
-- An empty scope runs no review. The workflow records that this head is covered, so the next push
-  narrows from it, and the coverage section reports that the scope holds no new lines. An empty
-  scope builds no synthetic commit and no graft.
-- The command takes the checkpoint refs from its caller and does not classify the review. It prints
-  the synthetic base commit and the scope counts, and the workflow classifies the result with
-  `stomme ocr-coverage` as it does for every run.
-- The checkpoint advances only when `stomme ocr-coverage` reports every selected file as reviewed.
-  A waived or oversize-excluded file blocks the advance. The workflow passes the fingerprint to the
-  posting helper only then; an empty fingerprint keeps the previous marker, so a partial run makes
-  the next range wider, never narrower.
-- A budget resume reviews the same synthetic base, because OCR seals the range into its session and
-  a rebuilt base is a new commit.
-- The range note names the scope, in files and lines, in the coverage section. It never names the
-  synthetic base, which exists only in the runner's clone. When the count line cannot be read, the
-  note says the counts are unavailable instead of claiming the scope was empty.
+- OCR reviews the whole pull request from its merge base. A complete review that posts its
+  summary adds the `ocr-reviewed` label. Later pushes read the live label and pass the required
+  check without installing tools or calling the model.
+- Re-run the job for the current head to request another full review. A re-run for an older head
+  tells the reader to use the current run. Removing the label requests a review on the next push.
+  A partial or failed review leaves the label as it was.
+- Reviews queue per pull request so a push during a review can read the label after the review
+  finishes. GitHub keeps only one pending run in the group. Re-run the job for the latest head if
+  an older re-run displaces it.
 
 ### The rule file
 
@@ -106,8 +75,7 @@ required check whose findings are advice.
   full.
 - OCR does not stop on a missing rule text: it warns and reviews with its built-in rules. So
   `stomme check` reports a missing, edited, or extra rule text like any synced file, the workflow
-  fails before the review when the rule file names a file that is not a regular file, and the
-  fingerprint digest covers each rule text with the rule file.
+  fails before the review when the rule file names a file that is not a regular file.
 - The rule file holds one entry per language, not one entry per role. OCR groups files across
   roles, and each distinct rule text is sent as its own block, so per-role entries repeat the
   shared guides. For a project with language `rust`, layers `gpui` and `gpui-component`, and all
@@ -185,8 +153,8 @@ the token comes from the `MORPH_API_KEY` repository secret.
 
 ### The check
 
-- The OCR job is a required check that runs on every pull request push. It passes only when OCR
-  reviewed every file it selected. Findings never change the result.
+- The OCR job is a required check that runs on every pull request push. When it runs OCR, it
+  passes only if OCR reviewed every file it selected. Findings never change the result.
 - `stomme ocr-coverage` decides which files the review left unreviewed from the coverage record in
   OCR's JSON result, not from OCR's warnings. OCR exits 0 on a partial review that ran out of
   budget and nonzero on any other failure, so the workflow reads the exit code only to tell those
@@ -214,38 +182,16 @@ the token comes from the `MORPH_API_KEY` repository secret.
   exits nonzero, and then fails the check with its reason. A missing or unusable resumed result is
   a failed run: the check fails with that attempt's reason, the coverage stays the last usable one,
   and that result is not posted.
-- The job passes only when the last classification reports every selected file as reviewed. A
-  partial result fails and names the unreviewed files, and a failed run fails with its error.
+- When the job runs OCR, it requires the last classification to report every selected file as
+  reviewed. A partial result fails and names the unreviewed files. A failed run reports its error.
 - One posting step posts the result of every run that has one: the resumed result when a resume
   produced a usable one, because it also holds the comments of the first run for the files it
-  reused, and the first result otherwise. A resume reviews the same synthetic base. The post
-  advances the checkpoint marker only when the coverage command reports the posted result's
-  selected files as reviewed; otherwise it re-emits the marker this run read, so the next range
-  only widens. A run whose first attempt exits nonzero and whose resume leaves no usable result
-  posts no summary comment; its coverage section goes only to the job summary.
-- A push whose head the checkpoint already records is a no-op run, as long as the marker's merge
-  base is still this run's merge base: the workflow runs no review and writes nothing. A different
-  base exposes lines that the earlier review never saw, so that run builds a scope instead.
-- A no-op run still has to prove that this head was reviewed, so the workflow reads the coverage
-  section that this head's run inserted into the summary comment, copies that section to the top of
-  the job summary, and passes only when the section reports every selected file as reviewed. A
-  missing section, unreviewed files, or a failed run fails the check, and its error says that the
-  same head cannot be reviewed again, so the change needs a new commit. A marker that an earlier
-  workflow wrote can name a head that the coverage command counts as partly unreviewed, because
-  OCR's own completeness allows waived files, and this read is what catches it.
-- The summary comment starts with the coverage section that the command prints for the result this
-  run posted, under the scope note that names the files and lines this run reviewed. The workflow
-  writes a hidden verdict line above both that names that result's classification and the head the
-  section covers, so a later run reads the result and its head from the comment instead of its
-  prose. A section that names another head is not evidence for this one. The section names each
-  unreviewed file with OCR's reason, and it lists the excluded files in a collapsed block. The
-  workflow puts the same section at the top of the job summary, and inserts it after the marker of
-  the summary comment that this run posted, found by that post's URL, so the comment stays findable
-  and keeps its single checkpoint marker. A resumed result that this run classified but did not
-  post keeps its own coverage section after the posted one in the job summary, under the visible
-  label `### Unposted resume` and without a hidden verdict line, because no step reads the job
-  summary. A run that posted no summary comment keeps the posted result's section in the job
-  summary alone.
+  reused, and the first result otherwise. A resume uses the same merge base. A run whose first
+  attempt exits nonzero and whose resume leaves no usable result posts no summary comment.
+- The summary comment and the job summary show the coverage of the posted result. The pull
+  request comment includes a hidden verdict with the result's classification and head.
+  Unposted resume coverage goes to the job summary under `### Unposted resume`.
+
 - Findings stay advisory, as with the size and mutation signals in
   [ADR 0009 (Advisory mutation testing and size as a review signal)](../stomme/shared/adr/0009-advisory-review-signals.md).
 - The post drops every `low` finding before the posting helper reads the result, and posts every
@@ -279,14 +225,11 @@ the token comes from the `MORPH_API_KEY` repository secret.
   `stomme sync` runs.
 - Each repository sets the secret and the required check by hand.
 - An OCR or provider outage fails the check, so merges wait until the review runs.
-- A review that leaves files unreviewed after its resume blocks the merge until a new commit
-  reviews them, because a rerun of the same head reviews nothing.
-- The model sees fewer lines per run, so a defect that shows only across an old line and a new one
-  can escape a later review.
-- A force-pushed-away commit that GitHub has already collected cannot be fetched, so that run
-  reviews the whole pull request, as the first run does.
-- The review follows the action's internal helper API on each pin bump, for the checkpoint reader
-  and the posting helper, as it already did for posting.
+- A review that leaves files unreviewed fails the check. A re-run on the current head can retry it.
+- OCR skips changes pushed after a complete review unless someone requests another review.
+- Threads left by the first review may need manual resolution after a fix push.
+- The workflow uses the pinned action's internal posting helper API.
+
 - A model that stops early while OCR records the file as completed passes the check, because the
   check trusts OCR's coverage record.
 - Findings depend on a model, so the review does not replace a person's review.
@@ -337,31 +280,16 @@ advice, and the check then passes on code that no one reviewed.
 Let the check pass when OCR reviewed most of the selected files. Rejected because any threshold
 lets an unread file through, and it counts a large file the same as a small one.
 
-### Read the verdict from the classification command
-
-Let `stomme ocr-coverage` print the hidden verdict line, so one program owns the classification.
-Rejected because the workflow is live at merge while the classifier comes from the release pin that
-`mise.toml` holds. A project, stomme included, would then run the new reader against an older
-binary that prints no verdict and fail every no-op run until the next release. The workflow writes
-the line from the classification it already reads, so the writer and the reader ship in one file.
-
 ### Read the result with a script in the workflow
 
 Classify the result with `jq` in the workflow instead of the binary. Rejected because the
 classification then has no tests against real result files, and a change in OCR's format breaks
 the check only at run time.
 
-### Fork the action and add a range input
+### Review each push with a scope
 
-Fork `alibaba/open-code-review`, add an input for the start of the range, and let stomme build the
-scope. Rejected because it adds a second repository to keep on the upstream action and still needs
-the same scope builder, so it buys no control over the review itself.
-
-### Contribute content-mapped checkpoints upstream
-
-Send the line mapping to `alibaba/open-code-review` as a change to its checkpoint logic. Rejected
-because the acceptance is unknown and nothing changes until a release, while the workflow can own
-the range without it. It stays an option for later and blocks nothing.
+Review only changed lines since the last complete review. Rejected because each fix push can
+commission another review. Koja #205 ran 12 reviews in two hours.
 
 ### Route low findings to the summary comment
 
