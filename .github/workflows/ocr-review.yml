@@ -606,7 +606,7 @@ jobs:
 
       - name: Post the review
         id: post
-        if: steps.review.outputs.exit_code == '0' || steps.outcome.outputs.post_resumed == 'true' || (inputs.pull-request != '' && steps.outcome.outputs.coverage_verdict == 'partial')
+        if: steps.decision.outputs.review == 'true' && (steps.review.outputs.exit_code == '0' || steps.outcome.outputs.post_resumed == 'true' || (inputs.pull-request != '' && steps.outcome.outputs.coverage_verdict == 'partial'))
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           COVERAGE_VERDICT: ${{ steps.outcome.outputs.coverage_verdict }}

@@ -3557,3 +3557,14 @@ fn targeted_review_explains_why_a_commit_without_a_parent_is_rejected() {
     );
     assert!(!environment.exists());
 }
+
+#[test]
+fn full_review_skip_also_skips_the_posting_helper() {
+    let post = step_text(OCR_REVIEW, POST_STEP);
+    let guard = step_guard(&post);
+
+    assert!(
+        guard.starts_with("steps.decision.outputs.review == 'true' && ("),
+        "all posting routes must require a review before reading step outputs: {guard}"
+    );
+}
