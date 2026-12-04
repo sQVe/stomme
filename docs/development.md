@@ -228,6 +228,20 @@ for tools declared by Vite Plus.
 The dependency audit workflow runs `pnpm audit --audit-level high` weekly. Dependency review
 checks the dependencies each pull request adds or changes, including `pnpm-lock.yaml`.
 
+### Review part of a pull request
+
+Run the `Targeted OCR` workflow on the default branch. Pass a pull request number and either one
+full commit SHA or an ancestor range in the form `FROM..TO`.
+
+```sh
+gh workflow run ocr-targeted.yml -f "pull-request=$number" -f "commits=$from..$to"
+```
+
+Set `number`, `from`, and `to` to the pull request number and commit SHAs before running the
+command. For a single commit, set `commits` to its SHA. OCR compares that commit with its first
+parent. For a range, the start may be the PR's merge base. The end must be a commit in the current
+PR. The resulting comment links to the Actions run and lists the reviewed SHAs.
+
 ## Package releases
 
 For changes under `packages/style/src`, add a Changeset from the repository root with
