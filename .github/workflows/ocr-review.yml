@@ -49,7 +49,7 @@ jobs:
                 throw new Error('Enter a pull request number.');
               }
 
-              const commits = /^([0-9a-f]{40})(?:[.][.]([0-9a-f]{40}))?$/.exec(process.env.TARGET_COMMITS);
+              const commits = /^([0-9a-f]{40})(?:[.][.]([0-9a-f]{40}))?$/i.exec(process.env.TARGET_COMMITS);
               if (!commits) {
                 throw new Error('Enter one full commit SHA or two full SHAs joined by "..".');
               }
@@ -69,8 +69,8 @@ jobs:
               core.setOutput('pull_request', pull.number);
               core.setOutput('base_ref', pull.base.ref);
               core.setOutput('head', pull.head.sha);
-              core.setOutput('from', last ? first : '');
-              core.setOutput('to', last ?? first);
+              core.setOutput('from', last ? first.toLowerCase() : '');
+              core.setOutput('to', (last ?? first).toLowerCase());
               core.setOutput('review', 'true');
               return;
             }
@@ -225,8 +225,7 @@ jobs:
             echo "::error::The target commit is outside the current pull request history."
             exit 1
           fi
-          target_merge_base="$(git merge-base "origin/$BASE_REF" "$TARGET_TO")"
-          if [ "$TARGET_TO" = "$target_merge_base" ]; then
+          if git merge-base --is-ancestor "$TARGET_TO" "origin/$BASE_REF"; then
             echo "::error::The target commit is already in the base branch history."
             exit 1
           fi
@@ -239,9 +238,16 @@ jobs:
             echo "::error::The start SHA must identify a commit object."
             exit 1
           fi
-          if ! git merge-base --is-ancestor "$target_merge_base" "$from"; then
-            echo "::error::The start commit must be at or after the target's merge base. For a merge of the base branch, pass an explicit range from that merge base."
-            exit 1
+          if [ -n "$TARGET_FROM" ]; then
+            target_merge_base="$(git merge-base --all "origin/$BASE_REF" "$TARGET_TO")"
+            if [[ "$target_merge_base" == *$'\n'* ]]; then
+              echo "::error::The target commit has multiple merge bases. Request a single commit instead."
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "$target_merge_base" "$from"; then
+              echo "::error::The start commit must be at or after the target's merge base."
+              exit 1
+            fi
           fi
           if [ "$from" = "$TARGET_TO" ] || ! git merge-base --is-ancestor "$from" "$TARGET_TO"; then
             echo "::error::The start commit must be an ancestor of the target commit."
@@ -598,7 +604,7 @@ jobs:
 
       - name: Post the review
         id: post
-        if: steps.review.outputs.exit_code == '0' || steps.outcome.outputs.post_resumed == 'true'
+        if: steps.review.outputs.exit_code == '0' || steps.outcome.outputs.post_resumed == 'true' || (inputs.pull-request != '' && steps.outcome.outputs.coverage_verdict == 'partial')
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           COVERAGE_VERDICT: ${{ steps.outcome.outputs.coverage_verdict }}
@@ -655,30 +661,54 @@ jobs:
                 throw new Error('OCR returned an unreadable result.');
               }
 
+              const pullNumber = Number(process.env.PR_NUMBER);
+              const { data: pull } = await github.rest.pulls.get({
+                ...context.repo,
+                pull_number: pullNumber,
+              });
+              if (pull.base.ref !== process.env.BASE_REF) {
+                throw new Error('The pull request base branch changed. Dispatch a targeted review with current SHAs.');
+              }
+
               const { REVIEW_FROM, REVIEW_TO, COVERAGE_VERDICT } = process.env;
               const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID } = process.env;
               const run = `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`;
-              let body = `### Targeted OCR review\n\nRange: \`${REVIEW_FROM}..${REVIEW_TO}\`\n\nCoverage: ${COVERAGE_VERDICT}. [Workflow run and result artifact](${run}).\n`;
+              const skipped = result.status === 'skipped';
+              const status = skipped ? 'Coverage: skipped.' : `Coverage: ${COVERAGE_VERDICT}.`;
+              let body = `### Targeted OCR review\n\nRange: \`${REVIEW_FROM}..${REVIEW_TO}\`\n\n${status} [Workflow run and result artifact](${run}).\n`;
 
-              if (result.comments.length === 0) {
-                body += '\nNo medium-or-higher findings.\n';
+              const sections = [];
+              if (skipped) {
+                const reason = result.message || 'OCR selected no files to review.';
+                sections.push(`\n${reason}\n`);
+              } else if (result.comments.length === 0) {
+                sections.push('\nNo medium-or-higher findings.\n');
+              }
+
+              for (const warning of result.warnings ?? []) {
+                const location = warning.file ? `${warning.file}: ` : '';
+                sections.push(`\n**OCR warning:** ${location}${warning.message}\n`);
               }
 
               for (const comment of result.comments) {
-                const location = `${comment.path}:${comment.start_line}`;
-                const text = `\n#### \`${location}\`\n\n${comment.content}\n`;
+                const line = comment.start_line || comment.end_line;
+                const location = line ? `${comment.path}:${line}` : comment.path;
+                sections.push(`\n#### \`${location}\`\n\n${comment.content}\n`);
+              }
+
+              for (const section of sections) {
                 // The full-review helper matches this marker even inside quoted text.
-                const finding = text.replaceAll('<!-- ocr-summary -->', '&lt;!-- ocr-summary --&gt;');
-                if (body.length + finding.length > 60_000) {
-                  body += '\nSee the result artifact for additional findings.\n';
+                const text = section.replaceAll('<!-- ocr-summary -->', '&lt;!-- ocr-summary --&gt;');
+                if (body.length + text.length > 60_000) {
+                  body += '\nSee the result artifact for additional details.\n';
                   break;
                 }
-                body += finding;
+                body += text;
               }
 
               await github.rest.issues.createComment({
                 ...context.repo,
-                issue_number: Number(process.env.PR_NUMBER),
+                issue_number: pullNumber,
                 body,
               });
               return;
