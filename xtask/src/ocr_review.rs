@@ -3405,7 +3405,7 @@ fn targeted_caller_grants_the_permissions_requested_by_the_review_job() {
     let caller = include_str!("../../.github/workflows/ocr-targeted.yml");
     let permissions = "    permissions:\n      contents: read\n      pull-requests: write";
     assert!(caller.contains(permissions));
-    assert!(OCR_REVIEW.contains(permissions));
+    assert!(!OCR_REVIEW.contains("    permissions:"));
 }
 
 #[test]
@@ -3523,4 +3523,16 @@ fn targeted_explicit_range_rejects_an_ambiguous_merge_base() {
         "{output}"
     );
     assert!(!environment.exists());
+}
+
+#[test]
+fn full_review_keeps_the_callers_write_access_for_outdated_thread_resolution() {
+    let starter = include_str!("../../foundation/common/skeleton/files/.github/workflows/ocr.yml");
+    let permissions = "    permissions:\n      contents: write\n      pull-requests: write";
+    assert!(OCR_CALLER.contains(permissions));
+    assert!(starter.contains(permissions));
+    assert!(
+        !OCR_REVIEW.contains("    permissions:"),
+        "the shared job must inherit the full review caller's contents access"
+    );
 }

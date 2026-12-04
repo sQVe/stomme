@@ -17,9 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     if: ${{ inputs.pull-request != '' || !github.event.pull_request.draft }}
-    permissions:
-      contents: read
-      pull-requests: write
+    # Full reviews inherit write access to resolve outdated threads. Targeted
+    # reviews inherit read-only contents access from their caller.
     concurrency:
       group: ${{ inputs.pull-request != '' && format('ocr-targeted-{0}', github.run_id) || format('ocr-review-{0}', github.event.pull_request.number) }}
       cancel-in-progress: false
