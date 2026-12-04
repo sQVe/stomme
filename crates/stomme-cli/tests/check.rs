@@ -473,13 +473,24 @@ fn check_reports_an_adr_it_cannot_read() {
 #[test]
 fn stomme_prints_usage_without_the_check_command() {
     let root = complete_project();
-    let cases: [&[&str]; 6] = [
+    let cases: [&[&str]; 7] = [
         &[],
         &["lint"],
         &["check", "extra"],
         &["check", "--base"],
         &["lint", "--base", "main"],
         &["check", "--reference", "main"],
+        &[
+            "ocr-scope",
+            "--reviewed",
+            "HEAD",
+            "--reviewed-base",
+            "HEAD",
+            "--base",
+            "HEAD",
+            "--head",
+            "HEAD",
+        ],
     ];
 
     for arguments in cases {
@@ -488,7 +499,7 @@ fn stomme_prints_usage_without_the_check_command() {
         assert_eq!(output.status.code(), Some(1), "{arguments:?}");
         assert!(
             String::from_utf8_lossy(&output.stderr)
-                .starts_with("Usage: stomme <check [--base <ref>]|sync|guides <dir>|init --name <name> --language <language> [--layers <layers>] [--roles <roles>]|ocr-coverage <result-file>|ocr-scope --reviewed <ref> --reviewed-base <ref> --base <ref> --head <ref>>"),
+                .starts_with("Usage: stomme <check [--base <ref>]|sync|guides <dir>|init --name <name> --language <language> [--layers <layers>] [--roles <roles>]|ocr-coverage <result-file>>"),
             "{arguments:?}"
         );
     }
