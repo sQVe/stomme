@@ -8,8 +8,6 @@ use tempfile::TempDir;
 
 use crate::git_isolation::isolate_git;
 
-mod scope;
-
 const USAGE: &str = "Usage:\n  cargo xtask ocr-smoke";
 
 const OCR_BINARY: &str = "node_modules/.bin/ocr";
@@ -118,7 +116,7 @@ const TYPESCRIPT_CASE: Case = Case {
 struct CaseOutcome {
     name: &'static str,
     admission: Vec<String>,
-    precedence: Option<Vec<String>>,
+    precedence: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -129,14 +127,6 @@ struct Preview {
 impl Preview {
     fn file(&self, path: &str) -> Option<&PreviewFile> {
         self.files.iter().find(|file| file.path == path)
-    }
-
-    fn reviewed_paths(&self) -> Vec<&str> {
-        self.files
-            .iter()
-            .filter(|file| file.will_review)
-            .map(|file| file.path.as_str())
-            .collect()
     }
 }
 
@@ -234,8 +224,6 @@ fn check(root: &Path) -> anyhow::Result<Vec<CaseOutcome>> {
         )?);
     }
 
-    outcomes.push(scope::run_scope_case(&ocr)?);
-
     Ok(outcomes)
 }
 
@@ -266,7 +254,7 @@ fn run_case(
     Ok(CaseOutcome {
         name: case.name,
         admission,
-        precedence: Some(precedence),
+        precedence,
     })
 }
 
@@ -354,15 +342,13 @@ fn report(outcomes: &[CaseOutcome]) -> bool {
             }
         }
 
-        if let Some(precedence) = &outcome.precedence {
-            if precedence.is_empty() {
-                eprintln!("ocr-smoke: {}: precedence passed", outcome.name);
-            } else {
-                passed = false;
+        if outcome.precedence.is_empty() {
+            eprintln!("ocr-smoke: {}: precedence passed", outcome.name);
+        } else {
+            passed = false;
 
-                for failure in precedence {
-                    eprintln!("{failure}");
-                }
+            for failure in &outcome.precedence {
+                eprintln!("{failure}");
             }
         }
     }

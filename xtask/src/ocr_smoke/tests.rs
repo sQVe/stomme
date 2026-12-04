@@ -115,7 +115,7 @@ fn repository_case_passes_on_the_current_rules() {
     let outcome = run_repository_case(&root, home.path(), &repository, &root.join(RULES));
 
     assert_eq!(outcome.admission, Vec::<String>::new());
-    assert_eq!(outcome.precedence, Some(Vec::<String>::new()));
+    assert_eq!(outcome.precedence, Vec::<String>::new());
 }
 
 #[test]
@@ -132,11 +132,11 @@ fn repository_case_fails_precedence_without_the_rule_text() {
     assert_eq!(outcome.admission, Vec::<String>::new());
     assert_eq!(
         outcome.precedence,
-        Some(strings(&[
+        strings(&[
             "ocr-smoke: repository: precedence failed: crates/demo/tests/add.rs got OCR's text instead of the stomme rule text",
             "ocr-smoke: repository: precedence failed: packages/demo/tests/add.test.ts got OCR's text instead of the stomme rule text",
             "ocr-smoke: repository: precedence failed: packages/demo/src/add.test.ts got OCR's text instead of the stomme rule text"
-        ]))
+        ])
     );
 }
 
@@ -157,7 +157,7 @@ fn repository_case_fails_admission_without_include() {
             "ocr-smoke: repository: admission failed: packages/demo/src/add.test.ts expected reviewed, got excluded (default_path)"
         ]
     );
-    assert_eq!(outcome.precedence, Some(Vec::<String>::new()));
+    assert_eq!(outcome.precedence, Vec::<String>::new());
 }
 
 #[test]
@@ -173,9 +173,9 @@ fn repository_case_fails_precedence_on_a_catch_all_language_rule() {
     assert_eq!(outcome.admission, Vec::<String>::new());
     assert_eq!(
         outcome.precedence,
-        Some(strings(&[
+        strings(&[
             "ocr-smoke: repository: precedence failed: crates/demo/tests/add.rs expected Custom (--rule) pattern **/*.rs, got Custom (--rule) pattern **/*"
-        ]))
+        ])
     );
 }
 
@@ -198,10 +198,10 @@ fn repository_case_fails_precedence_on_a_wrong_package_rule() {
     assert_eq!(outcome.admission, Vec::<String>::new());
     assert_eq!(
         outcome.precedence,
-        Some(strings(&[
+        strings(&[
             "ocr-smoke: repository: precedence failed: packages/demo/tests/add.test.ts expected Custom (--rule) pattern packages/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}, got Custom (--rule) pattern packages/**/*.ts",
             "ocr-smoke: repository: precedence failed: packages/demo/src/add.test.ts expected Custom (--rule) pattern packages/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}, got Custom (--rule) pattern packages/**/*.ts"
-        ]))
+        ])
     );
 }
 
@@ -227,11 +227,11 @@ fn repository_case_reports_both_wrong_precedence_rows() {
     assert_eq!(outcome.admission, Vec::<String>::new());
     assert_eq!(
         outcome.precedence,
-        Some(strings(&[
+        strings(&[
             "ocr-smoke: repository: precedence failed: crates/demo/tests/add.rs expected Custom (--rule) pattern **/*.rs, got Custom (--rule) pattern **/*",
             "ocr-smoke: repository: precedence failed: packages/demo/tests/add.test.ts expected Custom (--rule) pattern packages/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}, got Custom (--rule) pattern packages/**/*.ts",
             "ocr-smoke: repository: precedence failed: packages/demo/src/add.test.ts expected Custom (--rule) pattern packages/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}, got Custom (--rule) pattern packages/**/*.ts"
-        ]))
+        ])
     );
 }
 
@@ -254,7 +254,7 @@ fn typescript_consumer_case_passes_and_fails_without_include() {
     .expect("run the TypeScript consumer case");
 
     assert_eq!(outcome.admission, Vec::<String>::new());
-    assert_eq!(outcome.precedence, Some(Vec::<String>::new()));
+    assert_eq!(outcome.precedence, Vec::<String>::new());
 
     let without_include = rules_without_include(&rules, home.path());
     let failing = run_case(
@@ -273,29 +273,20 @@ fn typescript_consumer_case_passes_and_fails_without_include() {
             "ocr-smoke: typescript consumer: admission failed: packages/demo/tests/add.test.ts expected reviewed, got excluded (default_path)"
         ]
     );
-    assert_eq!(failing.precedence, Some(Vec::<String>::new()));
+    assert_eq!(failing.precedence, Vec::<String>::new());
 }
 
 #[test]
 fn check_passes_on_the_current_tree() {
     let outcomes = check(&crate::workspace_root()).expect("run the smoke check");
-    let expected = [
-        ("repository", true),
-        ("typescript consumer", true),
-        ("scope", false),
-    ];
+    let expected = ["repository", "typescript consumer"];
 
     assert_eq!(outcomes.len(), expected.len());
 
-    for (outcome, (name, checks_precedence)) in outcomes.iter().zip(expected) {
+    for (outcome, name) in outcomes.iter().zip(expected) {
         assert_eq!(outcome.name, name);
         assert!(outcome.admission.is_empty(), "{name}");
-
-        match (checks_precedence, outcome.precedence.as_deref()) {
-            (true, Some(precedence)) => assert!(precedence.is_empty(), "{name}"),
-            (false, None) => {}
-            _ => panic!("{name} has the wrong precedence check"),
-        }
+        assert!(outcome.precedence.is_empty(), "{name}");
     }
 }
 
@@ -694,7 +685,6 @@ fn stomme_command_runs_the_subcommand() {
     let root = Path::new("/root");
     let folder = Path::new("/scratch");
     let sync = stomme_command(root, folder, "sync");
-    let scope = stomme_command(root, folder, "ocr-scope");
 
     assert_eq!(
         arguments(&sync),
@@ -710,22 +700,7 @@ fn stomme_command_runs_the_subcommand() {
             "sync",
         ]
     );
-    assert_eq!(
-        arguments(&scope),
-        [
-            "run",
-            "--locked",
-            "--quiet",
-            "--manifest-path",
-            "/root/Cargo.toml",
-            "-p",
-            "stomme",
-            "--",
-            "ocr-scope",
-        ]
-    );
     assert_eq!(sync.get_current_dir(), Some(folder));
-    assert_eq!(scope.get_current_dir(), Some(folder));
 }
 
 #[test]
@@ -754,7 +729,6 @@ fn scratch_commands_clear_repository_variables() {
             &["review".to_string()],
         ),
         stomme_command(Path::new("/root"), Path::new("/scratch"), "sync"),
-        stomme_command(Path::new("/root"), Path::new("/scratch"), "ocr-scope"),
     ];
 
     for command in commands {
@@ -780,17 +754,17 @@ fn exit_code_fails_on_a_failing_assertion() {
     let passing = CaseOutcome {
         name: "case",
         admission: Vec::new(),
-        precedence: Some(Vec::new()),
+        precedence: Vec::new(),
     };
     let failing_admission = CaseOutcome {
         name: "case",
         admission: vec!["failure".to_string()],
-        precedence: Some(Vec::new()),
+        precedence: Vec::new(),
     };
     let failing_precedence = CaseOutcome {
         name: "case",
         admission: Vec::new(),
-        precedence: Some(vec!["failure".to_string()]),
+        precedence: vec!["failure".to_string()],
     };
 
     assert_eq!(exit_code(&[passing]), ExitCode::SUCCESS);
@@ -803,33 +777,22 @@ fn report_fails_when_an_assertion_fails() {
     let passing = CaseOutcome {
         name: "case",
         admission: Vec::new(),
-        precedence: Some(Vec::new()),
+        precedence: Vec::new(),
     };
     let failing_admission = CaseOutcome {
         name: "case",
         admission: vec!["failure".to_string()],
-        precedence: Some(Vec::new()),
+        precedence: Vec::new(),
     };
     let failing_precedence = CaseOutcome {
         name: "case",
         admission: Vec::new(),
-        precedence: Some(vec!["failure".to_string()]),
+        precedence: vec!["failure".to_string()],
     };
 
     assert!(report(std::slice::from_ref(&passing)));
     assert!(!report(std::slice::from_ref(&failing_admission)));
     assert!(!report(std::slice::from_ref(&failing_precedence)));
-}
-
-#[test]
-fn report_passes_a_case_without_a_precedence_check() {
-    let outcome = CaseOutcome {
-        name: "scope",
-        admission: Vec::new(),
-        precedence: None,
-    };
-
-    assert!(report(std::slice::from_ref(&outcome)));
 }
 
 #[test]
