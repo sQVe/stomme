@@ -18,10 +18,10 @@ jobs:
     timeout-minutes: 45
     if: ${{ inputs.pull-request != '' || !github.event.pull_request.draft }}
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
     concurrency:
-      group: ${{ inputs.pull-request != '' && format('ocr-targeted-{0}', inputs.pull-request) || format('ocr-review-{0}', github.event.pull_request.number) }}
+      group: ${{ inputs.pull-request != '' && format('ocr-targeted-{0}', github.run_id) || format('ocr-review-{0}', github.event.pull_request.number) }}
       cancel-in-progress: false
     env:
       OCR_APP_SLUG: github-actions
@@ -200,6 +200,7 @@ jobs:
           git fetch origin "$BASE_REF"
           MERGE_BASE="$(git merge-base "origin/${BASE_REF}" "$HEAD_SHA")"
           {
+            echo "BASE_REF=$BASE_REF"
             echo "HEAD_SHA=$HEAD_SHA"
             echo "PR_NUMBER=$PR_NUMBER"
             echo "MERGE_BASE=$MERGE_BASE"
@@ -212,12 +213,21 @@ jobs:
           TARGET_FROM: ${{ steps.decision.outputs.from }}
           TARGET_TO: ${{ steps.decision.outputs.to }}
         run: |
+          is_commit() {
+            [ "$(git cat-file -t "$1" 2>/dev/null)" = "commit" ]
+          }
+
+          if ! is_commit "$TARGET_TO"; then
+            echo "::error::The target SHA must identify a commit object."
+            exit 1
+          fi
           if ! git merge-base --is-ancestor "$TARGET_TO" "$HEAD_SHA"; then
             echo "::error::The target commit is outside the current pull request history."
             exit 1
           fi
-          if [ "$TARGET_TO" = "$MERGE_BASE" ] || ! git merge-base --is-ancestor "$MERGE_BASE" "$TARGET_TO"; then
-            echo "::error::The target commit must follow the pull request merge base."
+          target_merge_base="$(git merge-base "origin/$BASE_REF" "$TARGET_TO")"
+          if [ "$TARGET_TO" = "$target_merge_base" ]; then
+            echo "::error::The target commit is already in the base branch history."
             exit 1
           fi
 
@@ -225,8 +235,12 @@ jobs:
           if [ -z "$from" ]; then
             from="$(git rev-parse "$TARGET_TO^1")"
           fi
-          if ! git merge-base --is-ancestor "$MERGE_BASE" "$from"; then
-            echo "::error::The start commit must be at or after the pull request merge base."
+          if ! is_commit "$from"; then
+            echo "::error::The start SHA must identify a commit object."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$target_merge_base" "$from"; then
+            echo "::error::The start commit must be at or after the target's merge base. For a merge of the base branch, pass an explicit range from that merge base."
             exit 1
           fi
           if [ "$from" = "$TARGET_TO" ] || ! git merge-base --is-ancestor "$from" "$TARGET_TO"; then
@@ -652,7 +666,9 @@ jobs:
 
               for (const comment of result.comments) {
                 const location = `${comment.path}:${comment.start_line}`;
-                const finding = `\n#### \`${location}\`\n\n${comment.content}\n`;
+                const text = `\n#### \`${location}\`\n\n${comment.content}\n`;
+                // The full-review helper matches this marker even inside quoted text.
+                const finding = text.replaceAll('<!-- ocr-summary -->', '&lt;!-- ocr-summary --&gt;');
                 if (body.length + finding.length > 60_000) {
                   body += '\nSee the result artifact for additional findings.\n';
                   break;

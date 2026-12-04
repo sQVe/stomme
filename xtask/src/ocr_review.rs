@@ -3200,6 +3200,8 @@ fn select_targeted_range(folder: &Path, environment: &Path, request: &str) -> Ou
         git config user.email test@example.com
         git commit -qm base --allow-empty
         export MERGE_BASE=$(git rev-parse HEAD)
+        export BASE_REF=main
+        git update-ref refs/remotes/origin/main "$MERGE_BASE"
         git commit -qm parent --allow-empty
         parent=$(git rev-parse HEAD)
         git commit -qm target --allow-empty
@@ -3294,7 +3296,10 @@ github.rest.issues.createComment = async ({ issue_number, body }) => {
     let runner = github_script_runner(&format!("{fake}\n{post_script}"));
     fs::write(root.join("runner.js"), runner).expect("write the runner");
     let input = root.join("input.json");
-    fs::write(&input, SEVERITY_RESULT).expect("write review findings");
+    let mut findings: serde_json::Value =
+        serde_json::from_str(SEVERITY_RESULT).expect("parse the review result");
+    findings["comments"][2]["content"] = serde_json::json!("medium: quoted <!-- ocr-summary -->");
+    fs::write(&input, findings.to_string()).expect("write review findings");
     let created = root.join("created.json");
     let recorded = root.join("recorded.json");
     let environment = [
@@ -3305,6 +3310,9 @@ github.rest.issues.createComment = async ({ issue_number, body }) => {
         ("CREATED", created.display().to_string()),
         ("RECORD_LOG", recorded.display().to_string()),
         ("PR_NUMBER", "11".to_string()),
+        ("GITHUB_SERVER_URL", "https://github.com".to_string()),
+        ("GITHUB_REPOSITORY", "owner/repository".to_string()),
+        ("GITHUB_RUN_ID", "102".to_string()),
         ("REVIEW_FROM", MERGE_BASE.to_string()),
         ("REVIEW_TO", OTHER_HEAD.to_string()),
         ("COVERAGE_VERDICT", "complete".to_string()),
@@ -3323,9 +3331,72 @@ github.rest.issues.createComment = async ({ issue_number, body }) => {
     assert!(body.contains(MERGE_BASE), "{body}");
     assert!(body.contains(OTHER_HEAD), "{body}");
     assert!(body.contains("medium"), "{body}");
+    assert!(
+        body.contains("https://github.com/owner/repository/actions/runs/102"),
+        "{body}"
+    );
     assert!(!body.contains("shouted low"), "{body}");
+    assert!(!body.contains("<!-- ocr-summary -->"), "{body}");
     assert!(
         !recorded.exists(),
         "the full review posting helper was not called"
     );
+}
+
+#[test]
+fn targeted_review_preserves_the_base_of_a_commit_before_a_base_branch_merge() {
+    let folder = temporary_directory();
+    let environment = folder.path().join("environment");
+    let request = r#"
+        git checkout -q --detach "$HEAD_SHA"
+        git merge -q --no-ff -m sync "$other"
+        git update-ref refs/remotes/origin/main "$other"
+        export HEAD_SHA=$(git rev-parse HEAD)
+        export TARGET_FROM= TARGET_TO="$target"
+        expected_from="REVIEW_FROM=$parent"
+        expected_to="REVIEW_TO=$target"
+    "#;
+    let result = select_targeted_range(folder.path(), &environment, request);
+
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stdout)
+    );
+    let expected = String::from_utf8(result.stdout).expect("Git prints UTF-8 SHAs");
+    let selected = read(&environment).expect("the workflow exports the selected range");
+    assert_eq!(selected, expected);
+}
+
+#[test]
+fn targeted_review_rejects_an_annotated_tag_object() {
+    let folder = temporary_directory();
+    let environment = folder.path().join("environment");
+    let request = r#"
+        git tag -a -m annotated annotated "$target"
+        export TARGET_FROM="$MERGE_BASE"
+        export TARGET_TO=$(git rev-parse annotated)
+    "#;
+    let result = select_targeted_range(folder.path(), &environment, request);
+    let output = String::from_utf8_lossy(&result.stdout);
+
+    assert_eq!(result.status.code(), Some(1));
+    assert!(
+        output.contains("The target SHA must identify a commit object."),
+        "{output}"
+    );
+    assert!(!environment.exists());
+}
+
+#[test]
+fn targeted_caller_grants_the_permissions_requested_by_the_review_job() {
+    let caller = include_str!("../../.github/workflows/ocr-targeted.yml");
+    let permissions = "    permissions:\n      contents: read\n      pull-requests: write";
+    assert!(caller.contains(permissions));
+    assert!(OCR_REVIEW.contains(permissions));
+}
+
+#[test]
+fn targeted_requests_use_an_independent_concurrency_group_for_each_run() {
+    assert!(OCR_REVIEW.contains("format('ocr-targeted-{0}', github.run_id)"));
 }
