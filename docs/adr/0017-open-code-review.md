@@ -153,8 +153,8 @@ the token comes from the `MORPH_API_KEY` repository secret.
 
 ### The check
 
-- The OCR job is a required check that runs on every pull request push. It passes only when OCR
-  reviewed every file it selected. Findings never change the result.
+- The OCR job is a required check that runs on every pull request push. When it runs OCR, it
+  passes only if OCR reviewed every file it selected. Findings never change the result.
 - `stomme ocr-coverage` decides which files the review left unreviewed from the coverage record in
   OCR's JSON result, not from OCR's warnings. OCR exits 0 on a partial review that ran out of
   budget and nonzero on any other failure, so the workflow reads the exit code only to tell those
@@ -182,8 +182,8 @@ the token comes from the `MORPH_API_KEY` repository secret.
   exits nonzero, and then fails the check with its reason. A missing or unusable resumed result is
   a failed run: the check fails with that attempt's reason, the coverage stays the last usable one,
   and that result is not posted.
-- The job passes only when the last classification reports every selected file as reviewed. A
-  partial result fails and names the unreviewed files, and a failed run fails with its error.
+- When the job runs OCR, it requires the last classification to report every selected file as
+  reviewed. A partial result fails and names the unreviewed files. A failed run reports its error.
 - One posting step posts the result of every run that has one: the resumed result when a resume
   produced a usable one, because it also holds the comments of the first run for the files it
   reused, and the first result otherwise. A resume uses the same merge base. A run whose first
