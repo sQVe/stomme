@@ -61,6 +61,13 @@ required check whose findings are advice.
   finishes. GitHub keeps only one pending run in the group. Re-run the job for the latest head if
   an older re-run displaces it.
 
+### Targeted reviews
+
+A manual request names one commit or range in an open pull request. The workflow uses the default
+branch's rule file and posts a separate advisory summary with the reviewed SHAs. The required check
+and the completion label still describe the full review. Pushes do not trigger targeted reviews,
+so fixing a targeted finding cannot start another review on its own.
+
 ### The rule file
 
 - `stomme sync` writes `docs/stomme/ocr-rules.json`, and the workflow passes it as OCR's `rule`

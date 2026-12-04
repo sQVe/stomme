@@ -1,0 +1,26 @@
+name: Targeted OCR
+
+on:
+  workflow_dispatch:
+    inputs:
+      pull-request:
+        description: Open pull request number
+        required: true
+        type: string
+      commits:
+        description: Full commit SHA or two full SHAs joined by ".."
+        required: true
+        type: string
+
+jobs:
+  targeted:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/ocr-review.yml
+    with:
+      pull-request: ${{ inputs.pull-request }}
+      commits: ${{ inputs.commits }}
+    secrets:
+      model-token: ${{ secrets.MORPH_API_KEY }}

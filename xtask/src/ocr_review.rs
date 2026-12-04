@@ -845,7 +845,10 @@ fn workflow_posts_and_reports_the_resumed_result() {
 
 #[test]
 fn workflow_routes_the_job_from_its_predicates() {
-    assert!(OCR_REVIEW.contains("if: ${{ !github.event.pull_request.draft }}"));
+    assert!(
+        OCR_REVIEW
+            .contains("if: ${{ inputs.pull-request != '' || !github.event.pull_request.draft }}")
+    );
 
     let token = step_text(OCR_REVIEW, "Check the model token");
 
@@ -3089,7 +3092,7 @@ fn workflow_checks_the_completion_label_before_installing_tools() {
     let mark = step_text(OCR_REVIEW, "Mark the pull request reviewed");
     assert_eq!(
         step_guard(&mark),
-        "steps.outcome.outputs.coverage_verdict == 'complete' && steps.post.outcome == 'success' && steps.post.outputs.summary_comment_url != ''"
+        "inputs.pull-request == '' && steps.outcome.outputs.coverage_verdict == 'complete' && steps.post.outcome == 'success' && steps.post.outputs.summary_comment_url != ''"
     );
 }
 
@@ -3142,4 +3145,426 @@ github.rest.pulls = {
             "{attempt} {reviewed} {live_head}"
         );
     }
+}
+
+#[test]
+fn targeted_review_runs_after_a_full_review_and_selects_the_requested_range() {
+    let folder = temporary_directory();
+    let script = step_block(OCR_REVIEW, "Decide whether to review", "script");
+    let fake = r#"
+context.payload.pull_request.head = { sha: process.env.LIVE_HEAD };
+github.rest.pulls = {
+  get: async () => ({ data: {
+    number: 7,
+    state: 'open',
+    head: { sha: process.env.LIVE_HEAD, repo: { full_name: 'owner/repository' } },
+    base: { ref: 'main', repo: { full_name: 'owner/repository' } },
+    labels: [{ name: 'ocr-reviewed' }],
+  } }),
+};
+"#;
+    let runner = github_script_runner(&format!("{fake}\n{script}"));
+    fs::write(folder.path().join("runner.js"), runner).expect("write the runner");
+
+    let output = folder.path().join("output");
+    let summary = folder.path().join("summary");
+    let commits = format!("{MERGE_BASE}..{OTHER_HEAD}").to_uppercase();
+    let environment = [
+        ("TARGET_PR", "7".to_string()),
+        ("TARGET_COMMITS", commits),
+        ("LIVE_HEAD", HEAD_SHA.to_string()),
+        ("OCR_REVIEWED_LABEL", "ocr-reviewed".to_string()),
+        ("GITHUB_RUN_ATTEMPT", "1".to_string()),
+        ("GITHUB_OUTPUT", output.display().to_string()),
+        ("SUMMARY_LOG", summary.display().to_string()),
+    ];
+    let result = run_github_script(folder.path(), &environment);
+
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let decision = read(&output).unwrap_or_default();
+    assert_eq!(last_output(&decision, "review").as_deref(), Some("true"));
+    assert_eq!(last_output(&decision, "from").as_deref(), Some(MERGE_BASE));
+    assert_eq!(last_output(&decision, "to").as_deref(), Some(OTHER_HEAD));
+}
+
+fn select_targeted_range(folder: &Path, environment: &Path, request: &str) -> Output {
+    let script = step_block(OCR_REVIEW, "Select the targeted range", "run");
+    let harness = format!(
+        r#"
+        git init -q
+        git config user.name Tester
+        git config user.email test@example.com
+        git commit -qm base --allow-empty
+        export MERGE_BASE=$(git rev-parse HEAD)
+        export BASE_REF=main
+        git update-ref refs/remotes/origin/main "$MERGE_BASE"
+        git commit -qm parent --allow-empty
+        parent=$(git rev-parse HEAD)
+        git commit -qm target --allow-empty
+        target=$(git rev-parse HEAD)
+        git commit -qm head --allow-empty
+        export HEAD_SHA=$(git rev-parse HEAD)
+        git checkout -q --detach "$MERGE_BASE"
+        git commit -qm other --allow-empty
+        other=$(git rev-parse HEAD)
+        {request}
+        {script}
+        printf '%s\n' "$expected_from" "$expected_to"
+        "#
+    );
+    let mut command = Command::new("/bin/bash");
+    command
+        .args(["-ec", &harness])
+        .current_dir(folder)
+        .env("GITHUB_ENV", environment);
+    crate::git_isolation::isolate_git(&mut command);
+    command.output().expect("run the range selection")
+}
+
+#[test]
+fn targeted_review_uses_the_parent_of_a_requested_commit() {
+    let folder = temporary_directory();
+    let environment = folder.path().join("environment");
+    let request = r#"
+        export TARGET_FROM= TARGET_TO="$target"
+        expected_from="REVIEW_FROM=$parent"
+        expected_to="REVIEW_TO=$target"
+    "#;
+    let result = select_targeted_range(folder.path(), &environment, request);
+
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let expected = String::from_utf8(result.stdout).expect("Git prints UTF-8 SHAs");
+    let selected = read(&environment).expect("the workflow exports the selected range");
+    assert_eq!(selected, expected);
+}
+
+#[test]
+fn targeted_review_keeps_the_explicit_range_start() {
+    let folder = temporary_directory();
+    let environment = folder.path().join("environment");
+    let request = r#"
+        export TARGET_FROM="$MERGE_BASE" TARGET_TO="$target"
+        expected_from="REVIEW_FROM=$MERGE_BASE"
+        expected_to="REVIEW_TO=$target"
+    "#;
+    let result = select_targeted_range(folder.path(), &environment, request);
+
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let expected = String::from_utf8(result.stdout).expect("Git prints UTF-8 SHAs");
+    let selected = read(&environment).expect("the workflow exports the selected range");
+    assert_eq!(selected, expected);
+}
+
+#[test]
+fn targeted_review_rejects_a_commit_outside_the_pull_request_history() {
+    let folder = temporary_directory();
+    let environment = folder.path().join("environment");
+    let request = r#"export TARGET_FROM= TARGET_TO="$other""#;
+    let result = select_targeted_range(folder.path(), &environment, request);
+    let output = String::from_utf8_lossy(&result.stdout);
+
+    assert_eq!(result.status.code(), Some(1));
+    assert!(
+        output.contains("The target commit is outside the current pull request history."),
+        "{output}"
+    );
+    assert!(!environment.exists());
+}
+
+fn run_targeted_post(post: &Post, findings: &str, live_base: &str) -> Output {
+    let root = post.folder.path();
+    let post_script = step_block(OCR_REVIEW, POST_STEP, "script");
+    let fake = r#"
+github.rest.pulls = { get: async () => ({ data: { base: { ref: process.env.LIVE_BASE } } }) };
+github.rest.issues.createComment = async ({ issue_number, body }) => {
+  nodeFs.writeFileSync(process.env.CREATED, JSON.stringify({ issue_number, body }));
+};
+"#;
+    let runner = github_script_runner(&format!("{fake}\n{post_script}"));
+    fs::write(root.join("runner.js"), runner).expect("write the runner");
+    let input = root.join("input.json");
+    fs::write(&input, findings).expect("write review findings");
+    let created = root.join("created.json");
+    let recorded = root.join("recorded.json");
+    let environment = [
+        ("GITHUB_WORKSPACE", post.workspace.display().to_string()),
+        ("PINNED_HELPER", posting_helper_path().display().to_string()),
+        ("SUMMARY_LOG", root.join("summary").display().to_string()),
+        ("RESULT_PATH", input.display().to_string()),
+        ("CREATED", created.display().to_string()),
+        ("RECORD_LOG", recorded.display().to_string()),
+        ("PR_NUMBER", "11".to_string()),
+        ("BASE_REF", "main".to_string()),
+        ("LIVE_BASE", live_base.to_string()),
+        ("GITHUB_SERVER_URL", "https://github.com".to_string()),
+        ("GITHUB_REPOSITORY", "owner/repository".to_string()),
+        ("GITHUB_RUN_ID", "102".to_string()),
+        ("REVIEW_FROM", MERGE_BASE.to_string()),
+        ("REVIEW_TO", OTHER_HEAD.to_string()),
+        ("COVERAGE_VERDICT", "complete".to_string()),
+    ];
+    run_github_script(root, &environment)
+}
+
+fn targeted_comment(post: &Post, findings: &str) -> serde_json::Value {
+    let result = run_targeted_post(post, findings, "main");
+
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let created = post.folder.path().join("created.json");
+    let created = read(&created).expect("a separate comment was posted");
+    serde_json::from_str(&created).expect("recorded comment JSON")
+}
+
+#[test]
+fn targeted_review_posts_a_separate_summary_without_low_findings() {
+    let post = Post::new();
+    let mut findings: serde_json::Value =
+        serde_json::from_str(SEVERITY_RESULT).expect("parse the review result");
+    findings["comments"][2]["content"] = serde_json::json!("medium: quoted <!-- ocr-summary -->");
+    let comment = targeted_comment(&post, &findings.to_string());
+    let body = comment["body"].as_str().expect("posted comment text");
+    assert_eq!(comment["issue_number"], 11);
+    assert!(body.contains(MERGE_BASE), "{body}");
+    assert!(body.contains(OTHER_HEAD), "{body}");
+    assert!(body.contains("medium"), "{body}");
+    assert!(
+        body.contains("https://github.com/owner/repository/actions/runs/102"),
+        "{body}"
+    );
+    assert!(!body.contains("shouted low"), "{body}");
+    assert!(!body.contains("<!-- ocr-summary -->"), "{body}");
+    assert!(
+        !post.folder.path().join("recorded.json").exists(),
+        "the full review posting helper was not called"
+    );
+}
+
+#[test]
+fn targeted_review_preserves_the_base_of_a_commit_before_a_base_branch_merge() {
+    let folder = temporary_directory();
+    let environment = folder.path().join("environment");
+    let request = r#"
+        git checkout -q --detach "$HEAD_SHA"
+        git merge -q --no-ff -m sync "$other"
+        git update-ref refs/remotes/origin/main "$other"
+        export HEAD_SHA=$(git rev-parse HEAD)
+        export TARGET_FROM= TARGET_TO="$target"
+        expected_from="REVIEW_FROM=$parent"
+        expected_to="REVIEW_TO=$target"
+    "#;
+    let result = select_targeted_range(folder.path(), &environment, request);
+
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stdout)
+    );
+    let expected = String::from_utf8(result.stdout).expect("Git prints UTF-8 SHAs");
+    let selected = read(&environment).expect("the workflow exports the selected range");
+    assert_eq!(selected, expected);
+}
+
+#[test]
+fn targeted_review_rejects_an_annotated_tag_object() {
+    let folder = temporary_directory();
+    let environment = folder.path().join("environment");
+    let request = r#"
+        git tag -a -m annotated annotated "$target"
+        export TARGET_FROM="$MERGE_BASE"
+        export TARGET_TO=$(git rev-parse annotated)
+    "#;
+    let result = select_targeted_range(folder.path(), &environment, request);
+    let output = String::from_utf8_lossy(&result.stdout);
+
+    assert_eq!(result.status.code(), Some(1));
+    assert!(
+        output.contains("The target SHA must identify a commit object."),
+        "{output}"
+    );
+    assert!(!environment.exists());
+}
+
+#[test]
+fn targeted_caller_grants_the_permissions_requested_by_the_review_job() {
+    let caller = include_str!("../../.github/workflows/ocr-targeted.yml");
+    let permissions = "    permissions:\n      contents: read\n      pull-requests: write";
+    assert!(caller.contains(permissions));
+    assert!(!OCR_REVIEW.contains("    permissions:"));
+}
+
+#[test]
+fn targeted_requests_use_an_independent_concurrency_group_for_each_run() {
+    assert!(OCR_REVIEW.contains("format('ocr-targeted-{0}', github.run_id)"));
+}
+
+#[test]
+fn targeted_review_says_when_ocr_skipped_the_range() {
+    let result = include_str!("../../crates/stomme-cli/tests/fixtures/ocr-results/skipped.json");
+    let comment = targeted_comment(&Post::new(), result);
+    let body = comment["body"].as_str().expect("posted comment text");
+
+    assert!(
+        body.contains("Review skipped: no items were selected."),
+        "{body}"
+    );
+    assert!(!body.contains("Coverage: complete"), "{body}");
+}
+
+#[test]
+fn targeted_review_shows_warned_files() {
+    let result = r#"{"comments":[],"warnings":[{"file":"src/lib.rs","message":"reached the maximum tool-request rounds","type":"review_limit_reached"}]}"#;
+    let comment = targeted_comment(&Post::new(), result);
+    let body = comment["body"].as_str().expect("posted comment text");
+
+    assert!(body.contains("src/lib.rs"), "{body}");
+    assert!(
+        body.contains("reached the maximum tool-request rounds"),
+        "{body}"
+    );
+}
+
+#[test]
+fn targeted_review_displays_file_findings_without_a_line_number() {
+    let result = r#"{"comments":[{"path":"src/lib.rs","start_line":0,"end_line":0,"content":"file-level issue"}]}"#;
+    let comment = targeted_comment(&Post::new(), result);
+    let body = comment["body"].as_str().expect("posted comment text");
+
+    assert!(body.contains("#### `src/lib.rs`"), "{body}");
+    assert!(body.contains("file-level issue"), "{body}");
+}
+
+#[test]
+fn targeted_review_does_not_post_after_a_retarget() {
+    let post = Post::new();
+    let result = run_targeted_post(&post, SEVERITY_RESULT, "release");
+    let error = String::from_utf8_lossy(&result.stderr);
+
+    assert!(!result.status.success());
+    assert!(
+        error.contains("The pull request base branch changed"),
+        "{error}"
+    );
+    assert!(!post.folder.path().join("created.json").exists());
+}
+
+#[test]
+fn targeted_review_posts_a_classified_partial_result_after_ocr_exits_nonzero() {
+    let post = step_text(OCR_REVIEW, POST_STEP);
+    let guard = step_guard(&post);
+
+    assert!(
+        guard.contains(
+            "inputs.pull-request != '' && steps.outcome.outputs.coverage_verdict == 'partial'"
+        ),
+        "{guard}"
+    );
+}
+
+#[test]
+fn targeted_single_commit_review_keeps_the_first_parent_of_a_base_merge() {
+    let folder = temporary_directory();
+    let environment = folder.path().join("environment");
+    let request = r#"
+        git checkout -q --detach "$HEAD_SHA"
+        first_parent="$HEAD_SHA"
+        git merge -q --no-ff -m sync "$other"
+        git update-ref refs/remotes/origin/main "$other"
+        export HEAD_SHA=$(git rev-parse HEAD)
+        export TARGET_FROM= TARGET_TO="$HEAD_SHA"
+        expected_from="REVIEW_FROM=$first_parent"
+        expected_to="REVIEW_TO=$TARGET_TO"
+    "#;
+    let result = select_targeted_range(folder.path(), &environment, request);
+
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stdout)
+    );
+    let expected = String::from_utf8(result.stdout).expect("Git prints UTF-8 SHAs");
+    let selected = read(&environment).expect("the workflow exports the selected range");
+    assert_eq!(selected, expected);
+}
+
+#[test]
+fn targeted_explicit_range_rejects_an_ambiguous_merge_base() {
+    let folder = temporary_directory();
+    let environment = folder.path().join("environment");
+    let request = r#"
+        tree=$(git rev-parse "$MERGE_BASE^{tree}")
+        feature_merge=$(git commit-tree "$tree" -p "$parent" -p "$other" -m feature)
+        base_merge=$(git commit-tree "$tree" -p "$other" -p "$parent" -m upstream)
+        git update-ref refs/remotes/origin/main "$base_merge"
+        export HEAD_SHA="$feature_merge" TARGET_TO="$feature_merge"
+        export TARGET_FROM=$(git merge-base "$base_merge" "$feature_merge")
+    "#;
+    let result = select_targeted_range(folder.path(), &environment, request);
+    let output = String::from_utf8_lossy(&result.stdout);
+
+    assert_eq!(result.status.code(), Some(1));
+    assert!(
+        output.contains("The target commit has multiple merge bases"),
+        "{output}"
+    );
+    assert!(!environment.exists());
+}
+
+#[test]
+fn full_review_keeps_the_callers_write_access_for_outdated_thread_resolution() {
+    let starter = include_str!("../../foundation/common/skeleton/files/.github/workflows/ocr.yml");
+    let permissions = "    permissions:\n      contents: write\n      pull-requests: write";
+    assert!(OCR_CALLER.contains(permissions));
+    assert!(starter.contains(permissions));
+    assert!(
+        !OCR_REVIEW.contains("    permissions:"),
+        "the shared job must inherit the full review caller's contents access"
+    );
+}
+
+#[test]
+fn targeted_review_explains_why_a_commit_without_a_parent_is_rejected() {
+    let folder = temporary_directory();
+    let environment = folder.path().join("environment");
+    let request = r#"
+        tree=$(git rev-parse "$MERGE_BASE^{tree}")
+        root=$(git commit-tree "$tree" -m root)
+        export HEAD_SHA=$(git commit-tree "$tree" -p "$HEAD_SHA" -p "$root" -m merge)
+        export TARGET_FROM= TARGET_TO="$root"
+    "#;
+    let result = select_targeted_range(folder.path(), &environment, request);
+    let output = String::from_utf8_lossy(&result.stdout);
+
+    assert_eq!(result.status.code(), Some(1));
+    assert!(
+        output.contains("The target commit has no parent."),
+        "{output}"
+    );
+    assert!(!environment.exists());
+}
+
+#[test]
+fn full_review_skip_also_skips_the_posting_helper() {
+    let post = step_text(OCR_REVIEW, POST_STEP);
+    let guard = step_guard(&post);
+
+    assert!(
+        guard.starts_with("steps.decision.outputs.review == 'true' && ("),
+        "all posting routes must require a review before reading step outputs: {guard}"
+    );
 }

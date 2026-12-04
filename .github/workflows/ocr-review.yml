@@ -2,6 +2,11 @@ name: OCR review
 
 on:
   workflow_call:
+    inputs:
+      pull-request:
+        type: string
+      commits:
+        type: string
     secrets:
       model-token:
         required: true
@@ -11,12 +16,11 @@ jobs:
     name: OCR review
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    if: ${{ !github.event.pull_request.draft }}
-    permissions:
-      contents: write
-      pull-requests: write
+    if: ${{ inputs.pull-request != '' || !github.event.pull_request.draft }}
+    # Full reviews inherit write access to resolve outdated threads. Targeted
+    # reviews inherit read-only contents access from their caller.
     concurrency:
-      group: ocr-review-${{ github.event.pull_request.number }}
+      group: ${{ inputs.pull-request != '' && format('ocr-targeted-{0}', github.run_id) || format('ocr-review-{0}', github.event.pull_request.number) }}
       cancel-in-progress: false
     env:
       OCR_APP_SLUG: github-actions
@@ -32,9 +36,44 @@ jobs:
     steps:
       - name: Decide whether to review
         id: decision
+        env:
+          TARGET_PR: ${{ inputs.pull-request }}
+          TARGET_COMMITS: ${{ inputs.commits }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
+            const target = process.env.TARGET_PR;
+            if (target) {
+              if (!/^[1-9][0-9]*$/.test(target) || !Number.isSafeInteger(Number(target))) {
+                throw new Error('Enter a pull request number.');
+              }
+
+              const commits = /^([0-9a-f]{40})(?:[.][.]([0-9a-f]{40}))?$/i.exec(process.env.TARGET_COMMITS);
+              if (!commits) {
+                throw new Error('Enter one full commit SHA or two full SHAs joined by "..".');
+              }
+
+              const { data: pull } = await github.rest.pulls.get({
+                ...context.repo,
+                pull_number: Number(target),
+              });
+              if (pull.state !== 'open') {
+                throw new Error('The pull request must be open.');
+              }
+              if (pull.head.repo?.full_name !== pull.base.repo.full_name) {
+                throw new Error('Targeted OCR requires a pull request from the same repository.');
+              }
+
+              const [, first, last] = commits;
+              core.setOutput('pull_request', pull.number);
+              core.setOutput('base_ref', pull.base.ref);
+              core.setOutput('head', pull.head.sha);
+              core.setOutput('from', last ? first.toLowerCase() : '');
+              core.setOutput('to', (last ?? first).toLowerCase());
+              core.setOutput('review', 'true');
+              return;
+            }
+
             const event = context.payload.pull_request;
             const rerun = Number(process.env.GITHUB_RUN_ATTEMPT) > 1;
             let pull;
@@ -78,6 +117,7 @@ jobs:
         with:
           # The merge base needs the full history.
           fetch-depth: 0
+          ref: ${{ inputs.pull-request != '' && github.sha || '' }}
 
       - name: Check the rule files
         if: steps.decision.outputs.review == 'true'
@@ -124,7 +164,7 @@ jobs:
             core.info(`[rules] ${ruleFiles.length} rule text files found.`);
 
       - name: Check out the OCR posting helper
-        if: steps.decision.outputs.review == 'true'
+        if: steps.decision.outputs.review == 'true' && inputs.pull-request == ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: alibaba/open-code-review
@@ -135,9 +175,10 @@ jobs:
       - name: Resolve the review refs
         if: steps.decision.outputs.review == 'true'
         env:
-          EVENT_BASE_REF: ${{ github.event.pull_request.base.ref }}
-          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          EVENT_PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_BASE_REF: ${{ steps.decision.outputs.base_ref || github.event.pull_request.base.ref }}
+          EVENT_HEAD_SHA: ${{ steps.decision.outputs.head || github.event.pull_request.head.sha }}
+          EVENT_PR_NUMBER: ${{ steps.decision.outputs.pull_request || github.event.pull_request.number }}
+          TARGET_TO: ${{ steps.decision.outputs.to }}
         run: |
           BASE_REF="$EVENT_BASE_REF"
           HEAD_SHA="$EVENT_HEAD_SHA"
@@ -151,14 +192,74 @@ jobs:
             exit 1
           fi
           git fetch origin "pull/${PR_NUMBER}/head"
+          if [ -n "$TARGET_TO" ] && [ "$(git rev-parse FETCH_HEAD)" != "$HEAD_SHA" ]; then
+            echo "::error::The pull request head moved. Dispatch a targeted review with current SHAs."
+            exit 1
+          fi
           git fetch origin "$BASE_REF"
           MERGE_BASE="$(git merge-base "origin/${BASE_REF}" "$HEAD_SHA")"
           {
+            echo "BASE_REF=$BASE_REF"
             echo "HEAD_SHA=$HEAD_SHA"
             echo "PR_NUMBER=$PR_NUMBER"
             echo "MERGE_BASE=$MERGE_BASE"
           } >> "$GITHUB_ENV"
           echo "Reviewing ${HEAD_SHA} from merge-base ${MERGE_BASE} (base origin/${BASE_REF})"
+
+      - name: Select the targeted range
+        if: steps.decision.outputs.to != ''
+        env:
+          TARGET_FROM: ${{ steps.decision.outputs.from }}
+          TARGET_TO: ${{ steps.decision.outputs.to }}
+        run: |
+          is_commit() {
+            [ "$(git cat-file -t "$1" 2>/dev/null)" = "commit" ]
+          }
+
+          if ! is_commit "$TARGET_TO"; then
+            echo "::error::The target SHA must identify a commit object."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$TARGET_TO" "$HEAD_SHA"; then
+            echo "::error::The target commit is outside the current pull request history."
+            exit 1
+          fi
+          if git merge-base --is-ancestor "$TARGET_TO" "origin/$BASE_REF"; then
+            echo "::error::The target commit is already in the base branch history."
+            exit 1
+          fi
+
+          from="$TARGET_FROM"
+          if [ -z "$from" ]; then
+            if ! from="$(git rev-parse --verify "$TARGET_TO^1" 2>/dev/null)"; then
+              echo "::error::The target commit has no parent. Select a different commit."
+              exit 1
+            fi
+          fi
+          if ! is_commit "$from"; then
+            echo "::error::The start SHA must identify a commit object."
+            exit 1
+          fi
+          if [ -n "$TARGET_FROM" ]; then
+            target_merge_base="$(git merge-base --all "origin/$BASE_REF" "$TARGET_TO")"
+            if [[ "$target_merge_base" == *$'\n'* ]]; then
+              echo "::error::The target commit has multiple merge bases. Request a single commit instead."
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "$target_merge_base" "$from"; then
+              echo "::error::The start commit must be at or after the target's merge base."
+              exit 1
+            fi
+          fi
+          if [ "$from" = "$TARGET_TO" ] || ! git merge-base --is-ancestor "$from" "$TARGET_TO"; then
+            echo "::error::The start commit must be an ancestor of the target commit."
+            exit 1
+          fi
+
+          {
+            echo "REVIEW_FROM=$from"
+            echo "REVIEW_TO=$TARGET_TO"
+          } >> "$GITHUB_ENV"
 
       - name: Install stomme from the project pin
         if: steps.decision.outputs.review == 'true'
@@ -203,14 +304,14 @@ jobs:
           # A partial review from a timeout or a provider error exits nonzero,
           # and the classification below decides the job result.
           args=(
-            --from "$MERGE_BASE"
-            --to "$HEAD_SHA"
+            --from "${REVIEW_FROM:-$MERGE_BASE}"
+            --to "${REVIEW_TO:-$HEAD_SHA}"
             --rule "$OCR_RULE"
             --format json
             --audience agent
             --timeout 15
           )
-          echo "Reviewing ${args[1]}..${HEAD_SHA}"
+          echo "Reviewing ${args[1]}..${args[3]}"
           code=0
           OCR_LLM_TOKEN="$MODEL_TOKEN" OCR_LLM_TIMEOUT="300" OCR_NO_UPDATE="1" \
             ocr review "${args[@]}" > /tmp/ocr-result.json 2> /tmp/ocr-stderr.log || code=$?
@@ -397,8 +498,8 @@ jobs:
               budget_resumes=$((budget_resumes + 1))
             fi
             args=(
-              --from "$MERGE_BASE"
-              --to "$HEAD_SHA"
+              --from "${REVIEW_FROM:-$MERGE_BASE}"
+              --to "${REVIEW_TO:-$HEAD_SHA}"
               --resume "$session_id"
               --rule "$OCR_RULE"
               --format json
@@ -505,9 +606,10 @@ jobs:
 
       - name: Post the review
         id: post
-        if: steps.review.outputs.exit_code == '0' || steps.outcome.outputs.post_resumed == 'true'
+        if: steps.decision.outputs.review == 'true' && (steps.review.outputs.exit_code == '0' || steps.outcome.outputs.post_resumed == 'true' || (inputs.pull-request != '' && steps.outcome.outputs.coverage_verdict == 'partial'))
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          COVERAGE_VERDICT: ${{ steps.outcome.outputs.coverage_verdict }}
           # One post, of whichever result this run can post: the resumed result
           # when the resume produced a usable one, because it also holds the
           # findings of the first run for the files it reused.
@@ -517,15 +619,6 @@ jobs:
           script: |
             const fs = require('fs');
             const path = require('path');
-            const helper = path.join(
-              process.env.GITHUB_WORKSPACE,
-              '.ocr-action',
-              'scripts',
-              'github-actions',
-              'post-review-comments.js',
-            );
-            const { runPostReviewComments } = require(helper);
-
             // Low findings never reach the pull request: an agent fixes
             // whatever it can see, and each fix commissions more lows. The
             // helper can only route by severity, so the post reads a filtered
@@ -564,6 +657,73 @@ jobs:
                   .write();
               }
             }
+
+            if (process.env.REVIEW_TO) {
+              if (!filterable) {
+                throw new Error('OCR returned an unreadable result.');
+              }
+
+              const pullNumber = Number(process.env.PR_NUMBER);
+              const { data: pull } = await github.rest.pulls.get({
+                ...context.repo,
+                pull_number: pullNumber,
+              });
+              if (pull.base.ref !== process.env.BASE_REF) {
+                throw new Error('The pull request base branch changed. Dispatch a targeted review with current SHAs.');
+              }
+
+              const { REVIEW_FROM, REVIEW_TO, COVERAGE_VERDICT } = process.env;
+              const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID } = process.env;
+              const run = `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`;
+              const skipped = result.status === 'skipped';
+              const status = skipped ? 'Coverage: skipped.' : `Coverage: ${COVERAGE_VERDICT}.`;
+              let body = `### Targeted OCR review\n\nRange: \`${REVIEW_FROM}..${REVIEW_TO}\`\n\n${status} [Workflow run and result artifact](${run}).\n`;
+
+              const sections = [];
+              if (skipped) {
+                const reason = result.message || 'OCR selected no files to review.';
+                sections.push(`\n${reason}\n`);
+              } else if (result.comments.length === 0) {
+                sections.push('\nNo medium-or-higher findings.\n');
+              }
+
+              for (const warning of result.warnings ?? []) {
+                const location = warning.file ? `${warning.file}: ` : '';
+                sections.push(`\n**OCR warning:** ${location}${warning.message}\n`);
+              }
+
+              for (const comment of result.comments) {
+                const line = comment.start_line || comment.end_line;
+                const location = line ? `${comment.path}:${line}` : comment.path;
+                sections.push(`\n#### \`${location}\`\n\n${comment.content}\n`);
+              }
+
+              for (const section of sections) {
+                // The full-review helper matches this marker even inside quoted text.
+                const text = section.replaceAll('<!-- ocr-summary -->', '&lt;!-- ocr-summary --&gt;');
+                if (body.length + text.length > 60_000) {
+                  body += '\nSee the result artifact for additional details.\n';
+                  break;
+                }
+                body += text;
+              }
+
+              await github.rest.issues.createComment({
+                ...context.repo,
+                issue_number: pullNumber,
+                body,
+              });
+              return;
+            }
+
+            const helper = path.join(
+              process.env.GITHUB_WORKSPACE,
+              '.ocr-action',
+              'scripts',
+              'github-actions',
+              'post-review-comments.js',
+            );
+            const { runPostReviewComments } = require(helper);
 
             await runPostReviewComments({
               github,
@@ -728,7 +888,7 @@ jobs:
           exit 1
 
       - name: Mark the pull request reviewed
-        if: steps.outcome.outputs.coverage_verdict == 'complete' && steps.post.outcome == 'success' && steps.post.outputs.summary_comment_url != ''
+        if: inputs.pull-request == '' && steps.outcome.outputs.coverage_verdict == 'complete' && steps.post.outcome == 'success' && steps.post.outputs.summary_comment_url != ''
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
