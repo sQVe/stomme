@@ -3536,3 +3536,24 @@ fn full_review_keeps_the_callers_write_access_for_outdated_thread_resolution() {
         "the shared job must inherit the full review caller's contents access"
     );
 }
+
+#[test]
+fn targeted_review_explains_why_a_commit_without_a_parent_is_rejected() {
+    let folder = temporary_directory();
+    let environment = folder.path().join("environment");
+    let request = r#"
+        tree=$(git rev-parse "$MERGE_BASE^{tree}")
+        root=$(git commit-tree "$tree" -m root)
+        export HEAD_SHA=$(git commit-tree "$tree" -p "$HEAD_SHA" -p "$root" -m merge)
+        export TARGET_FROM= TARGET_TO="$root"
+    "#;
+    let result = select_targeted_range(folder.path(), &environment, request);
+    let output = String::from_utf8_lossy(&result.stdout);
+
+    assert_eq!(result.status.code(), Some(1));
+    assert!(
+        output.contains("The target commit has no parent."),
+        "{output}"
+    );
+    assert!(!environment.exists());
+}

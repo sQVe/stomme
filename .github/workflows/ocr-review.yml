@@ -231,7 +231,10 @@ jobs:
 
           from="$TARGET_FROM"
           if [ -z "$from" ]; then
-            from="$(git rev-parse "$TARGET_TO^1")"
+            if ! from="$(git rev-parse --verify "$TARGET_TO^1" 2>/dev/null)"; then
+              echo "::error::The target commit has no parent. Select a different commit."
+              exit 1
+            fi
           fi
           if ! is_commit "$from"; then
             echo "::error::The start SHA must identify a commit object."
