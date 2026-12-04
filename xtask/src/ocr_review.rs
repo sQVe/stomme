@@ -12,21 +12,15 @@ const OCR_CALLER: &str = include_str!("../../.github/workflows/ocr.yml");
 const POSTING_HELPER: &str = include_str!("../fixtures/ocr-post-review-comments-exports.js");
 const REFS_STEP: &str = "Resolve the review refs";
 const RULE_FILES_STEP: &str = "Check the rule files";
-const RANGE_STEP: &str = "Resolve the review range";
-const SCOPE_STEP: &str = "Build the review scope";
 const REVIEW_STEP: &str = "Run the review";
 const CLASSIFY_STEP: &str = "Classify and resume the review";
 const POST_STEP: &str = "Post the review";
 const UPLOAD_STEP: &str = "Upload the review result";
 const COVERAGE_STEP: &str = "Add the coverage section";
-const CHECKPOINT_STEP: &str = "Read the checkpointed coverage";
 const REPORT_STEP: &str = "Report the OCR result";
 const HEAD_SHA: &str = "8c6c9a2f49891c7f86c7a82f380f5c32519c52a6";
 const OTHER_HEAD: &str = "0b836765f754d4d652906821e5d850a9c90d778f";
-const SCOPED_BASE: &str = "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d";
-const OTHER_BASE: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c";
 const MERGE_BASE: &str = "aabbccddeeff00112233445566778899aabbccdd";
-const FINGERPRINT: &str = "0123456789abcdef";
 const SESSION_RESULT: &str = r#"{"session_id":"session-1"}"#;
 const EMPTY_RESULT: &str = "{}";
 const MIXED_RESULT: &str = r#"{
@@ -205,43 +199,6 @@ printf '%s\n' "$body"
 exit "${OCR_RESUME_CODE:-0}"
 "#;
 
-const RANGE_HELPER: &str = r#"const fs = require('fs');
-module.exports = {
-  ...require(process.env.PINNED_HELPER),
-  readCheckpointComment: async (options) => {
-    fs.writeFileSync(process.env.LOOKUP_LOG, JSON.stringify({
-      owner: options.owner,
-      repo: options.repo,
-      prNumber: options.prNumber,
-      appSlug: options.appSlug,
-      log: typeof options.log,
-      github: typeof options.github,
-    }));
-    return JSON.parse(process.env.CHECKPOINT_RESULT);
-  },
-};
-"#;
-
-const GIT_FAKE: &str = r#"#!/bin/bash
-printf '%s\n' "$*" >> "$GIT_ARGUMENTS"
-if [ "${GIT_FAIL:-}" = "1" ]; then
-  echo "fatal: could not read from remote repository" >&2
-  exit 128
-fi
-exit 0
-"#;
-
-const SCOPE_FAKE: &str = r#"#!/bin/bash
-printf '%s\n' "$*" >> "$SCOPE_ARGUMENTS"
-if [ -n "${SCOPE_STDERR:-}" ]; then
-  printf '%s\n' "$SCOPE_STDERR" >&2
-fi
-if [ "${SCOPE_EXIT:-0}" != "0" ]; then
-  exit "$SCOPE_EXIT"
-fi
-printf '%s\n' "${SCOPE_BASE-}"
-"#;
-
 const REVIEW_FAKE: &str = r#"#!/bin/bash
 printf '%s\n' "$*" >> "$OCR_ARGUMENTS"
 body="${OCR_REVIEW_BODY-}"
@@ -273,28 +230,6 @@ module.exports = {
 };
 "#;
 
-const CHECKPOINT_HELPER: &str = r#"const fs = require('fs');
-module.exports = {
-  ...require(process.env.PINNED_HELPER),
-  findSummaryIssueComment: async (options) => {
-    const recorded = {
-      owner: options.owner,
-      repo: options.repo,
-      prNumber: options.prNumber,
-      sticky: options.sticky,
-      appSlug: options.appSlug,
-      log: typeof options.log,
-      github: typeof options.github,
-    };
-    fs.writeFileSync(process.env.LOOKUP_LOG, JSON.stringify(recorded));
-    if (!fs.existsSync(process.env.COMMENT_FILE)) return null;
-    return JSON.parse(fs.readFileSync(process.env.COMMENT_FILE, 'utf8'));
-  },
-};
-"#;
-
-// Only the bindings `actions/github-script` injects: a script that uses `fs`
-// without importing it must fail here as it does on the runner.
 const RUNNER_PREFIX: &str = r#"const nodeFs = require('fs');
 const chunks = [];
 globalThis.core = {
@@ -581,21 +516,15 @@ fn heredoc_delimiter(line: &str) -> Option<&str> {
 
 #[derive(Clone, Copy)]
 struct Report<'a> {
-    range_mode: &'a str,
-    scope_mode: &'a str,
     status: &'a str,
     reason: &'a str,
-    verdict: &'a str,
 }
 
 impl Default for Report<'_> {
     fn default() -> Self {
         Self {
-            range_mode: "full",
-            scope_mode: "",
             status: "0",
             reason: "",
-            verdict: "",
         }
     }
 }
@@ -613,8 +542,6 @@ struct Run<'a> {
     resume_stderr: Option<&'a str>,
     first_unusable: bool,
     stderr_line: Option<&'a str>,
-    range_from: &'a str,
-    fingerprint: &'a str,
 }
 
 impl Default for Run<'_> {
@@ -631,8 +558,6 @@ impl Default for Run<'_> {
             resume_stderr: None,
             first_unusable: false,
             stderr_line: None,
-            range_from: "range-from",
-            fingerprint: "",
         }
     }
 }
@@ -695,10 +620,6 @@ impl Observation {
     fn unposted_coverage_verdict(&self) -> Option<String> {
         last_output(&self.output, "unposted_coverage_verdict")
     }
-
-    fn post_fingerprint(&self) -> Option<String> {
-        last_output(&self.output, "post_fingerprint")
-    }
 }
 
 impl Classifier {
@@ -755,8 +676,6 @@ impl Classifier {
             .env("MERGE_BASE", "merge-base")
             .env("HEAD_SHA", "head-sha")
             .env("EFFORT", "medium")
-            .env("RANGE_FROM", run.range_from)
-            .env("FINGERPRINT", run.fingerprint)
             .env("OCR_RULE", "docs/stomme/ocr-rules.json")
             .env("STOMME_FIRST_CODE", run.first.to_string())
             .env("STOMME_RESUME_CODE", run.resumed.to_string())
@@ -817,11 +736,8 @@ impl Classifier {
             .current_dir(root)
             .env_clear()
             .env("PATH", search_path(&root.join("bin")))
-            .env("RANGE_MODE", report.range_mode)
-            .env("SCOPE_MODE", report.scope_mode)
             .env("FINAL", report.status)
             .env("REASON", report.reason)
-            .env("CHECKPOINT_VERDICT", report.verdict)
             .output()
             .expect("run the extracted report script");
 
@@ -902,65 +818,6 @@ fn workflow_installs_and_configures_the_pinned_reviewer() {
 }
 
 #[test]
-fn workflow_skips_the_install_for_a_no_op_review() {
-    let install = step_text(OCR_REVIEW, "Install stomme from the project pin");
-    let classify = step_text(OCR_REVIEW, CLASSIFY_STEP);
-
-    assert_eq!(
-        step_guard(&install),
-        "steps.range.outputs.mode != 'noop'",
-        "a no-op review needs no binary"
-    );
-    assert_eq!(step_guard(&classify), "steps.range.outputs.mode != 'noop'");
-}
-
-#[test]
-fn workflow_guards_each_route_from_the_range_decision() {
-    let scope = step_text(OCR_REVIEW, SCOPE_STEP);
-    let review = step_text(OCR_REVIEW, REVIEW_STEP);
-    let post = step_text(OCR_REVIEW, POST_STEP);
-    let coverage = step_text(OCR_REVIEW, COVERAGE_STEP);
-    let read = step_text(OCR_REVIEW, CHECKPOINT_STEP);
-
-    assert_eq!(step_guard(&scope), "steps.range.outputs.mode == 'scoped'");
-    assert_eq!(
-        step_guard(&review),
-        "steps.range.outputs.mode != 'noop' && steps.scope.outputs.mode != 'empty'",
-        "an empty scope runs no review"
-    );
-    assert_eq!(
-        step_guard(&post),
-        "steps.review.outputs.exit_code == '0' || steps.scope.outputs.mode == 'empty' || steps.outcome.outputs.post_resumed == 'true'",
-        "an empty scope posts the result that advances the marker, and a resumed review posts its own result"
-    );
-    assert_eq!(
-        step_guard(&coverage),
-        "always() && steps.range.outputs.mode != 'noop'"
-    );
-    assert_eq!(
-        step_guard(&read),
-        "always() && steps.range.outputs.mode == 'noop'"
-    );
-}
-
-#[test]
-fn workflow_classifies_the_review_of_every_run() {
-    let classify = step_text(OCR_REVIEW, CLASSIFY_STEP);
-
-    assert!(classify.contains("steps.range.outputs.mode != 'noop'"));
-    assert!(classify.contains("RANGE_FROM: ${{ steps.scope.outputs.base }}"));
-    assert!(
-        !classify.contains("SCOPE_MODE"),
-        "no finding is routed by severity, so the classifier ignores the kind of review"
-    );
-    assert!(
-        classify.contains("FINGERPRINT: ${{ steps.range.outputs.fingerprint }}"),
-        "the classifier decides whether the marker may advance"
-    );
-    assert!(!classify.contains("build-stomme"));
-}
-
-#[test]
 fn workflow_posts_and_reports_the_resumed_result() {
     let post = step_text(OCR_REVIEW, POST_STEP);
 
@@ -983,7 +840,6 @@ fn workflow_posts_and_reports_the_resumed_result() {
         "the single post names the one summary comment the coverage goes into"
     );
     assert!(coverage.contains("#issuecomment-"));
-    assert!(coverage.contains("steps.scope.outputs.note"));
     assert!(!coverage.contains("findSummaryIssueComment"));
 }
 
@@ -994,11 +850,6 @@ fn workflow_routes_the_job_from_its_predicates() {
     let token = step_text(OCR_REVIEW, "Check the model token");
 
     assert!(token.contains("if [ -z \"$MODEL_TOKEN\" ]"));
-
-    let report = step_block(OCR_REVIEW, REPORT_STEP, "run");
-
-    assert!(report.contains("if [ \"$RANGE_MODE\" = \"noop\" ]"));
-    assert!(report.contains("if [ \"$SCOPE_MODE\" = \"empty\" ]"));
 }
 
 #[test]
@@ -1061,57 +912,6 @@ fn the_pinned_posting_helper_copy_names_the_commit_the_workflow_checks_out() {
         OCR_REVIEW.contains(&format!("ref: {commit}")),
         "the workflow checks the posting helper out at {commit}"
     );
-}
-
-#[test]
-fn workflow_reads_the_checkpointed_coverage_of_a_no_op_run() {
-    let read = step_text(OCR_REVIEW, CHECKPOINT_STEP);
-
-    assert!(read.contains("if: always() && steps.range.outputs.mode == 'noop'"));
-    assert!(read.contains("helper.findSummaryIssueComment"));
-    assert!(read.contains("core.setOutput('verdict'"));
-
-    let checkout = step_text(OCR_REVIEW, "Check out the OCR posting helper");
-    let order = |step: &str| {
-        OCR_REVIEW
-            .lines()
-            .position(|line| line == format!("      - name: {step}"))
-            .expect("the workflow has the step")
-    };
-
-    assert!(
-        !checkout
-            .lines()
-            .any(|line| line.trim_start().starts_with("if: ")),
-        "the helper is checked out for every route"
-    );
-    assert!(
-        order("Check out the OCR posting helper") < order(RANGE_STEP),
-        "the range decision reads the marker with the pinned helper"
-    );
-    assert!(
-        order(RANGE_STEP) < order(CHECKPOINT_STEP),
-        "the no-op route is chosen before its coverage is read"
-    );
-    assert!(
-        order("Check out the pull request") < order(RULE_FILES_STEP),
-        "the guard reads the rule files from the checkout"
-    );
-    assert!(
-        order(RULE_FILES_STEP) < order(REVIEW_STEP),
-        "a missing rule text fails before OCR reviews without it"
-    );
-    assert!(
-        !step_text(OCR_REVIEW, RULE_FILES_STEP)
-            .lines()
-            .any(|line| line.trim_start().starts_with("if: ")),
-        "every route checks the rule files"
-    );
-
-    let report = step_text(OCR_REVIEW, REPORT_STEP);
-
-    assert!(report.contains("steps.checkpoint-coverage.outputs.verdict"));
-    assert!(report.contains("cannot review the same head again"));
 }
 
 #[test]
@@ -1280,30 +1080,6 @@ fn report_decides_the_check_result() {
             expected_line_count: Some(1),
         },
         Case {
-            name: "an empty scope",
-            report: Report {
-                scope_mode: "empty",
-                ..Report::default()
-            },
-            expected_exit: 0,
-            expected_fragments: &["holds no new lines, so this run reviewed nothing"],
-            unexpected_fragments: &[],
-            expected_line_count: Some(1),
-        },
-        Case {
-            name: "an empty scope whose classification failed",
-            report: Report {
-                scope_mode: "empty",
-                status: "1",
-                reason: "provider",
-                ..Report::default()
-            },
-            expected_exit: 1,
-            expected_fragments: &["::error::the OCR review failed: provider"],
-            unexpected_fragments: &["holds no new lines"],
-            expected_line_count: Some(1),
-        },
-        Case {
             name: "an unreviewed run",
             report: Report {
                 status: "2",
@@ -1319,7 +1095,6 @@ fn report_decides_the_check_result() {
             report: Report {
                 status: "1",
                 reason: "provider",
-                ..Report::default()
             },
             expected_exit: 1,
             expected_fragments: &["::error::the OCR review failed: provider"],
@@ -1331,7 +1106,6 @@ fn report_decides_the_check_result() {
             report: Report {
                 status: "1",
                 reason: "provider 50%0A",
-                ..Report::default()
             },
             expected_exit: 1,
             expected_fragments: &["::error::the OCR review failed: provider 50%250A"],
@@ -1343,7 +1117,6 @@ fn report_decides_the_check_result() {
             report: Report {
                 status: "1",
                 reason: "provider 50%0A\r\n::warning::forged",
-                ..Report::default()
             },
             expected_exit: 1,
             expected_fragments: &[
@@ -1528,7 +1301,6 @@ fn classifier_fails_a_provider_failure_that_survives_the_retries() {
     let (exit, stdout) = classifier.report(Report {
         status: "1",
         reason: &reason,
-        ..Report::default()
     });
 
     assert_eq!(exit, 1);
@@ -1641,7 +1413,6 @@ fn classifier_reports_a_rejected_resume_after_a_provider_failure() {
     let (exit, stdout) = classifier.report(Report {
         status: "1",
         reason: &reason,
-        ..Report::default()
     });
 
     assert_eq!(exit, 1);
@@ -1891,26 +1662,25 @@ fn classifier_uses_the_complete_resumed_result() {
 
     let arguments = observation.ocr_arguments.expect("the resume ran");
 
-    assert!(arguments.contains("--from range-from"), "{arguments}");
+    assert!(arguments.contains("--from merge-base"), "{arguments}");
     assert!(arguments.contains("--to head-sha"), "{arguments}");
     assert!(arguments.contains("--resume session-1"), "{arguments}");
     assert!(arguments.contains("--effort medium"), "{arguments}");
 }
 
 #[test]
-fn classifier_resumes_from_the_scoped_base() {
+fn classifier_resumes_from_the_merge_base() {
     let classifier = Classifier::new();
     let observation = classifier.run(Run {
         first: 2,
         result: Some(SESSION_RESULT),
-        range_from: SCOPED_BASE,
         ..Run::default()
     });
     let arguments = observation.ocr_arguments.expect("the resume ran");
 
     assert!(
-        arguments.contains(&format!("--from {SCOPED_BASE}")),
-        "the resume reviews the same synthetic base, because OCR seals the range: {arguments}"
+        arguments.contains("--from merge-base"),
+        "the resume reviews the same merge base, because OCR seals the range: {arguments}"
     );
     assert!(arguments.contains("--to head-sha"), "{arguments}");
 }
@@ -1985,7 +1755,6 @@ fn classifier_posts_a_partial_resume_that_exits_nonzero() {
     let (exit, stdout) = classifier.report(Report {
         status: "1",
         reason: "budget",
-        ..Report::default()
     });
 
     assert_eq!(exit, 1);
@@ -2041,7 +1810,6 @@ fn classifier_keeps_the_first_coverage_after_a_rejected_resume() {
         first: 2,
         result: Some(SESSION_RESULT),
         resumed: 1,
-        fingerprint: FINGERPRINT,
         ..Run::default()
     });
 
@@ -2062,11 +1830,6 @@ fn classifier_keeps_the_first_coverage_after_a_rejected_resume() {
         Some("failed")
     );
     assert!(!observation.post_resumed());
-    assert_eq!(
-        observation.post_fingerprint().as_deref(),
-        Some(""),
-        "the marker does not advance past a rejected resume"
-    );
 
     let (exit, stdout) = classifier.report(Report {
         status: "1",
@@ -2075,542 +1838,6 @@ fn classifier_keeps_the_first_coverage_after_a_rejected_resume() {
 
     assert_eq!(exit, 1);
     assert!(stdout.contains("ocr-resume.json: not reviewed"), "{stdout}");
-}
-
-fn checkpoint_result(
-    fingerprint: &str,
-    head: &str,
-    merge_base: &str,
-    terminal_state: &str,
-) -> String {
-    serde_json::json!({
-        "reason": "ok",
-        "payload": {
-            "v": 1,
-            "pr": 7,
-            "head": head,
-            "base_ref": "main",
-            "merge_base": merge_base,
-            "terminal_state": terminal_state,
-            "fingerprint": fingerprint,
-            "run": "123",
-        },
-        "raw": "<!-- ocr-checkpoint:v1 marker -->",
-    })
-    .to_string()
-}
-
-struct Range {
-    folder: TempDir,
-    workspace: PathBuf,
-}
-
-struct RangeObservation {
-    exit: i32,
-    outputs: String,
-    lookup: Option<serde_json::Value>,
-    warnings: String,
-}
-
-impl RangeObservation {
-    fn output(&self, key: &str) -> String {
-        last_output(&self.outputs, key).unwrap_or_default()
-    }
-}
-
-impl Range {
-    fn new() -> Self {
-        let folder = temporary_directory();
-        let workspace = folder.path().join("workspace");
-        write_posting_helper(&workspace, RANGE_HELPER);
-        write_github_script(folder.path(), RANGE_STEP);
-
-        Range { folder, workspace }
-    }
-
-    fn run(&self, checkpoint: Option<&str>, rule: Option<&str>) -> RangeObservation {
-        let root = self.folder.path();
-        let output_file = root.join("output");
-        let lookup_file = root.join("lookup.json");
-        let info_file = root.join("info.txt");
-        let warning_file = root.join("warning.txt");
-        let rule_file = self.workspace.join("docs/stomme/ocr-rules.json");
-        for path in [&output_file, &lookup_file, &info_file, &warning_file] {
-            remove_stale(path).expect("remove the stale range output");
-        }
-        match rule {
-            Some(text) => {
-                fs::create_dir_all(rule_file.parent().expect("the rule file has a folder"))
-                    .expect("create the rule folder");
-                fs::write(&rule_file, text).expect("write the rule file");
-            }
-            None => remove_stale(&rule_file).expect("remove the stale rule file"),
-        }
-        let checkpoint = checkpoint.map_or_else(
-            || r#"{"reason":"no_summary_comment","payload":null,"raw":""}"#.to_string(),
-            str::to_string,
-        );
-        let environment = [
-            ("GITHUB_WORKSPACE", self.workspace.display().to_string()),
-            ("PINNED_HELPER", posting_helper_path().display().to_string()),
-            ("LOOKUP_LOG", lookup_file.display().to_string()),
-            ("INFO_LOG", info_file.display().to_string()),
-            ("WARNING_LOG", warning_file.display().to_string()),
-            ("GITHUB_OUTPUT", output_file.display().to_string()),
-            ("CHECKPOINT_RESULT", checkpoint),
-            ("OCR_RULE", "docs/stomme/ocr-rules.json".to_string()),
-            ("OCR_VERSION", "1.14.2".to_string()),
-            ("OCR_LLM_URL", "https://api.morphllm.com/v1".to_string()),
-            ("OCR_LLM_MODEL", "morph-dsv41flash-1017".to_string()),
-            ("OCR_APP_SLUG", "github-actions".to_string()),
-            ("PR_NUMBER", "7".to_string()),
-            ("HEAD_SHA", HEAD_SHA.to_string()),
-            ("MERGE_BASE", MERGE_BASE.to_string()),
-        ];
-        let completed = run_github_script(root, &environment);
-
-        assert!(
-            completed.status.success(),
-            "{}",
-            String::from_utf8_lossy(&completed.stderr)
-        );
-
-        RangeObservation {
-            exit: completed
-                .status
-                .code()
-                .expect("the range script exits normally"),
-            outputs: read(&output_file).unwrap_or_default(),
-            lookup: read(&lookup_file)
-                .map(|text| serde_json::from_str(&text).expect("the fake records JSON")),
-            warnings: read(&warning_file).unwrap_or_default(),
-        }
-    }
-}
-
-#[test]
-fn range_reviews_the_whole_pull_request_without_a_marker() {
-    let range = Range::new();
-    let observation = range.run(None, Some("rules"));
-
-    assert_eq!(observation.exit, 0);
-    assert_eq!(observation.output("mode"), "full");
-    assert_eq!(observation.output("reason"), "no_summary_comment");
-    assert_eq!(observation.output("reviewed"), "");
-    assert_eq!(
-        observation.output("fingerprint").len(),
-        16,
-        "the run records the fingerprint it compared"
-    );
-}
-
-#[test]
-fn range_reviews_the_whole_pull_request_after_a_fingerprint_change() {
-    let range = Range::new();
-    let marker = checkpoint_result("0000000000000000", OTHER_HEAD, MERGE_BASE, "complete");
-    let observation = range.run(Some(&marker), Some("rules"));
-
-    assert_eq!(observation.output("mode"), "full");
-    assert_eq!(
-        observation.output("reason"),
-        "config_changed",
-        "a changed configuration reviews the whole pull request, moved base or not"
-    );
-    assert_eq!(observation.output("reviewed"), "");
-}
-
-#[test]
-fn range_scopes_the_review_from_the_marker_head() {
-    let range = Range::new();
-    let fingerprint = range.run(None, Some("rules")).output("fingerprint");
-    let marker = checkpoint_result(&fingerprint, OTHER_HEAD, MERGE_BASE, "complete");
-    let observation = range.run(Some(&marker), Some("rules"));
-
-    assert_eq!(observation.output("mode"), "scoped");
-    assert_eq!(observation.output("reason"), "ok");
-    assert_eq!(observation.output("reviewed"), OTHER_HEAD);
-    assert_eq!(observation.output("reviewed_base"), MERGE_BASE);
-    assert_eq!(
-        observation.output("carry"),
-        "<!-- ocr-checkpoint:v1 marker -->",
-        "a run that does not advance re-emits the marker it read"
-    );
-    assert_eq!(
-        observation.output("fingerprint"),
-        fingerprint,
-        "the run compares the same configuration twice"
-    );
-}
-
-#[test]
-fn range_scopes_the_review_after_a_moved_base() {
-    let range = Range::new();
-    let fingerprint = range.run(None, Some("rules")).output("fingerprint");
-    let marker = checkpoint_result(&fingerprint, OTHER_HEAD, OTHER_BASE, "complete");
-    let observation = range.run(Some(&marker), Some("rules"));
-
-    assert_eq!(
-        observation.output("reviewed_base"),
-        OTHER_BASE,
-        "the scope is measured from the base of the reviewed range, not the current one"
-    );
-    assert_eq!(observation.output("mode"), "scoped");
-}
-
-#[test]
-fn range_skips_a_head_the_marker_already_records() {
-    let range = Range::new();
-    let fingerprint = range.run(None, Some("rules")).output("fingerprint");
-    let marker = checkpoint_result(&fingerprint, HEAD_SHA, MERGE_BASE, "complete");
-    let observation = range.run(Some(&marker), Some("rules"));
-
-    assert_eq!(observation.output("mode"), "noop");
-    assert_eq!(observation.output("reason"), "same_head_noop");
-}
-
-#[test]
-fn range_scopes_a_head_reviewed_against_another_base() {
-    let range = Range::new();
-    let fingerprint = range.run(None, Some("rules")).output("fingerprint");
-    let marker = checkpoint_result(&fingerprint, HEAD_SHA, OTHER_BASE, "complete");
-    let observation = range.run(Some(&marker), Some("rules"));
-
-    assert_eq!(
-        observation.output("mode"),
-        "scoped",
-        "the same head against another base exposes lines the earlier review never saw"
-    );
-    assert_eq!(observation.output("reviewed_base"), OTHER_BASE);
-}
-
-#[test]
-fn range_reviews_the_whole_pull_request_for_an_incomplete_marker() {
-    let range = Range::new();
-    let fingerprint = range.run(None, Some("rules")).output("fingerprint");
-    let marker = checkpoint_result(&fingerprint, OTHER_HEAD, MERGE_BASE, "partial");
-    let observation = range.run(Some(&marker), Some("rules"));
-
-    assert_eq!(observation.output("mode"), "full");
-    assert_eq!(
-        observation.output("reason"),
-        "schema_invalid",
-        "only a complete review narrows the next range"
-    );
-}
-
-#[test]
-fn range_reviews_the_whole_pull_request_without_the_rule_file() {
-    let range = Range::new();
-    let observation = range.run(None, None);
-
-    assert_eq!(observation.output("mode"), "full");
-    assert_eq!(observation.output("reason"), "rule_unreadable");
-    assert_eq!(
-        observation.output("fingerprint"),
-        "",
-        "a run that cannot hash the rules never advances the marker"
-    );
-    assert!(
-        observation
-            .warnings
-            .contains("reviewing the whole pull request"),
-        "{}",
-        observation.warnings
-    );
-}
-
-#[test]
-fn range_passes_the_summary_lookup_its_options() {
-    let range = Range::new();
-    let observation = range.run(None, Some("rules"));
-
-    assert_eq!(
-        observation.lookup,
-        Some(serde_json::json!({
-            "owner": "owner",
-            "repo": "repository",
-            "prNumber": 7,
-            "appSlug": "github-actions",
-            "log": "function",
-            "github": "object",
-        }))
-    );
-}
-
-struct Scope {
-    folder: TempDir,
-}
-
-struct ScopeObservation {
-    exit: i32,
-    outputs: String,
-    stdout: String,
-    arguments: Option<String>,
-    git_arguments: Option<String>,
-    environment: Option<String>,
-    result: Option<String>,
-}
-
-impl ScopeObservation {
-    fn output(&self, key: &str) -> String {
-        last_output(&self.outputs, key).unwrap_or_default()
-    }
-}
-
-#[derive(Clone, Copy)]
-struct ScopeRun<'a> {
-    base: &'a str,
-    stderr: &'a str,
-    fail_scope: bool,
-    fail_fetch: bool,
-}
-
-impl Default for ScopeRun<'_> {
-    fn default() -> Self {
-        Self {
-            base: "",
-            stderr: "stomme: scope: 2 files, 3 added lines, 1 removed lines",
-            fail_scope: false,
-            fail_fetch: false,
-        }
-    }
-}
-
-impl Scope {
-    fn new() -> Self {
-        let folder = temporary_directory();
-        let bin = folder.path().join("bin");
-        fs::create_dir_all(&bin).expect("create the fake command folder");
-        write_executable(&bin.join("git"), GIT_FAKE);
-        write_executable(&bin.join("stomme"), SCOPE_FAKE);
-        let script = step_block(OCR_REVIEW, SCOPE_STEP, "run")
-            .replace("/tmp/", &format!("{}/", folder.path().display()));
-        fs::write(folder.path().join("scope.sh"), script).expect("write the extracted script");
-
-        Scope { folder }
-    }
-
-    fn run(&self, run: ScopeRun<'_>) -> ScopeObservation {
-        let root = self.folder.path();
-        let output_file = root.join("output");
-        let environment_file = root.join("environment");
-        let arguments = root.join("scope-arguments");
-        let git_arguments = root.join("git-arguments");
-        let result_file = root.join("ocr-result.json");
-        for path in [
-            &output_file,
-            &environment_file,
-            &arguments,
-            &git_arguments,
-            &result_file,
-            &root.join("ocr-scope.err"),
-        ] {
-            remove_stale(path).expect("remove the stale scope output");
-        }
-
-        let completed = Command::new("/bin/bash")
-            .arg("-e")
-            .arg(root.join("scope.sh"))
-            .current_dir(root)
-            .env_clear()
-            .env("PATH", search_path(&root.join("bin")))
-            .env("GITHUB_OUTPUT", &output_file)
-            .env("GITHUB_ENV", &environment_file)
-            .env("REVIEWED", OTHER_HEAD)
-            .env("REVIEWED_BASE", MERGE_BASE)
-            .env("MERGE_BASE", "merge-base")
-            .env("HEAD_SHA", HEAD_SHA)
-            .env("SCOPE_ARGUMENTS", &arguments)
-            .env("GIT_ARGUMENTS", &git_arguments)
-            .env("SCOPE_BASE", run.base)
-            .env("SCOPE_STDERR", run.stderr)
-            .env("SCOPE_EXIT", if run.fail_scope { "1" } else { "0" })
-            .env("GIT_FAIL", if run.fail_fetch { "1" } else { "0" })
-            .output()
-            .expect("run the extracted scope script");
-
-        ScopeObservation {
-            exit: completed
-                .status
-                .code()
-                .expect("the scope script exits normally"),
-            outputs: read(&output_file).unwrap_or_default(),
-            stdout: String::from_utf8_lossy(&completed.stdout).into_owned(),
-            arguments: read(&arguments),
-            git_arguments: read(&git_arguments),
-            environment: read(&environment_file),
-            result: read(&result_file),
-        }
-    }
-}
-
-#[test]
-fn scope_reviews_from_the_built_base() {
-    let scope = Scope::new();
-    let observation = scope.run(ScopeRun {
-        base: SCOPED_BASE,
-        ..ScopeRun::default()
-    });
-
-    assert_eq!(observation.exit, 0);
-    assert_eq!(observation.output("mode"), "scoped");
-    assert_eq!(observation.output("base"), SCOPED_BASE);
-    assert_eq!(
-        observation.output("note"),
-        "Scope since the last complete review: 2 files, 3 added lines, 1 removed lines"
-    );
-    assert_eq!(
-        observation.git_arguments.as_deref(),
-        Some(format!("fetch --filter=blob:none origin {OTHER_HEAD}\n").as_str()),
-        "the marker head is fetched by SHA, because a force push removed its ref"
-    );
-    assert_eq!(
-        observation.arguments.as_deref(),
-        Some(
-            format!(
-                "ocr-scope --reviewed {OTHER_HEAD} --reviewed-base {MERGE_BASE} --base merge-base --head {HEAD_SHA}\n"
-            )
-            .as_str()
-        )
-    );
-}
-
-#[test]
-fn scope_notes_an_unreadable_count_without_claiming_zero() {
-    let scope = Scope::new();
-    let observation = scope.run(ScopeRun {
-        base: SCOPED_BASE,
-        stderr: "stomme: a message the count parser does not know",
-        ..ScopeRun::default()
-    });
-
-    assert_eq!(observation.exit, 0);
-    assert_eq!(observation.output("mode"), "scoped");
-    assert_eq!(
-        observation.output("note"),
-        "Scope since the last complete review (counts unavailable)"
-    );
-}
-
-#[test]
-fn scope_reviews_the_whole_pull_request_when_the_marker_head_is_unfetchable() {
-    let scope = Scope::new();
-    let observation = scope.run(ScopeRun {
-        base: SCOPED_BASE,
-        fail_fetch: true,
-        ..ScopeRun::default()
-    });
-
-    assert_eq!(observation.exit, 0, "a failed fetch never fails the job");
-    assert_eq!(observation.output("mode"), "full");
-    assert_eq!(observation.output("base"), "");
-    assert!(
-        observation.stdout.contains("Cannot fetch the head"),
-        "{}",
-        observation.stdout
-    );
-    assert_eq!(
-        observation.arguments, None,
-        "an unfetchable head builds no scope"
-    );
-}
-
-#[test]
-fn scope_reviews_the_whole_pull_request_when_the_command_fails() {
-    let scope = Scope::new();
-    let observation = scope.run(ScopeRun {
-        base: SCOPED_BASE,
-        stderr: "stomme: the clone is shallow, so the review scope has no merge base",
-        fail_scope: true,
-        ..ScopeRun::default()
-    });
-
-    assert_eq!(
-        observation.exit, 0,
-        "a failed scope command never fails the job"
-    );
-    assert_eq!(observation.output("mode"), "full");
-    assert!(
-        observation
-            .stdout
-            .contains("the review scope has no merge base"),
-        "{}",
-        observation.stdout
-    );
-}
-
-#[test]
-fn scope_reviews_the_whole_pull_request_without_a_base() {
-    let scope = Scope::new();
-    let observation = scope.run(ScopeRun::default());
-
-    assert_eq!(observation.exit, 0);
-    assert_eq!(observation.output("mode"), "full");
-    assert!(
-        observation.stdout.contains("printed no base commit"),
-        "{}",
-        observation.stdout
-    );
-}
-
-#[test]
-fn scope_records_no_new_lines_for_an_empty_scope() {
-    let scope = Scope::new();
-    let observation = scope.run(ScopeRun {
-        base: "empty",
-        stderr: "stomme: scope: 0 files, 0 added lines, 0 removed lines",
-        ..ScopeRun::default()
-    });
-
-    assert_eq!(observation.exit, 0);
-    assert_eq!(observation.output("mode"), "empty");
-    assert_eq!(
-        observation.output("note"),
-        "Scope since the last complete review: no new lines"
-    );
-    assert_eq!(
-        observation.environment.as_deref(),
-        Some("OCR_EXIT_CODE=0\n"),
-        "an empty scope is a complete run of nothing"
-    );
-
-    let result: serde_json::Value = serde_json::from_str(
-        observation
-            .result
-            .as_deref()
-            .expect("an empty scope writes a result"),
-    )
-    .expect("the empty-scope result is JSON");
-
-    assert_eq!(result["manifest"]["terminal_state"], "complete");
-    assert_eq!(result["manifest"]["input"]["resolved_head"], HEAD_SHA);
-    assert_eq!(
-        result["manifest"]["coverage"]["selected"],
-        serde_json::json!([])
-    );
-}
-
-#[test]
-fn empty_scope_result_advances_the_marker() {
-    let scope = Scope::new();
-    let observation = scope.run(ScopeRun {
-        base: "empty",
-        stderr: "stomme: scope: 0 files, 0 added lines, 0 removed lines",
-        ..ScopeRun::default()
-    });
-    let result = observation.result.expect("an empty scope writes a result");
-    let classifier = Classifier::new();
-    let classified = classifier.run(Run {
-        result: Some(&result),
-        ..Run::default()
-    });
-
-    assert_eq!(
-        classified.final_status().as_deref(),
-        Some("0"),
-        "a complete classification is what lets the post step advance the marker"
-    );
-    assert_eq!(classified.coverage_verdict().as_deref(), Some("complete"));
 }
 
 struct Review {
@@ -2643,7 +1870,7 @@ impl Review {
         Review { folder }
     }
 
-    fn run(&self, from: &str, code: &str) -> ReviewObservation {
+    fn run(&self, code: &str) -> ReviewObservation {
         let root = self.folder.path();
         let output_file = root.join("output");
         let environment_file = root.join("environment");
@@ -2661,7 +1888,6 @@ impl Review {
             .env("GITHUB_OUTPUT", &output_file)
             .env("GITHUB_ENV", &environment_file)
             .env("MODEL_TOKEN", "model-token")
-            .env("RANGE_FROM", from)
             .env("MERGE_BASE", MERGE_BASE)
             .env("HEAD_SHA", HEAD_SHA)
             .env("OCR_RULE", "docs/stomme/ocr-rules.json")
@@ -2683,14 +1909,14 @@ impl Review {
 }
 
 #[test]
-fn review_runs_from_the_built_base() {
+fn review_runs_from_the_merge_base() {
     let review = Review::new();
-    let observation = review.run(SCOPED_BASE, "0");
+    let observation = review.run("0");
     let arguments = observation.arguments.as_deref().expect("the review ran");
 
     assert_eq!(observation.exit, 0);
     assert!(
-        arguments.contains(&format!("--from {SCOPED_BASE}")),
+        arguments.contains(&format!("--from {MERGE_BASE}")),
         "{arguments}"
     );
     assert!(
@@ -2709,21 +1935,9 @@ fn review_runs_from_the_built_base() {
 }
 
 #[test]
-fn review_runs_from_the_merge_base_without_a_scope() {
-    let review = Review::new();
-    let observation = review.run("", "0");
-    let arguments = observation.arguments.as_deref().expect("the review ran");
-
-    assert!(
-        arguments.contains(&format!("--from {MERGE_BASE}")),
-        "{arguments}"
-    );
-}
-
-#[test]
 fn review_records_a_provider_failure_without_failing_the_step() {
     let review = Review::new();
-    let observation = review.run(SCOPED_BASE, "1");
+    let observation = review.run("1");
 
     assert_eq!(
         observation.exit, 0,
@@ -2760,7 +1974,6 @@ struct CoverageRun<'a> {
     verdict: &'a str,
     unposted_verdict: &'a str,
     head: &'a str,
-    note: Option<&'a str>,
 }
 
 impl Default for CoverageRun<'_> {
@@ -2773,7 +1986,6 @@ impl Default for CoverageRun<'_> {
             verdict: "complete",
             unposted_verdict: "",
             head: HEAD_SHA,
-            note: None,
         }
     }
 }
@@ -2926,38 +2138,10 @@ impl Coverage {
                 run.unposted_verdict.to_string(),
             ),
             ("HEAD_SHA", run.head.to_string()),
-            ("SCOPE_NOTE", run.note.unwrap_or_default().to_string()),
         ];
 
         run_github_script(self.folder.path(), &environment)
     }
-}
-
-#[test]
-fn coverage_names_the_scope_above_the_coverage_section() {
-    let coverage = Coverage::new();
-    let note = "Scope since the last complete review: 2 files, 3 added lines, 1 removed lines";
-    let observation = coverage.run(CoverageRun {
-        coverage: Some("### Review coverage\n\nOCR reviewed 2 of 2 selected files."),
-        comment: Some("<!-- ocr-summary -->\nSummary text"),
-        comment_url: Some("https://github.com/owner/repository/pull/7#issuecomment-42"),
-        note: Some(note),
-        ..CoverageRun::default()
-    });
-
-    let expected = format!(
-        "<!-- ocr-summary -->\n<!-- ocr-coverage:start -->\n{}\n### Review scope\n\n{note}\n\n### Review coverage\n\nOCR reviewed 2 of 2 selected files.\n<!-- ocr-coverage:end -->\nSummary text",
-        verdict_line(HEAD_SHA, "complete")
-    );
-
-    assert_eq!(observation.exit, 0);
-    assert_eq!(observation.updated.as_deref(), Some(expected.as_str()));
-    assert!(
-        observation
-            .summary
-            .expect("the section goes to the job summary")
-            .contains(note)
-    );
 }
 
 #[test]
@@ -3428,8 +2612,6 @@ struct PostObservation {
 struct PostRun<'a> {
     result: &'a str,
     stderr: &'a str,
-    fingerprint: &'a str,
-    carry: &'a str,
 }
 
 impl Default for PostRun<'_> {
@@ -3437,8 +2619,6 @@ impl Default for PostRun<'_> {
         Self {
             result: "/tmp/ocr-result.json",
             stderr: "/tmp/ocr-stderr.log",
-            fingerprint: "",
-            carry: "",
         }
     }
 }
@@ -3468,15 +2648,12 @@ impl Post {
             ("PR_NUMBER", "7".to_string()),
             ("OCR_STICKY_SUMMARY", "true".to_string()),
             ("OCR_INCREMENTAL", "true".to_string()),
-            ("OCR_CHECKPOINT_RANGE", "true".to_string()),
             ("OCR_APP_SLUG", "github-actions".to_string()),
             ("RESOLVE_OUTDATED", "true".to_string()),
             ("BASE_REF", "main".to_string()),
             ("MERGE_BASE", MERGE_BASE.to_string()),
             ("RESULT_PATH", run.result.to_string()),
             ("STDERR_PATH", run.stderr.to_string()),
-            ("CHECKPOINT_FINGERPRINT", run.fingerprint.to_string()),
-            ("CHECKPOINT_CARRY", run.carry.to_string()),
         ];
         let completed = run_github_script(root, &environment);
 
@@ -3647,7 +2824,10 @@ fn workflow_uploads_the_resumed_result_after_the_resume() {
             .expect("the workflow has the step")
     };
 
-    assert_eq!(step_guard(&upload), "always()");
+    assert_eq!(
+        step_guard(&upload),
+        "always() && steps.decision.outputs.review == 'true'"
+    );
     for file in [
         "/tmp/ocr-result.json",
         "/tmp/ocr-stderr.log",
@@ -3685,48 +2865,6 @@ fn post_passes_an_unreadable_result_through_unchanged() {
 }
 
 #[test]
-fn the_posts_advance_the_marker_only_on_a_complete_coverage() {
-    let post = step_text(OCR_REVIEW, POST_STEP);
-
-    assert!(
-        post.contains("CHECKPOINT_FINGERPRINT: ${{ steps.outcome.outputs.post_fingerprint }}"),
-        "the post advances the marker only past a result whose coverage is complete:\n{post}"
-    );
-
-    let classifier = Classifier::new();
-    let complete = classifier.run(Run {
-        result: Some(SESSION_RESULT),
-        fingerprint: FINGERPRINT,
-        ..Run::default()
-    });
-    let resumed = classifier.run(Run {
-        first: 2,
-        result: Some(SESSION_RESULT),
-        fingerprint: FINGERPRINT,
-        ..Run::default()
-    });
-    let partial = classifier.run(Run {
-        first: 2,
-        result: Some(SESSION_RESULT),
-        fingerprint: FINGERPRINT,
-        resumed: 2,
-        ..Run::default()
-    });
-
-    assert_eq!(complete.post_fingerprint().as_deref(), Some(FINGERPRINT));
-    assert_eq!(
-        resumed.post_fingerprint().as_deref(),
-        Some(FINGERPRINT),
-        "a resume that covered every selected file advances the marker"
-    );
-    assert_eq!(
-        partial.post_fingerprint().as_deref(),
-        Some(""),
-        "a partial review keeps the previous marker, so the next range only widens"
-    );
-}
-
-#[test]
 fn post_passes_the_posting_helper_its_options() {
     let post = Post::new();
     let observation = post.run(PostRun::default());
@@ -3739,11 +2877,6 @@ fn post_passes_the_posting_helper_its_options() {
     assert_eq!(recorded["stderrPath"], "/tmp/ocr-stderr.log");
     assert_eq!(recorded["prNumber"], 7);
     assert_eq!(recorded["stickySummary"], true);
-    assert_eq!(recorded["checkpointEnabled"], true);
-    assert_eq!(
-        recorded["checkpointMergeBase"],
-        "aabbccddeeff00112233445566778899aabbccdd"
-    );
     assert_eq!(
         recorded.get("routeSeverityBelow"),
         None,
@@ -3773,7 +2906,6 @@ fn resumed_post_passes_the_posting_helper_its_options() {
     let observation = post.run(PostRun {
         result: "/tmp/ocr-resume.json",
         stderr: "/tmp/ocr-resume.err",
-        ..PostRun::default()
     });
 
     assert_eq!(observation.exit, 0);
@@ -3789,365 +2921,10 @@ fn resumed_post_passes_the_posting_helper_its_options() {
             "stderrPath": "/tmp/ocr-resume.err",
             "stickySummary": true,
             "incremental": true,
-            "checkpointEnabled": true,
-            "checkpointCarry": "",
-            "checkpointBaseRef": "main",
-            "checkpointMergeBase": "aabbccddeeff00112233445566778899aabbccdd",
-            "checkpointFingerprint": "",
-            "checkpointNoop": false,
-            "rangeMode": "",
-            "rangeFrom": "",
-            "rangeTo": "",
             "resolveOutdated": "true",
             "appSlug": "github-actions",
         }))
     );
-}
-
-#[test]
-fn post_advances_the_marker_of_a_complete_review() {
-    let post = Post::new();
-    let observation = post.run(PostRun {
-        fingerprint: FINGERPRINT,
-        carry: "<!-- ocr-checkpoint:v1 marker -->",
-        ..PostRun::default()
-    });
-    let recorded = observation
-        .recorded
-        .expect("the helper records its options");
-
-    assert_eq!(recorded["checkpointFingerprint"], FINGERPRINT);
-    assert_eq!(
-        recorded["checkpointCarry"], "<!-- ocr-checkpoint:v1 marker -->",
-        "the marker read this run is re-emitted when the review does not advance"
-    );
-}
-
-#[test]
-fn post_keeps_the_old_marker_of_a_partial_review() {
-    let post = Post::new();
-    let observation = post.run(PostRun {
-        result: "/tmp/ocr-resume.json",
-        stderr: "/tmp/ocr-resume.err",
-        fingerprint: "",
-        carry: "<!-- ocr-checkpoint:v1 marker -->",
-    });
-    let recorded = observation
-        .recorded
-        .expect("the helper records its options");
-
-    assert_eq!(
-        recorded["checkpointFingerprint"], "",
-        "an empty fingerprint keeps the previous marker, so the next range only widens"
-    );
-    assert_eq!(
-        recorded["checkpointCarry"],
-        "<!-- ocr-checkpoint:v1 marker -->"
-    );
-    assert_eq!(recorded["resultPath"], "/tmp/ocr-resume.json");
-}
-
-struct CheckpointedCoverage {
-    folder: TempDir,
-    workspace: PathBuf,
-}
-
-struct CheckpointedCoverageObservation {
-    exit: i32,
-    verdict: Option<String>,
-    lookup: Option<serde_json::Value>,
-    warnings: String,
-    summary: Option<String>,
-}
-
-impl CheckpointedCoverage {
-    fn new() -> Self {
-        let folder = temporary_directory();
-        let workspace = folder.path().join("workspace");
-        write_posting_helper(&workspace, CHECKPOINT_HELPER);
-        write_github_script(folder.path(), CHECKPOINT_STEP);
-
-        CheckpointedCoverage { folder, workspace }
-    }
-
-    fn run(&self, body: Option<&str>) -> CheckpointedCoverageObservation {
-        self.run_with(body, "true")
-    }
-
-    fn run_with(&self, body: Option<&str>, sticky: &str) -> CheckpointedCoverageObservation {
-        let root = self.folder.path();
-        let comment_file = root.join("comment.json");
-        let output_file = root.join("output");
-        let info_file = root.join("info.txt");
-        let warning_file = root.join("warning.txt");
-        let summary_file = root.join("summary.txt");
-        let lookup_file = root.join("lookup.json");
-        for path in [
-            &comment_file,
-            &output_file,
-            &info_file,
-            &warning_file,
-            &summary_file,
-            &lookup_file,
-        ] {
-            remove_stale(path).expect("remove the stale checkpointed output");
-        }
-
-        if let Some(body) = body {
-            let comment = serde_json::json!({ "id": 1, "body": body });
-            fs::write(&comment_file, comment.to_string()).expect("write the comment file");
-        }
-
-        let environment = [
-            ("GITHUB_WORKSPACE", self.workspace.display().to_string()),
-            ("PINNED_HELPER", posting_helper_path().display().to_string()),
-            ("COMMENT_FILE", comment_file.display().to_string()),
-            ("GITHUB_OUTPUT", output_file.display().to_string()),
-            ("INFO_LOG", info_file.display().to_string()),
-            ("WARNING_LOG", warning_file.display().to_string()),
-            ("SUMMARY_LOG", summary_file.display().to_string()),
-            ("LOOKUP_LOG", lookup_file.display().to_string()),
-            ("PR_NUMBER", "7".to_string()),
-            ("OCR_APP_SLUG", "github-actions".to_string()),
-            ("OCR_STICKY_SUMMARY", sticky.to_string()),
-            ("HEAD_SHA", HEAD_SHA.to_string()),
-        ];
-        let completed = run_github_script(root, &environment);
-
-        assert!(
-            completed.status.success(),
-            "{}",
-            String::from_utf8_lossy(&completed.stderr)
-        );
-
-        CheckpointedCoverageObservation {
-            exit: completed.status.code().expect("the script exits normally"),
-            verdict: read(&output_file).and_then(|text| last_output(&text, "verdict")),
-            lookup: read(&lookup_file)
-                .map(|text| serde_json::from_str(&text).expect("the fake records JSON")),
-            warnings: read(&warning_file).unwrap_or_default(),
-            summary: read(&summary_file),
-        }
-    }
-}
-
-fn coverage_section(verdict: &str) -> String {
-    format!(
-        "<!-- ocr-summary -->\n\
-         <!-- ocr-summary-run: 123 -->\n\
-         <!-- ocr-coverage:start -->\n\
-         {}\n\
-         ### Review coverage\n\
-         \n\
-         OCR reviewed 1 of 1 selected file.\n\
-         <!-- ocr-coverage:end -->\n\
-         Summary text",
-        verdict_line(HEAD_SHA, verdict)
-    )
-}
-
-#[test]
-fn checkpointed_coverage_passes_the_summary_lookup_its_options() {
-    let checkpoint = CheckpointedCoverage::new();
-    let observation = checkpoint.run(Some(&coverage_section("complete")));
-
-    assert_eq!(
-        observation.lookup,
-        Some(serde_json::json!({
-            "owner": "owner",
-            "repo": "repository",
-            "prNumber": 7,
-            "sticky": true,
-            "appSlug": "github-actions",
-            "log": "function",
-            "github": "object",
-        }))
-    );
-}
-
-#[test]
-fn checkpointed_coverage_follows_the_sticky_summary_setting() {
-    let checkpoint = CheckpointedCoverage::new();
-    let observation = checkpoint.run_with(Some(&coverage_section("complete")), "false");
-
-    assert_eq!(
-        observation.lookup.expect("the fake records the lookup")["sticky"],
-        false
-    );
-}
-
-#[test]
-fn a_no_op_run_passes_with_a_complete_coverage_section() {
-    let checkpoint = CheckpointedCoverage::new();
-    let classifier = Classifier::new();
-    let observation = checkpoint.run(Some(&coverage_section("complete")));
-
-    assert_eq!(observation.exit, 0);
-    assert_eq!(observation.verdict.as_deref(), Some("complete"));
-    assert!(
-        observation
-            .summary
-            .expect("the section goes to the job summary")
-            .contains("### Review coverage")
-    );
-
-    let (exit, stdout) = classifier.report(Report {
-        range_mode: "noop",
-        status: "",
-        verdict: "complete",
-        ..Report::default()
-    });
-
-    assert_eq!(exit, 0);
-    assert!(
-        stdout.contains("every selected file as reviewed"),
-        "{stdout}"
-    );
-}
-
-#[test]
-fn a_no_op_run_fails_with_a_partial_coverage_section() {
-    let checkpoint = CheckpointedCoverage::new();
-    let classifier = Classifier::new();
-    let observation = checkpoint.run(Some(&coverage_section("partial")));
-
-    assert_eq!(observation.exit, 0);
-    assert_eq!(observation.verdict.as_deref(), Some("partial"));
-
-    let (exit, stdout) = classifier.report(Report {
-        range_mode: "noop",
-        status: "",
-        verdict: "partial",
-        ..Report::default()
-    });
-
-    assert_eq!(exit, 1);
-    assert!(stdout.contains("unreviewed files"), "{stdout}");
-    assert!(stdout.contains("Push a new commit"), "{stdout}");
-}
-
-#[test]
-fn a_no_op_run_fails_with_a_failed_coverage_section() {
-    let checkpoint = CheckpointedCoverage::new();
-    let classifier = Classifier::new();
-    let observation = checkpoint.run(Some(&coverage_section("failed")));
-
-    assert_eq!(observation.exit, 0);
-    assert_eq!(observation.verdict.as_deref(), Some("failed"));
-
-    let (exit, stdout) = classifier.report(Report {
-        range_mode: "noop",
-        status: "",
-        verdict: "failed",
-        ..Report::default()
-    });
-
-    assert_eq!(exit, 1);
-    assert!(stdout.contains("failed run"), "{stdout}");
-    assert!(stdout.contains("Push a new commit"), "{stdout}");
-}
-
-#[test]
-fn checkpointed_coverage_reads_the_section_up_to_its_own_end_marker() {
-    let checkpoint = CheckpointedCoverage::new();
-    let quoted = "- `src/<!-- ocr-coverage:end -->.rs`: `unknown`, `no coverage record`";
-    let section = format!(
-        "<!-- ocr-summary -->\n<!-- ocr-summary-run: 123 -->\n<!-- ocr-coverage:start -->\n{}\n### Review coverage\n\n{quoted}\n<!-- ocr-coverage:end -->",
-        verdict_line(HEAD_SHA, "complete")
-    );
-    let findings = format!("Findings name {quoted}");
-    let cases = [
-        (
-            "a marker in the section",
-            format!("{section}\nSummary text"),
-        ),
-        (
-            "a marker below the section",
-            format!("{section}\n{findings}"),
-        ),
-        (
-            "a section that ends with trailing whitespace",
-            format!("{section}  \nSummary text"),
-        ),
-    ];
-    let expected = format!(
-        "{}\n### Review coverage\n\n{quoted}",
-        verdict_line(HEAD_SHA, "complete")
-    );
-
-    for (name, body) in cases {
-        let observation = checkpoint.run(Some(&body));
-
-        assert_eq!(observation.exit, 0, "{name}");
-        assert_eq!(
-            observation.verdict.as_deref(),
-            Some("complete"),
-            "{name}: {}",
-            observation.warnings
-        );
-        assert_eq!(
-            observation.summary.as_deref(),
-            Some(expected.as_str()),
-            "{name}: the section stops at its own end marker"
-        );
-    }
-}
-
-#[test]
-fn a_no_op_run_fails_without_a_readable_coverage_section() {
-    let checkpoint = CheckpointedCoverage::new();
-    let classifier = Classifier::new();
-    let cases = [
-        ("no summary comment", None, "missing", "no coverage section"),
-        (
-            "a section without a verdict",
-            Some(
-                "<!-- ocr-summary -->\n<!-- ocr-coverage:start -->\n### Review coverage\n<!-- ocr-coverage:end -->"
-                    .to_string(),
-            ),
-            "no-verdict",
-            "names no verdict",
-        ),
-        (
-            "a start marker without an end marker",
-            Some("<!-- ocr-summary -->\n<!-- ocr-coverage:start -->\n### Review coverage\n".to_string()),
-            "missing",
-            "no coverage section",
-        ),
-        (
-            "a section that covers another head",
-            Some(format!(
-                "<!-- ocr-summary -->\n<!-- ocr-coverage:start -->\n{}\n### Review coverage\n<!-- ocr-coverage:end -->",
-                verdict_line(OTHER_HEAD, "complete")
-            )),
-            "other-head",
-            "covers another head",
-        ),
-    ];
-
-    for (name, body, expected_verdict, expected_detail) in cases {
-        let observation = checkpoint.run(body.as_deref());
-
-        assert_eq!(observation.exit, 0, "{name}");
-        assert_eq!(
-            observation.verdict.as_deref(),
-            Some(expected_verdict),
-            "{name}"
-        );
-        assert_eq!(observation.summary, None, "{name}");
-        assert!(!observation.warnings.is_empty(), "{name}");
-
-        let (exit, stdout) = classifier.report(Report {
-            range_mode: "noop",
-            status: "",
-            verdict: expected_verdict,
-            ..Report::default()
-        });
-
-        assert_eq!(exit, 1, "{name}");
-        assert!(stdout.contains(expected_detail), "{name}: {stdout}");
-        assert!(stdout.contains("Push a new commit"), "{name}: {stdout}");
-    }
 }
 
 struct RuleFilesObservation {
@@ -4259,34 +3036,6 @@ fn rule_files_pass_an_inline_rule() {
 }
 
 #[test]
-fn range_fingerprint_changes_with_a_rule_text() {
-    let range = Range::new();
-    let rule_text = range.workspace.join("docs/stomme/ocr-rules/rust.md");
-    let rules = r#"{"rules":[{"path":"**/*.rs","rule":"ocr-rules/rust.md"}]}"#;
-
-    fs::create_dir_all(rule_text.parent().expect("a rule text has a folder"))
-        .expect("create the rule text folder");
-    fs::write(&rule_text, "One.\n").expect("write the rule text");
-    let first = range.run(None, Some(rules)).output("fingerprint");
-    fs::write(&rule_text, "Two.\n").expect("write the rule text");
-    let second = range.run(None, Some(rules)).output("fingerprint");
-
-    assert_ne!(first, "");
-    assert_ne!(first, second, "a changed rule text changes what OCR says");
-}
-
-#[test]
-fn range_reviews_the_whole_pull_request_without_a_rule_text() {
-    let range = Range::new();
-    let rules = r#"{"rules":[{"path":"**/*.rs","rule":"ocr-rules/rust.md"}]}"#;
-    let observation = range.run(None, Some(rules));
-
-    assert_eq!(observation.output("mode"), "full");
-    assert_eq!(observation.output("reason"), "rule_unreadable");
-    assert_eq!(observation.output("fingerprint"), "");
-}
-
-#[test]
 fn rule_files_pass_an_inline_rule_that_mentions_a_markdown_file() {
     let observation = check_rule_files(
         r#"{"rules":[{"path":"**/*.rs","rule":"Read docs/foo.md"}]}"#,
@@ -4319,35 +3068,78 @@ fn rule_files_fail_for_every_missing_file_ocr_reads() {
 }
 
 #[test]
-fn range_fingerprint_changes_with_a_text_rule_file() {
-    let range = Range::new();
-    let rule_text = range.workspace.join("docs/stomme/ocr-rules/rust.TXT");
-    let rules = r#"{"rules":[{"path":"**/*.rs","rule":"ocr-rules/rust.TXT"}]}"#;
+fn workflow_checks_the_completion_label_before_installing_tools() {
+    let gate = OCR_REVIEW.find("      - name: Decide whether to review");
+    let token = OCR_REVIEW.find("      - name: Check the model token");
 
-    fs::create_dir_all(rule_text.parent().expect("a rule text has a folder"))
-        .expect("create the rule text folder");
-    fs::write(&rule_text, "One.\n").expect("write the rule text");
-    let first = range.run(None, Some(rules)).output("fingerprint");
-    fs::write(&rule_text, "Two.\n").expect("write the rule text");
-    let second = range.run(None, Some(rules)).output("fingerprint");
+    assert!(matches!((gate, token), (Some(gate), Some(token)) if gate < token));
 
-    assert_ne!(first, "");
-    assert_ne!(first, second, "a changed rule text changes what OCR says");
+    for step in [
+        "Check the model token",
+        "Install stomme from the project pin",
+        "Install the pinned OpenCodeReview",
+        REVIEW_STEP,
+        CLASSIFY_STEP,
+    ] {
+        let step = step_text(OCR_REVIEW, step);
+        assert_eq!(step_guard(&step), "steps.decision.outputs.review == 'true'");
+    }
+
+    assert!(OCR_REVIEW.contains("cancel-in-progress: false"));
+    let mark = step_text(OCR_REVIEW, "Mark the pull request reviewed");
+    assert_eq!(
+        step_guard(&mark),
+        "steps.outcome.outputs.coverage_verdict == 'complete' && steps.post.outcome == 'success' && steps.post.outputs.summary_comment_url != ''"
+    );
 }
 
 #[test]
-fn range_fingerprint_ignores_a_file_an_inline_rule_mentions() {
-    let range = Range::new();
-    let mentioned = range.workspace.join("docs/stomme/docs/foo.md");
-    let rules = r#"{"rules":[{"path":"**/*.rs","rule":"Read docs/foo.md"}]}"#;
-    let first = range.run(None, Some(rules));
+fn review_decision_uses_live_labels_and_rejects_stale_reruns() {
+    let folder = temporary_directory();
+    let script = step_block(OCR_REVIEW, "Decide whether to review", "script");
+    let fake = r#"
+context.payload.pull_request.head = { sha: 'event-head' };
+context.payload.pull_request.labels = [];
+github.rest.pulls = {
+  get: async () => ({ data: {
+    head: { sha: process.env.LIVE_HEAD },
+    labels: process.env.REVIEWED === 'true' ? [{ name: 'ocr-reviewed' }] : [],
+  } }),
+};
+"#;
+    let runner = github_script_runner(&format!("{fake}\n{script}"));
+    fs::write(folder.path().join("runner.js"), runner).expect("write the runner");
 
-    fs::create_dir_all(mentioned.parent().expect("the file has a folder"))
-        .expect("create the folder");
-    fs::write(&mentioned, "Changed.\n").expect("write the mentioned file");
-    let second = range.run(None, Some(rules));
+    for (attempt, reviewed, live_head, expected) in [
+        ("1", "false", "event-head", Some("true")),
+        ("1", "true", "event-head", None),
+        ("2", "true", "event-head", Some("true")),
+        ("2", "true", "new-head", None),
+        ("2", "false", "new-head", None),
+    ] {
+        let output = folder.path().join("output");
+        let summary = folder.path().join("summary");
+        remove_stale(&output).expect("clear the decision output");
+        let environment = [
+            ("GITHUB_RUN_ATTEMPT", attempt.to_string()),
+            ("LIVE_HEAD", live_head.to_string()),
+            ("REVIEWED", reviewed.to_string()),
+            ("OCR_REVIEWED_LABEL", "ocr-reviewed".to_string()),
+            ("GITHUB_OUTPUT", output.display().to_string()),
+            ("SUMMARY_LOG", summary.display().to_string()),
+        ];
+        let result = run_github_script(folder.path(), &environment);
 
-    assert_eq!(first.output("reason"), second.output("reason"));
-    assert_ne!(first.output("fingerprint"), "");
-    assert_eq!(first.output("fingerprint"), second.output("fingerprint"));
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let decision = read(&output).unwrap_or_default();
+        assert_eq!(
+            last_output(&decision, "review").as_deref(),
+            expected,
+            "{attempt} {reviewed} {live_head}"
+        );
+    }
 }

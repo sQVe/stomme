@@ -17,10 +17,10 @@ jobs:
       pull-requests: write
     concurrency:
       group: ocr-review-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
+      cancel-in-progress: false
     env:
       OCR_APP_SLUG: github-actions
-      OCR_CHECKPOINT_RANGE: 'true'
+      OCR_REVIEWED_LABEL: ocr-reviewed
       OCR_INCREMENTAL: 'true'
       OCR_STICKY_SUMMARY: 'true'
       OCR_VERSION: '1.14.2'
@@ -30,7 +30,40 @@ jobs:
       OCR_EXTRA_BODY: '{"thinking": {"type": "disabled"}}'
       RESOLVE_OUTDATED: 'true'
     steps:
+      - name: Decide whether to review
+        id: decision
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const event = context.payload.pull_request;
+            const rerun = Number(process.env.GITHUB_RUN_ATTEMPT) > 1;
+            let pull;
+            try {
+              ({ data: pull } = await github.rest.pulls.get({
+                ...context.repo,
+                pull_number: event.number,
+              }));
+            } catch (error) {
+              if (rerun) throw error;
+              core.warning('Could not read the pull request labels. Reviewing the whole pull request.');
+              core.setOutput('review', 'true');
+              return;
+            }
+
+            if (rerun && pull.head.sha !== event.head.sha) {
+              await core.summary.addRaw('This run has an older head. Re-run the job for the current head.\n').write();
+              return;
+            }
+
+            if (!rerun && pull.labels.some(({ name }) => name === process.env.OCR_REVIEWED_LABEL)) {
+              await core.summary.addRaw(`OCR already reviewed this pull request. Re-run this job to review \`${event.head.sha}\`.\n`).write();
+              return;
+            }
+
+            core.setOutput('review', 'true');
+
       - name: Check the model token
+        if: steps.decision.outputs.review == 'true'
         env:
           MODEL_TOKEN: ${{ secrets.model-token }}
         run: |
@@ -40,13 +73,14 @@ jobs:
           fi
 
       - name: Check out the pull request
+        if: steps.decision.outputs.review == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The full history, so the merge base of a rebased pull request is
-          # computable and the scope command never meets a shallow clone.
+          # The merge base needs the full history.
           fetch-depth: 0
 
       - name: Check the rule files
+        if: steps.decision.outputs.review == 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -90,6 +124,7 @@ jobs:
             core.info(`[rules] ${ruleFiles.length} rule text files found.`);
 
       - name: Check out the OCR posting helper
+        if: steps.decision.outputs.review == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: alibaba/open-code-review
@@ -98,6 +133,7 @@ jobs:
           persist-credentials: false
 
       - name: Resolve the review refs
+        if: steps.decision.outputs.review == 'true'
         env:
           EVENT_BASE_REF: ${{ github.event.pull_request.base.ref }}
           EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -118,203 +154,18 @@ jobs:
           git fetch origin "$BASE_REF"
           MERGE_BASE="$(git merge-base "origin/${BASE_REF}" "$HEAD_SHA")"
           {
-            echo "BASE_REF=$BASE_REF"
             echo "HEAD_SHA=$HEAD_SHA"
             echo "PR_NUMBER=$PR_NUMBER"
             echo "MERGE_BASE=$MERGE_BASE"
           } >> "$GITHUB_ENV"
           echo "Reviewing ${HEAD_SHA} from merge-base ${MERGE_BASE} (base origin/${BASE_REF})"
 
-      - name: Resolve the review range
-        id: range
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            const fs = require('fs');
-            const path = require('path');
-            const crypto = require('crypto');
-
-            // Every branch here only chooses where the review starts, and each
-            // one has the same safe answer: review the whole pull request. So
-            // nothing in this step may fail the job.
-            const decide = (mode, reason, fields = {}) => {
-              core.setOutput('mode', mode);
-              core.setOutput('reason', reason);
-              core.setOutput('reviewed', fields.reviewed || '');
-              core.setOutput('reviewed_base', fields.reviewed_base || '');
-              core.setOutput('carry', fields.carry || '');
-              core.info(`[range] ${mode}: ${reason}`);
-            };
-
-            const workspace = process.env.GITHUB_WORKSPACE || '.';
-            const rulePath = path.resolve(workspace, process.env.OCR_RULE || '');
-            const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
-            // A rule that names a file reaches OCR as that file's text, so the
-            // digest covers each such file next to the rule file itself.
-            const ruleTextFiles = (text) => {
-              let document;
-              try {
-                document = JSON.parse(text);
-              } catch {
-                return [];
-              }
-
-              // OCR reads a rule as a file path when it has no space or line
-              // break and ends in .md, .markdown, or .txt, in any case.
-              const namesRuleFile = (rule) =>
-                typeof rule === 'string' && !/[ \n]/.test(rule) && /\.(md|markdown|txt)$/i.test(rule);
-              return (Array.isArray(document.rules) ? document.rules : [])
-                .map((entry) => entry && entry.rule)
-                .filter(namesRuleFile);
-            };
-            let ruleDigest = 'none';
-            try {
-              const ruleText = fs.readFileSync(rulePath);
-              const parts = [sha256(ruleText)];
-              for (const file of ruleTextFiles(ruleText.toString('utf8'))) {
-                parts.push(file, sha256(fs.readFileSync(path.resolve(path.dirname(rulePath), file))));
-              }
-              ruleDigest = sha256(JSON.stringify(parts));
-            } catch (error) {
-              core.warning(`[range] cannot read ${rulePath} (${error.message}); reviewing the whole pull request.`);
-              core.setOutput('fingerprint', '');
-              decide('full', 'rule_unreadable');
-              return;
-            }
-
-            // Everything that changes what a review would say. JSON keeps the
-            // fields length-delimited, so no value can shift a field boundary
-            // and make two different configurations hash alike.
-            const fingerprint = crypto.createHash('sha256')
-              .update(JSON.stringify([
-                process.env.OCR_VERSION || '',
-                process.env.OCR_LLM_MODEL || '',
-                process.env.OCR_LLM_URL || '',
-                ruleDigest,
-              ]))
-              .digest('hex')
-              .slice(0, 16);
-            core.setOutput('fingerprint', fingerprint);
-
-            const helper = path.join(
-              workspace,
-              '.ocr-action',
-              'scripts',
-              'github-actions',
-              'post-review-comments.js',
-            );
-
-            try {
-              const { readCheckpointComment, validateCheckpointPayload } = require(helper);
-              const prNumber = Number(process.env.PR_NUMBER);
-              const existing = await readCheckpointComment({
-                github,
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                prNumber,
-                appSlug: process.env.OCR_APP_SLUG || '',
-                log: (line) => core.info(line),
-              });
-              if (existing.reason !== 'ok') {
-                decide('full', existing.reason);
-                return;
-              }
-              const invalid = validateCheckpointPayload(existing.payload, { prNumber });
-              if (invalid) {
-                core.info(`[range] marker rejected (${invalid}); reviewing the whole pull request.`);
-                decide('full', 'schema_invalid');
-                return;
-              }
-              // The configuration is compared before anything about the base:
-              // findings from another model, rule file, or OCR version are not
-              // comparable to this run's, wherever the base moved.
-              if (existing.payload.fingerprint !== fingerprint) {
-                decide('full', 'config_changed');
-                return;
-              }
-              // The same head is only a no-op when it was reviewed against the
-              // same base. A retargeted pull request exposes lines that the
-              // earlier review never saw, so it builds a scope instead.
-              const sameHead = existing.payload.head === process.env.HEAD_SHA;
-              const sameBase = existing.payload.merge_base === process.env.MERGE_BASE;
-              if (sameHead && sameBase) {
-                decide('noop', 'same_head_noop', { carry: existing.raw });
-                return;
-              }
-              decide('scoped', 'ok', {
-                reviewed: existing.payload.head,
-                reviewed_base: existing.payload.merge_base,
-                carry: existing.raw,
-              });
-            } catch (error) {
-              core.warning(`[range] cannot read the checkpoint (${error.message}); reviewing the whole pull request.`);
-              decide('full', 'resolver_error');
-            }
-
       - name: Install stomme from the project pin
-        if: steps.range.outputs.mode != 'noop'
+        if: steps.decision.outputs.review == 'true'
         uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
 
-      - name: Build the review scope
-        id: scope
-        if: steps.range.outputs.mode == 'scoped'
-        env:
-          REVIEWED: ${{ steps.range.outputs.reviewed }}
-          REVIEWED_BASE: ${{ steps.range.outputs.reviewed_base }}
-        run: |
-          # Every failure here falls back to the whole pull request, because a
-          # narrowed range this step cannot prove is worse than a wide one.
-          fallback() {
-            echo "mode=full" >> "$GITHUB_OUTPUT"
-            echo "::warning::$1 Reviewing the whole pull request."
-          }
-
-          if ! git fetch --filter=blob:none origin "$REVIEWED" > /dev/null 2>&1; then
-            fallback "Cannot fetch the head of the last complete review (${REVIEWED})."
-            exit 0
-          fi
-
-          scope_exit=0
-          base="$(stomme ocr-scope --reviewed "$REVIEWED" --reviewed-base "$REVIEWED_BASE" --base "$MERGE_BASE" --head "$HEAD_SHA" 2> /tmp/ocr-scope.err)" || scope_exit=$?
-          if [ "$scope_exit" != "0" ]; then
-            detail="$(tail -n 1 /tmp/ocr-scope.err 2> /dev/null || true)"
-            fallback "The scope command failed: ${detail:-no error output}"
-            exit 0
-          fi
-          if [ -z "$base" ]; then
-            fallback "The scope command printed no base commit."
-            exit 0
-          fi
-
-          counts="$(sed -n 's/^stomme: scope: //p' /tmp/ocr-scope.err 2> /dev/null | tail -n 1)"
-          if [ "$base" = "empty" ]; then
-            # The scope holds no new lines, so there is nothing to review. The
-            # record states that this head is covered, so the next push narrows
-            # from it and this run advances the marker.
-            cat > /tmp/ocr-result.json <<JSON
-          {"status":"complete","manifest":{"schema_version":"ocr.run-manifest/v1","terminal_state":"complete","input":{"resolved_head":"${HEAD_SHA}"},"coverage":{"selected":[],"completed":[],"reused":[],"failed":[],"waived":[],"excluded":[]}}}
-          JSON
-            echo "OCR_EXIT_CODE=0" >> "$GITHUB_ENV"
-            {
-              echo "mode=empty"
-              echo "note=Scope since the last complete review: no new lines"
-            } >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          if [ -n "$counts" ]; then
-            note="Scope since the last complete review: $counts"
-          else
-            note="Scope since the last complete review (counts unavailable)"
-          fi
-          {
-            echo "mode=scoped"
-            echo "base=$base"
-            echo "note=$note"
-          } >> "$GITHUB_OUTPUT"
-
       - name: Install the pinned OpenCodeReview
-        if: steps.range.outputs.mode != 'noop'
+        if: steps.decision.outputs.review == 'true'
         env:
           # Keep the review on the install performed here: the launcher's
           # detached self-updater would replace the runtime mid-run.
@@ -324,7 +175,7 @@ jobs:
           ocr version
 
       - name: Configure OCR
-        if: steps.range.outputs.mode != 'noop'
+        if: steps.decision.outputs.review == 'true'
         env:
           OCR_NO_UPDATE: '1'
         run: |
@@ -344,17 +195,15 @@ jobs:
           ocr config set language "English"
 
       - name: Run the review
+        if: steps.decision.outputs.review == 'true'
         id: review
-        if: steps.range.outputs.mode != 'noop' && steps.scope.outputs.mode != 'empty'
         env:
           MODEL_TOKEN: ${{ secrets.model-token }}
-          RANGE_FROM: ${{ steps.scope.outputs.base }}
-          SCOPE_NOTE: ${{ steps.scope.outputs.note }}
         run: |
           # A partial review from a timeout or a provider error exits nonzero,
           # and the classification below decides the job result.
           args=(
-            --from "${RANGE_FROM:-$MERGE_BASE}"
+            --from "$MERGE_BASE"
             --to "$HEAD_SHA"
             --rule "$OCR_RULE"
             --format json
@@ -362,7 +211,6 @@ jobs:
             --timeout 15
           )
           echo "Reviewing ${args[1]}..${HEAD_SHA}"
-          echo "${SCOPE_NOTE:-The run reviews the whole pull request.}"
           code=0
           OCR_LLM_TOKEN="$MODEL_TOKEN" OCR_LLM_TIMEOUT="300" OCR_NO_UPDATE="1" \
             ocr review "${args[@]}" > /tmp/ocr-result.json 2> /tmp/ocr-stderr.log || code=$?
@@ -374,13 +222,11 @@ jobs:
           cat /tmp/ocr-stderr.log
 
       - name: Classify and resume the review
+        if: steps.decision.outputs.review == 'true'
         id: outcome
-        if: steps.range.outputs.mode != 'noop'
         env:
           STOMME: stomme
           MODEL_TOKEN: ${{ secrets.model-token }}
-          RANGE_FROM: ${{ steps.scope.outputs.base }}
-          FINGERPRINT: ${{ steps.range.outputs.fingerprint }}
           OCR_EXIT_CODE: ${{ env.OCR_EXIT_CODE }}
         run: |
           token="$MODEL_TOKEN"
@@ -505,7 +351,6 @@ jobs:
           else
             final=1
           fi
-          first_final="$final"
           echo "final=$final" >> "$GITHUB_OUTPUT"
           # The verdict describes the coverage file of the result this run
           # posts, not the job result.
@@ -552,7 +397,7 @@ jobs:
               budget_resumes=$((budget_resumes + 1))
             fi
             args=(
-              --from "${RANGE_FROM:-$MERGE_BASE}"
+              --from "$MERGE_BASE"
               --to "$HEAD_SHA"
               --resume "$session_id"
               --rule "$OCR_RULE"
@@ -612,17 +457,6 @@ jobs:
             fi
           fi
 
-          # The marker advances only past the result this run posts, and only
-          # when that result covered every selected file.
-          post_final="$first_final"
-          if [ "$post_resumed" = "1" ]; then
-            post_final="$final"
-          fi
-          post_fingerprint=""
-          if [ "$post_final" = "0" ]; then
-            post_fingerprint="$FINGERPRINT"
-          fi
-          echo "post_fingerprint=$post_fingerprint" >> "$GITHUB_OUTPUT"
           # The coverage file and its verdict describe the result this run posts.
           # A resumed result that this run classified but did not post keeps its
           # own file, which goes only to the job summary.
@@ -656,7 +490,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Upload the review result
-        if: always()
+        if: always() && steps.decision.outputs.review == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ocr-review-result-${{ github.run_id }}-${{ github.run_attempt }}
@@ -671,7 +505,7 @@ jobs:
 
       - name: Post the review
         id: post
-        if: steps.review.outputs.exit_code == '0' || steps.scope.outputs.mode == 'empty' || steps.outcome.outputs.post_resumed == 'true'
+        if: steps.review.outputs.exit_code == '0' || steps.outcome.outputs.post_resumed == 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           # One post, of whichever result this run can post: the resumed result
@@ -679,11 +513,6 @@ jobs:
           # findings of the first run for the files it reused.
           RESULT_PATH: ${{ steps.outcome.outputs.post_resumed == 'true' && '/tmp/ocr-resume.json' || '/tmp/ocr-result.json' }}
           STDERR_PATH: ${{ steps.outcome.outputs.post_resumed == 'true' && '/tmp/ocr-resume.err' || '/tmp/ocr-stderr.log' }}
-          # The marker advances only past a run whose coverage command reported
-          # every selected file as reviewed. A waived or oversize-excluded file
-          # leaves the previous marker, so the next range only widens.
-          CHECKPOINT_FINGERPRINT: ${{ steps.outcome.outputs.post_fingerprint }}
-          CHECKPOINT_CARRY: ${{ steps.range.outputs.carry }}
         with:
           script: |
             const fs = require('fs');
@@ -746,23 +575,12 @@ jobs:
               stderrPath: process.env.STDERR_PATH,
               stickySummary: process.env.OCR_STICKY_SUMMARY === 'true',
               incremental: process.env.OCR_INCREMENTAL === 'true',
-              checkpointEnabled: process.env.OCR_CHECKPOINT_RANGE === 'true',
-              checkpointCarry: process.env.CHECKPOINT_CARRY || '',
-              checkpointBaseRef: process.env.BASE_REF || '',
-              checkpointMergeBase: process.env.MERGE_BASE || '',
-              checkpointFingerprint: process.env.CHECKPOINT_FINGERPRINT || '',
-              checkpointNoop: false,
-              // The range note names the scope, which the coverage section
-              // reports, so the helper renders no range line of its own.
-              rangeMode: '',
-              rangeFrom: '',
-              rangeTo: '',
               resolveOutdated: process.env.RESOLVE_OUTDATED,
               appSlug: process.env.OCR_APP_SLUG,
             });
 
       - name: Add the coverage section
-        if: always() && steps.range.outputs.mode != 'noop'
+        if: always() && steps.decision.outputs.review == 'true'
         env:
           # The posted result's coverage section goes into the comment this run
           # posted. A resumed result this run did not post keeps its own section
@@ -770,7 +588,6 @@ jobs:
           COMMENT_URL: ${{ steps.post.outputs.summary_comment_url }}
           COVERAGE_VERDICT: ${{ steps.outcome.outputs.coverage_verdict }}
           UNPOSTED_COVERAGE_VERDICT: ${{ steps.outcome.outputs.unposted_coverage_verdict }}
-          SCOPE_NOTE: ${{ steps.scope.outputs.note }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -779,16 +596,9 @@ jobs:
             const readText = (file) =>
               fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : '';
             const coveragePath = '/tmp/ocr-coverage.md';
-            const coverage = readText(coveragePath);
-            // The scope note names the files and lines this run reviewed, which
-            // the helper's own range line cannot: the reviewed base is a
-            // synthetic commit of this clone, not a commit of the pull request.
-            const note = (process.env.SCOPE_NOTE || '').trim();
-            const scopeNote = note ? `### Review scope\n\n${note}\n\n` : '';
-            const section = coverage === '' ? '' : `${scopeNote}${coverage}`;
-            // The hidden verdict line exists only so a no-op run can parse the
-            // summary comment, and no step reads the job summary, so the
-            // unposted section names its verdict in prose instead.
+            const section = readText(coveragePath);
+            // The hidden verdict identifies the result in the pull request.
+            // The unposted section names its verdict in prose.
             const unpostedVerdict = process.env.UNPOSTED_COVERAGE_VERDICT || 'failed';
             const unpostedCoverage = readText('/tmp/ocr-unposted-coverage.md');
             const unpostedSection =
@@ -834,8 +644,7 @@ jobs:
               comment_id: commentId,
             });
             // The coverage block goes after the summary marker and its run tag,
-            // before the rest of the summary, so the comment stays findable and
-            // keeps its single checkpoint marker.
+            // before the rest of the summary, so the comment stays findable.
             const start = '<!-- ocr-coverage:start -->';
             const end = '<!-- ocr-coverage:end -->';
             // A marker only counts on a line of its own, ignoring trailing
@@ -856,8 +665,7 @@ jobs:
               return -1;
             };
             // The hidden verdict line names the classification and the head the
-            // section covers, so a same-head run reads this section as evidence
-            // for its own head instead of trusting whichever section is newest.
+            // section covers.
             const verdict = process.env.COVERAGE_VERDICT || 'failed';
             const block = `${start}\n<!-- stomme-ocr-coverage-verdict: ${verdict} head=${head} -->\n${section}\n${end}`;
             let body = comment.body || '';
@@ -887,101 +695,12 @@ jobs:
             });
             core.info(`Inserted the coverage section into ${commentUrl}.`);
 
-      - name: Read the checkpointed coverage
-        id: checkpoint-coverage
-        if: always() && steps.range.outputs.mode == 'noop'
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            const path = require('path');
-            const helper = require(path.join(
-              process.env.GITHUB_WORKSPACE,
-              '.ocr-action',
-              'scripts',
-              'github-actions',
-              'post-review-comments.js',
-            ));
-            // The summary comment of the run that checkpointed this head holds
-            // the coverage section of the files it reviewed.
-            const comment = await helper.findSummaryIssueComment({
-              github,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              prNumber: Number(process.env.PR_NUMBER),
-              sticky: process.env.OCR_STICKY_SUMMARY === 'true',
-              appSlug: process.env.OCR_APP_SLUG,
-              log: (line) => core.info(line),
-            });
-            const start = '<!-- ocr-coverage:start -->';
-            const end = '<!-- ocr-coverage:end -->';
-            // A marker only counts on a line of its own, ignoring trailing
-            // whitespace and a CRLF ending. A path or reason that the coverage
-            // section renders can quote the marker, and it never sits alone on
-            // a line.
-            const markerLineAt = (text, marker, from) => {
-              let at = text.indexOf(marker, from);
-              while (at !== -1) {
-                const lineStart = at === 0 || text[at - 1] === '\n';
-                const rest = text.slice(at + marker.length);
-                const lineEnd = /^[ \t]*(\r?\n|$)/.test(rest);
-                if (lineStart && lineEnd) {
-                  return at;
-                }
-                at = text.indexOf(marker, at + 1);
-              }
-              return -1;
-            };
-            const body = (comment && comment.body) || '';
-            const startAt = markerLineAt(body, start, 0);
-            const endAt = startAt === -1 ? -1 : markerLineAt(body, end, startAt + start.length);
-            if (startAt === -1 || endAt === -1) {
-              core.warning('The summary comment of the checkpointed head has no coverage section.');
-              core.setOutput('verdict', 'missing');
-              return;
-            }
-            const section = body.slice(startAt + start.length, endAt).trim();
-            const verdict = /<!-- stomme-ocr-coverage-verdict: (complete|partial|failed) head=([0-9a-f]{40}) -->/.exec(section);
-            if (!verdict) {
-              core.warning('The coverage section of the checkpointed head names no verdict.');
-              core.setOutput('verdict', 'no-verdict');
-              return;
-            }
-            if (verdict[2] !== process.env.HEAD_SHA) {
-              core.warning(`The newest coverage section covers ${verdict[2]}, not the checkpointed head.`);
-              core.setOutput('verdict', 'other-head');
-              return;
-            }
-            await core.summary.addRaw(section).write();
-            core.setOutput('verdict', verdict[1]);
-
       - name: Report the OCR result
-        if: always()
+        if: always() && steps.decision.outputs.review == 'true'
         env:
-          RANGE_MODE: ${{ steps.range.outputs.mode }}
-          SCOPE_MODE: ${{ steps.scope.outputs.mode }}
           FINAL: ${{ steps.outcome.outputs.final }}
           REASON: ${{ steps.outcome.outputs.reason }}
-          CHECKPOINT_VERDICT: ${{ steps.checkpoint-coverage.outputs.verdict }}
         run: |
-          if [ "$RANGE_MODE" = "noop" ]; then
-            if [ "$CHECKPOINT_VERDICT" = "complete" ]; then
-              echo "The checkpoint already covers the head, and its coverage section reports every selected file as reviewed."
-              exit 0
-            fi
-            case "$CHECKPOINT_VERDICT" in
-              partial) detail="its coverage section reports unreviewed files" ;;
-              failed) detail="its coverage section reports a failed run" ;;
-              no-verdict) detail="its coverage section names no verdict" ;;
-              other-head) detail="its coverage section covers another head" ;;
-              *) detail="this head has no coverage section" ;;
-            esac
-            echo "::error::the OCR review cannot review the same head again, because $detail. Push a new commit to review this change."
-            exit 1
-          fi
-          if [ "$SCOPE_MODE" = "empty" ] && [ "$FINAL" = "0" ]; then
-            echo "The scope since the last complete review holds no new lines, so this run reviewed nothing."
-            exit 0
-          fi
           if [ "$FINAL" != "0" ] && [ -f /tmp/ocr-coverage.err ]; then
             while IFS= read -r line; do
               case "$line" in
@@ -1007,3 +726,32 @@ jobs:
             echo "::error::the OCR review failed"
           fi
           exit 1
+
+      - name: Mark the pull request reviewed
+        if: steps.outcome.outputs.coverage_verdict == 'complete' && steps.post.outcome == 'success' && steps.post.outputs.summary_comment_url != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const name = process.env.OCR_REVIEWED_LABEL;
+            try {
+              await github.rest.issues.getLabel({ ...context.repo, name });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              try {
+                await github.rest.issues.createLabel({
+                  ...context.repo,
+                  name,
+                  color: '0e8a16',
+                });
+              } catch (creationError) {
+                if (!creationError.response?.data?.errors?.some(({ code }) => code === 'already_exists')) {
+                  throw creationError;
+                }
+              }
+            }
+
+            await github.rest.issues.addLabels({
+              ...context.repo,
+              issue_number: context.payload.pull_request.number,
+              labels: [name],
+            });
