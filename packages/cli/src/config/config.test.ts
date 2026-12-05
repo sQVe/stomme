@@ -40,6 +40,25 @@ it('readInstallation reads a valid stomme.toml', async () => {
   expect(installation).toMatchObject({ kind: 'valid', config: { layers: ['pi'] } });
 });
 
+it('readInstallation rejects invalid UTF-8 in a stomme.toml comment', async () => {
+  const installation = await runOnDisk(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* writeProject({});
+      const prefix = new TextEncoder().encode('schema = 1\n# ');
+      const contents = Uint8Array.of(...prefix, 0xff, 0x0a);
+
+      yield* fileSystem.writeFile(join(root, 'stomme.toml'), contents);
+
+      return yield* readInstallation(root);
+    }),
+  );
+
+  expect(pathsAndRules(installationProblems(installation))).toEqual([
+    ['stomme.toml', 'broken-installation'],
+  ]);
+});
+
 it('readInstallation reports a stomme.toml that does not match the schema', async () => {
   const installation = await read({ 'stomme.toml': 'schema = 1\nversion = "0.3.0"\n' });
 
@@ -73,7 +92,7 @@ it('readInstallation reports a stomme.toml that is a directory', async () => {
   expect(reasonCount(await read({ 'stomme.toml/keep': '' }))).toBe(1);
 });
 
-it.each(['readLink', 'stat', 'readFileString'] as const)(
+it.each(['readLink', 'stat', 'readFile'] as const)(
   'readInstallation fails with the platform error when %s is denied',
   async (method) => {
     const denied = PlatformError.systemError({

@@ -73,7 +73,20 @@ export const readInstallation = (
       return broken('is not a regular file');
     }
 
-    const parsed = parseConfig(yield* fileSystem.readFileString(path));
+    const bytes = yield* fileSystem.readFile(path);
+    let text: string;
+
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch (error) {
+      if (!(error instanceof TypeError)) {
+        throw error;
+      }
+
+      return broken('is not valid UTF-8');
+    }
+
+    const parsed = parseConfig(text);
 
     return parsed.kind === 'valid' ? yield* checkExtraDocs(root, parsed.config) : parsed;
   });
