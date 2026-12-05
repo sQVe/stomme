@@ -9,12 +9,6 @@ import type { Rule } from '../rule.ts';
 import { decodeConfigFile } from './configSchema.ts';
 import type { ConfigFile } from './configSchema.ts';
 
-export interface ModuleRow {
-  readonly entry: string;
-  readonly public: readonly string[];
-  readonly imports: readonly string[];
-}
-
 export interface Violation {
   readonly path: string;
   readonly rule: Rule;
@@ -26,7 +20,6 @@ export interface Config {
   readonly roles: Readonly<Record<string, string>>;
   readonly violations: readonly Violation[];
   readonly extraDocs: readonly string[];
-  readonly modules: Readonly<Record<string, ModuleRow>>;
 }
 
 export type ParsedConfig =
@@ -134,19 +127,6 @@ const extraDocProblem = (path: string) => {
 const violationsOf = (violations: NonNullable<ConfigFile['violations']>): Violation[] =>
   violations.flatMap(({ path, rule, key }) => (isRule(rule) ? [{ path, rule, key }] : []));
 
-const modulesOf = (modules: NonNullable<ConfigFile['modules']>) => {
-  const rows = Object.entries(modules).map(([name, row]): [string, ModuleRow] => [
-    name,
-    {
-      entry: normalizePath(row.entry),
-      public: (row.public ?? []).map((path) => normalizePath(path)),
-      imports: row.imports ?? [],
-    },
-  ]);
-
-  return Object.fromEntries(rows);
-};
-
 export const parseConfig = (text: string): ParsedConfig => {
   const toml = readToml(text);
 
@@ -182,7 +162,6 @@ export const parseConfig = (text: string): ParsedConfig => {
       roles: { ...roles },
       violations: violationsOf(violations),
       extraDocs: extraDocs.map((path) => normalizePath(path)),
-      modules: modulesOf(modules),
     },
   };
 };

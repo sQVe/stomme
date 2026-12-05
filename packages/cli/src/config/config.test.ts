@@ -179,7 +179,7 @@ it('installationProblems reports each reason of a broken stomme.toml with its li
 });
 
 it('installationProblems reports nothing for a valid stomme.toml', () => {
-  const config = { layers: [], roles: {}, violations: [], extraDocs: [], modules: {} };
+  const config = { layers: [], roles: {}, violations: [], extraDocs: [] };
 
   expect(installationProblems({ kind: 'valid', config })).toEqual([]);
 });

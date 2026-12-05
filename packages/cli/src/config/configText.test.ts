@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { parseConfig } from './configText.ts';
 import type { Config } from './configText.ts';
 
-const emptyConfig: Config = { layers: [], roles: {}, violations: [], extraDocs: [], modules: {} };
+const emptyConfig: Config = { layers: [], roles: {}, violations: [], extraDocs: [] };
 
 const validConfig = (text: string) => {
   const parsed = parseConfig(text);
@@ -25,7 +25,7 @@ it('parseConfig reads a file with only the schema as a config with nothing selec
   expect(validConfig('schema = 1\n')).toEqual(emptyConfig);
 });
 
-it('parseConfig reads the layers, roles, violations, extra documents, and modules', () => {
+it('parseConfig reads the layers, roles, violations, and extra documents', () => {
   const config = validConfig(`schema = 1
 layers = ["react", "pi"]
 
@@ -55,14 +55,6 @@ imports = ["errors"]
     roles: { core: 'src/core', cli: 'src/cli' },
     violations: [{ path: 'src', rule: 'role-folder', key: 'cli:src' }],
     extraDocs: ['docs/vision.md'],
-    modules: {
-      config: {
-        entry: 'src/config/config.ts',
-        public: ['src/config/models.ts'],
-        imports: ['errors'],
-      },
-      errors: { entry: 'src/errors.ts', public: [], imports: [] },
-    },
   });
 });
 
