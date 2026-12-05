@@ -128,6 +128,13 @@ it.each(['## *Index*', '## <em>Index</em>'])(
   },
 );
 
+it.each([
+  ['a comment on the same line', `${scopeEntry} <!-- reviewed -->`],
+  ['an empty comment on the same line', `${scopeEntry} <!-->`],
+])('findAdrProblems accepts an entry with %s', (_case, entry) => {
+  expect(findAdrProblems(folder, [scope], indexOf(entry))).toEqual([]);
+});
+
 it('findAdrProblems accepts an entry with a comment and nested entries under it', () => {
   const other = adr('0003-other.md', '# ADR 0003: Other\n');
   const entries = `${scopeEntry}\n  <!-- reviewed -->\n  - [0003: Other](./0003-other.md)`;
@@ -205,6 +212,11 @@ it('findAdrProblems reports a listed file that does not exist once', () => {
 });
 
 it.each([
+  ['a character reference after the link', `${scopeEntry}&nbsp;`],
+  [
+    'a character reference before the link',
+    '- &#32;[0001: Documentation scope](./0001-documentation-scope.md)',
+  ],
   ['text after the link', `${scopeEntry} (see also 0002)`],
   ['text before the link', '- See [0001: Documentation scope](./0001-documentation-scope.md)'],
   ['no list item', '[0001: Documentation scope](./0001-documentation-scope.md)'],
@@ -228,6 +240,17 @@ it.each([
   ['a link definition', '[scope]: ./0001-documentation-scope.md'],
   ['an HTML link in a list item', '- <a href="./0009-gone.md">0009: Gone</a>'],
   ['an HTML link block', '<p><a href="./0009-gone.md">0009: Gone</a></p>'],
+  ['an uppercase HTML link tag', '<A HREF="./0009-gone.md">Gone</A>'],
+  ['an HTML link after a stray equals and quote', '<div ="><a href=/gone>Gone</a><!-- " -->'],
+  [
+    'an HTML link after a stray equals and quote following a value',
+    '<div x="y"="><a href=./0009-gone.md>Gone</a><!-- " -->',
+  ],
+  ['an HTML link after a stray quote', '<div x"><a href=./0009-gone.md>Gone</a><!-- " -->'],
+  [
+    'an HTML link after a stray quote and a closing tag',
+    '<textarea><x "</textarea><a href=./0009-gone.md>Gone</a><!-- " -->',
+  ],
   ['a reference without a definition', '- [0009: Gone][missing]'],
   ['a collapsed reference without a definition', '- [0009: Gone][]'],
   ['an image', '- ![0009](./0009-gone.md)'],
@@ -235,6 +258,12 @@ it.each([
   ['an HTML image with a source set', '<img srcset="./0009-gone.png 1x">'],
   ['an HTML link after a comment', '<!-- note --> <a href="./0009-gone.md">Gone</a>'],
   ['an HTML link between comments', '<!-- a --> <a href="./0009-gone.md">Gone</a> <!-- b -->'],
+  [
+    'an HTML link after a comment that a quoted attribute hides',
+    '<div title="<!--"><a href="./0009-gone.md">Gone</a></div><!-- note -->',
+  ],
+  ['an HTML link after an empty comment', '<!--> <a href="./0009-gone.md">x</a> -->'],
+  ['an HTML link after a dash empty comment', '<!---> <a href="./0009-gone.md">x</a> -->'],
   ['an entry with a second paragraph', '- [0009: Gone](./0009-gone.md)\n\n  More details.'],
   ['a block quote', `> ${scopeEntry}`],
 ])('findAdrProblems reports a link in the index that is not a plain entry: %s', (_case, line) => {
@@ -251,9 +280,25 @@ it.each([
   ['an attribute word in HTML text', '<div>Files live in the src folder.</div>'],
   ['a comment inside an HTML block', '<div>\n<!-- <a href="./0009-gone.md">Gone</a> -->\n</div>'],
   ['an indented comment', '  <!-- <a href="./0009-gone.md">Gone</a> -->'],
+  ['a custom element named like a link tag', '<img-preview></img-preview>'],
+  ['a backslash before a letter', 'items[0]\\d[1]'],
+  ['an escaped backslash before a letter', 'items[0]\\\\d[1]'],
+  ['escaped punctuation between brackets', 'items[0]\\.[1]'],
   ['an escaped closing bracket', 'See \\[label\\](target).'],
 ])('findAdrProblems ignores text in the index that is not a link: %s', (_case, line) => {
-  expect(findAdrProblems(folder, [scope], indexOf(`${scopeEntry}\n\n${line}`))).toEqual([]);
+  expect(found(findAdrProblems(folder, [scope], indexOf(`${scopeEntry}\n\n${line}`)))).toEqual([]);
+});
+
+it('findAdrProblems scans repeated unterminated HTML tags within two seconds', () => {
+  const unfinishedTags = '<a'.repeat(2_000);
+  const index = indexOf(`${scopeEntry}\n\n<div>\n${unfinishedTags}`);
+  const start = performance.now();
+
+  const problems = findAdrProblems(folder, [scope], index);
+  const elapsed = performance.now() - start;
+
+  expect(found(problems)).toEqual([]);
+  expect(elapsed).toBeLessThan(2_000);
 });
 
 it('findAdrProblems reports a reference link and its definition in the index', () => {
