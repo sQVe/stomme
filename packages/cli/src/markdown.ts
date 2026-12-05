@@ -31,7 +31,7 @@ const sourceBetween = (
 
   return document.source
     .slice(start, end)
-    .replaceAll(/[ \t]*\r?\n[ \t]*/gu, ' ')
+    .replaceAll(/[ \t]*(?:\r\n|\r|\n)[ \t]*/gu, ' ')
     .trim();
 };
 
@@ -48,14 +48,25 @@ export const innerSource = (
     parent.children.at(-1)?.position?.end.offset,
   );
 
+// The text a reader sees, without markup, so `## **Index**` reads as `Index`.
+export const plainText = (node: Nodes): string => {
+  if ('value' in node) {
+    return node.value;
+  }
+
+  if ('children' in node) {
+    return node.children.map((child) => plainText(child)).join('');
+  }
+
+  return '';
+};
+
 export const sectionContent = (document: MarkdownDocument, title: string): RootContent[] => {
   const nodes = document.tree.children;
 
   const start = nodes.findIndex(
     (node) =>
-      node.type === 'heading' &&
-      node.depth === sectionDepth &&
-      innerSource(document, node) === title,
+      node.type === 'heading' && node.depth === sectionDepth && plainText(node).trim() === title,
   );
 
   if (start === -1) {

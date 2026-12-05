@@ -97,6 +97,27 @@ it('findAdrProblems reports a file that uses a retired number', () => {
 });
 
 it.each([
+  ['a formatted section heading', (index: string) => index.replace('## Retired', '## **Retired**')],
+  [
+    'a formatted number',
+    (index: string) => index.replace('| 0002 | Old choice', '| **0002** | Old choice'),
+  ],
+])('findAdrProblems reads retired numbers through formatting: %s', (_case, format) => {
+  const reused = adr('0002-reused.md', '# ADR 0002: Reused\n');
+  const index = format(indexOf(`${scopeEntry}\n- [0002: Reused](./0002-reused.md)`));
+
+  expect(found(findAdrProblems(folder, [scope, reused], index))).toEqual([
+    ['docs/adr/0002-reused.md', 'adr-retired-number'],
+  ]);
+});
+
+it('findAdrProblems reads entries under a formatted Index heading', () => {
+  const index = indexOf(scopeEntry).replace('## Index', '## *Index*');
+
+  expect(findAdrProblems(folder, [scope], index)).toEqual([]);
+});
+
+it.each([
   ['in a code block', '```\n| 0001 | Documentation scope | 0002 | abc1234 |\n```'],
   ['in prose', 'ADR 0001 replaced an older choice.'],
   ['in another column', `${retiredTable}\n| 0003 | Older choice | 0001 | abc1234 |`],
@@ -192,11 +213,22 @@ it.each([
   ['a reference without a definition', '- [0009: Gone][missing]'],
   ['a collapsed reference without a definition', '- [0009: Gone][]'],
   ['an image', '- ![0009](./0009-gone.md)'],
+  ['an HTML link without a value', '- <a href>0009: Gone</a>'],
+  ['an HTML image with a source set', '<img srcset="./0009-gone.png 1x">'],
+  ['an entry with a second paragraph', '- [0009: Gone](./0009-gone.md)\n\n  More details.'],
   ['a block quote', `> ${scopeEntry}`],
 ])('findAdrProblems reports a link in the index that is not a plain entry: %s', (_case, line) => {
   const index = indexOf(`${scopeEntry}\n\n${line}`);
 
   expect(found(findAdrProblems(folder, [scope], index))).toEqual([[indexPath, 'adr-index-entry']]);
+});
+
+it.each([
+  ['an HTML comment that holds a link', '<!-- <a href="./0009-gone.md">Gone</a> -->'],
+  ['escaped brackets', 'The literal form is \\[label\\]\\(target\\).'],
+  ['a data attribute', '<span data-href="./0009-gone.md">Gone</span>'],
+])('findAdrProblems ignores text in the index that is not a link: %s', (_case, line) => {
+  expect(findAdrProblems(folder, [scope], indexOf(`${scopeEntry}\n\n${line}`))).toEqual([]);
 });
 
 it('findAdrProblems reports a reference link and its definition in the index', () => {

@@ -46,7 +46,7 @@ const fileProblems = (folder: string, file: AdrFile, index: AdrIndex): Problem[]
     problems.push({
       rule: 'adr-heading',
       path,
-      message: `the first heading must be \`# ADR ${file.number}: Title\``,
+      message: `the first heading must be the level-one heading \`ADR ${file.number}: Title\``,
     });
   }
 

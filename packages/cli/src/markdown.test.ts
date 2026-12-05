@@ -17,6 +17,7 @@ it.each([
   ['a line break and its indentation read as one space', 'One  \n   two\n===', 'One two'],
   ['spaces inside a line are kept', '# Use `a  b`', 'Use `a  b`'],
   ['a no-break space is kept', '# One\u00A0two', 'One\u00A0two'],
+  ['a carriage return reads as one space', 'One\r  two\r===', 'One two'],
   ['an empty heading', '#', ''],
 ])('innerSource reads the source text inside a node: %s', (_case, source, expected) => {
   expect(firstHeadingSource(source)).toBe(expected);
@@ -38,6 +39,7 @@ it.each([
   ['ignores a heading inside a code block', '```\n## Index\n```\n\n- item', []],
   ['ignores a deeper heading with the title', '### Index\n\n- item', []],
   ['ignores a first-level heading with the title', '# Index\n\n- item', []],
+  ['finds a heading with markup', '## **Index**\n\n- item', ['list']],
 ])(
   'sectionContent returns the nodes under a second-level heading: %s',
   (_case, source, expected) => {
