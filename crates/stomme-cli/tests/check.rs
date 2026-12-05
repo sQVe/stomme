@@ -608,7 +608,7 @@ fn check_reports_a_weakened_shared_lint() {
 fn adoption_project(name: &str) -> tempfile::TempDir {
     let root = complete_project();
     let source = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/adoption")
+        .join("../../packages/cli/tests/fixtures/adoption")
         .join(name);
 
     copy_tree(&source, root.path());

@@ -3415,7 +3415,7 @@ fn targeted_requests_use_an_independent_concurrency_group_for_each_run() {
 
 #[test]
 fn targeted_review_says_when_ocr_skipped_the_range() {
-    let result = include_str!("../../crates/stomme-cli/tests/fixtures/ocr-results/skipped.json");
+    let result = include_str!("../../packages/cli/tests/fixtures/ocr-results/skipped.json");
     let comment = targeted_comment(&Post::new(), result);
     let body = comment["body"].as_str().expect("posted comment text");
 

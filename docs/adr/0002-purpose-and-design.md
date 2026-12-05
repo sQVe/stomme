@@ -65,8 +65,8 @@ stomme pins its version.
 
 A Rust binary provides `init`, `sync`, `guides`, and `check`. The `@sqve/stomme-ts-imports` package
 supplies the import rule for TypeScript projects. Both read the same project configuration. The
-package version equals the binary's, so one release names a matching pair, and a test in the package
-keeps the two versions equal. A consumer loads coding guides from the project's synced text and uses
+package version equals the binary's, so one release names a matching pair. The release pull request
+bumps both, and no test compares them. A consumer loads coding guides from the project's synced text and uses
 its bundled guides only when stomme is absent, not broken. [ADR 0013](./0013-consumer-guides.md)
 defines the bundle and its record.
 
@@ -81,8 +81,8 @@ Checks reject changed synced text, missing required files, invalid ADR indexes, 
 imports, and dependency version drift. Existing projects may record violations by path and rule,
 but the list may only shrink.
 
-Rule metadata in the binary generates the shared rules table, so the table cannot drift from the
-checks. Each row names the rule's ID, owner, and status. Each enforced rule has a passing and a
+The shared rules table is kept by hand until the TypeScript CLI generates it from rule metadata.
+Until then, a test compares the table with the rule catalog. Each row names the rule's ID, owner, and status. Each enforced rule has a passing and a
 failing fixture. A local check is removed only after stomme passes its fixtures; rules not enforced
 remain explicitly identified as such.
 

@@ -192,7 +192,7 @@ fn stderr_lines(output: &Output) -> Vec<String> {
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/ocr-results")
+        .join("../../packages/cli/tests/fixtures/ocr-results")
         .join(name)
 }
 

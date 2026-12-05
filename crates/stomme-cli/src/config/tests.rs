@@ -734,7 +734,8 @@ fn read_reports_an_unknown_module_row_field() {
 
 #[test]
 fn shared_module_table_fixtures_accept_and_reject_by_folder() {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/module-table");
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../packages/cli/tests/fixtures/module-table");
 
     for (cases, accepts) in [("accept", true), ("reject", false)] {
         let cases = module_table_cases(&folder.join(cases));

@@ -32,7 +32,7 @@ A shared foundation for project structure, coding rules, and documentation. Read
 <!-- stomme:start -->
 # Shared rules
 
-- Run the full check before finishing changes: `cargo xtask check`.
+- Run the full check before finishing changes: `pnpm run check`.
 - Format with `cargo fmt`.
 - Follow the decisions in [docs/adr](docs/adr/README.md).
 - Follow the shared ADRs in [docs/stomme/shared/adr](docs/stomme/shared/adr/README.md).

@@ -82,7 +82,7 @@ const CURRENT_GUIDE: &str = "current guide\n";
 
 fn install_record_fixture(root: &Path, name: &str) {
     let source = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/sync-records")
+        .join("../../packages/cli/tests/fixtures/sync-records")
         .join(name);
     let destination = root.join(RECORD_FILE);
 

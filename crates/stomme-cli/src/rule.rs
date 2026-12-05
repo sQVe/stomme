@@ -58,7 +58,7 @@ pub(crate) struct Metadata {
 const TABLE_HEADER: &str = "\
 # Rules
 
-The stomme binary generates this file from its rule catalog. Do not edit it. Checker and fixture
+This file is maintained by hand until the TypeScript CLI generates it. Checker and fixture
 paths are relative to the stomme crate.
 
 | ID | Rule | Owner | Applies | `stomme.toml` fields | Checker | Fixtures | Status |
@@ -99,7 +99,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check.rs",
-            fixtures: "tests/fixtures/rules/no-stomme",
+            fixtures: "../../packages/cli/tests/fixtures/rules/no-stomme",
         }),
     },
     BrokenInstallation => Metadata {
@@ -110,7 +110,7 @@ rules! {
         fields: &["schema", "version", "language", "layers", "roles", "violations", "modules"],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check.rs",
-            fixtures: "tests/fixtures/rules/broken-installation",
+            fixtures: "../../packages/cli/tests/fixtures/rules/broken-installation",
         }),
     },
     RoleName => Metadata {
@@ -121,7 +121,7 @@ rules! {
         fields: &["roles"],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/roles.rs",
-            fixtures: "tests/fixtures/rules/role-name",
+            fixtures: "../../packages/cli/tests/fixtures/rules/role-name",
         }),
     },
     RolePath => Metadata {
@@ -132,7 +132,7 @@ rules! {
         fields: &["roles"],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/roles.rs",
-            fixtures: "tests/fixtures/rules/role-path",
+            fixtures: "../../packages/cli/tests/fixtures/rules/role-path",
         }),
     },
     RoleFolder => Metadata {
@@ -143,7 +143,7 @@ rules! {
         fields: &["roles"],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/roles.rs",
-            fixtures: "tests/fixtures/rules/role-folder",
+            fixtures: "../../packages/cli/tests/fixtures/rules/role-folder",
         }),
     },
     ViolationStale => Metadata {
@@ -154,7 +154,7 @@ rules! {
         fields: &["violations"],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/violations.rs",
-            fixtures: "tests/fixtures/rules/violation-stale",
+            fixtures: "../../packages/cli/tests/fixtures/rules/violation-stale",
         }),
     },
     ViolationGrowth => Metadata {
@@ -165,7 +165,7 @@ rules! {
         fields: &["violations"],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/violations.rs",
-            fixtures: "tests/fixtures/rules/violation-growth",
+            fixtures: "../../packages/cli/tests/fixtures/rules/violation-growth",
         }),
     },
     WeakenedTest => Metadata {
@@ -176,7 +176,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/weakened.rs",
-            fixtures: "tests/fixtures/rules/weakened-test",
+            fixtures: "../../packages/cli/tests/fixtures/rules/weakened-test",
         }),
     },
     RequiredPart => Metadata {
@@ -187,7 +187,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/required_parts.rs",
-            fixtures: "tests/fixtures/rules/required-part",
+            fixtures: "../../packages/cli/tests/fixtures/rules/required-part",
         }),
     },
     SyncedFiles => Metadata {
@@ -198,7 +198,7 @@ rules! {
         fields: &["version", "language", "layers"],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/synced_files.rs",
-            fixtures: "tests/fixtures/rules/synced-files",
+            fixtures: "../../packages/cli/tests/fixtures/rules/synced-files",
         }),
     },
     AgentsBlock => Metadata {
@@ -209,7 +209,7 @@ rules! {
         fields: &["version", "language", "layers"],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/synced_files.rs",
-            fixtures: "tests/fixtures/rules/agents-block",
+            fixtures: "../../packages/cli/tests/fixtures/rules/agents-block",
         }),
     },
     PackagePin => Metadata {
@@ -220,7 +220,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/package_pins.rs",
-            fixtures: "tests/fixtures/rules/package-pin",
+            fixtures: "../../packages/cli/tests/fixtures/rules/package-pin",
         }),
     },
     WorkflowPin => Metadata {
@@ -231,7 +231,7 @@ rules! {
         fields: &["version"],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/workflow_pins.rs",
-            fixtures: "tests/fixtures/rules/workflow-pin",
+            fixtures: "../../packages/cli/tests/fixtures/rules/workflow-pin",
         }),
     },
     LayerDeclared => Metadata {
@@ -243,7 +243,7 @@ rules! {
         enforcement: Enforcement::Partial {
             check: Check {
                 checker: "src/check/layer_use.rs",
-                fixtures: "tests/fixtures/rules/layer-declared",
+                fixtures: "../../packages/cli/tests/fixtures/rules/layer-declared",
             },
             unenforced: "framework use without a `gpui` or `gpui-component` package in `Cargo.lock`, a `react` dependency or `pi` field in the root `package.json`, or a Herdr `mod.json` beside `main.ts`",
         },
@@ -256,7 +256,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/required_parts.rs",
-            fixtures: "tests/fixtures/rules/tau-full-check",
+            fixtures: "../../packages/cli/tests/fixtures/rules/tau-full-check",
         }),
     },
     AdrFileName => Metadata {
@@ -267,7 +267,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/adr_index.rs",
-            fixtures: "tests/fixtures/rules/adr-file-name",
+            fixtures: "../../packages/cli/tests/fixtures/rules/adr-file-name",
         }),
     },
     AdrDuplicateNumber => Metadata {
@@ -278,7 +278,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/adr_index.rs",
-            fixtures: "tests/fixtures/rules/adr-duplicate-number",
+            fixtures: "../../packages/cli/tests/fixtures/rules/adr-duplicate-number",
         }),
     },
     AdrHeading => Metadata {
@@ -289,7 +289,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/adr_index.rs",
-            fixtures: "tests/fixtures/rules/adr-heading",
+            fixtures: "../../packages/cli/tests/fixtures/rules/adr-heading",
         }),
     },
     AdrRetiredNumber => Metadata {
@@ -300,7 +300,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/adr_index.rs",
-            fixtures: "tests/fixtures/rules/adr-retired-number",
+            fixtures: "../../packages/cli/tests/fixtures/rules/adr-retired-number",
         }),
     },
     AdrIndexCount => Metadata {
@@ -311,7 +311,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/adr_index.rs",
-            fixtures: "tests/fixtures/rules/adr-index-count",
+            fixtures: "../../packages/cli/tests/fixtures/rules/adr-index-count",
         }),
     },
     AdrIndexLabel => Metadata {
@@ -322,7 +322,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/adr_index.rs",
-            fixtures: "tests/fixtures/rules/adr-index-label",
+            fixtures: "../../packages/cli/tests/fixtures/rules/adr-index-label",
         }),
     },
     AdrIndexMissingFile => Metadata {
@@ -333,7 +333,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/adr_index.rs",
-            fixtures: "tests/fixtures/rules/adr-index-missing-file",
+            fixtures: "../../packages/cli/tests/fixtures/rules/adr-index-missing-file",
         }),
     },
     AdrIndexEntry => Metadata {
@@ -344,7 +344,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/adr_index.rs",
-            fixtures: "tests/fixtures/rules/adr-index-entry",
+            fixtures: "../../packages/cli/tests/fixtures/rules/adr-index-entry",
         }),
     },
     RustConfigFile => Metadata {
@@ -355,7 +355,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/cargo_manifest.rs",
-            fixtures: "tests/fixtures/rules/rust-config-file",
+            fixtures: "../../packages/cli/tests/fixtures/rules/rust-config-file",
         }),
     },
     RustLintLevel => Metadata {
@@ -366,7 +366,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/rust_lints.rs",
-            fixtures: "tests/fixtures/rules/rust-lint-level",
+            fixtures: "../../packages/cli/tests/fixtures/rules/rust-lint-level",
         }),
     },
     RustLintInheritance => Metadata {
@@ -377,7 +377,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/rust_members.rs",
-            fixtures: "tests/fixtures/rules/rust-lint-inheritance",
+            fixtures: "../../packages/cli/tests/fixtures/rules/rust-lint-inheritance",
         }),
     },
     RustRequiredBan => Metadata {
@@ -396,7 +396,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/layout/rust.rs",
-            fixtures: "tests/fixtures/rules/rust-file-case",
+            fixtures: "../../packages/cli/tests/fixtures/rules/rust-file-case",
         }),
     },
     RustCatchAllName => Metadata {
@@ -407,7 +407,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/layout/rust.rs",
-            fixtures: "tests/fixtures/rules/rust-catch-all-name",
+            fixtures: "../../packages/cli/tests/fixtures/rules/rust-catch-all-name",
         }),
     },
     RustOwnerFolder => Metadata {
@@ -418,7 +418,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/layout/rust.rs",
-            fixtures: "tests/fixtures/rules/rust-owner-folder",
+            fixtures: "../../packages/cli/tests/fixtures/rules/rust-owner-folder",
         }),
     },
     RustTestPlacement => Metadata {
@@ -429,7 +429,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/layout/rust.rs",
-            fixtures: "tests/fixtures/rules/rust-test-placement",
+            fixtures: "../../packages/cli/tests/fixtures/rules/rust-test-placement",
         }),
     },
     GpuiRequiredBan => Metadata {
@@ -449,7 +449,7 @@ rules! {
         enforcement: Enforcement::RustAndTypeScript {
             rust: Check {
                 checker: "src/check/modules.rs",
-                fixtures: "tests/fixtures/rules/module-imports",
+                fixtures: "../../packages/cli/tests/fixtures/rules/module-imports",
             },
             typescript: Check {
                 checker: "../../packages/imports/src/rules/moduleBoundaries.ts",
@@ -466,7 +466,7 @@ rules! {
         enforcement: Enforcement::RustAndTypeScript {
             rust: Check {
                 checker: "src/check/modules.rs",
-                fixtures: "tests/fixtures/rules/module-listed",
+                fixtures: "../../packages/cli/tests/fixtures/rules/module-listed",
             },
             typescript: Check {
                 checker: "../../packages/imports/src/rules/moduleBoundaries.ts",
@@ -499,7 +499,7 @@ rules! {
         enforcement: Enforcement::RustAndTypeScript {
             rust: Check {
                 checker: "src/check/modules.rs",
-                fixtures: "tests/fixtures/rules/module-private-file",
+                fixtures: "../../packages/cli/tests/fixtures/rules/module-private-file",
             },
             typescript: Check {
                 checker: "../../packages/imports/src/rules/moduleBoundaries.ts",
@@ -550,7 +550,7 @@ rules! {
         fields: &["modules"],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/modules.rs",
-            fixtures: "tests/fixtures/rules/crate-root-path",
+            fixtures: "../../packages/cli/tests/fixtures/rules/crate-root-path",
         }),
     },
     PureDependencies => Metadata {
@@ -585,7 +585,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/layout/typescript.rs",
-            fixtures: "tests/fixtures/rules/typescript-file-case",
+            fixtures: "../../packages/cli/tests/fixtures/rules/typescript-file-case",
         }),
     },
     TypeScriptCatchAllName => Metadata {
@@ -596,7 +596,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/layout/typescript.rs",
-            fixtures: "tests/fixtures/rules/typescript-catch-all-name",
+            fixtures: "../../packages/cli/tests/fixtures/rules/typescript-catch-all-name",
         }),
     },
     TypeScriptOwnerFolder => Metadata {
@@ -607,7 +607,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/layout/typescript.rs",
-            fixtures: "tests/fixtures/rules/typescript-owner-folder",
+            fixtures: "../../packages/cli/tests/fixtures/rules/typescript-owner-folder",
         }),
     },
     NoIndexFile => Metadata {
@@ -618,7 +618,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/layout/typescript.rs",
-            fixtures: "tests/fixtures/rules/no-index-file",
+            fixtures: "../../packages/cli/tests/fixtures/rules/no-index-file",
         }),
     },
     OneFileFolder => Metadata {
@@ -646,7 +646,7 @@ rules! {
         enforcement: Enforcement::Partial {
             check: Check {
                 checker: "src/check/layout/typescript.rs",
-                fixtures: "tests/fixtures/rules/test-file-name",
+                fixtures: "../../packages/cli/tests/fixtures/rules/test-file-name",
             },
             unenforced: "a test path without a `src` part and a `.spec.` test",
         },
@@ -692,7 +692,7 @@ rules! {
         enforcement: Enforcement::Partial {
             check: Check {
                 checker: "src/check/package_boundaries.rs",
-                fixtures: "tests/fixtures/rules/gpui-plain-core",
+                fixtures: "../../packages/cli/tests/fixtures/rules/gpui-plain-core",
             },
             unenforced: "the plain project data that the `core` and `cli` roles pass at their boundaries",
         },
@@ -818,7 +818,7 @@ rules! {
         enforcement: Enforcement::Partial {
             check: Check {
                 checker: "src/check/package_boundaries.rs",
-                fixtures: "tests/fixtures/rules/gpui-component-kit",
+                fixtures: "../../packages/cli/tests/fixtures/rules/gpui-component-kit",
             },
             unenforced: "components that a package other than `kit` uses through a bundle crate that re-exports them",
         },
@@ -840,7 +840,7 @@ rules! {
         enforcement: Enforcement::Partial {
             check: Check {
                 checker: "src/check/layout/react.rs",
-                fixtures: "tests/fixtures/rules/react-component-file",
+                fixtures: "../../packages/cli/tests/fixtures/rules/react-component-file",
             },
             unenforced: "a PascalCase file that is not named after the component it exports",
         },
@@ -853,7 +853,7 @@ rules! {
         fields: &[],
         enforcement: Enforcement::Enforced(Check {
             checker: "src/check/layout/react.rs",
-            fixtures: "tests/fixtures/rules/react-test-placement",
+            fixtures: "../../packages/cli/tests/fixtures/rules/react-test-placement",
         }),
     },
     PiDiscoveredPath => Metadata {

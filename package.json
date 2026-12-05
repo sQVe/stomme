@@ -3,6 +3,9 @@
   "private": true,
   "packageManager": "pnpm@12.3.4",
   "scripts": {
+    "check": "pnpm run check:tools && pnpm run check:packages",
+    "check:tools": "typos && RUST_LOG=warn taplo fmt --check && actionlint=$(mise which actionlint) && \"$actionlint\"",
+    "check:packages": "pnpm -r run check",
     "changeset": "changeset",
     "changeset:check": "changeset status --since=origin/main",
     "changeset:version": "changeset version && pnpm --filter @sqve/stomme-ts-style format",

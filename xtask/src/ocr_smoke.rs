@@ -65,10 +65,7 @@ const HEAD_FILES: &[(&str, &str)] = &[
     ("crates/demo/tests/add.rs", RUST_TEST),
     ("packages/demo/tests/add.test.ts", TYPESCRIPT_TEST),
     ("packages/demo/src/add.test.ts", TYPESCRIPT_SOURCE_TEST),
-    (
-        "crates/stomme-cli/tests/fixtures/sample/src/lib.rs",
-        FIXTURE_LIB,
-    ),
+    ("packages/cli/tests/fixtures/sample/src/lib.rs", FIXTURE_LIB),
 ];
 
 struct Case {
@@ -87,7 +84,7 @@ const REPOSITORY_CASE: Case = Case {
         "packages/demo/src/add.test.ts",
     ],
     excluded: &[(
-        "crates/stomme-cli/tests/fixtures/sample/src/lib.rs",
+        "packages/cli/tests/fixtures/sample/src/lib.rs",
         "user_exclude",
     )],
     precedence: &[

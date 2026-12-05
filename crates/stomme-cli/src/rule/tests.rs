@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -78,13 +77,12 @@ See `not-a-rule`: in prose.
 #[test]
 fn rules_table_equals_the_committed_shared_rules() {
     let path = crate_path(RULES_FILE);
-    let rewrite = env::var_os("UPDATE").is_some();
     let is_current =
-        compare_or_rewrite_table(&path, &markdown_table(), rewrite).expect("read the rules table");
+        compare_or_rewrite_table(&path, &markdown_table(), false).expect("read the rules table");
 
     assert!(
         is_current,
-        "{} differs from the rule catalog; rewrite it with `UPDATE=1 cargo nextest run -p stomme rules_table`",
+        "{} differs from the rule catalog",
         path.display()
     );
 }
@@ -224,7 +222,7 @@ fn each_enforced_rule_fails_its_fail_fixture_and_passes_its_pass_fixture() {
 
 #[test]
 fn weakened_test_fail_fixture_reports_each_form() {
-    let source = crate_path("tests/fixtures/rules/weakened-test").join("fail");
+    let source = crate_path("../../packages/cli/tests/fixtures/rules/weakened-test").join("fail");
     let root = prepare_fixture(&source);
     let problems = check::run(
         root.path(),
@@ -253,7 +251,7 @@ fn weakened_test_fail_fixture_reports_each_form() {
 
 #[test]
 fn workflow_pin_fail_fixture_reports_each_form() {
-    let source = crate_path("tests/fixtures/rules/workflow-pin").join("fail");
+    let source = crate_path("../../packages/cli/tests/fixtures/rules/workflow-pin").join("fail");
     let root = prepare_fixture(&source);
     let problems = check::run(
         root.path(),
@@ -316,7 +314,7 @@ fn each_rule_fixture_folder_belongs_to_a_rule() {
         .filter_map(|rule| rule.metadata().enforcement.check())
         .map(|check| crate_path(check.fixtures))
         .collect();
-    let folder = crate_path("tests/fixtures/rules");
+    let folder = crate_path("../../packages/cli/tests/fixtures/rules");
 
     for entry in fs::read_dir(&folder).expect("list the rule fixtures") {
         let path = entry.expect("read a rule fixture entry").path();

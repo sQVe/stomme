@@ -753,7 +753,7 @@ fn add_unknown_fields(value: &mut Value) {
 
 fn fixture_bytes(name: &str) -> Vec<u8> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/ocr-results")
+        .join("../../packages/cli/tests/fixtures/ocr-results")
         .join(name);
 
     fs::read(path).expect("read the fixture")

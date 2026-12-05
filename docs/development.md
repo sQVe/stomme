@@ -2,14 +2,8 @@
 
 ## Set up
 
-1. Install [rustup](https://rustup.rs). The first `cargo` command in the repository installs the
-   toolchain that `rust-toolchain.toml` pins.
-2. Install the check tools:
-
-   ```sh
-   cargo install --locked cargo-nextest cargo-deny cargo-shear cargo-mutants typos-cli taplo-cli prek
-   ```
-
+1. Install the [typos](https://github.com/crate-ci/typos) and [Taplo](https://taplo.tamasfe.dev/)
+   command-line tools. CI installs their binaries with `taiki-e/install-action`.
    Install [mise](https://mise.jdx.dev), then install `actionlint` from the root pin. The pin
    builds `actionlint` from source at a fixed commit with the Go version pinned beside it. Run
    these commands in the repository root:
@@ -21,16 +15,32 @@
    "$(mise which actionlint)" --version
    ```
 
-   `cargo xtask check` runs the binary `mise which actionlint` names, so `PATH` order does not
+   `pnpm run check:tools` runs the binary `mise which actionlint` names, so `PATH` order does not
    matter.
 
-   Install `jq` as well. The workflow tests run the mutation job's report merge, which uses it.
-
-3. Install Node, pnpm, and Bun. Use the Node major and Bun version in
+2. Install Node, pnpm, and Bun. Use the Node major and Bun version in
    [CI](../.github/workflows/ci.yml), and the pnpm version in
    [package.json](../package.json). The package's `engines` field sets the minimum Node and Bun
    versions. Bun is needed for the packed package tests, even when developing with Node.
-   The init tests also need `herdr-app` on `PATH`, at the version pinned by the `http:herdr-app`
+3. Install JavaScript dependencies from the repository root:
+
+   ```sh
+   pnpm install --frozen-lockfile
+   ```
+
+### Rust tools
+
+1. Install [rustup](https://rustup.rs). The first `cargo` command in the repository installs the
+   toolchain that `rust-toolchain.toml` pins.
+2. Install the tools for Rust checks, mutation tests, and Git hooks:
+
+   ```sh
+   cargo install --locked cargo-nextest cargo-deny cargo-shear cargo-mutants prek
+   ```
+
+   Install `jq` as well. The workflow tests run the mutation job's report merge, which uses it.
+
+3. The Rust init tests need `herdr-app` on `PATH`, at the version pinned by the `http:herdr-app`
    table in
    [foundation/layers/herdr/skeleton/merge/mise.toml](../foundation/layers/herdr/skeleton/merge/mise.toml).
    Run these commands in the repository root. They trust the mise file, install `herdr-app`, and
@@ -45,13 +55,7 @@
    Compare the output of `herdr-app --version` with the version in that file. The `export` line
    affects only the current shell, so run it again in a new shell. On macOS, mise skips this tool.
    Install the Herdr app with `curl -fsSL https://releases.herdr.dev/app/install.sh | sh` instead.
-4. Install JavaScript dependencies from the repository root:
-
-   ```sh
-   pnpm install --frozen-lockfile
-   ```
-
-5. Install the Git hooks:
+4. Install the Git hooks:
 
    ```sh
    prek install
@@ -92,37 +96,29 @@
 - `packages/style` is the `@sqve/stomme-ts-style` package in the pnpm workspace.
 - `packages/imports` is the `@sqve/stomme-ts-imports` package, which reads the module table in
   `stomme.toml`.
+- `packages/cli/tests/fixtures` holds the CLI fixtures, including the module table fixtures used by
+  the imports package.
 - `foundation/` holds the guides, ADRs, and manifests that the binary embeds and `stomme sync`
   writes to `docs/stomme/`.
-- `foundation/shared/rules.md` is generated from the rule catalog in
-  `crates/stomme-cli/src/rule.rs`. A test fails when the two differ.
+- Maintain `foundation/shared/rules.md` by hand until the TypeScript CLI generates it. The Rust
+  tests check that it agrees with the rule catalog.
 
 ## Check your work
 
 Run every check before you open a pull request:
 
 ```sh
-cargo xtask check
+pnpm run check
 ```
 
-It changes no tracked files. It runs rustfmt, typos, taplo, actionlint, cargo-deny, cargo-shear,
-clippy, nextest, rustdoc, and `stomme check`, and reports every failed check at the end.
-Warnings fail clippy, the Rust tests, and rustdoc. Every Cargo build runs with `--locked`, so a
-stale `Cargo.lock` fails too.
+The full check runs `pnpm run check:tools` for typos, Taplo formatting, and actionlint.
+It then runs `pnpm run check:packages` for type checking, linting, formatting, building, and
+testing in both packages. The tests include packed package tests on Node and Bun. Install
+dependencies with `pnpm install --frozen-lockfile` before running the check.
 
-It also runs these package steps, each through `pnpm -r run <script>` in both `packages/style`
-and `packages/imports`:
-
-| Step | Script |
-|---|---|
-| `ts-typecheck` | `typecheck` |
-| `ts-style` | `style:check` |
-| `ts-format` | `format:check` |
-| `ts-build` | `build` |
-| `ts-test` | `test` |
-
-The tests include packed package tests on Node and Bun. The build may rebuild ignored `dist/`
-files. The check does not install dependencies; run `pnpm install --frozen-lockfile` first.
+`cargo xtask check` is still available for the Rust workspace. It runs rustfmt, cargo-deny,
+cargo-shear, clippy, nextest, rustdoc, and `stomme check`, along with the repository tools and
+package checks. Warnings fail clippy, the Rust tests, and rustdoc. Cargo builds use `--locked`.
 
 The `ocr-smoke` step runs the pinned Open Code Review binary against a temporary Git repository.
 It needs `pnpm install --frozen-lockfile` and runs no model. It proves that the repository rule
@@ -145,7 +141,6 @@ Fix problems with these commands:
 | TypeScript formatting | `pnpm --filter @sqve/stomme-ts-style run format` |
 | Import package style | `pnpm --filter @sqve/stomme-ts-imports run style:fix` |
 | Import package formatting | `pnpm --filter @sqve/stomme-ts-imports run format` |
-| Stale `foundation/shared/rules.md` | `UPDATE=1 cargo nextest run -p stomme rules_table` |
 
 The pre-commit hook runs rustfmt, clippy, typos, and taplo, but only in check mode. Run the fix
 commands yourself.
@@ -202,12 +197,11 @@ mutants, so one slow file does not lengthen a single shard.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pull requests, on pushes to `main`, and weekly, so new security
-advisories fail cargo-deny without a code change.
+`.github/workflows/ci.yml` runs on pull requests, on pushes to `main`, and weekly for the Rust
+mutation audit.
 
-- `Check` runs `cargo xtask check tidy` on Linux.
-- `Test (Linux)` sets up Node, pnpm with its cache, and Bun, installs with
-  `pnpm install --frozen-lockfile`, then runs `cargo xtask check build` on Linux.
+- `Check` installs the repository tools and runs `pnpm run check:tools` on Linux.
+- `Test (Linux)` sets up Bun and runs `pnpm run check:packages` on Linux.
 - `Mutation (changed)` runs on pull requests. Four shard jobs run `cargo xtask mutation changed`
   against the pull request's base with `--shard <index>/4`, and upload their JSON report and
   cargo-mutants log. The job with that name merges the shard reports and lists all survivors in the
@@ -217,10 +211,11 @@ advisories fail cargo-deny without a code change.
   `cargo mutants --workspace`, and uploads `mutants.out` as an artifact. Survivors and timeouts
   pass the job; other cargo-mutants failures fail it.
 
-The mutation jobs also run `pnpm install --frozen-lockfile`, because their nextest run includes
+Both required jobs set up Node and pnpm with its cache, then run `pnpm install --frozen-lockfile`.
+The mutation jobs also install with pnpm, because their nextest run includes
 tests that need the pinned `ocr` binary.
 
-Only runs on `main` save the build cache. Renovate updates dependencies, actions, and the toolchain
+Only runs on `main` save the Rust build cache. Renovate updates dependencies, actions, and the toolchain
 every Monday, after a release is three days old. The six TypeScript style pins update together,
 including major updates, without automerge. `tests/pins.test.ts` in the package checks the pins
 for tools declared by Vite Plus.
