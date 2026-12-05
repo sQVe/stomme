@@ -21,9 +21,9 @@ const fragmentOrQuery = /[#?]/u;
 const linkTags = new Set(['a', 'area', 'img', 'link']);
 
 // Consume a tag prefix even when its closing > is missing so the next match can resume at <.
-// Only a quoted attribute value can carry the match across < or >.
+// Only a quoted value after an attribute name and = can carry the match across < or >.
 const htmlToken =
-  /<!--(?:-?>|[\s\S]*?-->)|<([A-Za-z][^\s/<>"'=]*)(?=[\s/>]|$)(?:=\s*(?:"[^"]*"|'[^']*'|[^\s<>]+)|[^<>=]+|=)*(>)?|\S/gu;
+  /<!--(?:-?>|[\s\S]*?-->)|<([A-Za-z][^\s/<>"'=]*)(?=[\s/>]|$)(?:[^\s/<>=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s<>]+))?|[\s/=]+)*(>)?|\S/gu;
 
 // CommonMark escapes only ASCII punctuation.
 const backslashEscape = /\\[!-/:-@[-`{-~]/gu;

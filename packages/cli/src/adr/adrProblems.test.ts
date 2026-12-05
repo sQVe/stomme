@@ -241,6 +241,11 @@ it.each([
   ['an HTML link in a list item', '- <a href="./0009-gone.md">0009: Gone</a>'],
   ['an HTML link block', '<p><a href="./0009-gone.md">0009: Gone</a></p>'],
   ['an uppercase HTML link tag', '<A HREF="./0009-gone.md">Gone</A>'],
+  ['an HTML link after a stray equals and quote', '<div ="><a href=/gone>Gone</a><!-- " -->'],
+  [
+    'an HTML link after a stray equals and quote following a value',
+    '<div x="y"="><a href=./0009-gone.md>Gone</a><!-- " -->',
+  ],
   ['an HTML link after a stray quote', '<div x"><a href=./0009-gone.md>Gone</a><!-- " -->'],
   [
     'an HTML link after a stray quote and a closing tag',
