@@ -1,35 +1,41 @@
 # ADR 0007: Vite Plus, pnpm, and tsc as the toolchain
 
 **Date**: 2026-10-01\
-**Status**: Accepted
+**Status**: Accepted\
+**Related**: [ADR 0003 (Toolchain and quality gates)](./0003-toolchain-and-quality-gates.md)
 
 ## Context
 
-stomme-ts-style is an Oxlint configuration and plugin. Consumers run it through Vite Plus, which
-bundles Oxlint, Oxfmt, and Vitest. The package must lint and format itself with its own rules, so
-it needs the same tools its consumers use.
+stomme's code is a pnpm workspace of TypeScript packages. One of them, stomme-ts-style, is an
+Oxlint configuration and plugin. Consumers run it through Vite Plus, which bundles Oxlint, Oxfmt,
+and Vitest. Every stomme package must pass the style that stomme gives to consumers, so the
+packages need the same tools consumers use.
 
-Consumers use pnpm with a strict, non-hoisted tree, or Bun. The package must load under both.
+Consumers use pnpm with a strict, non-hoisted tree, or Bun. A published package must load under
+both.
 
 ## Decision
 
-The `packages/style` package uses pnpm, Vite Plus, and `tsc`.
+Every package under `packages/` uses pnpm, Vite Plus, and `tsc`.
 
-These toolchain rules apply only to `packages/style`; repository-wide gates follow
+These rules cover the packages. Repository-wide gates follow
 [ADR 0003](./0003-toolchain-and-quality-gates.md).
 
-pnpm's strict tree proves the package resolves its own dependencies. `pnpm-lock.yaml` is the only
+pnpm's strict tree proves each package resolves its own dependencies. `pnpm-lock.yaml` is the only
 lockfile, and `packageManager` pins the pnpm version. Vite Plus provides lint, format, and tests.
-The package lints itself through its own `stomme-ts-style` command.
+Each package lints itself with the full style preset through the `stomme-ts-style` command, run
+from the style package's source.
 
-`tsc` builds JavaScript with declarations, one file per module. Package checks include typechecking,
-self-lint, formatting, the build, and packed package tests under Node and Bun.
+`tsc` typechecks the source and builds JavaScript with declarations, one file per module. Each
+package has one `check` script that runs typechecking, the style check, the format check, the
+build, and the tests. A published package also tests its packed tarball under Node and Bun.
 
 ## Consequences
 
 ### Positive
 
-- The package checks itself with the tools and the strict install its consumers use.
+- Each package is checked with the tools and the strict install its consumers use.
+- A style rule that does not work for stomme's own code fails in stomme first.
 
 ### Negative
 

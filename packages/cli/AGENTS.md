@@ -1,0 +1,25 @@
+# stomme CLI
+
+The TypeScript CLI, named `@sqve/stomme`. The package is private and not published yet.
+
+- Run `pnpm --filter @sqve/stomme run check` before finishing changes. It runs typechecking, the
+  style check through `stomme-ts-style`, the format check, the build, and all tests.
+- Fix style with `pnpm --filter @sqve/stomme style:fix`; it lints with the house rules, then
+  formats.
+- Follow [ADR 0018](../../docs/adr/0018-effect-in-stomme-code.md) for Effect: errors, services, and
+  tests. Follow the other decisions in [docs/adr](../../docs/adr/README.md), and record new
+  decisions there.
+- `src/rule.ts` lists the rules this package checks. Each one has a `pass` and a `fail` project in
+  `tests/fixtures/rules/<rule>/`, and `tests/ruleFixtures.test.ts` runs every pair.
+- Name values in camelCase and types in PascalCase. Never SCREAMING_CASE, not even for module
+  constants.
+- Comment only what the code cannot say, such as a constraint or a workaround. Do not cite tickets,
+  ADRs, or reviews, and do not describe the code's history.
+
+## Tests
+
+- Assert the rule and the path of a problem, never its message text.
+- Test a rule's decisions on the pure function that makes them. Test file access through the
+  function that returns the Effect.
+- Run an Effect that reads files with `runOnDisk` from `tests/runOnDisk.ts`. Build its files in a
+  temporary directory, or read a checked-in fixture folder in place without writing to it.

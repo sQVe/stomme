@@ -45,8 +45,9 @@ the commit in its row.
 
 - [0003: Toolchain and quality gates](./0003-toolchain-and-quality-gates.md)
 - [0017: Review pull requests with Open Code Review](./0017-open-code-review.md)
+- [0018: Use Effect for errors and services in stomme's own code](./0018-effect-in-stomme-code.md)
 
-### TypeScript style package
+### TypeScript packages
 
 - [0007: Vite Plus, pnpm, and tsc as the toolchain](./0007-toolchain.md)
 - [0008: Zero configuration, with every rule on](./0008-zero-configuration.md)
