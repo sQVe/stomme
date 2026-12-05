@@ -93,6 +93,37 @@ it('checkRequiredParts fails with the platform error when stat on a required par
   expect(failure).toBe(denied);
 });
 
+it('checkRequiredParts fails with the path when stat hits an I/O error', async () => {
+  const result = await runOnDisk(
+    Effect.gen(function* () {
+      const root = yield* writeProject(completeProject);
+      const failingPath = join(root, 'LICENSE');
+
+      const statError = PlatformError.systemError({
+        _tag: 'Unknown',
+        module: 'FileSystem',
+        method: 'stat',
+        pathOrDescriptor: failingPath,
+        syscall: 'stat',
+        cause: Object.assign(new Error('I/O error'), { code: 'EIO' }),
+      });
+
+      const failingStat = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+        ...fileSystem,
+        stat: (path) => (path === failingPath ? Effect.fail(statError) : fileSystem.stat(path)),
+      });
+
+      const outcome = yield* Effect.result(
+        Effect.updateService(checkRequiredParts(root), FileSystem.FileSystem, failingStat),
+      );
+
+      return { statError, outcome };
+    }),
+  );
+
+  expect(result.outcome).toEqual(Result.fail(result.statError));
+});
+
 it('checkRequiredParts fails when an existing required file cannot be read', async () => {
   const result = await runOnDisk(
     Effect.gen(function* () {

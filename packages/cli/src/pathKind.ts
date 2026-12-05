@@ -1,14 +1,26 @@
 import { sep } from 'node:path';
 
-import { Effect, FileSystem } from 'effect';
+import { Effect, FileSystem, Predicate } from 'effect';
 import type { PlatformError } from 'effect';
 
 export type PathKind = 'directory' | 'file' | 'missing' | 'other';
 
-const missing = () => Effect.succeed<PathKind>('missing');
+const isMissingPath = ({ reason }: PlatformError.PlatformError) => {
+  if (Predicate.isTagged(reason, 'NotFound')) {
+    return true;
+  }
 
-// Follows symbolic links, so a link to a file is a file. A path that cannot name anything, such as
-// a broken link, a link loop or a name that is too long, is missing. A denied stat fails.
+  // The Node layer shares reason tags between path lookup failures and other stat errors.
+  const { cause } = reason;
+
+  if (!Predicate.hasProperty(cause, 'code')) {
+    return false;
+  }
+
+  return cause.code === 'ENOTDIR' || cause.code === 'ELOOP' || cause.code === 'ENAMETOOLONG';
+};
+
+// Follows symbolic links, so a link to a file is a file.
 export const pathKind = (
   path: string,
 ): Effect.Effect<PathKind, PlatformError.PlatformError, FileSystem.FileSystem> =>
@@ -21,14 +33,7 @@ export const pathKind = (
     }
 
     return info.type === 'Directory' ? ('directory' as const) : ('other' as const);
-  }).pipe(
-    Effect.catchReason(
-      'PlatformError',
-      'PermissionDenied',
-      (_reason, error) => Effect.fail(error),
-      missing,
-    ),
-  );
+  }).pipe(Effect.catchIf(isMissingPath, () => Effect.succeed('missing' as const)));
 
 const notALink = () => Effect.succeed(false);
 
