@@ -11,7 +11,7 @@ without a network, an account, or a second machine.
 
 A test of a refused action must show that no command ran and no file changed.
 
-An adapter trait or interface with one implementation adds a type and no choice. A broad container of
+An adapter interface with one implementation adds a type and no choice. A broad container of
 effects lets every module reach every effect.
 
 ## Decision
@@ -21,12 +21,11 @@ Each consumer names only the effects it uses, and tests pass fakes for those.
 
 ### Function records
 
-- Each consumer declares its record beside its own code. In Rust, the record is a struct of
-  functions. In TypeScript, it is an object type of functions.
+- Each consumer declares its record as an object type of functions beside its own code.
 - An action that needs a lock, a file write, and the clock declares a record with those three
   functions and nothing else.
 - The entry point builds the production functions. Tests pass fakes and a fake clock.
-- Do not use service containers, or traits and interfaces with one implementation.
+- Do not use service containers or interfaces with one implementation.
 - A long-running effect accepts a cancellation signal that its owner sets.
 
 ### Outside tools
@@ -48,10 +47,10 @@ syntax, so an argument can change the command.
 
 ## Alternatives considered
 
-### Adapter traits and a service container
+### Adapter interfaces and a service container
 
-Use adapter traits or interfaces, or a container that holds every service. Rejected because each has
-one production implementation, so the extra type adds no choice.
+Use adapter interfaces or a container that holds every service. Rejected because each has one
+production implementation, so the extra type adds no choice.
 
 ### One shared effects record
 
