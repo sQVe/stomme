@@ -11,6 +11,8 @@ A shared foundation for project structure, coding rules, and documentation. Read
 
 - stomme owns shared rules and checks. Projects own their modules, nouns, and project decisions.
   See [ADR 0002](docs/adr/0002-purpose-and-design.md).
+- `packages/cli` is the TypeScript `stomme` CLI, `@sqve/stomme`. It is private and not published
+  yet.
 - `packages/style` is the TypeScript style package, published as `@sqve/stomme-ts-style`.
 - `packages/imports` is the `@sqve/stomme-ts-imports` package, which reads the module table in
   `stomme.toml`.
