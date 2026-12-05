@@ -35,10 +35,15 @@
 - `packages/style` is the `@sqve/stomme-ts-style` package in the pnpm workspace.
 - `packages/imports` is the `@sqve/stomme-ts-imports` package, which reads the module table in
   `stomme.toml`.
+- `packages/cli` is the `stomme` CLI, `@sqve/stomme`. It is private and not published yet.
 - `packages/cli/tests/fixtures` holds the CLI fixtures, including the module table fixtures used by
   the imports package.
-- `foundation/` holds the shared guides, ADRs, manifests, and starter files. Maintain the
-  [rules table](../foundation/shared/rules.md) by hand until the TypeScript CLI generates it.
+- `packages/xtask` holds the repository tasks. It is private and never published. Run a task with
+  `pnpm xtask <task>`.
+- `foundation/` holds the shared guides, ADRs, manifests, and starter files. The
+  [rules table](../foundation/shared/rules.md) is generated from the rule registry in
+  `packages/cli/src/rule/rule.ts`. After you change the registry, run `pnpm xtask rules`. It writes
+  the table, its synced copy in `docs/stomme/`, and the hash of the copy in the sync record.
 
 ## Check your work
 
@@ -64,6 +69,8 @@ Fix problems with these commands:
 | Import package style | `pnpm --filter @sqve/stomme-ts-imports run style:fix` |
 | Import package formatting | `pnpm --filter @sqve/stomme-ts-imports run format` |
 | CLI style and formatting | `pnpm --filter @sqve/stomme run style:fix` |
+| Repository task style and formatting | `pnpm --filter @sqve/stomme-xtask run style:fix` |
+| Rules table that differs from the registry | `pnpm xtask rules` |
 
 The pre-commit hook runs typos and checks TOML formatting.
 

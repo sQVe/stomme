@@ -1,25 +1,25 @@
 # Rules
 
-This file is maintained by hand until the TypeScript CLI generates it. Paths are relative to the
-repository root. `not ported` marks a retired checker with no TypeScript implementation.
-The Status column describes the rule and any limits on its enforcement when implemented.
+stomme generates this file from its rule registry. Paths are relative to the stomme repository
+root. `not ported` marks a rule whose checker has no TypeScript implementation yet. The Status
+column names what a partly enforced rule does not detect.
 
 | ID | Rule | Owner | Applies | `stomme.toml` fields | Checker | Fixtures | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `no-stomme` | The project has a `stomme.toml`. | common | always | none | not ported | packages/cli/tests/fixtures/rules/no-stomme | enforced |
-| `broken-installation` | `stomme.toml` is a regular file of valid TOML that matches the schema, selects a valid layer set, and has a closed module table. | common | `stomme.toml` exists | `schema`, `version`, `language`, `layers`, `roles`, `violations`, `modules` | not ported | packages/cli/tests/fixtures/rules/broken-installation | enforced |
-| `role-name` | Every role name in `[roles]` is one of the shared roles. | common | `stomme.toml` is valid | `roles` | not ported | packages/cli/tests/fixtures/rules/role-name | enforced |
-| `role-path` | Every role path is a relative folder inside the project. | common | `stomme.toml` is valid | `roles` | not ported | packages/cli/tests/fixtures/rules/role-path | enforced |
-| `role-folder` | A role folder is named after the role or ends with `-<role>`. | common | `stomme.toml` is valid | `roles` | not ported | packages/cli/tests/fixtures/rules/role-folder | enforced |
+| `no-stomme` | The project has a `stomme.toml`. | common | always | none | packages/cli/src/config/config.ts | packages/cli/tests/fixtures/rules/no-stomme | enforced |
+| `broken-installation` | `stomme.toml` is a regular file of valid TOML that matches the schema, selects a valid layer set, and has a closed module table. | common | `stomme.toml` exists | `schema`, `layers`, `roles`, `violations`, `exceptions`, `modules` | packages/cli/src/config/config.ts | packages/cli/tests/fixtures/rules/broken-installation | enforced |
+| `role-name` | Every role name in `[roles]` is one of the shared roles. | common | `stomme.toml` is valid | `roles` | packages/cli/src/role.ts | packages/cli/tests/fixtures/rules/role-name | enforced |
+| `role-path` | Every role path is a relative folder inside the project. | common | `stomme.toml` is valid | `roles` | packages/cli/src/role.ts | packages/cli/tests/fixtures/rules/role-path | enforced |
+| `role-folder` | A role folder is named after the role or ends with `-<role>`. | common | `stomme.toml` is valid | `roles` | packages/cli/src/role.ts | packages/cli/tests/fixtures/rules/role-folder | enforced |
 | `violation-stale` | Every entry in `[[violations]]` matches a reported problem. | common | `stomme.toml` is valid | `violations` | not ported | packages/cli/tests/fixtures/rules/violation-stale | enforced |
 | `violation-growth` | `[[violations]]` does not grow against the target branch. | common | `stomme.toml` is valid and has entries | `violations` | not ported | packages/cli/tests/fixtures/rules/violation-growth | enforced |
 | `weakened-test` | A change adds no test skip or lint suppression and deletes no test case against the target branch. | common | `stomme.toml` is valid | none | not ported | packages/cli/tests/fixtures/rules/weakened-test | enforced |
-| `required-part` | Every required file exists. | common | always | none | not ported | packages/cli/tests/fixtures/rules/required-part | enforced |
-| `synced-files` | `docs/stomme/` equals the owned set, and its record matches the files and the version. | common | `stomme.toml` is valid | `version`, `language`, `layers` | not ported | packages/cli/tests/fixtures/rules/synced-files | enforced |
-| `agents-block` | `AGENTS.md` holds the managed block between its markers, and its record matches the block. | common | `AGENTS.md` exists | `version`, `language`, `layers` | not ported | packages/cli/tests/fixtures/rules/agents-block | enforced |
+| `required-part` | Every required file exists. | common | always | none | packages/cli/src/requiredParts.ts | packages/cli/tests/fixtures/rules/required-part | enforced |
+| `synced-files` | `docs/stomme/` equals the owned set, and its record matches the files and the version. | common | `stomme.toml` is valid | `layers` | not ported | packages/cli/tests/fixtures/rules/synced-files | enforced |
+| `agents-block` | `AGENTS.md` holds the managed block between its markers, and its record matches the block. | common | `AGENTS.md` exists | `layers` | not ported | packages/cli/tests/fixtures/rules/agents-block | enforced |
 | `package-pin` | A shared package in the root `package.json` matches the pinned version. | common | the root `package.json` exists | none | not ported | packages/cli/tests/fixtures/rules/package-pin | enforced |
-| `workflow-pin` | A call to a reusable stomme workflow pins a release commit with the `stomme.toml` version as a `# v<version>` comment. | common | `stomme.toml` is valid | `version` | not ported | packages/cli/tests/fixtures/rules/workflow-pin | enforced |
-| `layer-declared` | A project lists the layer of each framework it uses, so removing a layer cannot switch its rules off. | common | the project uses a framework that has a layer | `layers` | not ported | packages/cli/tests/fixtures/rules/layer-declared | partial; detection uses a `react` dependency or `pi` field in the root `package.json`, or a Herdr `mod.json` beside `main.ts` |
+| `workflow-pin` | A call to a reusable stomme workflow pins a release commit with the stomme version as a `# v<version>` comment. | common | `stomme.toml` is valid | none | not ported | packages/cli/tests/fixtures/rules/workflow-pin | enforced |
+| `layer-declared` | A project lists the layer of each framework it uses, so removing a layer cannot switch its rules off. | common | the project uses a framework that has a layer | `layers` | not ported | packages/cli/tests/fixtures/rules/layer-declared | partial; not enforced: framework use without a `react` dependency or `pi` field in the root `package.json`, or a Herdr `mod.json` beside `main.ts` |
 | `tau-full-check` | `.pi/tau.json` names the full check as a non-empty `fullCheck.argv` of strings. | common | `.pi/tau.json` exists | none | not ported | packages/cli/tests/fixtures/rules/tau-full-check | enforced |
 | `adr-file-name` | An ADR file is named `NNNN-slug.md` with a non-empty slug. | common | `docs/adr/README.md` exists | none | packages/cli/src/adr/adrProblems.ts | packages/cli/tests/fixtures/rules/adr-file-name | enforced |
 | `adr-duplicate-number` | No two ADR files share a number. | common | `docs/adr/README.md` exists | none | packages/cli/src/adr/adrProblems.ts | packages/cli/tests/fixtures/rules/adr-duplicate-number | enforced |
@@ -29,11 +29,11 @@ The Status column describes the rule and any limits on its enforcement when impl
 | `adr-index-label` | An ADR index entry's label is the ADR's number and title. | common | `docs/adr/README.md` exists | none | packages/cli/src/adr/adrProblems.ts | packages/cli/tests/fixtures/rules/adr-index-label | enforced |
 | `adr-index-missing-file` | Every file the ADR index lists exists. | common | `docs/adr/README.md` exists | none | packages/cli/src/adr/adrProblems.ts | packages/cli/tests/fixtures/rules/adr-index-missing-file | enforced |
 | `adr-index-entry` | Every link in the ADR index's Index section is a list item that holds only `[NNNN: Title](./NNNN-slug.md)`. | common | `docs/adr/README.md` exists | none | packages/cli/src/adr/adrProblems.ts | packages/cli/tests/fixtures/rules/adr-index-entry | enforced |
-| `module-imports` | Imports follow the module table: a module imports only the modules its row allows. | common | the project has a module table | `modules` | packages/imports/src/rules/moduleBoundaries.ts | packages/cli/tests/fixtures/rules/module-imports, packages/imports/src/rules/moduleBoundaries.test.ts | plugin-owned |
-| `module-listed` | Every source file belongs to a module in the module table. | common | the project has a module table | `modules` | packages/imports/src/rules/moduleBoundaries.ts | packages/cli/tests/fixtures/rules/module-listed, packages/imports/src/rules/moduleBoundaries.test.ts | plugin-owned |
+| `module-imports` | Imports follow the module table: a module imports only the modules its row allows. | common | the project has a module table | `modules` | packages/imports/src/rules/moduleBoundaries.ts | packages/imports/src/rules/moduleBoundaries.test.ts | plugin-owned |
+| `module-listed` | Every source file belongs to a module in the module table. | common | the project has a module table | `modules` | packages/imports/src/rules/moduleBoundaries.ts | packages/imports/src/rules/moduleBoundaries.test.ts | plugin-owned |
 | `module-table-order` | Module registries and their lists are sorted and free of duplicates. | typescript | the project has a module table | none | none | none | project-local |
 | `module-table-documented` | The import table in the module ADR equals the enforced module table. | typescript | the project has a module table | none | none | none | project-local |
-| `module-private-file` | Other modules use a folder module through its entry or public files only. | common | the project has a module table | `modules` | packages/imports/src/rules/moduleBoundaries.ts | packages/cli/tests/fixtures/rules/module-private-file, packages/imports/src/rules/moduleBoundaries.test.ts | plugin-owned |
+| `module-private-file` | Other modules use a folder module through its entry or public files only. | common | the project has a module table | `modules` | packages/imports/src/rules/moduleBoundaries.ts | packages/imports/src/rules/moduleBoundaries.test.ts | plugin-owned |
 | `composition-root-import` | No module imports the composition root. | typescript | the project has a composition root | none | none | none | project-local |
 | `extension-isolation` | An extension does not import another extension. | typescript | the project has extensions | none | none | none | project-local |
 | `extension-direction` | A shared module does not import an extension. | typescript | the project has extensions | none | none | none | project-local |
