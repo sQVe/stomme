@@ -1,9 +1,7 @@
 # Documentation
 
 - [Development](./development.md): local setup and verification.
-- [Rust coding guide](./stomme/languages/rust/guide.md): the Rust rules that change or add to
-  Tau's coding instructions.
-- [Stomme-only Rust rules](./coding.md): the Rust rules that apply to this repository alone.
+- [TypeScript coding guide](../foundation/languages/typescript/guide.md)
 - [TypeScript style package](../packages/style/README.md): `packages/style`, published as
   `@sqve/stomme-ts-style`.
 - [Architecture decisions](./adr/README.md): technical choices and their benefits and costs.

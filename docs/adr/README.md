@@ -44,8 +44,6 @@ the commit in its row.
 ### Project and toolchain
 
 - [0003: Toolchain and quality gates](./0003-toolchain-and-quality-gates.md)
-- [0004: A Rust coding guide adapts Tau's coding rules](./0004-rust-coding-guide.md)
-- [0006: Check the shared Rust lint policy as a floor](./0006-shared-rust-lint-policy.md)
 - [0017: Review pull requests with Open Code Review](./0017-open-code-review.md)
 
 ### TypeScript style package
@@ -65,3 +63,5 @@ the commit in its row.
 
 | ADR | Title | Replaced by | Last commit |
 | --- | ----- | ----------- | ----------- |
+| 0004 | A Rust coding guide adapts Tau's coding rules | None | `e327995` |
+| 0006 | Check the shared Rust lint policy as a floor | None | `e327995` |

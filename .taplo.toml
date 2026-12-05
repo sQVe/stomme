@@ -1,5 +1,4 @@
 include = ["**/*.toml"]
-exclude = ["target/**"]
 
 [formatting]
 align_entries = false

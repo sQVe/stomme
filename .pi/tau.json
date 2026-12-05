@@ -1,8 +1,3 @@
 {
-  "fullCheck": { "argv": ["pnpm", "run", "check"] },
-  "mutation": { "argv": ["cargo", "xtask", "mutation"] },
-  "tdd": {
-    "runner": "nextest",
-    "excludedGlobs": ["**/{target,.git}/**"]
-  }
+  "fullCheck": { "argv": ["pnpm", "run", "check"] }
 }

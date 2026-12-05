@@ -70,11 +70,12 @@ so fixing a targeted finding cannot start another review on its own.
 
 ### The rule file
 
-- `stomme sync` writes `docs/stomme/ocr-rules.json`, and the workflow passes it as OCR's `rule`
-  input. It is the project's only rule file, so OCR never chooses between two.
+- The workflow passes `docs/stomme/ocr-rules.json` as OCR's `rule` input. It is the project's
+  only rule file, so OCR never chooses between two. The released `stomme sync` writes it for
+  consumers. Maintain this repository's copy by hand during the TypeScript port.
 - Each entry's rule text is a Markdown file in `docs/stomme/ocr-rules/`: `<language>.md` for the
   language entry and `<name>.md` for a project entry. The entry's `rule` names that file relative
-  to the rule file's folder, such as `ocr-rules/rust.md`, because OCR resolves a file-valued rule
+  to the rule file's folder, such as `ocr-rules/typescript.md`, because OCR resolves a file-valued rule
   from there. OCR loads the file into the request, so the model receives the whole text, while a
   prose pointer to a guide depends on a read that the model may skip. A guide change then reads as
   Markdown lines in a pull request, where an escaped JSON string hides it.
@@ -85,10 +86,8 @@ so fixing a targeted finding cannot start another review on its own.
   fails before the review when the rule file names a file that is not a regular file.
 - The rule file holds one entry per language, not one entry per role. OCR groups files across
   roles, and each distinct rule text is sent as its own block, so per-role entries repeat the
-  shared guides. For a project with language `rust`, layers `gpui` and `gpui-component`, and all
-  five roles under `crates/plugga-<role>`, `stomme sync` produced 14,546 rule bytes with one entry
-  and clauses. Five single-role renders, one per role with the full guide text, sum to 68,578
-  bytes.
+  shared guides. In a five-role benchmark, `stomme sync` produced 14,546 rule bytes with one entry
+  and clauses. Five single-role renders with the full guide text totaled 68,578 bytes.
 - Each declared role adds one clause, in the closed role order `core`, `ui`, `kit`, `app`, `cli`:
   `If the file path starts with <root>/, apply: <role text>`. `<root>` is the role path without
   empty parts or `.`, with exactly one trailing slash. The slash keeps `src/ui/` from matching
@@ -96,12 +95,11 @@ so fixing a targeted finding cannot start another review on its own.
   names. An undeclared role gets no clause. A role path that normalizes to nothing gets no clause,
   because `stomme check` owns role path validity.
 - Role text has one owner. The blocks marked with an inline `<!-- role:<role> -->` comment in
-  ADR 0004 and in the role-scoped layer rules are extracted when the rule file renders. No Rust
-  copy holds the prose and no scope table restates it. A layer the project did not select
-  contributes no role text.
+  shared ADR 0004 and in the role-scoped layer rules are extracted when the rule file renders.
+  A layer contributes role text only when the project selects it.
 - A role-scoped layer rule leaves the global guide text and is read once in its role's clause only
-  when every file the rule governs is under that role's root. A rule that restricts other roles,
-  such as `gpui-component-kit`, stays in the global guide text once.
+  when every file the rule governs is under that role's root. A rule that restricts other roles
+  stays in the global guide text once.
 - The review text keeps a rule that `stomme check` covers only in part, and the rules table marks
   each such rule partial with the part it cannot check. A rule the check enforces exactly, such as
   the role folder names, stays out of the clause text.
@@ -134,14 +132,12 @@ OCR's format: `rules` entries with `name`, `path`, `rule`, and an optional `lang
 - OCR uses the first matching rule and never combines rule files. A separate project file would
   hide one of the two, so `sync` merges the project's entries into the synced file: the project's
   entries first, each with its guide text, then the entry for the project's language.
-- A rule with `language` covers files of another language, such as a TypeScript package in a Rust
-  repository. Its text inlines the general guide and that language's guide, without layer guides:
-  the layers follow the project's language, and the rule's files do not use them. A rule without
-  `language` keeps the project's guides, layer guides included.
+- In 0.2.x, a rule with `language` can cover files outside a project's language. Its text includes
+  the general guide and that language's guide. A rule without `language` keeps the project's
+  guides, layer guides included.
 - OCR's default path filter skips test files, and the guides apply to tests too. So the synced
   `include` lists the project's own patterns, then the test paths that filter drops for the project
-  language, then the test paths of every language a project rule names. Rust adds `**/*_test.rs`,
-  `**/*_tests.rs`, `**/tests.rs`, `**/tests/**/*.rs`, and `**/benches/**/*.rs`. TypeScript adds
+  language, then the test paths of every language a project rule names. TypeScript adds
   `.test`, `.spec`, and `__tests__` files for every TypeScript and JavaScript extension. An
   `include` match only admits a file past that filter, so the list narrows nothing. It does not
   list the whole language glob, which would also admit build output, generated files, and test
@@ -256,7 +252,7 @@ guides, and each fix must be repeated in every project.
 ### One rule entry per role
 
 Give each role its own entry, each with the role's clause. Rejected because OCR sends each distinct
-rule text as its own block, so every entry repeats the shared guides: the plugga-like project above
+rule text as its own block, so every entry repeats the shared guides: the benchmark above
 measured 68,578 rule bytes with per-role entries against 14,546 with one entry and clauses. Revisit
 this choice when OCR can share one base rule across entries, when it stops sending each distinct
 rule text as its own block, or when the closed role list in ADR 0004 grows.

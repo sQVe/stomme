@@ -29,8 +29,8 @@ Both calls are pinned by the commit of the release tag, with the version as a co
 
 ### Where the commit comes from
 
-`stomme init` writes the calls. A release build embeds the commit of the tag it is built from,
-taken from `GITHUB_SHA` when `GITHUB_REF` is `refs/tags/v<version>`. The build script, not the
+`stomme init` writes the calls. In 0.2.x, a release build embeds the commit of its tag, taken from
+`GITHUB_SHA` when `GITHUB_REF` is `refs/tags/v<version>`. The build script, not the
 process environment, decides this, so an exported value cannot embed an arbitrary commit.
 
 A binary built another way, such as from a checkout, reads `STOMME_RELEASE_COMMIT`. `stomme init`
@@ -53,15 +53,14 @@ adds the commit to a tag call that has none, for workflow files only.
 A project pins only a release commit, with a `# v<version>` comment whose version equals the
 `version` in its `stomme.toml`. It never pins a `main` commit, even for a fix it needs: a `main`
 commit skipped the release gate, and the workflow would run with a binary of another version. A
-merged change to a reusable workflow is followed by a patch release, so a project waits for that
-release, not for the next planned one. `stomme check` refuses every other form of a call to a
-reusable stomme workflow, and a call that names another version than `stomme.toml` (rule
+project can keep its release pin during the TypeScript port. The released `stomme check` refuses
+every other form of a call to a reusable stomme workflow, including a call that names another version than `stomme.toml` (rule
 `workflow-pin`).
 
 ### The release gate
 
-Every release runs the candidate binary's `stomme init` in an empty folder and requires each written
-workflow, sync and OCR, to equal its common skeleton with `{{commit}}` and `{{version}}` replaced. A
+The 0.2.x release gate runs the candidate binary's `stomme init` in an empty folder. It requires each
+workflow to equal its common skeleton with `{{commit}}` and `{{version}}` replaced. A
 binary that embeds the wrong commit, or writes any other difference, fails before the release is
 hosted. Before it checks an adopted project, the gate moves the project's reusable stomme workflow
 calls to the tag commit with the candidate version, as the project's update does.
@@ -93,8 +92,8 @@ it, and the project's file does not change when it is.
 
 ### Look up the tag in the build script
 
-Run `git` in `build.rs` to resolve `v<version>` to a commit. Rejected because the release build is
-not a full clone with tags, and a build script that needs the network or a Git repository fails for
+Run `git` in the build script to resolve `v<version>` to a commit. Rejected because the release
+build lacks a full clone with tags. A build script that needs the network or a Git repository fails for
 a consumer building from a source archive.
 
 ### Check in a commit one release behind
