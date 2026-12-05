@@ -128,6 +128,13 @@ it.each(['## *Index*', '## <em>Index</em>'])(
   },
 );
 
+it.each([
+  ['a comment on the same line', `${scopeEntry} <!-- reviewed -->`],
+  ['an empty comment on the same line', `${scopeEntry} <!-->`],
+])('findAdrProblems accepts an entry with %s', (_case, entry) => {
+  expect(findAdrProblems(folder, [scope], indexOf(entry))).toEqual([]);
+});
+
 it('findAdrProblems accepts an entry with a comment and nested entries under it', () => {
   const other = adr('0003-other.md', '# ADR 0003: Other\n');
   const entries = `${scopeEntry}\n  <!-- reviewed -->\n  - [0003: Other](./0003-other.md)`;
@@ -235,6 +242,12 @@ it.each([
   ['an HTML image with a source set', '<img srcset="./0009-gone.png 1x">'],
   ['an HTML link after a comment', '<!-- note --> <a href="./0009-gone.md">Gone</a>'],
   ['an HTML link between comments', '<!-- a --> <a href="./0009-gone.md">Gone</a> <!-- b -->'],
+  [
+    'an HTML link after a comment that a quoted attribute hides',
+    '<div title="<!--"><a href="./0009-gone.md">Gone</a></div><!-- note -->',
+  ],
+  ['an HTML link after an empty comment', '<!--> <a href="./0009-gone.md">x</a> -->'],
+  ['an HTML link after a dash empty comment', '<!---> <a href="./0009-gone.md">x</a> -->'],
   ['an entry with a second paragraph', '- [0009: Gone](./0009-gone.md)\n\n  More details.'],
   ['a block quote', `> ${scopeEntry}`],
 ])('findAdrProblems reports a link in the index that is not a plain entry: %s', (_case, line) => {
@@ -251,6 +264,9 @@ it.each([
   ['an attribute word in HTML text', '<div>Files live in the src folder.</div>'],
   ['a comment inside an HTML block', '<div>\n<!-- <a href="./0009-gone.md">Gone</a> -->\n</div>'],
   ['an indented comment', '  <!-- <a href="./0009-gone.md">Gone</a> -->'],
+  ['a custom element named like a link tag', '<img-preview></img-preview>'],
+  ['a backslash before a letter', 'items[0]\\d[1]'],
+  ['an escaped backslash before a letter', 'items[0]\\\\d[1]'],
   ['an escaped closing bracket', 'See \\[label\\](target).'],
 ])('findAdrProblems ignores text in the index that is not a link: %s', (_case, line) => {
   expect(findAdrProblems(folder, [scope], indexOf(`${scopeEntry}\n\n${line}`))).toEqual([]);

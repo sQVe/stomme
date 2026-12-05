@@ -1,4 +1,4 @@
-import type { ListItem, Nodes } from 'mdast';
+import type { ListItem, Nodes, PhrasingContent } from 'mdast';
 
 import { innerSource, nodeSource, parseMarkdown, plainText, sectionContent } from '../markdown.ts';
 import type { MarkdownDocument } from '../markdown.ts';
@@ -18,25 +18,43 @@ export interface AdrIndex {
 const currentFolder = './';
 const fragmentOrQuery = /[#?]/u;
 
-// A comment is matched first at its start, so text or a tag inside it never matches on its own.
-const commentOrText = /<!--[\s\S]*?-->|\S/gu;
-const commentOrLinkTag = /<!--[\s\S]*?-->|<(?:a|area|img|link)\b/giu;
-const backslashEscape = /\\[\s\S]/gu;
+const linkTags = new Set(['a', 'area', 'img', 'link']);
+
+// Each match is a comment, a complete tag or one other character. A comment is tried first, then a
+// tag, whose quoted attribute values may hold comment markers.
+const htmlToken = /<!--(?:-?>|[\s\S]*?-->)|<([A-Za-z][^\s/>]*)(?:"[^"]*"|'[^']*'|[^>"'])*>|\S/gu;
+
+// CommonMark escapes only ASCII punctuation.
+const backslashEscape = /\\[!-/:-@[-`{-~]/gu;
 
 // A reference link without a definition parses as plain text.
 const unresolvedReference = /\]\[|\]\(/u;
 
+const isCommentToken = (token: string) => token.startsWith('<!--');
+
 const isComment = (node: Nodes) =>
   node.type === 'html' &&
-  [...node.value.matchAll(commentOrText)].every(([match]) => match.startsWith('<!--'));
+  [...node.value.matchAll(htmlToken)].every(([token]) => isCommentToken(token));
 
 const hasLinkTag = (html: string) =>
-  [...html.matchAll(commentOrLinkTag)].some(([match]) => !match.startsWith('<!--'));
+  [...html.matchAll(htmlToken)].some(
+    ([, name]) => name !== undefined && linkTags.has(name.toLowerCase()),
+  );
+
+const isBlankText = (node: PhrasingContent) => node.type === 'text' && node.value.trim() === '';
+
+const isIgnorableInline = (node: PhrasingContent) => isComment(node) || isBlankText(node);
 
 const entryOf = (document: MarkdownDocument, item: ListItem): IndexEntry | undefined => {
   const [paragraph] = item.children;
 
-  if (paragraph?.type !== 'paragraph' || paragraph.children.length !== 1) {
+  if (paragraph?.type !== 'paragraph') {
+    return undefined;
+  }
+
+  const content = paragraph.children.filter((child) => !isIgnorableInline(child));
+
+  if (content.length !== 1) {
     return undefined;
   }
 
@@ -45,7 +63,7 @@ const entryOf = (document: MarkdownDocument, item: ListItem): IndexEntry | undef
     return undefined;
   }
 
-  const [link] = paragraph.children;
+  const [link] = content;
 
   if (link?.type !== 'link') {
     return undefined;
