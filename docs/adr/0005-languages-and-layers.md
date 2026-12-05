@@ -13,26 +13,26 @@ would make the shared foundation grow with combinations rather than with the rul
 Combined rules must have a stable meaning. Configuration order must not weaken a rule or hide an
 incompatible framework choice.
 
+stomme supports one language, TypeScript.
+
 ## Decision
 
-Each project declares one language, an unordered set of framework layers, and structural roles.
+Language, framework layers, and structural roles stay separate choices. stomme supports one
+language, so each project declares only an unordered set of framework layers and its roles.
 
 ### Independent choices
 
-The language is `rust` or `typescript`. The first layers are `gpui`, `gpui-component`, `react`,
-`pi`, and `herdr`. Native `gpui` and `gpui-component` belong to Rust; `react`, `pi`, and `herdr`
-belong to TypeScript. Herdr's TypeScript `gpui-kit` bridge belongs to `herdr`, not native `gpui`,
-so a shared framework name does not blur the language boundary.
+The layers are `react`, `pi`, and `herdr`.
 
 There is no shape field. The `[roles]` map assigns one path per role and says whether a project
 has an `app`, a `cli`, both, or neither. This avoids a second declaration of the same choice.
 
 ### Layer ownership
 
-A layer owns one folder, `foundation/layers/<name>/`, containing its manifest, its guide, its
-required Clippy bans if any, and starter files. Its manifest declares `language`, `requires`, and `conflicts`. One Rust module
-embeds the folder, and one registry entry registers the layer. This keeps a layer's shared
-material together and makes its inclusion in the distributed binary explicit.
+A layer owns one folder, `foundation/layers/<name>/`, containing its manifest, its guide, and
+starter files. Its manifest declares `requires` and `conflicts`. The npm package ships the folder
+as files, and one registry entry registers the layer. This keeps a layer's shared material
+together and makes its inclusion in the package explicit.
 
 Layers only add or narrow rules. Each rule has one owner and one ID. A rule that needs two parts
 still has one named owner, so combining layers cannot create competing definitions of that rule.
@@ -40,13 +40,12 @@ still has one named owner, so combining layers cannot create competing definitio
 ### Explicit compatibility
 
 Conflicts count in both directions, even if only one layer declares the conflict. Missing
-required layers are errors; stomme never adds them silently. For example, `gpui-component`
-requires an explicit selection of `gpui`. This keeps the project's selection under its owner's
-control.
+required layers are errors; stomme never adds them silently. This keeps the project's selection
+under its owner's control.
 
-A wrong language, a conflicting pair, or an unknown layer is a broken installation, not an
-absent one. Rejecting these choices prevents fallback behavior from hiding invalid shared rules.
-Layer order never changes meaning.
+A conflicting pair or an unknown layer is a broken installation, not an absent one. Rejecting
+these choices prevents fallback behavior from hiding invalid shared rules. Layer order never
+changes meaning.
 
 ## Consequences
 
@@ -60,16 +59,22 @@ Layer order never changes meaning.
 
 - Project owners must list required layers themselves.
 - Layers cannot override shared rules to accommodate incompatible choices.
-- Each new layer needs both its owned folder and explicit registration in the binary.
+- Each new layer needs both its owned folder and explicit registration in the package.
+- A project in another language cannot use stomme.
 
 ## Alternatives considered
 
 ### One kind per project
 
-Give each language, framework, and shape combination one kind. Rejected because this mixes
-independent choices and requires a new kind for each new combination.
+Give each framework and shape combination one kind. Rejected because this mixes independent
+choices and requires a new kind for each new combination.
 
 ### Ordered layers with last-writer-wins rules
 
 Let later layers override earlier rules. Rejected because order would change meaning and could
 silently weaken shared constraints.
+
+### A language field with one value
+
+Keep a `language` field that every project sets to `typescript`. Rejected because a field with one
+possible value records no choice.
