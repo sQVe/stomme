@@ -106,7 +106,7 @@ so fixing a targeted finding cannot start another review on its own.
 - A project entry keeps its composition: its own text first, then the same guide text with the
   clauses. An entry with `language` inlines the general and that language's guides and no layer
   guides, so it gets only the clauses those guides produce.
-- The rule text for this repository measures 17,097 bytes, counted with
+- The rule text for this repository measures 7,298 bytes, counted with
   `cat docs/stomme/ocr-rules/*.md | wc -c`.
 
 ### Project rules
