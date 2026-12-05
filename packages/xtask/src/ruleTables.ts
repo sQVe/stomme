@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { Data, Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 
-import { renderRuleTable } from '../../cli/src/rule/ruleTable.ts';
+import { renderRuleTable } from './ruleTable.ts';
 
 export interface RepositoryFile {
   readonly path: string;

@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { Effect, FileSystem } from 'effect';
 import { expect, it } from 'vitest';
 
-import { renderRuleTable } from '../../cli/src/rule/ruleTable.ts';
 import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
+import { renderRuleTable } from './ruleTable.ts';
 import { ruleTableFiles, writeRuleTables } from './ruleTables.ts';
 
 const foundationTable = 'foundation/shared/rules.md';

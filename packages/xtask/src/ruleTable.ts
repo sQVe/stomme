@@ -1,5 +1,5 @@
-import { ruleFixtures, ruleIds, rules } from './rule.ts';
-import type { Enforcement, Rule, RuleMetadata, RuleOwner } from './rule.ts';
+import { ruleFixtures, ruleIds, rules } from '../../cli/src/rule.ts';
+import type { Enforcement, Rule, RuleMetadata, RuleOwner } from '../../cli/src/rule.ts';
 
 const header = `# Rules
 

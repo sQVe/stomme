@@ -5,8 +5,8 @@ import { expect, it } from 'vitest';
 
 import { hasAdrIndex } from '../src/adr/adr.ts';
 import { checkProject } from '../src/checkProject.ts';
-import { ruleFixtures, ruleIds, rules } from '../src/rule/rule.ts';
-import type { CheckedRule, Rule } from '../src/rule/rule.ts';
+import { ruleFixtures, ruleIds, rules } from '../src/rule.ts';
+import type { CheckedRule, Rule } from '../src/rule.ts';
 import { pathsAndRules } from './pathsAndRules.ts';
 import { repositoryRoot } from './repositoryRoot.ts';
 import { runOnDisk } from './runOnDisk.ts';

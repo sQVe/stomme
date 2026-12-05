@@ -1,5 +1,5 @@
 import type { Problem } from '../src/problem.ts';
-import type { Rule } from '../src/rule/rule.ts';
+import type { Rule } from '../src/rule.ts';
 
 export const pathsAndRules = (problems: readonly Problem[]): [string, Rule][] =>
   problems.map(({ path, rule }) => [path, rule]);

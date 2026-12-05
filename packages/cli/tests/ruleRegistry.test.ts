@@ -7,8 +7,8 @@ import { expect, it } from 'vitest';
 import { layers } from '../src/layer.ts';
 import { pathKind } from '../src/pathKind.ts';
 import type { PathKind } from '../src/pathKind.ts';
-import { ruleFixtures, ruleIds, rules } from '../src/rule/rule.ts';
-import type { Enforcement } from '../src/rule/rule.ts';
+import { ruleFixtures, ruleIds, rules } from '../src/rule.ts';
+import type { Enforcement } from '../src/rule.ts';
 import { repositoryRoot } from './repositoryRoot.ts';
 import { runOnDisk } from './runOnDisk.ts';
 

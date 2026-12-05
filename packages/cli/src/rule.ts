@@ -1,4 +1,4 @@
-import type { LayerName } from '../layer.ts';
+import type { LayerName } from './layer.ts';
 
 export type RuleOwner = 'common' | 'typescript' | { readonly layer: LayerName };
 

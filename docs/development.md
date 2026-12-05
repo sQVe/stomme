@@ -42,7 +42,7 @@
   `pnpm xtask <task>`.
 - `foundation/` holds the shared guides, ADRs, manifests, and starter files. The
   [rules table](../foundation/shared/rules.md) is generated from the rule registry in
-  `packages/cli/src/rule/rule.ts`. After you change the registry, run `pnpm xtask rules`. It writes
+  `packages/cli/src/rule.ts`. After you change the registry, run `pnpm xtask rules`. It writes
   the table, its synced copy in `docs/stomme/`, and the hash of the copy in the sync record.
 
 ## Check your work
