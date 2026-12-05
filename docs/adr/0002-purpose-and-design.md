@@ -65,8 +65,8 @@ stomme pins its version.
 
 A Rust binary provides `init`, `sync`, `guides`, and `check`. The `@sqve/stomme-ts-imports` package
 supplies the import rule for TypeScript projects. Both read the same project configuration. The
-package version equals the binary's, so one release names a matching pair, and a test in the package
-keeps the two versions equal. A consumer loads coding guides from the project's synced text and uses
+package version equals the binary's, so one release names a matching pair. The release pull request
+bumps both, and no test compares them. A consumer loads coding guides from the project's synced text and uses
 its bundled guides only when stomme is absent, not broken. [ADR 0013](./0013-consumer-guides.md)
 defines the bundle and its record.
 
