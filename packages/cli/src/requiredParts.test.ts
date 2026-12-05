@@ -133,16 +133,16 @@ it('checkRequiredParts fails when an existing required file cannot be read', asy
       const denied = PlatformError.systemError({
         _tag: 'PermissionDenied',
         module: 'FileSystem',
-        method: 'access',
+        method: 'open',
         pathOrDescriptor: deniedPath,
       });
 
       const denyingRead = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
         ...fileSystem,
-        access: (path, options) =>
-          path === deniedPath && options?.readable === true
+        open: (path, options) =>
+          path === deniedPath && options?.flag === 'r'
             ? Effect.fail(denied)
-            : fileSystem.access(path, options),
+            : fileSystem.open(path, options),
       });
 
       const outcome = yield* Effect.result(

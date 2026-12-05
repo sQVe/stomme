@@ -29,7 +29,7 @@ export const checkRequiredParts = (
       const path = join(root, part);
 
       if ((yield* pathKind(path)) === 'file') {
-        yield* fileSystem.access(path, { readable: true });
+        yield* Effect.scoped(fileSystem.open(path, { flag: 'r' }));
 
         continue;
       }
