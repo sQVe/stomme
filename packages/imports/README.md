@@ -12,8 +12,6 @@ The package is public. The release publishes it to npm.
 
 ```toml
 schema = 1
-version = "0.2.14"
-language = "typescript"
 
 [modules.errors]
 entry = "src/errors.ts"
