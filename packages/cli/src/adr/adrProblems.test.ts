@@ -171,6 +171,14 @@ it.each([
     'a target with a fragment',
     '- [0001: Documentation scope](./0001-documentation-scope.md#context)',
   ],
+  [
+    'a fragment that ends like an ADR file',
+    '- [0001: Documentation scope](./0001-documentation-scope.md#appendix.md)',
+  ],
+  [
+    'a query that ends like an ADR file',
+    '- [0001: Documentation scope](./0001-documentation-scope.md?view=0002-two.md)',
+  ],
   ['a target that is not an ADR file', '- [Template](./TEMPLATE.md)'],
   ['a link definition', '[scope]: ./0001-documentation-scope.md'],
   ['a block quote', `> ${scopeEntry}`],

@@ -4,7 +4,7 @@ import { Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 
 import type { Problem } from '../problem.ts';
-import { adrNumber } from './adrFile.ts';
+import { adrNumber, isMisnamedAdr } from './adrFile.ts';
 import type { AdrFile } from './adrFile.ts';
 import { fileNameProblems, findAdrProblems, indexFile } from './adrProblems.ts';
 
@@ -17,6 +17,22 @@ const isRegularFile = (path: string) =>
     return info.type === 'File';
   });
 
+const isAdrCandidate = (name: string) => adrNumber(name) !== undefined || isMisnamedAdr(name);
+
+// Only a regular file, or a link to one, is an ADR. A directory with an ADR's name is ignored.
+const adrNames = (directory: string, names: readonly string[]) =>
+  Effect.gen(function* () {
+    const regularNames: string[] = [];
+
+    for (const name of names) {
+      if (isAdrCandidate(name) && (yield* isRegularFile(join(directory, name)))) {
+        regularNames.push(name);
+      }
+    }
+
+    return regularNames;
+  });
+
 const readAdrFiles = (directory: string, names: readonly string[]) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -24,10 +40,9 @@ const readAdrFiles = (directory: string, names: readonly string[]) =>
 
     for (const name of names) {
       const number = adrNumber(name);
-      const path = join(directory, name);
 
-      if (number !== undefined && (yield* isRegularFile(path))) {
-        const text = yield* fileSystem.readFileString(path);
+      if (number !== undefined) {
+        const text = yield* fileSystem.readFileString(join(directory, name));
 
         files.push({ name, number, text });
       }
@@ -52,9 +67,8 @@ export const checkAdrs = (
     }
 
     const indexText = yield* fileSystem.readFileString(indexPath);
-    const entries = yield* fileSystem.readDirectoryEntries(directory);
-    const fileEntries = entries.filter((entry) => entry.type !== 'Directory');
-    const names = fileEntries.map((entry) => entry.name).toSorted();
+    const entries = yield* fileSystem.readDirectory(directory);
+    const names = yield* adrNames(directory, entries.toSorted());
     const files = yield* readAdrFiles(directory, names);
 
     return [...fileNameProblems(folder, names), ...findAdrProblems(folder, files, indexText)];

@@ -1,7 +1,6 @@
 import { dirname, join } from 'node:path';
 
-import type { PlatformError } from 'effect';
-import { Effect, FileSystem } from 'effect';
+import { Effect, FileSystem, PlatformError } from 'effect';
 import { expect, it } from 'vitest';
 
 import { runOnDisk } from '../../tests/runOnDisk.ts';
@@ -104,32 +103,44 @@ const failureOf = (
   ) => Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem>,
 ) =>
   runOnDisk(
-    Effect.flip(
-      Effect.gen(function* () {
-        const root = yield* writeProject(files);
+    Effect.gen(function* () {
+      const root = yield* writeProject(files);
 
-        yield* prepare(root);
+      yield* prepare(root);
 
-        return yield* checkAdrs(root, folder);
-      }),
-    ),
+      return yield* Effect.flip(checkAdrs(root, folder));
+    }),
   );
 
 it('checkAdrs fails with the platform error when an ADR cannot be read', async () => {
-  const failure = await failureOf(
-    {
-      [indexPath]: indexOf('- [0001: One](./0001-one.md)'),
-      'docs/adr/0001-one.md': '# ADR 0001: One\n',
-    },
-    (root) =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
+  const denied = PlatformError.systemError({
+    _tag: 'PermissionDenied',
+    module: 'FileSystem',
+    method: 'readFileString',
+  });
 
-        yield* fileSystem.chmod(join(root, 'docs/adr/0001-one.md'), 0o000);
-      }),
+  const failure = await runOnDisk(
+    Effect.gen(function* () {
+      const root = yield* writeProject({
+        [indexPath]: indexOf('- [0001: One](./0001-one.md)'),
+        'docs/adr/0001-one.md': '# ADR 0001: One\n',
+      });
+
+      const deniedPath = join(root, 'docs/adr/0001-one.md');
+
+      const denyingRead = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+        ...fileSystem,
+        readFileString: (path, encoding) =>
+          path === deniedPath ? Effect.fail(denied) : fileSystem.readFileString(path, encoding),
+      });
+
+      return yield* Effect.flip(
+        Effect.updateService(checkAdrs(root, folder), FileSystem.FileSystem, denyingRead),
+      );
+    }),
   );
 
-  expect(failure).toMatchObject({ reason: { _tag: 'PermissionDenied' } });
+  expect(failure).toBe(denied);
 });
 
 it('checkAdrs fails with the platform error for a broken link named like an ADR', async () => {
@@ -144,7 +155,7 @@ it('checkAdrs fails with the platform error for a broken link named like an ADR'
   expect(failure).toMatchObject({ reason: { _tag: 'NotFound' } });
 });
 
-it('checkAdrs ignores a link to a directory named like an ADR and an index that is a directory', async () => {
+it('checkAdrs ignores links to directories named like ADRs and an index that is a directory', async () => {
   const problems = await runOnDisk(
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -152,6 +163,7 @@ it('checkAdrs ignores a link to a directory named like an ADR and an index that 
       const indexFolder = yield* writeProject({ 'docs/adr/README.md/keep.txt': '' });
 
       yield* fileSystem.symlink(join(linked, 'notes'), join(linked, 'docs/adr/0001-one.md'));
+      yield* fileSystem.symlink(join(linked, 'notes'), join(linked, 'docs/adr/0002-.md'));
 
       return [...(yield* checkAdrs(linked, folder)), ...(yield* checkAdrs(indexFolder, folder))];
     }),

@@ -16,6 +16,7 @@ export interface AdrIndex {
 }
 
 const currentFolder = './';
+const fragmentOrQuery = /[#?]/u;
 
 const entryOf = (document: MarkdownDocument, item: ListItem): IndexEntry | undefined => {
   const [paragraph] = item.children;
@@ -31,6 +32,10 @@ const entryOf = (document: MarkdownDocument, item: ListItem): IndexEntry | undef
   }
 
   const file = link.url.startsWith(currentFolder) ? link.url.slice(currentFolder.length) : link.url;
+
+  if (fragmentOrQuery.test(file)) {
+    return undefined;
+  }
 
   if (adrNumber(file) === undefined) {
     return undefined;
