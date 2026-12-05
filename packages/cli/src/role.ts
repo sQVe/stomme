@@ -8,7 +8,7 @@ import { pathKind, resolvesInside } from './pathKind.ts';
 import type { Problem } from './problem.ts';
 import { hasParentPart, normalizePath } from './projectPath.ts';
 
-export const roles = ['core', 'ui', 'kit', 'app', 'cli'] as const;
+const roles = ['core', 'ui', 'kit', 'app', 'cli'] as const;
 
 const roleNames = new Set<string>(roles);
 const roleList = new Intl.ListFormat('en').format(roles.map((role) => `\`${role}\``));

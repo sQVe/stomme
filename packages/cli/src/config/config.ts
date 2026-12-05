@@ -6,12 +6,9 @@ import type { PlatformError } from 'effect';
 import { isSymbolicLink, pathKind, resolvesInside } from '../pathKind.ts';
 import type { Problem } from '../problem.ts';
 import { docsFolder, parseConfig, syncedFolder } from './configText.ts';
-import type { Config } from './configText.ts';
+import type { Config, ParsedConfig } from './configText.ts';
 
-export type Installation =
-  | { readonly kind: 'missing' }
-  | { readonly kind: 'broken'; readonly reasons: readonly string[]; readonly line?: number }
-  | { readonly kind: 'valid'; readonly config: Config };
+export type Installation = { readonly kind: 'missing' } | ParsedConfig;
 
 export const configFile = 'stomme.toml';
 
