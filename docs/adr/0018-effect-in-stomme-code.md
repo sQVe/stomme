@@ -58,7 +58,8 @@ the shared ADRs.
 - A finding is a value, not an error. A check succeeds with the list of problems it found, and it
   fails only when it cannot do its job.
 - The entry point turns an error into user text, once.
-- Parse untrusted data once, where it enters, with Effect Schema. Pass trusted types inward.
+- Parse untrusted data once, where it enters, with Effect Schema. Pass trusted types inward. Name a
+  schema in camelCase, such as `manifestSchema`, as the shared style preset requires.
 
 ### Services
 
@@ -84,8 +85,9 @@ names the records of functions of shared ADR 0006, use a layer.
   The directory belongs to the scope, so it is removed when the test ends.
 - A test of a rule's fixture pair, or of the repository's own files, reads the checked-in folder
   through the same helper.
-- A test provides a fake layer for a service only for an outcome the real boundary cannot produce
-  in a test, such as a denied read.
+- A test fakes a service only for an outcome the real boundary cannot produce in a test, such as a
+  denied read. It replaces only the operation it needs on the real service, with
+  `Effect.updateService`.
 - A test of a pure function calls it directly, without Effect.
 
 ## Consequences
