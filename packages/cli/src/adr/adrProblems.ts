@@ -63,6 +63,7 @@ const fileProblems = (folder: string, file: AdrFile, index: AdrIndex): Problem[]
       rule: 'adr-index-count',
       path: indexPath,
       message: `lists ${file.name} ${listed.length} times; list it once`,
+      line: listed[1]?.line,
     });
   }
 
@@ -78,6 +79,7 @@ const fileProblems = (folder: string, file: AdrFile, index: AdrIndex): Problem[]
         rule: 'adr-index-label',
         path: indexPath,
         message: `labels ${file.name} as \`${entry.label}\`; use \`${expected}\``,
+        line: entry.line,
       });
     }
   }
@@ -91,13 +93,14 @@ const missingFileProblems = (
   index: AdrIndex,
 ): Problem[] => {
   const names = new Set(files.map((file) => file.name));
-  const listed = new Set(index.entries.map((entry) => entry.file));
-  const missing = [...listed].filter((file) => !names.has(file));
+  const missing = index.entries.filter((entry) => !names.has(entry.file));
+  const firstListings = Map.groupBy(missing, (entry) => entry.file);
 
-  return missing.toSorted().map((file) => ({
+  return [...firstListings.keys()].toSorted().map((file) => ({
     rule: 'adr-index-missing-file',
     path: `${folder}/${indexFile}`,
     message: `lists ${file}, which does not exist`,
+    line: firstListings.get(file)?.[0]?.line,
   }));
 };
 
@@ -105,7 +108,8 @@ const strayLinkProblems = (folder: string, index: AdrIndex): Problem[] =>
   index.strayLinks.map((link) => ({
     rule: 'adr-index-entry',
     path: `${folder}/${indexFile}`,
-    message: `has a link in the Index section that is not a list entry \`[NNNN: Title](./NNNN-slug.md)\` on its own: ${link}`,
+    message: `has a link in the Index section that is not a list entry \`[NNNN: Title](./NNNN-slug.md)\` on its own: ${link.source}`,
+    line: link.line,
   }));
 
 export const findAdrProblems = (

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { pathsAndRules as found } from '../../tests/pathsAndRules.ts';
+import type { Problem } from '../problem.ts';
 import type { AdrFile, MisnamedAdr } from './adrFile.ts';
 import { findAdrProblems } from './adrProblems.ts';
 
@@ -34,6 +35,9 @@ const adr = (name: string, text: string): AdrFile => ({
 });
 
 const scope = adr('0001-documentation-scope.md', '# ADR 0001: Documentation scope\n\nText.\n');
+
+const rulesAndLines = (problems: readonly Problem[]) =>
+  problems.map(({ rule, line }) => [rule, line]);
 
 it('findAdrProblems passes a consistent ADR folder', () => {
   expect(findAdrProblems(folder, [scope], indexOf(scopeEntry))).toEqual([]);
@@ -290,4 +294,29 @@ it('findAdrProblems reports a misnamed ADR file at its path', () => {
   expect(found(findAdrProblems(folder, [scope, misnamed], indexOf(scopeEntry)))).toEqual([
     ['docs/adr/0002-.md', 'adr-file-name'],
   ]);
+});
+
+it('findAdrProblems names the index line of a second listing, a wrong label, a missing file, and a stray link', () => {
+  const entries = [
+    scopeEntry,
+    '- [0001: Wrong](./0001-documentation-scope.md)',
+    '- [0003: Gone](./0003-gone.md)',
+    '',
+    'See [the guide](./guide.md).',
+  ];
+
+  const problems = findAdrProblems(folder, [scope], indexOf(entries.join('\n')));
+
+  expect(rulesAndLines(problems)).toEqual([
+    ['adr-index-count', 8],
+    ['adr-index-label', 8],
+    ['adr-index-missing-file', 9],
+    ['adr-index-entry', 11],
+  ]);
+});
+
+it('findAdrProblems names no line for an ADR that the index does not list', () => {
+  const problems = findAdrProblems(folder, [scope], indexOf(''));
+
+  expect(rulesAndLines(problems)).toEqual([['adr-index-count', undefined]]);
 });
