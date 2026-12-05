@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 
-import { Effect } from 'effect';
-import type { FileSystem, PlatformError } from 'effect';
+import { Effect, FileSystem } from 'effect';
+import type { PlatformError } from 'effect';
 
 import { pathKind } from './pathKind.ts';
 import type { Problem } from './problem.ts';
@@ -22,12 +22,24 @@ export const checkRequiredParts = (
   root: string,
 ): Effect.Effect<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
-    const kinds = yield* Effect.all(requiredParts.map((part) => pathKind(join(root, part))));
-    const missing = requiredParts.filter((_part, index) => kinds[index] !== 'file');
+    const fileSystem = yield* FileSystem.FileSystem;
+    const problems: Problem[] = [];
 
-    return missing.map((path) => ({
-      rule: 'required-part',
-      path,
-      message: 'is missing; every stomme project needs this file',
-    }));
+    for (const part of requiredParts) {
+      const path = join(root, part);
+
+      if ((yield* pathKind(path)) === 'file') {
+        yield* fileSystem.access(path, { readable: true });
+
+        continue;
+      }
+
+      problems.push({
+        rule: 'required-part',
+        path: part,
+        message: 'is missing; every stomme project needs this file',
+      });
+    }
+
+    return problems;
   });

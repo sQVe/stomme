@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { Effect, FileSystem, PlatformError } from 'effect';
+import { Effect, FileSystem, PlatformError, Result } from 'effect';
 import { expect, it } from 'vitest';
 
 import { pathsAndRules } from '../tests/pathsAndRules.ts';
@@ -66,7 +66,7 @@ it('checkRequiredParts accepts a required part that is a link to a file', async 
   expect(problems).toEqual([]);
 });
 
-it('checkRequiredParts fails with the platform error for a part it cannot read, not a missing part', async () => {
+it('checkRequiredParts fails with the platform error when stat on a required part is denied', async () => {
   const denied = PlatformError.systemError({
     _tag: 'PermissionDenied',
     module: 'FileSystem',
@@ -91,4 +91,36 @@ it('checkRequiredParts fails with the platform error for a part it cannot read, 
   );
 
   expect(failure).toBe(denied);
+});
+
+it('checkRequiredParts fails when an existing required file cannot be read', async () => {
+  const result = await runOnDisk(
+    Effect.gen(function* () {
+      const root = yield* writeProject(completeProject);
+      const deniedPath = join(root, 'LICENSE');
+
+      const denied = PlatformError.systemError({
+        _tag: 'PermissionDenied',
+        module: 'FileSystem',
+        method: 'access',
+        pathOrDescriptor: deniedPath,
+      });
+
+      const denyingRead = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+        ...fileSystem,
+        access: (path, options) =>
+          path === deniedPath && options?.readable === true
+            ? Effect.fail(denied)
+            : fileSystem.access(path, options),
+      });
+
+      const outcome = yield* Effect.result(
+        Effect.updateService(checkRequiredParts(root), FileSystem.FileSystem, denyingRead),
+      );
+
+      return { denied, outcome };
+    }),
+  );
+
+  expect(result.outcome).toEqual(Result.fail(result.denied));
 });
