@@ -20,9 +20,10 @@ const fragmentOrQuery = /[#?]/u;
 
 const linkTags = new Set(['a', 'area', 'img', 'link']);
 
-// Each match is a comment, a complete tag or one other character. A comment is tried first, then a
-// tag, whose quoted attribute values may hold comment markers.
-const htmlToken = /<!--(?:-?>|[\s\S]*?-->)|<([A-Za-z][^\s/>]*)(?:"[^"]*"|'[^']*'|[^>"'])*>|\S/gu;
+// Consume a tag prefix even when its closing > is missing so the next match can resume at <.
+// Only a quoted attribute value can carry the match across < or >.
+const htmlToken =
+  /<!--(?:-?>|[\s\S]*?-->)|<([A-Za-z][^\s/<>"'=]*)(?=[\s/>]|$)(?:=\s*(?:"[^"]*"|'[^']*'|[^\s<>]+)|[^<>=]+|=)*(>)?|\S/gu;
 
 // CommonMark escapes only ASCII punctuation.
 const backslashEscape = /\\[!-/:-@[-`{-~]/gu;
@@ -38,7 +39,8 @@ const isComment = (node: Nodes) =>
 
 const hasLinkTag = (html: string) =>
   [...html.matchAll(htmlToken)].some(
-    ([, name]) => name !== undefined && linkTags.has(name.toLowerCase()),
+    ([, name, close]) =>
+      close !== undefined && name !== undefined && linkTags.has(name.toLowerCase()),
   );
 
 const isBlankText = (node: PhrasingContent) => node.type === 'text' && node.value.trim() === '';
