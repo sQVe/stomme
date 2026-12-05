@@ -28,7 +28,7 @@ table, and tests fake only an I/O boundary.
 
 ### One home per behavior
 
-- A decision table holds every case of one decision. Include the case name in each failure.
+- A decision table holds every case of one decision.
 - An adapter test holds one case per outcome kind and its side effects.
 - A shared module's behavior is tested once, in that module, not again through its callers.
 

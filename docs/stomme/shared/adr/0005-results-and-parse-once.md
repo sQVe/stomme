@@ -19,7 +19,7 @@ bug. Parse untrusted data once at the boundary.
 
 ### Outcomes a caller branches on
 
-- Return a discriminated union of the outcomes. Put the data a caller needs in fields.
+- Return a discriminated union of the outcomes.
 - A test that tells failures apart counts as a caller that branches.
 
 ### Failures no caller tells apart
