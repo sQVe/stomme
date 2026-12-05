@@ -6,7 +6,7 @@ import { runNode } from '../../cli/tests/runNode.ts';
 import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
 
 it('xtask exits 1 for an unknown task', async () => {
-  const entryPoint = fileURLToPath(new URL('./main.ts', import.meta.url));
+  const entryPoint = fileURLToPath(new URL('../src/main.ts', import.meta.url));
   const result = await runOnDisk(runNode(entryPoint, ['unknown-task']));
 
   expect(result.stderr).toContain('pnpm xtask rules');
