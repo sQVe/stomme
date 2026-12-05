@@ -6,11 +6,25 @@ export type DecodedConfigFile =
 
 export const schemaVersion = 1n;
 
+// smol-toml gives tables a null prototype and represents dates as class instances.
+const tomlTable = Schema.Unknown.check(
+  Schema.makeFilter(
+    (value) => typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === null,
+    { expected: 'a TOML table' },
+  ),
+);
+
+const rolesSchema = tomlTable.pipe(Schema.decodeTo(Schema.Record(Schema.String, Schema.String)));
+
 const moduleRowSchema = Schema.Struct({
   entry: Schema.String,
   public: Schema.optionalKey(Schema.Array(Schema.String)),
   imports: Schema.optionalKey(Schema.Array(Schema.String)),
 });
+
+const modulesSchema = tomlTable.pipe(
+  Schema.decodeTo(Schema.Record(Schema.String, moduleRowSchema)),
+);
 
 const violationSchema = Schema.Struct({
   path: Schema.String,
@@ -18,17 +32,17 @@ const violationSchema = Schema.Struct({
   key: Schema.String,
 });
 
-const exceptionsSchema = Schema.Struct({
-  extra_docs: Schema.optionalKey(Schema.Array(Schema.String)),
-});
+const exceptionsSchema = tomlTable.pipe(
+  Schema.decodeTo(Schema.Struct({ extra_docs: Schema.optionalKey(Schema.Array(Schema.String)) })),
+);
 
 const configSchema = Schema.Struct({
   schema: Schema.Literal(schemaVersion),
   layers: Schema.optionalKey(Schema.Array(Schema.String)),
-  roles: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  roles: Schema.optionalKey(rolesSchema),
   violations: Schema.optionalKey(Schema.Array(violationSchema)),
   exceptions: Schema.optionalKey(exceptionsSchema),
-  modules: Schema.optionalKey(Schema.Record(Schema.String, moduleRowSchema)),
+  modules: Schema.optionalKey(modulesSchema),
 });
 
 export type ConfigFile = typeof configSchema.Type;

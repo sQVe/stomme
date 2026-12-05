@@ -46,6 +46,19 @@ it('readInstallation reports a stomme.toml that does not match the schema', asyn
   expect(reasonCount(installation)).toBe(1);
 });
 
+it.each([
+  'roles = 2026-12-05',
+  'modules = 2026-12-05',
+  'exceptions = 2026-12-05',
+  'roles = 2026-12-05T10:00:00Z',
+])('readInstallation rejects a TOML date in a table field: %s', async (assignment) => {
+  const installation = await read({ 'stomme.toml': `schema = 1\n${assignment}\n` });
+
+  expect(pathsAndRules(installationProblems(installation))).toEqual([
+    ['stomme.toml', 'broken-installation'],
+  ]);
+});
+
 it('readInstallation reports a stomme.toml that is a link to a valid file', async () => {
   const installation = await readWithLink(
     { 'real.toml': 'schema = 1\n' },
