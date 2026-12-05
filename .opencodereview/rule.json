@@ -8,5 +8,5 @@
     }
   ],
   "include": ["packages/*/tests/**"],
-  "exclude": ["crates/stomme-cli/tests/fixtures/**"]
+  "exclude": ["packages/cli/tests/fixtures/**"]
 }

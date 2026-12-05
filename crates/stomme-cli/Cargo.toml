@@ -34,6 +34,3 @@ dist = true
 pkg-url = "{ repo }/releases/download/v{ version }/stomme-{ target }.tar.xz"
 pkg-fmt = "txz"
 bin-dir = "stomme-{ target }/{ bin }{ binary-ext }"
-
-[package.metadata.cargo-shear]
-ignored-paths = ["tests/fixtures/rules/**/*.rs", "tests/fixtures/adoption/**/*.rs"]

@@ -90,11 +90,8 @@ fn ocr_smoke_leaves_the_callers_index_unchanged() {
 fn ocr_smoke_ignores_an_inherited_git_config_override() {
     let folder = temporary_directory();
     let excludes = folder.path().join("excludes");
-    fs::write(
-        &excludes,
-        "crates/stomme-cli/tests/fixtures/sample/src/lib.rs\n",
-    )
-    .expect("write the excludes file");
+    fs::write(&excludes, "packages/cli/tests/fixtures/sample/src/lib.rs\n")
+        .expect("write the excludes file");
 
     let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
         .arg("ocr-smoke")

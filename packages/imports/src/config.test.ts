@@ -16,9 +16,7 @@ import { expect, it } from 'vitest';
 import { packageVersion, withPackageVersion } from '../tests/packageVersion.ts';
 import { findConfig, parseConfig } from './config.ts';
 
-const fixtures = fileURLToPath(
-  new URL('../../../crates/stomme-cli/tests/fixtures/module-table', import.meta.url),
-);
+const fixtures = fileURLToPath(new URL('../../cli/tests/fixtures/module-table', import.meta.url));
 
 const validConfig = (extra = '') =>
   `schema = 1\nversion = "${packageVersion}"\nlanguage = "typescript"\n${extra}`;

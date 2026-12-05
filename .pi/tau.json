@@ -1,5 +1,5 @@
 {
-  "fullCheck": { "argv": ["cargo", "xtask", "check"] },
+  "fullCheck": { "argv": ["pnpm", "run", "check"] },
   "mutation": { "argv": ["cargo", "xtask", "mutation"] },
   "tdd": {
     "runner": "nextest",

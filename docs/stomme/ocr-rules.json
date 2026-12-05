@@ -23,6 +23,6 @@
     "**/__tests__/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
   ],
   "exclude": [
-    "crates/stomme-cli/tests/fixtures/**"
+    "packages/cli/tests/fixtures/**"
   ]
 }
