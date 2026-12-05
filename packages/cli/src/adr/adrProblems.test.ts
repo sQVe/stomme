@@ -285,13 +285,17 @@ it.each([
   ['an escaped backslash before a letter', 'items[0]\\\\d[1]'],
   ['escaped punctuation between brackets', 'items[0]\\.[1]'],
   ['an escaped closing bracket', 'See \\[label\\](target).'],
+  ['an HTML link tag that never closes', '<div>\n<a href="./0009-gone.md"'],
 ])('findAdrProblems ignores text in the index that is not a link: %s', (_case, line) => {
   expect(found(findAdrProblems(folder, [scope], indexOf(`${scopeEntry}\n\n${line}`)))).toEqual([]);
 });
 
-it('findAdrProblems scans repeated unterminated HTML tags within two seconds', () => {
-  const unfinishedTags = '<a'.repeat(2_000);
-  const index = indexOf(`${scopeEntry}\n\n<div>\n${unfinishedTags}`);
+it.each([
+  ['repeated tag openings', '<a'.repeat(2_000)],
+  ['repeated attributes with no value', `<a ${'x='.repeat(2_000)}`],
+  ['repeated attributes with no closing bracket', `<a ${'x '.repeat(2_000)}`],
+])('findAdrProblems scans an unterminated HTML tag within two seconds: %s', (_case, tag) => {
+  const index = indexOf(`${scopeEntry}\n\n<div>\n${tag}`);
   const start = performance.now();
 
   const problems = findAdrProblems(folder, [scope], index);
