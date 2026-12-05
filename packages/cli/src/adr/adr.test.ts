@@ -3,8 +3,8 @@ import { dirname, join } from 'node:path';
 import { Effect, FileSystem, PlatformError } from 'effect';
 import { expect, it } from 'vitest';
 
+import { pathsAndRules as found } from '../../tests/pathsAndRules.ts';
 import { runOnDisk } from '../../tests/runOnDisk.ts';
-import type { Problem } from '../problem.ts';
 import { checkAdrs } from './adr.ts';
 
 const folder = 'docs/adr';
@@ -21,8 +21,6 @@ ${entries}
 | ADR | Title | Replaced by | Last commit |
 | --- | ----- | ----------- | ----------- |
 `;
-
-const found = (problems: readonly Problem[]) => problems.map(({ path, rule }) => [path, rule]);
 
 const writeProject = (files: Readonly<Record<string, string>>) =>
   Effect.gen(function* () {
@@ -96,22 +94,6 @@ it('checkAdrs reports misnamed files sorted by path', async () => {
   ]);
 });
 
-const failureOf = (
-  files: Readonly<Record<string, string>>,
-  prepare: (
-    root: string,
-  ) => Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem>,
-) =>
-  runOnDisk(
-    Effect.gen(function* () {
-      const root = yield* writeProject(files);
-
-      yield* prepare(root);
-
-      return yield* Effect.flip(checkAdrs(root, folder));
-    }),
-  );
-
 it('checkAdrs fails with the platform error when an ADR cannot be read', async () => {
   const denied = PlatformError.systemError({
     _tag: 'PermissionDenied',
@@ -143,16 +125,43 @@ it('checkAdrs fails with the platform error when an ADR cannot be read', async (
   expect(failure).toBe(denied);
 });
 
-it('checkAdrs fails with the platform error for a broken link named like an ADR', async () => {
-  const failure = await failureOf({ [indexPath]: indexOf('') }, (root) =>
+it('checkAdrs ignores broken links named like an ADR or the index', async () => {
+  const problems = await runOnDisk(
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
+      const brokenAdr = yield* writeProject({ [indexPath]: indexOf('') });
+      const brokenIndex = yield* writeProject({ 'docs/adr/0002-two.md': '# Two\n' });
 
-      yield* fileSystem.symlink(join(root, 'missing.md'), join(root, 'docs/adr/0001-one.md'));
+      yield* fileSystem.symlink(join(brokenAdr, 'gone.md'), join(brokenAdr, 'docs/adr/0001-.md'));
+      yield* fileSystem.symlink(join(brokenIndex, 'gone.md'), join(brokenIndex, indexPath));
+
+      return [...(yield* checkAdrs(brokenAdr, folder)), ...(yield* checkAdrs(brokenIndex, folder))];
     }),
   );
 
-  expect(failure).toMatchObject({ reason: { _tag: 'NotFound' } });
+  expect(problems).toEqual([]);
+});
+
+it('checkAdrs reads an ADR through a link to a file', async () => {
+  const problems = await runOnDisk(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+
+      const root = yield* writeProject({
+        [indexPath]: indexOf(''),
+        'notes/one.md': '# One\n',
+      });
+
+      yield* fileSystem.symlink(join(root, 'notes/one.md'), join(root, 'docs/adr/0001-one.md'));
+
+      return yield* checkAdrs(root, folder);
+    }),
+  );
+
+  expect(found(problems)).toEqual([
+    ['docs/adr/0001-one.md', 'adr-heading'],
+    [indexPath, 'adr-index-count'],
+  ]);
 });
 
 it('checkAdrs ignores links to directories named like ADRs and an index that is a directory', async () => {

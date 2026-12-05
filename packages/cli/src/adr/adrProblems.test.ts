@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 
-import type { Problem } from '../problem.ts';
-import type { AdrFile } from './adrFile.ts';
-import { fileNameProblems, findAdrProblems } from './adrProblems.ts';
+import { pathsAndRules as found } from '../../tests/pathsAndRules.ts';
+import type { AdrFile, MisnamedAdr } from './adrFile.ts';
+import { findAdrProblems } from './adrProblems.ts';
 
 const folder = 'docs/adr';
 const indexPath = 'docs/adr/README.md';
@@ -26,10 +26,14 @@ ${entries}
 ${retired}
 `;
 
-const adr = (name: string, text: string): AdrFile => ({ name, number: name.slice(0, 4), text });
-const scope = adr('0001-documentation-scope.md', '# ADR 0001: Documentation scope\n\nText.\n');
+const adr = (name: string, text: string): AdrFile => ({
+  kind: 'adr',
+  name,
+  number: name.slice(0, 4),
+  text,
+});
 
-const found = (problems: readonly Problem[]) => problems.map(({ path, rule }) => [path, rule]);
+const scope = adr('0001-documentation-scope.md', '# ADR 0001: Documentation scope\n\nText.\n');
 
 it('findAdrProblems passes a consistent ADR folder', () => {
   expect(findAdrProblems(folder, [scope], indexOf(scopeEntry))).toEqual([]);
@@ -216,25 +220,10 @@ it('findAdrProblems reports every problem in one run', () => {
   ]);
 });
 
-it.each(['0001-.md', '0001.md', '001-short.md', '00001-long.md', '1.md', '001-draft\nnotes.md'])(
-  'fileNameProblems reports a numbered Markdown file that is not NNNN-slug.md: %s',
-  (name) => {
-    expect(found(fileNameProblems(folder, [name]))).toEqual([
-      [`docs/adr/${name}`, 'adr-file-name'],
-    ]);
-  },
-);
+it('findAdrProblems reports a misnamed ADR file at its path', () => {
+  const misnamed = { kind: 'misnamed', name: '0002-.md' } satisfies MisnamedAdr;
 
-it('fileNameProblems ignores ADR files and files without a number', () => {
-  const names = [
-    '0001-documentation-scope.md',
-    'README.md',
-    'TEMPLATE.md',
-    'abcd-title.md',
-    '0001-scope.txt',
-    '猫猫.md',
-    'x',
-  ];
-
-  expect(fileNameProblems(folder, names)).toEqual([]);
+  expect(found(findAdrProblems(folder, [scope, misnamed], indexOf(scopeEntry)))).toEqual([
+    ['docs/adr/0002-.md', 'adr-file-name'],
+  ]);
 });

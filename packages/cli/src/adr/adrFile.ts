@@ -1,10 +1,21 @@
 import { innerSource, parseMarkdown } from '../markdown.ts';
 
-export interface AdrFile {
+export interface AdrName {
+  readonly kind: 'adr';
   readonly name: string;
   readonly number: string;
+}
+
+export interface MisnamedAdr {
+  readonly kind: 'misnamed';
+  readonly name: string;
+}
+
+export interface AdrFile extends AdrName {
   readonly text: string;
 }
+
+export type AdrEntry = AdrFile | MisnamedAdr;
 
 const adrFileName = /^(?<number>\d{4})-[^/]+\.md$/u;
 const numberedMarkdownFileName = /^\d.*\.md$/su;
@@ -12,8 +23,15 @@ const numberedMarkdownFileName = /^\d.*\.md$/su;
 export const adrNumber = (name: string): string | undefined =>
   adrFileName.exec(name)?.groups?.number;
 
-export const isMisnamedAdr = (name: string): boolean =>
-  numberedMarkdownFileName.test(name) && adrNumber(name) === undefined;
+export const classifyAdrName = (name: string): AdrName | MisnamedAdr | undefined => {
+  const number = adrNumber(name);
+
+  if (number !== undefined) {
+    return { kind: 'adr', name, number };
+  }
+
+  return numberedMarkdownFileName.test(name) ? { kind: 'misnamed', name } : undefined;
+};
 
 export const headingTitle = (file: AdrFile): string | undefined => {
   const document = parseMarkdown(file.text);

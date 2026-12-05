@@ -4,51 +4,46 @@ import { Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 
 import type { Problem } from '../problem.ts';
-import { adrNumber, isMisnamedAdr } from './adrFile.ts';
-import type { AdrFile } from './adrFile.ts';
-import { fileNameProblems, findAdrProblems, indexFile } from './adrProblems.ts';
+import { classifyAdrName } from './adrFile.ts';
+import type { AdrEntry } from './adrFile.ts';
+import { findAdrProblems, indexFile } from './adrProblems.ts';
 
-// Follows symbolic links, so a link to a file counts and a broken link fails with the platform error.
+// Follows symbolic links, so a link to a file counts. A broken link counts as no file.
 const isRegularFile = (path: string) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const info = yield* fileSystem.stat(path);
 
     return info.type === 'File';
-  });
+  }).pipe(Effect.catchReason('PlatformError', 'NotFound', () => Effect.succeed(false)));
 
-const isAdrCandidate = (name: string) => adrNumber(name) !== undefined || isMisnamedAdr(name);
+export const hasAdrIndex = (
+  root: string,
+  folder: string,
+): Effect.Effect<boolean, PlatformError.PlatformError, FileSystem.FileSystem> =>
+  isRegularFile(join(root, folder, indexFile));
 
-// Only a regular file, or a link to one, is an ADR. A directory with an ADR's name is ignored.
-const adrNames = (directory: string, names: readonly string[]) =>
-  Effect.gen(function* () {
-    const regularNames: string[] = [];
-
-    for (const name of names) {
-      if (isAdrCandidate(name) && (yield* isRegularFile(join(directory, name)))) {
-        regularNames.push(name);
-      }
-    }
-
-    return regularNames;
-  });
-
-const readAdrFiles = (directory: string, names: readonly string[]) =>
+const readAdrEntries = (directory: string, names: readonly string[]) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
-    const files: AdrFile[] = [];
+    const entries: AdrEntry[] = [];
 
     for (const name of names) {
-      const number = adrNumber(name);
+      const classified = classifyAdrName(name);
+      const path = join(directory, name);
 
-      if (number !== undefined) {
-        const text = yield* fileSystem.readFileString(join(directory, name));
+      if (classified === undefined || !(yield* isRegularFile(path))) {
+        continue;
+      }
 
-        files.push({ name, number, text });
+      if (classified.kind === 'misnamed') {
+        entries.push(classified);
+      } else {
+        entries.push({ ...classified, text: yield* fileSystem.readFileString(path) });
       }
     }
 
-    return files;
+    return entries;
   });
 
 // A project without an ADR index has no ADR rules to keep.
@@ -57,19 +52,15 @@ export const checkAdrs = (
   folder: string,
 ): Effect.Effect<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const directory = join(root, folder);
-    const indexPath = join(directory, indexFile);
-    const indexExists = yield* fileSystem.exists(indexPath);
-
-    if (!indexExists || !(yield* isRegularFile(indexPath))) {
+    if (!(yield* hasAdrIndex(root, folder))) {
       return [];
     }
 
-    const indexText = yield* fileSystem.readFileString(indexPath);
-    const entries = yield* fileSystem.readDirectory(directory);
-    const names = yield* adrNames(directory, entries.toSorted());
-    const files = yield* readAdrFiles(directory, names);
+    const fileSystem = yield* FileSystem.FileSystem;
+    const directory = join(root, folder);
+    const indexText = yield* fileSystem.readFileString(join(directory, indexFile));
+    const names = yield* fileSystem.readDirectory(directory);
+    const entries = yield* readAdrEntries(directory, names.toSorted());
 
-    return [...fileNameProblems(folder, names), ...findAdrProblems(folder, files, indexText)];
+    return findAdrProblems(folder, entries, indexText);
   });

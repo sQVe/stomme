@@ -1,13 +1,13 @@
 import type { Problem } from '../problem.ts';
-import { headingTitle, isMisnamedAdr } from './adrFile.ts';
-import type { AdrFile } from './adrFile.ts';
+import { headingTitle } from './adrFile.ts';
+import type { AdrEntry, AdrFile, MisnamedAdr } from './adrFile.ts';
 import { readAdrIndex } from './adrIndex.ts';
 import type { AdrIndex } from './adrIndex.ts';
 
 export const indexFile = 'README.md';
 
-export const fileNameProblems = (folder: string, names: readonly string[]): Problem[] =>
-  names.filter(isMisnamedAdr).map((name) => ({
+const fileNameProblems = (folder: string, misnamed: readonly MisnamedAdr[]): Problem[] =>
+  misnamed.map(({ name }) => ({
     rule: 'adr-file-name',
     path: `${folder}/${name}`,
     message: `\`${name}\` is not named \`NNNN-slug.md\`: four digits, a dash, and a slug`,
@@ -110,12 +110,15 @@ const strayLinkProblems = (folder: string, index: AdrIndex): Problem[] =>
 
 export const findAdrProblems = (
   folder: string,
-  files: readonly AdrFile[],
+  entries: readonly AdrEntry[],
   indexText: string,
 ): Problem[] => {
   const index = readAdrIndex(indexText);
+  const files = entries.filter((entry) => entry.kind === 'adr');
+  const misnamed = entries.filter((entry) => entry.kind === 'misnamed');
 
   return [
+    ...fileNameProblems(folder, misnamed),
     ...duplicateNumberProblems(folder, files),
     ...files.flatMap((file) => fileProblems(folder, file, index)),
     ...missingFileProblems(folder, files, index),
