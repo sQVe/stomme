@@ -48,7 +48,8 @@ Follow [ADR 0009](./adr/0009-advisory-review-signals.md) for size review signals
 - Extract a phase or callback when its name and boundary make the caller clearer.
 - Declare a helper before the function that uses it. Do not define one in the middle of unrelated
   steps.
-- When a linter flags complexity, simplify first. Suppress narrowly with a comment explaining why.
+- When a linter flags complexity, simplify the code. The [weakened-test ratchet](./ratchet.md)
+  rejects new lint and type-check suppressions.
 
 ## Separate logical steps
 

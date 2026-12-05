@@ -1,4 +1,4 @@
-# ADR 0005: Typed results, panics for bugs, and parsing once
+# ADR 0005: Typed results, throws for bugs, and parsing once
 
 **Date**: 2026-11-15\
 **Status**: Accepted
@@ -12,36 +12,26 @@ Data enters from files, config, command output, and outside services. None of it
 it is parsed. When each function checks the raw data it receives, the checks repeat, and one caller
 misses one.
 
-Rust and TypeScript report failures in different ways. Rust has `Result` and panics. TypeScript has
-throws and unions. A shared rule must state what both languages share and leave each language its
-normal tools.
-
 ## Decision
 
-An outcome a caller branches on is a typed result, a bug panics or throws, and untrusted data is
-parsed once at the boundary. Each language keeps its own way for failures that no caller tells
-apart.
+A function returns a typed result for an outcome a caller branches on and throws when it hits a
+bug. Parse untrusted data once at the boundary.
 
 ### Outcomes a caller branches on
 
-- In Rust, such a function returns `Result` with an error enum that names each reason. Put the data a
-  caller needs in fields, not only in the message.
-- In TypeScript, such a function returns a discriminated union of its outcomes.
+- Return a discriminated union of the outcomes.
 - A test that tells failures apart counts as a caller that branches.
 
 ### Failures no caller tells apart
 
-- Rust app code returns `anyhow::Result` and adds context to each error. App code is the entry point
-  and the code that only passes errors up to it.
-- TypeScript throws for invalid input and failed operations. Add an `Error` subclass only when
-  production code catches that exact condition.
+- Throw for invalid input and failed operations. Add an `Error` subclass only when production code
+  catches that exact condition.
 - Turn an error into user text once, at the boundary that shows it.
 
 ### Bugs
 
-- A bug panics in Rust and throws in TypeScript, where it happens.
+- Throw where the bug happens.
 - Checks for impossible states run in every build. Never use them to check input.
-- Library code does not panic on input.
 
 ### Parse once
 
@@ -57,20 +47,18 @@ apart.
 - A caller sees each outcome it must handle in the return type.
 - A bug fails where it happens, in every build.
 - Code inside a boundary trusts its types.
-- Neither language gives up its normal error style.
 
 ### Negative
 
 - Results add code at every call that can fail.
 - Checks that run in release builds must stay cheap.
-- The two languages differ for failures no caller tells apart, so a reader must know both rules.
 
 ## Alternatives considered
 
-### Panics or throws for every failure
+### Throws for every failure
 
-Use panics or throws for every failure. Rejected because callers cannot see from a signature which
-outcomes to expect, and a panic stops the whole process.
+Throw for every failure. Rejected because callers cannot see from a signature which outcomes to
+expect.
 
 ### Typed results for every failure, bugs included
 

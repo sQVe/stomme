@@ -42,10 +42,8 @@ that".
   clock, randomness, and the environment and passes them in as facts.
 - I/O modules use pure modules, not each other. They reach each other through records of functions,
   as [ADR 0006](./0006-side-effect-records.md) describes.
-- A module names another module by its own path. In Rust, it uses `crate::<module>` paths, no items
-  from the crate root, and no `crate::*` glob. In TypeScript, it imports a module through its entry
-  file and uses no barrel file. The check then sees every use between modules.
-- Module boundaries need no interfaces or traits.
+- A module imports another module through its entry file and uses no barrel file.
+- Module boundaries need no interfaces.
 
 ### Code placement
 
@@ -70,8 +68,7 @@ field in `stomme.toml`. The list may only shrink.
 ### Negative
 
 - A new shared module or edge needs a table change, which adds a step for small helpers.
-- The Rust check reads `crate::` and `super::` paths. It cannot see paths through another crate's
-  name or I/O reached through `std`.
+- The import check cannot detect direct I/O in a pure module, such as a call to `Date.now()`.
 - A project with existing violations carries a list until it removes them.
 
 ## Alternatives considered
