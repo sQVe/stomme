@@ -2,7 +2,7 @@ import { isAbsolute } from 'node:path';
 
 import { parse as parseToml, TomlError } from 'smol-toml';
 
-import { layerSetProblems, layers } from '../layer.ts';
+import { layerSetProblems } from '../layer.ts';
 import { hasParentPart, isInsideFolder, normalizePath } from '../projectPath.ts';
 import { isRule } from '../rule.ts';
 import type { Rule } from '../rule.ts';
@@ -145,7 +145,7 @@ export const parseConfig = (text: string): ParsedConfig => {
   const extraDocProblems = extraDocs.map((path) => extraDocProblem(path));
 
   const reasons = [
-    ...layerSetProblems(layers, listedLayers),
+    ...layerSetProblems(listedLayers),
     ...violationProblems(violations),
     ...moduleProblems(modules),
     ...extraDocProblems.filter((problem) => problem !== undefined),

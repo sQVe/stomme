@@ -91,19 +91,19 @@ it('each layer guide lists exactly the rules its layer owns', async () => {
   expect(listed).toEqual(owned);
 });
 
-it('the layer catalog equals the layer manifests in the foundation', async () => {
+// The CLI checks no layer dependencies, so a manifest that adds one must fail here.
+it('the layer catalog names every layer manifest, and no manifest requires or conflicts', async () => {
   const names = await runOnDisk(listRepository('foundation/layers'));
 
   const reads = names.map((name) => readRepository(`foundation/layers/${name}/layer.toml`));
   const manifests = await runOnDisk(Effect.all(reads));
 
-  const found = Object.fromEntries(
-    names.map((name, index) => {
-      const { requires, conflicts } = parseToml(manifests[index] ?? '');
+  const dependencies = manifests.map((manifest) => {
+    const { requires, conflicts } = parseToml(manifest);
 
-      return [name, { requires, conflicts }];
-    }),
-  );
+    return { requires, conflicts };
+  });
 
-  expect(found).toEqual(layers);
+  expect(names.toSorted()).toEqual([...layers]);
+  expect(dependencies).toEqual(names.map(() => ({ requires: [], conflicts: [] })));
 });
