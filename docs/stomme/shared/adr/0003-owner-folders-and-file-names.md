@@ -29,8 +29,7 @@ files that share the owner's noun, and no module has a catch-all file.
 - A module is a flat file until it has two production source files. Then it becomes a folder whose
   entry file is named after the folder. Count production files only; tests and fixtures do not
   count.
-- In Rust, the entry file `foo.rs` sits beside the folder `foo/`. Never create `foo/mod.rs`. In
-  TypeScript, the entry file is `foo/foo.ts`. Source folders hold no `index` files.
+- The entry file for `report/` is `report/report.ts`. Source folders hold no `index` files.
 - Other modules use a folder module through its entry file. A module may name extra public files that
   other modules already depend on, in a bounded field in `stomme.toml`. Tests may use private files.
 - A folder that only groups modules is not a module and has no entry file.
@@ -53,8 +52,8 @@ code, such as `types`, `handlers`, and `parsers`. Code lives with the owner it s
 
 ### File names
 
-- Use each language's normal case: snake_case for Rust files, and camelCase for TypeScript files.
-  Use PascalCase for a TypeScript file only when it mainly exports one class with the same name.
+- Use camelCase for TypeScript files. Use PascalCase only when the file mainly exports one class
+  with the same name.
 - Use one noun for one concept inside a module. Files about the same concept form one local family
   that shares its noun, such as `report` and `reportIncomplete`, or `verify` and `verifyDecisions`.
 - No file reverses its module's name, such as `captureReview` beside `reviewCapture`.

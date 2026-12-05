@@ -27,8 +27,8 @@ limits are review signals. Neither fails a check, a merge, or a review step on i
 - Each repository has one mutation command with two modes. Changed mode mutates the lines changed
   since a base ref and every line of untracked files. Audit mode mutates whole files.
 - Both modes print one JSON report, so a local agent and CI read the same result.
-- Rust projects use cargo-mutants and TypeScript projects use StrykerJS. Each repository's tool
-  config names its own mutated files and test runner.
+- Projects use StrykerJS. Each repository's tool config names its own mutated files and test
+  runner.
 - Test code and test helpers are not mutated, because mutating them only weakens the tests.
 - Survivors never fail the command. An error, a failing baseline, or a file left unmutated does, so
   a skipped file never looks like a pass.
@@ -48,7 +48,7 @@ limits are review signals. Neither fails a check, a merge, or a review step on i
 
 - Review a file over 500 lines, a function over 60 lines, a function with more than four parameters,
   and a test file over 1,000 lines.
-- Split by responsibility, not to meet a count. Do not split an exhaustive match only to meet a
+- Split by responsibility, not to meet a count. Do not split an exhaustive `switch` only to meet a
   limit.
 - No check fails on these limits.
 
