@@ -40,6 +40,7 @@ jobs:
           mise install go:github.com/rhysd/actionlint/cmd/actionlint
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check:tools
+      - run: pnpm run check:stomme
 
   test:
     name: Test (Linux)

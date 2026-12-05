@@ -55,8 +55,9 @@ pnpm run check
 
 The full check runs `pnpm run check:tools` for typos, Taplo formatting, and actionlint.
 It then runs `pnpm run check:packages` for type checking, linting, formatting, building, and
-testing in each package. The tests include packed package tests on Node and Bun. Install
-dependencies with `pnpm install --frozen-lockfile` before running the check.
+testing in each package. The tests include packed package tests on Node and Bun. Last, it runs
+`pnpm run check:stomme`, which runs `stomme check` from `packages/cli` on the repository itself.
+Install dependencies with `pnpm install --frozen-lockfile` before running the check.
 
 Fix problems with these commands:
 
@@ -78,7 +79,7 @@ The pre-commit hook runs typos and checks TOML formatting.
 
 [CI](../.github/workflows/ci.yml) runs on pull requests and pushes to `main`.
 
-- `Check` runs `pnpm run check:tools` on Linux.
+- `Check` runs `pnpm run check:tools` and `pnpm run check:stomme` on Linux.
 - `Test (Linux)` sets up Bun and runs `pnpm run check:packages` on Linux.
 - `review / OCR review` runs the [reusable OCR workflow](../.github/workflows/ocr-review.yml).
   The workflow reads the checked-in [OCR rules](./stomme/ocr-rules.json) and uses the binary in
