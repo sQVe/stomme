@@ -1,6 +1,6 @@
 import type { ListItem, Nodes } from 'mdast';
 
-import { innerSource, parseMarkdown, sectionContent } from '../markdown.ts';
+import { innerSource, nodeSource, parseMarkdown, sectionContent } from '../markdown.ts';
 import type { MarkdownDocument } from '../markdown.ts';
 import { adrNumber } from './adrFile.ts';
 
@@ -44,11 +44,23 @@ const entryOf = (document: MarkdownDocument, item: ListItem): IndexEntry | undef
   return { file, label: innerSource(document, link) };
 };
 
-const isLink = (node: Nodes) =>
-  node.type === 'link' || node.type === 'linkReference' || node.type === 'definition';
+const linkTypes = new Set(['definition', 'image', 'imageReference', 'link', 'linkReference']);
+const htmlLink = /\b(?:href|src)\s*=/iu;
 
-const nodeSource = (document: MarkdownDocument, node: Nodes) =>
-  document.source.slice(node.position?.start.offset, node.position?.end.offset);
+// A reference link without a definition parses as plain text.
+const unresolvedReference = /\]\[|\]\(/u;
+
+const isLink = (node: Nodes) => {
+  if (node.type === 'html') {
+    return htmlLink.test(node.value);
+  }
+
+  if (node.type === 'text') {
+    return unresolvedReference.test(node.value);
+  }
+
+  return linkTypes.has(node.type);
+};
 
 const retiredNumbers = (document: MarkdownDocument): Set<string> => {
   const tables = sectionContent(document, 'Retired').filter((node) => node.type === 'table');

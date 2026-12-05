@@ -14,6 +14,9 @@ it.each([
   ['inline code keeps its backticks', '# Use `tsc` to build', 'Use `tsc` to build'],
   ['a closing sequence is not part of the text', '# One #', 'One'],
   ['a line break reads as one space', 'One\ntwo\n===', 'One two'],
+  ['a line break and its indentation read as one space', 'One  \n   two\n===', 'One two'],
+  ['spaces inside a line are kept', '# Use `a  b`', 'Use `a  b`'],
+  ['a no-break space is kept', '# One\u00A0two', 'One\u00A0two'],
   ['an empty heading', '#', ''],
 ])('innerSource reads the source text inside a node: %s', (_case, source, expected) => {
   expect(firstHeadingSource(source)).toBe(expected);

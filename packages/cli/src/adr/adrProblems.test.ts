@@ -141,6 +141,8 @@ it.each([
   ['no number', 'Documentation scope'],
   ['another number', '0002: Documentation scope'],
   ['other markup', '0001: Documentation `scope`'],
+  ['two spaces where the title has one', '0001: Documentation  scope'],
+  ['a no-break space where the title has a space', '0001: Documentation\u00A0scope'],
 ])('findAdrProblems reports a label that is not the number and title: %s', (_case, label) => {
   const index = indexOf(scopeEntry.replace('0001: Documentation scope', label));
 
@@ -185,6 +187,11 @@ it.each([
   ],
   ['a target that is not an ADR file', '- [Template](./TEMPLATE.md)'],
   ['a link definition', '[scope]: ./0001-documentation-scope.md'],
+  ['an HTML link in a list item', '- <a href="./0009-gone.md">0009: Gone</a>'],
+  ['an HTML link block', '<p><a href="./0009-gone.md">0009: Gone</a></p>'],
+  ['a reference without a definition', '- [0009: Gone][missing]'],
+  ['a collapsed reference without a definition', '- [0009: Gone][]'],
+  ['an image', '- ![0009](./0009-gone.md)'],
   ['a block quote', `> ${scopeEntry}`],
 ])('findAdrProblems reports a link in the index that is not a plain entry: %s', (_case, line) => {
   const index = indexOf(`${scopeEntry}\n\n${line}`);
