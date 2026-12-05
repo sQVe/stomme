@@ -56,16 +56,12 @@ it.each<{ name: string; enforcement: RuleMetadata['enforcement']; expected: stri
   {
     name: 'a rule that is not ported',
     enforcement: { kind: 'notPorted' },
-    expected: ['not ported', 'packages/cli/tests/fixtures/rules/role-name', 'enforced |'],
+    expected: ['not ported', 'packages/cli/tests/fixtures/rules/role-name', 'not enforced |'],
   },
   {
     name: 'a partly enforced rule that is not ported',
     enforcement: { kind: 'notPorted', unenforced: 'odd names' },
-    expected: [
-      'not ported',
-      'packages/cli/tests/fixtures/rules/role-name',
-      'partial; not enforced: odd names |',
-    ],
+    expected: ['not ported', 'packages/cli/tests/fixtures/rules/role-name', 'not enforced |'],
   },
   {
     name: 'a rule the imports plugin owns',

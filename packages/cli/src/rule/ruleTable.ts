@@ -4,8 +4,8 @@ import type { Enforcement, Rule, RuleMetadata, RuleOwner } from './rule.ts';
 const header = `# Rules
 
 stomme generates this file from its rule registry. Paths are relative to the stomme repository
-root. \`not ported\` marks a rule whose checker has no TypeScript implementation yet. The Status
-column names what a partly enforced rule does not detect.
+root. \`not ported\` marks a rule whose checker has no TypeScript implementation yet, so it is not
+enforced. The Status column names what a partly enforced rule does not detect.
 
 | ID | Rule | Owner | Applies | \`stomme.toml\` fields | Checker | Fixtures | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -26,7 +26,7 @@ const enforcementCells = (id: Rule, enforcement: Enforcement): readonly string[]
   }
 
   if (enforcement.kind === 'notPorted') {
-    return ['not ported', ruleFixtures(id), statusOf(enforcement.unenforced)];
+    return ['not ported', ruleFixtures(id), 'not enforced'];
   }
 
   if (enforcement.kind === 'pluginOwned') {
