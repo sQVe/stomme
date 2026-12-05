@@ -125,19 +125,48 @@ it('checkAdrs fails with the platform error when an ADR cannot be read', async (
   expect(failure).toBe(denied);
 });
 
-it('checkAdrs ignores broken links named like an ADR or the index', async () => {
+it.each([
+  ['a missing target', 'gone.md'],
+  ['a path through a file', 'plain.txt/child.md'],
+  ['a link loop', 'docs/adr/0001-.md'],
+])(
+  'checkAdrs ignores a link named like an ADR that cannot be a file: %s',
+  async (_case, target) => {
+    const problems = await runOnDisk(
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const root = yield* writeProject({ [indexPath]: indexOf(''), 'plain.txt': '' });
+
+        yield* fileSystem.symlink(join(root, target), join(root, 'docs/adr/0001-.md'));
+
+        return yield* checkAdrs(root, folder);
+      }),
+    );
+
+    expect(problems).toEqual([]);
+  },
+);
+
+it.each([
+  ['a broken link', 'gone.md'],
+  ['a link loop', indexPath],
+])('checkAdrs reports nothing when the index is %s', async (_case, target) => {
   const problems = await runOnDisk(
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
-      const brokenAdr = yield* writeProject({ [indexPath]: indexOf('') });
-      const brokenIndex = yield* writeProject({ 'docs/adr/0002-two.md': '# Two\n' });
+      const root = yield* writeProject({ 'docs/adr/0002-two.md': '# Two\n' });
 
-      yield* fileSystem.symlink(join(brokenAdr, 'gone.md'), join(brokenAdr, 'docs/adr/0001-.md'));
-      yield* fileSystem.symlink(join(brokenIndex, 'gone.md'), join(brokenIndex, indexPath));
+      yield* fileSystem.symlink(join(root, target), join(root, indexPath));
 
-      return [...(yield* checkAdrs(brokenAdr, folder)), ...(yield* checkAdrs(brokenIndex, folder))];
+      return yield* checkAdrs(root, folder);
     }),
   );
+
+  expect(problems).toEqual([]);
+});
+
+it('checkAdrs reports nothing when the docs path is a file', async () => {
+  const problems = await checkProject({ docs: '' });
 
   expect(problems).toEqual([]);
 });

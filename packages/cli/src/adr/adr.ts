@@ -8,14 +8,17 @@ import { classifyAdrName } from './adrFile.ts';
 import type { AdrEntry } from './adrFile.ts';
 import { findAdrProblems, indexFile } from './adrProblems.ts';
 
-// Follows symbolic links, so a link to a file counts. A broken link counts as no file.
+const notAFile = () => Effect.succeed(false);
+
+// Follows symbolic links, so a link to a file counts. A path that cannot name a file, such as a
+// broken link, a link loop or a path through a file, counts as no file. A denied stat still fails.
 const isRegularFile = (path: string) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const info = yield* fileSystem.stat(path);
 
     return info.type === 'File';
-  }).pipe(Effect.catchReason('PlatformError', 'NotFound', () => Effect.succeed(false)));
+  }).pipe(Effect.catchReasons('PlatformError', { BadResource: notAFile, NotFound: notAFile }));
 
 export const hasAdrIndex = (
   root: string,
