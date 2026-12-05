@@ -82,6 +82,8 @@ names the records of functions of shared ADR 0006, use a layer.
   the layers and a scope.
 - Code that reads or writes files runs against a temporary directory through the real Node layer.
   The directory belongs to the scope, so it is removed when the test ends.
+- A test of a rule's fixture pair, or of the repository's own files, reads the checked-in folder
+  through the same helper.
 - A test provides a fake layer for a service only for an outcome the real boundary cannot produce
   in a test, such as a denied read.
 - A test of a pure function calls it directly, without Effect.
