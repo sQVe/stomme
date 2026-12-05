@@ -20,6 +20,12 @@
       "automerge": false
     },
     {
+      "description": "Keep the Effect packages on one version",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["effect", "@effect/*"],
+      "groupName": "Effect"
+    },
+    {
       "description": "Group and automerge non-major GitHub Actions updates",
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pin"],
