@@ -25,8 +25,8 @@ needs no `stomme.toml`.
 
 ### Channel
 
-The binary writes the bundle because it already embeds every guide with `include_str!`. The output
-is the source of truth with no second copy to keep equal. The command is idempotent, and it refuses
+The CLI writes the bundle from the same guides as `stomme sync`. The output is the source of
+truth with no second copy to keep equal. The command is idempotent, and it refuses
 to replace a file that differs from the bundle's record.
 
 The guides are not an npm package. A consumer that builds from source commits the bundle beside its

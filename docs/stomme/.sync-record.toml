@@ -1,12 +1,10 @@
 schema = 1
 version = "0.2.14"
-agents = "d7bb53671435cc3e1c49bc3504bf4388b79468185b856a7075f459a3490e7959"
+agents = "9d019ade339880219665ae726ca0995aad5bed8d6537b146973f6dfbc6a6ad0c"
 
 [files]
-"languages/rust/guide.md" = "408ed40550da8c815e18dff77b74675f37fa36e7e549520980020e3b1c2f268a"
-"ocr-rules.json" = "f98f66db83cfb48974fdce2ddce2c14679ba9b03c6b2de724796bfed18233b8b"
-"ocr-rules/packages.md" = "c3216f2653fa9bfbf809aec6482935a9cca18073dae94dfcbf390d5334d38a8f"
-"ocr-rules/rust.md" = "8ed7e0ba1137299b3c4640f81a5b3af3f8b9b5a8182eabc798e6db2281930f74"
+"ocr-rules.json" = "4661ea3460a10d30f186dfb4596b5bef612653f75b1ede2c60b7da03397ef565"
+"ocr-rules/packages.md" = "7404aef6c9bf136f6b2dbba0657cfb35dc3002e01464cfa5b5926337afd70a36"
 "shared/adr/0001-documentation-scope.md" = "4b32e3d006224eb541fb43852692cd7bf05a279c33b366cec856e246ba191297"
 "shared/adr/0002-capability-modules.md" = "668bfe2b43fa543ee9437fe14daa82775989cff08c18071263ceece81e180962"
 "shared/adr/0003-owner-folders-and-file-names.md" = "e36085702edbfc2187cecf0ef56ab0d5d404c59faa1b158686225e3a2062006c"
@@ -22,4 +20,4 @@ agents = "d7bb53671435cc3e1c49bc3504bf4388b79468185b856a7075f459a3490e7959"
 "shared/adr/TEMPLATE.md" = "7a7cfaaff820de36b149faa94638b0374102c5bf3c7fbb10932619418c825cf5"
 "shared/coding.md" = "1d240a3ce87c85967fda3c2649ca275991fbca6c0db53db4791868cb2185c9c9"
 "shared/ratchet.md" = "9a409d94038bb3a292a784de6c1a2afc4b942c45500a988758ffc1618d2cc14f"
-"shared/rules.md" = "2b26a33017bc5e35a69301908db2024109ecd9902905e56e30730126e104b94a"
+"shared/rules.md" = "a9abc7a1366488a47c5f21afc4d7bae00cfe10b7a26be63ba46b2e1ee04217c4"

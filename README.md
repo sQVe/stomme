@@ -2,30 +2,19 @@
 
 A shared foundation for project structure, coding rules, and documentation.
 
-stomme will provide versioned rules, starter files, and a Rust command-line tool to keep
-projects in sync. Each project keeps its own modules and decisions. Drift from the shared rules
-will fail the project's full check.
-
-stomme is in early development. `stomme check` checks the project in the current directory: its
-`stomme.toml`, its required files, and its ADR index. `stomme init` creates a project in an empty
-directory:
+stomme provides versioned rules and starter files for TypeScript projects. Each project owns its
+modules and decisions. During the TypeScript port, projects can keep using the `0.2.14` release.
+That release's `stomme check` checks the current project, and `stomme init` creates a project in an
+empty directory:
 
 ```sh
-stomme init --name demo --language rust --layers gpui --roles core,cli
+stomme init --name demo --language typescript --layers react
 ```
 
-`--layers` and `--roles` take comma-separated lists. An invalid request writes nothing.
-
-Install a released binary with mise:
+Install that release with mise:
 
 ```sh
-mise use -g github:sQVe/stomme
-```
-
-Or install through cargo-binstall:
-
-```sh
-cargo binstall --git https://github.com/sQVe/stomme stomme
+mise use -g github:sQVe/stomme@0.2.14
 ```
 
 ## Use stomme in a project

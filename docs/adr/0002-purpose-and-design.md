@@ -15,16 +15,13 @@ capability names, so sharing a foundation must not force them to share applicati
 ## Decision
 
 stomme owns one versioned foundation of shared rules, starter files, checks, and a sync command for
-personal Rust and TypeScript projects. Each project pins a version, and its full check fails on
-drift. This is the target design; the repository currently holds `stomme check`, repository
-tooling, and the TypeScript style package in `packages/style`.
+personal TypeScript projects. Each project pins a version, and its full check fails on drift.
 
 ### Shared rules and local choices
 
-stomme owns general, Rust, and TypeScript coding guides, shared ADRs, the ADR template, structural
-role names, and starter files. Projects select languages and framework layers as defined in
-[ADR 0005](./0005-languages-and-layers.md). Shared roles have shared names in each language's normal
-case.
+stomme owns general and TypeScript coding guides, shared ADRs, the ADR template, structural
+role names, and starter files. Projects select framework layers as defined in
+[ADR 0005](./0005-languages-and-layers.md).
 
 Projects own their capability names, module import tables, and project decisions. `stomme.toml`
 holds the pinned version, language, layers, role paths, module table, and bounded exceptions.
@@ -56,18 +53,16 @@ outside the project. The checks assume the checkout does not change while they r
 `@sqve/stomme-ts-imports` reader still follows links, because `check` already fails such a
 project.
 
-Side effects in Rust are records of functions declared by the consuming module, not
-single-implementation traits. The TypeScript style package lives in stomme as `packages/style`,
-published as `@sqve/stomme-ts-style` with its own version. `@sqve/mutation` stays separate, and
-stomme pins its version.
+The TypeScript style package lives in `packages/style` and publishes as
+`@sqve/stomme-ts-style` with its own version. `@sqve/mutation` stays separate, and stomme pins
+its version.
 
 ### Distribution and enforcement
 
-A Rust binary provides `init`, `sync`, `guides`, and `check`. The `@sqve/stomme-ts-imports` package
-supplies the import rule for TypeScript projects. Both read the same project configuration. The
-package version equals the binary's, so one release names a matching pair. The release pull request
-bumps both, and no test compares them. A consumer loads coding guides from the project's synced text and uses
-its bundled guides only when stomme is absent, not broken. [ADR 0013](./0013-consumer-guides.md)
+The CLI provides `init`, `sync`, `guides`, and `check`. The `@sqve/stomme-ts-imports` package
+supplies the import rule. The CLI and the plugin read the same project configuration. A consumer
+loads coding guides from the project's synced text and uses its bundled guides only when
+stomme is absent. [ADR 0013](./0013-consumer-guides.md)
 defines the bundle and its record.
 
 `sync` writes only the owned set for the project's version, language, and layers, which includes
@@ -82,13 +77,13 @@ imports, and dependency version drift. Existing projects may record violations b
 but the list may only shrink.
 
 The shared rules table is kept by hand until the TypeScript CLI generates it from rule metadata.
-Until then, a test compares the table with the rule catalog. Each row names the rule's ID, owner, and status. Each enforced rule has a passing and a
+Each row names the rule's ID, owner, and status. Each enforced CLI rule has a passing and a
 failing fixture. A local check is removed only after stomme passes its fixtures; rules not enforced
 remain explicitly identified as such.
 
-Renovate updates the `stomme.toml` version, the binary pin, and the sync and OCR workflow references
-in one update, and leaves the stomme npm packages alone. The `stomme.toml` version and the
-`mise.toml` binary pin both use the same bare version, such as `0.2.0`; the workflow references are
+For the 0.2.x releases, Renovate updates the `stomme.toml` version, the binary pin, and the sync and
+OCR workflow references in one update. It leaves the stomme npm packages alone. The `stomme.toml`
+version and the `mise.toml` binary pin both use the same bare version, such as `0.2.0`. The workflow references are
 commits, and their trailing comments keep the `v` tag prefix. The sync workflow then writes synced
 files and package pins, and runs CI on the final commit. Sync must be idempotent and stop on a push
 conflict.

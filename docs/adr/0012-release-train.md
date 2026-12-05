@@ -5,19 +5,15 @@
 
 ## Context
 
-The stomme binary embeds shared rules, guides, layer files, and `packages.toml` from folders outside
-its crate folder. `cargo package` leaves those files out, so a crate published to crates.io would
-not build.
-
 Projects pin a stomme version and declare the npm packages they use. A release must therefore carry
 both the binary and the compatible package versions, and an incompatible update must fail before a
 project adopts it.
 
 ## Decision
 
-stomme releases the binary through GitHub Releases built by cargo-dist. crates.io is not a
-publishing target. The binary embeds the guides that `stomme guides` writes, so a guide bundle's
-version is the binary version of the release that carries it.
+The 0.2.x CLI releases distribute the binary through GitHub Releases. The binary embeds the
+guides that `stomme guides` writes, so a guide bundle has the version of the binary that wrote it.
+CLI releases pause during the TypeScript port. Projects can keep using their released binaries.
 
 ### Compatibility record
 
@@ -27,8 +23,8 @@ release notes, so a project's pinned stomme version identifies one tested packag
 
 ### Release gate
 
-Every release runs the candidate binary against each adopted project's `main` and a fresh consumer
-fixture. An adopted project that fails stops the release. A project that has not adopted stomme is
+The binary release gate runs the candidate against each adopted project's `main` and a fresh
+consumer fixture. An adopted project that fails stops the release. A project that has not adopted stomme is
 reported without blocking. The gate runs before hosting, so a GitHub Release is created only after
 every gate job passes. The gate's credential holds read access to the adopted projects only and
 requests no write permission, because the gate only checks those projects out.
@@ -45,10 +41,10 @@ immutable.
 
 - The binary, its embedded rules, and the package record are released together.
 - A project learns about an incompatible release before it reaches a GitHub Release.
+- Users can install a released binary with mise.
 
 ### Negative
 
-- Users install with mise or `cargo binstall --git`, not `cargo install stomme`.
 - A release waits for the gate to run the built archive against every project.
 
 ## Alternatives considered
