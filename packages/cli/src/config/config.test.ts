@@ -1,0 +1,153 @@
+import { join } from 'node:path';
+
+import { Effect, FileSystem, PlatformError } from 'effect';
+import { expect, it } from 'vitest';
+
+import { pathsAndRules } from '../../tests/pathsAndRules.ts';
+import { runOnDisk } from '../../tests/runOnDisk.ts';
+import { writeProject } from '../../tests/writeProject.ts';
+import { installationProblems, readInstallation } from './config.ts';
+import type { Installation } from './config.ts';
+
+const extraDocs = (path: string) => `schema = 1\n[exceptions]\nextra_docs = ["${path}"]\n`;
+
+const read = (files: Readonly<Record<string, string>>) =>
+  runOnDisk(Effect.flatMap(writeProject(files), (root) => readInstallation(root)));
+
+// Links `link` to `target` in a project with the files, then reads its installation.
+const readWithLink = (files: Readonly<Record<string, string>>, link: string, target: string) =>
+  runOnDisk(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* writeProject(files);
+
+      yield* fileSystem.symlink(join(root, target), join(root, link));
+
+      return yield* readInstallation(root);
+    }),
+  );
+
+const reasonCount = (installation: Installation) =>
+  installation.kind === 'broken' ? installation.reasons.length : undefined;
+
+it('readInstallation reads a project without a stomme.toml as missing', async () => {
+  expect(await read({ 'README.md': '' })).toEqual({ kind: 'missing' });
+});
+
+it('readInstallation reads a valid stomme.toml', async () => {
+  const installation = await read({ 'stomme.toml': 'schema = 1\nlayers = ["pi"]\n' });
+
+  expect(installation).toMatchObject({ kind: 'valid', config: { layers: ['pi'] } });
+});
+
+it('readInstallation reports a stomme.toml that does not match the schema', async () => {
+  const installation = await read({ 'stomme.toml': 'schema = 1\nversion = "0.3.0"\n' });
+
+  expect(reasonCount(installation)).toBe(1);
+});
+
+it('readInstallation reports a stomme.toml that is a link to a valid file', async () => {
+  const installation = await readWithLink(
+    { 'real.toml': 'schema = 1\n' },
+    'stomme.toml',
+    'real.toml',
+  );
+
+  expect(reasonCount(installation)).toBe(1);
+});
+
+it('readInstallation reports a stomme.toml that is a directory', async () => {
+  expect(reasonCount(await read({ 'stomme.toml/keep': '' }))).toBe(1);
+});
+
+it.each(['readLink', 'stat', 'readFileString'] as const)(
+  'readInstallation fails with the platform error when %s is denied',
+  async (method) => {
+    const denied = PlatformError.systemError({
+      _tag: 'PermissionDenied',
+      module: 'FileSystem',
+      method,
+    });
+
+    const denying = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+      ...fileSystem,
+      [method]: () => Effect.fail(denied),
+    });
+
+    const failure = await runOnDisk(
+      Effect.gen(function* () {
+        const root = yield* writeProject({ 'stomme.toml': 'schema = 1\n' });
+
+        return yield* Effect.flip(
+          Effect.updateService(readInstallation(root), FileSystem.FileSystem, denying),
+        );
+      }),
+    );
+
+    expect(failure).toBe(denied);
+  },
+);
+
+it('readInstallation accepts an extra document that is a file under docs', async () => {
+  const installation = await read({
+    'stomme.toml': extraDocs('docs/./vision.md'),
+    'docs/vision.md': '',
+  });
+
+  expect(installation).toMatchObject({ kind: 'valid', config: { extraDocs: ['docs/vision.md'] } });
+});
+
+it.each([
+  { name: 'does not exist', files: {} },
+  { name: 'is a directory', files: { 'docs/vision.md/keep': '' } },
+])('readInstallation reports an extra document that $name', async ({ files }) => {
+  const installation = await read({ 'stomme.toml': extraDocs('docs/vision.md'), ...files });
+
+  expect(reasonCount(installation)).toBe(1);
+});
+
+it.each([
+  { name: 'a file outside docs', target: 'notes.md' },
+  { name: 'a file in docs/stomme', target: 'docs/stomme/guide.md' },
+])('readInstallation reports an extra document that is a link to $name', async ({ target }) => {
+  const installation = await readWithLink(
+    { 'stomme.toml': extraDocs('docs/vision.md'), 'notes.md': '', 'docs/stomme/guide.md': '' },
+    'docs/vision.md',
+    target,
+  );
+
+  expect(reasonCount(installation)).toBe(1);
+});
+
+it('readInstallation accepts an extra document that is a link to another file under docs', async () => {
+  const installation = await readWithLink(
+    { 'stomme.toml': extraDocs('docs/vision.md'), 'docs/notes/vision.md': '' },
+    'docs/vision.md',
+    'docs/notes/vision.md',
+  );
+
+  expect(installation.kind).toBe('valid');
+});
+
+it('installationProblems reports a missing stomme.toml', () => {
+  expect(pathsAndRules(installationProblems({ kind: 'missing' }))).toEqual([
+    ['stomme.toml', 'no-stomme'],
+  ]);
+});
+
+it('installationProblems reports each reason of a broken stomme.toml with its line', () => {
+  const problems = installationProblems({ kind: 'broken', reasons: ['first', 'second'], line: 3 });
+
+  expect(pathsAndRules(problems)).toEqual([
+    ['stomme.toml', 'broken-installation'],
+    ['stomme.toml', 'broken-installation'],
+  ]);
+
+  expect(problems.map((problem) => problem.line)).toEqual([3, 3]);
+});
+
+it('installationProblems reports nothing for a valid stomme.toml', () => {
+  const config = { layers: [], roles: {}, violations: [], extraDocs: [], modules: {} };
+
+  expect(installationProblems({ kind: 'valid', config })).toEqual([]);
+});
