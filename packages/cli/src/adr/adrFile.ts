@@ -1,4 +1,4 @@
-import { innerSource, parseMarkdown } from '../markdown.ts';
+import { innerSource, parseMarkdown } from './markdown.ts';
 
 export interface AdrName {
   readonly kind: 'adr';

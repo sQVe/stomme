@@ -24,7 +24,6 @@ type ModulesResult = { ok: true; modules: Map<string, ModuleRow> } | { ok: false
 
 const configFileName = 'stomme.toml';
 const schema = 1n;
-const language = 'typescript';
 const rowFields = new Set(['entry', 'public', 'imports']);
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -38,38 +37,6 @@ const isTable = (value: unknown): value is TomlTable =>
 
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
-
-const isStringTable = (value: unknown): value is Record<string, string> =>
-  isTable(value) && Object.values(value).every((item) => typeof item === 'string');
-
-const formatValue = (value: string | bigint) => {
-  if (typeof value === 'bigint') {
-    return value.toString();
-  }
-
-  return JSON.stringify(value);
-};
-
-const readPackageVersion = (): string => {
-  const text = readFileSync(new URL('../package.json', import.meta.url), 'utf8');
-  const manifest: unknown = JSON.parse(text);
-
-  if (!isObject(manifest) || !('version' in manifest)) {
-    throw new TypeError('package.json has no version');
-  }
-
-  const { version } = manifest;
-
-  if (typeof version !== 'string') {
-    throw new TypeError('package.json has no string version');
-  }
-
-  return version;
-};
-
-let packageVersion: string | undefined;
-
-const getPackageVersion = () => (packageVersion ??= readPackageVersion());
 
 const pathProblem = (name: string, path: string): string | undefined => {
   if (isAbsolute(path)) {
@@ -215,65 +182,7 @@ const schemaProblem = (table: TomlTable): string | undefined => {
   }
 
   if (value !== schema) {
-    return `has \`schema = ${formatValue(value)}\`; this package reads \`schema = ${schema}\``;
-  }
-
-  return undefined;
-};
-
-const versionProblem = (table: TomlTable): string | undefined => {
-  const value = table.version;
-
-  if (value === undefined) {
-    return 'is missing `version`';
-  }
-
-  if (typeof value !== 'string') {
-    return 'has `version` that is not a string';
-  }
-
-  const expected = getPackageVersion();
-
-  if (value !== expected) {
-    return `has \`version = ${formatValue(value)}\`; this package is version ${expected}`;
-  }
-
-  return undefined;
-};
-
-const languageProblem = (table: TomlTable): string | undefined => {
-  const value = table.language;
-
-  if (value === undefined) {
-    return 'is missing `language`';
-  }
-
-  if (typeof value !== 'string') {
-    return 'has `language` that is not a string';
-  }
-
-  if (value !== language) {
-    return `has \`language = ${formatValue(value)}\`; this package reads only \`language = "${language}"\``;
-  }
-
-  return undefined;
-};
-
-const layersProblem = (table: TomlTable): string | undefined => {
-  const value = table.layers;
-
-  if (value !== undefined && !isStringList(value)) {
-    return 'has `layers` that is not a list of strings';
-  }
-
-  return undefined;
-};
-
-const rolesProblem = (table: TomlTable): string | undefined => {
-  const value = table.roles;
-
-  if (value !== undefined && !isStringTable(value)) {
-    return 'has `roles` that is not a table of strings';
+    return `has \`schema = ${value}\`; this package reads \`schema = ${schema}\``;
   }
 
   return undefined;
@@ -292,30 +201,6 @@ export const parseConfig = (text: string, root: string): ConfigResult => {
 
   if (schemaRefusal !== undefined) {
     return refuse(schemaRefusal);
-  }
-
-  const versionRefusal = versionProblem(table);
-
-  if (versionRefusal !== undefined) {
-    return refuse(versionRefusal);
-  }
-
-  const languageRefusal = languageProblem(table);
-
-  if (languageRefusal !== undefined) {
-    return refuse(languageRefusal);
-  }
-
-  const layersRefusal = layersProblem(table);
-
-  if (layersRefusal !== undefined) {
-    return refuse(layersRefusal);
-  }
-
-  const rolesRefusal = rolesProblem(table);
-
-  if (rolesRefusal !== undefined) {
-    return refuse(rolesRefusal);
   }
 
   const modules = parseModules(table.modules);

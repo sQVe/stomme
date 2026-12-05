@@ -76,7 +76,7 @@ Checks reject changed synced text, missing required files, invalid ADR indexes, 
 imports, and dependency version drift. Existing projects may record violations by path and rule,
 but the list may only shrink.
 
-The shared rules table is kept by hand until the TypeScript CLI generates it from rule metadata.
+The shared rules table is generated from the rule registry in `packages/cli`.
 Each row names the rule's ID, owner, and status. Each enforced CLI rule has a passing and a
 failing fixture. A local check is removed only after stomme passes its fixtures; rules not enforced
 remain explicitly identified as such.

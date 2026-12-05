@@ -1,12 +1,435 @@
-export const rules = [
-  'adr-duplicate-number',
-  'adr-file-name',
-  'adr-heading',
-  'adr-index-count',
-  'adr-index-entry',
-  'adr-index-label',
-  'adr-index-missing-file',
-  'adr-retired-number',
-] as const;
+import type { LayerName } from './layer.ts';
 
-export type Rule = (typeof rules)[number];
+export type RuleOwner = 'common' | 'typescript' | { readonly layer: LayerName };
+
+// `unenforced` names what a partly enforced rule does not detect.
+export type Enforcement =
+  | { readonly kind: 'enforced'; readonly checker: string; readonly unenforced?: string }
+  | { readonly kind: 'notPorted' }
+  | { readonly kind: 'pluginOwned'; readonly checker: string; readonly tests: string }
+  | { readonly kind: 'guidanceOnly' }
+  | { readonly kind: 'projectLocal' };
+
+export interface RuleMetadata {
+  readonly summary: string;
+  readonly owner: RuleOwner;
+  readonly applies: string;
+  readonly fields: readonly string[];
+  readonly enforcement: Enforcement;
+}
+
+export const rules = {
+  'no-stomme': {
+    summary: 'The project has a `stomme.toml`.',
+    owner: 'common',
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/config/config.ts' },
+  },
+  'broken-installation': {
+    summary:
+      '`stomme.toml` is a regular file of valid TOML that matches the schema, selects a valid layer set, and has a closed module table.',
+    owner: 'common',
+    applies: '`stomme.toml` exists',
+    fields: ['schema', 'layers', 'roles', 'violations', 'exceptions', 'modules'],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/config/config.ts' },
+  },
+  'role-name': {
+    summary: 'Every role name in `[roles]` is one of the shared roles.',
+    owner: 'common',
+    applies: '`stomme.toml` is valid',
+    fields: ['roles'],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/role.ts' },
+  },
+  'role-path': {
+    summary: 'Every role path is a relative folder inside the project.',
+    owner: 'common',
+    applies: '`stomme.toml` is valid',
+    fields: ['roles'],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/role.ts' },
+  },
+  'role-folder': {
+    summary: 'A role folder is named after the role or ends with `-<role>`.',
+    owner: 'common',
+    applies: '`stomme.toml` is valid',
+    fields: ['roles'],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/role.ts' },
+  },
+  'violation-stale': {
+    summary: 'Every entry in `[[violations]]` matches a reported problem.',
+    owner: 'common',
+    applies: '`stomme.toml` is valid',
+    fields: ['violations'],
+    enforcement: { kind: 'notPorted' },
+  },
+  'violation-growth': {
+    summary: '`[[violations]]` does not grow against the target branch.',
+    owner: 'common',
+    applies: '`stomme.toml` is valid and has entries',
+    fields: ['violations'],
+    enforcement: { kind: 'notPorted' },
+  },
+  'weakened-test': {
+    summary:
+      'A change adds no test skip or lint suppression and deletes no test case against the target branch.',
+    owner: 'common',
+    applies: '`stomme.toml` is valid',
+    fields: [],
+    enforcement: { kind: 'notPorted' },
+  },
+  'required-part': {
+    summary: 'Every required file exists.',
+    owner: 'common',
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/requiredParts.ts' },
+  },
+  'synced-files': {
+    summary:
+      '`docs/stomme/` equals the owned set, and its record matches the files and the version.',
+    owner: 'common',
+    applies: '`stomme.toml` is valid',
+    fields: ['layers'],
+    enforcement: { kind: 'notPorted' },
+  },
+  'agents-block': {
+    summary:
+      '`AGENTS.md` holds the managed block between its markers, and its record matches the block.',
+    owner: 'common',
+    applies: '`AGENTS.md` exists',
+    fields: ['layers'],
+    enforcement: { kind: 'notPorted' },
+  },
+  'package-pin': {
+    summary: 'A shared package in the root `package.json` matches the pinned version.',
+    owner: 'common',
+    applies: 'the root `package.json` exists',
+    fields: [],
+    enforcement: { kind: 'notPorted' },
+  },
+  'workflow-pin': {
+    summary:
+      'A call to a reusable stomme workflow pins a release commit with the stomme version as a `# v<version>` comment.',
+    owner: 'common',
+    applies: '`stomme.toml` is valid',
+    fields: [],
+    enforcement: { kind: 'notPorted' },
+  },
+  'layer-declared': {
+    summary:
+      'A project lists the layer of each framework it uses, so removing a layer cannot switch its rules off.',
+    owner: 'common',
+    applies: 'the project uses a framework that has a layer',
+    fields: ['layers'],
+    enforcement: { kind: 'notPorted' },
+  },
+  'tau-full-check': {
+    summary: '`.pi/tau.json` names the full check as a non-empty `fullCheck.argv` of strings.',
+    owner: 'common',
+    applies: '`.pi/tau.json` exists',
+    fields: [],
+    enforcement: { kind: 'notPorted' },
+  },
+  'adr-file-name': {
+    summary: 'An ADR file is named `NNNN-slug.md` with a non-empty slug.',
+    owner: 'common',
+    applies: '`docs/adr/README.md` exists',
+    fields: [],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+  },
+  'adr-duplicate-number': {
+    summary: 'No two ADR files share a number.',
+    owner: 'common',
+    applies: '`docs/adr/README.md` exists',
+    fields: [],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+  },
+  'adr-heading': {
+    summary:
+      "An ADR's first heading is the level-one heading `ADR NNNN: Title` with its own number.",
+    owner: 'common',
+    applies: '`docs/adr/README.md` exists',
+    fields: [],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+  },
+  'adr-retired-number': {
+    summary: 'No ADR file uses a number from the Retired table.',
+    owner: 'common',
+    applies: '`docs/adr/README.md` exists',
+    fields: [],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+  },
+  'adr-index-count': {
+    summary: 'The ADR index lists each ADR file once.',
+    owner: 'common',
+    applies: '`docs/adr/README.md` exists',
+    fields: [],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+  },
+  'adr-index-label': {
+    summary: "An ADR index entry's label is the ADR's number and title.",
+    owner: 'common',
+    applies: '`docs/adr/README.md` exists',
+    fields: [],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+  },
+  'adr-index-missing-file': {
+    summary: 'Every file the ADR index lists exists.',
+    owner: 'common',
+    applies: '`docs/adr/README.md` exists',
+    fields: [],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+  },
+  'adr-index-entry': {
+    summary:
+      "Every link in the ADR index's Index section is a list item that holds only `[NNNN: Title](./NNNN-slug.md)`.",
+    owner: 'common',
+    applies: '`docs/adr/README.md` exists',
+    fields: [],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+  },
+  'module-imports': {
+    summary: 'Imports follow the module table: a module imports only the modules its row allows.',
+    owner: 'common',
+    applies: 'the project has a module table',
+    fields: ['modules'],
+    enforcement: {
+      kind: 'pluginOwned',
+      checker: 'packages/imports/src/rules/moduleBoundaries.ts',
+      tests: 'packages/imports/src/rules/moduleBoundaries.test.ts',
+    },
+  },
+  'module-listed': {
+    summary: 'Every source file belongs to a module in the module table.',
+    owner: 'common',
+    applies: 'the project has a module table',
+    fields: ['modules'],
+    enforcement: {
+      kind: 'pluginOwned',
+      checker: 'packages/imports/src/rules/moduleBoundaries.ts',
+      tests: 'packages/imports/src/rules/moduleBoundaries.test.ts',
+    },
+  },
+  'module-table-order': {
+    summary: 'Module registries and their lists are sorted and free of duplicates.',
+    owner: 'typescript',
+    applies: 'the project has a module table',
+    fields: [],
+    enforcement: { kind: 'projectLocal' },
+  },
+  'module-table-documented': {
+    summary: 'The import table in the module ADR equals the enforced module table.',
+    owner: 'typescript',
+    applies: 'the project has a module table',
+    fields: [],
+    enforcement: { kind: 'projectLocal' },
+  },
+  'module-private-file': {
+    summary: 'Other modules use a folder module through its entry or public files only.',
+    owner: 'common',
+    applies: 'the project has a module table',
+    fields: ['modules'],
+    enforcement: {
+      kind: 'pluginOwned',
+      checker: 'packages/imports/src/rules/moduleBoundaries.ts',
+      tests: 'packages/imports/src/rules/moduleBoundaries.test.ts',
+    },
+  },
+  'composition-root-import': {
+    summary: 'No module imports the composition root.',
+    owner: 'typescript',
+    applies: 'the project has a composition root',
+    fields: [],
+    enforcement: { kind: 'projectLocal' },
+  },
+  'extension-isolation': {
+    summary: 'An extension does not import another extension.',
+    owner: 'typescript',
+    applies: 'the project has extensions',
+    fields: [],
+    enforcement: { kind: 'projectLocal' },
+  },
+  'extension-direction': {
+    summary: 'A shared module does not import an extension.',
+    owner: 'typescript',
+    applies: 'the project has extensions',
+    fields: [],
+    enforcement: { kind: 'projectLocal' },
+  },
+  'literal-import': {
+    summary: 'A dynamic import names a literal path, not a computed one.',
+    owner: 'typescript',
+    applies: 'the project has a module table',
+    fields: ['modules'],
+    enforcement: {
+      kind: 'pluginOwned',
+      checker: 'packages/imports/src/rules/moduleBoundaries.ts',
+      tests: 'packages/imports/src/rules/moduleBoundaries.test.ts',
+    },
+  },
+  'pure-module-effects': {
+    summary:
+      'A registered pure module performs no reads or effects and imports only types and other pure modules.',
+    owner: 'typescript',
+    applies: 'the project registers pure modules',
+    fields: [],
+    enforcement: { kind: 'projectLocal' },
+  },
+  'typescript-file-case': {
+    summary:
+      'A TypeScript file name is camelCase, or PascalCase for a file that exports one class.',
+    owner: 'typescript',
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'notPorted' },
+  },
+  'typescript-catch-all-name': {
+    summary: 'A TypeScript file or folder is not named after a catch-all.',
+    owner: 'typescript',
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'notPorted' },
+  },
+  'typescript-owner-folder': {
+    summary: "A file that shares an owner's noun sits in the owner's folder.",
+    owner: 'typescript',
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'notPorted' },
+  },
+  'no-index-file': {
+    summary: 'Source folders hold no index files.',
+    owner: 'typescript',
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'notPorted' },
+  },
+  'one-file-folder': {
+    summary: 'A module with one production source file is a flat file, not a folder.',
+    owner: 'typescript',
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'projectLocal' },
+  },
+  'folder-module-entry': {
+    summary: 'A folder module has an entry file named after its folder.',
+    owner: 'typescript',
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'projectLocal' },
+  },
+  'test-file-name': {
+    summary: 'A source test file is named after a module beside it.',
+    owner: 'typescript',
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'notPorted' },
+  },
+  'fixture-import': {
+    summary: 'Production code does not load fixtures.',
+    owner: 'typescript',
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'projectLocal' },
+  },
+  'versioned-record': {
+    summary:
+      'A versioned record format has a version literal and current, newer, and malformed fixtures.',
+    owner: 'typescript',
+    applies: 'the project writes versioned records',
+    fields: [],
+    enforcement: { kind: 'projectLocal' },
+  },
+  'test-project': {
+    summary: 'Every test file belongs to exactly one test project.',
+    owner: 'typescript',
+    applies: 'the project splits tests into projects',
+    fields: [],
+    enforcement: { kind: 'projectLocal' },
+  },
+  'test-environment': {
+    summary: 'The cached test tasks declare every environment variable that test code reads.',
+    owner: 'typescript',
+    applies: 'the project caches test tasks',
+    fields: [],
+    enforcement: { kind: 'projectLocal' },
+  },
+  'react-jsx-extension': {
+    summary: 'Only a file that contains JSX uses `.tsx`.',
+    owner: { layer: 'react' },
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'guidanceOnly' },
+  },
+  'react-component-file': {
+    summary: 'A file that mainly exports one component is named after it in PascalCase.',
+    owner: { layer: 'react' },
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'notPorted' },
+  },
+  'react-test-placement': {
+    summary: 'A `.tsx` unit test sits beside its owner as `<owner>.test.tsx`.',
+    owner: { layer: 'react' },
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'notPorted' },
+  },
+  'pi-discovered-path': {
+    summary:
+      '`package.json` declares every path Pi discovers, and renaming code keeps those paths.',
+    owner: { layer: 'pi' },
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'guidanceOnly' },
+  },
+  'pi-registered-name': {
+    summary: 'Renaming code keeps every name registered with Pi.',
+    owner: { layer: 'pi' },
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'guidanceOnly' },
+  },
+  'herdr-mod-bundle': {
+    summary:
+      "Each mod builds into one `main.js` bundle; imports of Herdr's own modules stay imports.",
+    owner: { layer: 'herdr' },
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'guidanceOnly' },
+  },
+  'herdr-mod-files': {
+    summary:
+      'A mod keeps the fixed names `main.js` and `mod.json`, and its install script copies every file Herdr needs at run time.',
+    owner: { layer: 'herdr' },
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'guidanceOnly' },
+  },
+  'herdr-declarations': {
+    summary:
+      'Mods typecheck against declarations that the pinned Herdr generates, and the repository never commits them.',
+    owner: { layer: 'herdr' },
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'guidanceOnly' },
+  },
+} as const satisfies Record<string, RuleMetadata>;
+
+export type Rule = keyof typeof rules;
+
+// A rule whose check runs in this package, so it has a fixture pair that the check must pass.
+export type CheckedRule = {
+  [Id in Rule]: (typeof rules)[Id]['enforcement'] extends { readonly kind: 'enforced' }
+    ? Id
+    : never;
+}[Rule];
+
+export const isRule = (id: string): id is Rule => Object.hasOwn(rules, id);
+
+export const ruleIds: readonly Rule[] = Object.keys(rules).filter((id) => isRule(id));
+
+const fixtureRoot = 'packages/cli/tests/fixtures/rules';
+
+// Paths are relative to the repository root.
+export const ruleFixtures = (id: Rule): string => `${fixtureRoot}/${id}`;

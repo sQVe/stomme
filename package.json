@@ -3,13 +3,15 @@
   "private": true,
   "packageManager": "pnpm@12.3.4",
   "scripts": {
-    "check": "pnpm run check:tools && pnpm run check:packages",
+    "check": "pnpm run check:tools && pnpm run check:packages && pnpm run check:stomme",
     "check:tools": "typos && RUST_LOG=warn taplo fmt --check && actionlint=$(mise which actionlint) && \"$actionlint\"",
     "check:packages": "pnpm -r run check",
+    "check:stomme": "node packages/cli/src/main.ts check",
     "changeset": "changeset",
     "changeset:check": "changeset status --since=origin/main",
     "changeset:version": "changeset version && pnpm --filter @sqve/stomme-ts-style format",
-    "release": "pnpm --filter @sqve/stomme-ts-style run check && pnpm --filter @sqve/stomme-ts-imports run check && changeset publish"
+    "release": "pnpm --filter @sqve/stomme-ts-style run check && pnpm --filter @sqve/stomme-ts-imports run check && changeset publish",
+    "xtask": "node packages/xtask/src/main.ts"
   },
   "devDependencies": {
     "@alibaba-group/open-code-review": "1.14.2",

@@ -1,0 +1,199 @@
+import { expect, it } from 'vitest';
+
+import { parseConfig } from './configText.ts';
+import type { Config } from './configText.ts';
+
+const emptyConfig: Config = { layers: [], roles: {}, violations: [], extraDocs: [] };
+
+const validConfig = (text: string) => {
+  const parsed = parseConfig(text);
+
+  if (parsed.kind !== 'valid') {
+    throw new Error(`expected a valid config: ${parsed.reasons.join('; ')}`);
+  }
+
+  return parsed.config;
+};
+
+const reasons = (text: string) => {
+  const parsed = parseConfig(text);
+
+  return parsed.kind === 'broken' ? parsed.reasons : undefined;
+};
+
+it('parseConfig reads a file with only the schema as a config with nothing selected', () => {
+  expect(validConfig('schema = 1\n')).toEqual(emptyConfig);
+});
+
+it('parseConfig reads the layers, roles, violations, and extra documents', () => {
+  const config = validConfig(`schema = 1
+layers = ["react", "pi"]
+
+[roles]
+core = "src/core"
+cli = "src/cli"
+
+[exceptions]
+extra_docs = ["docs/vision.md"]
+
+[[violations]]
+path = "src"
+rule = "role-folder"
+key = "cli:src"
+
+[modules.errors]
+entry = "./src/errors.ts"
+
+[modules.config]
+entry = "src/config/config.ts"
+public = ["src/config//models.ts"]
+imports = ["errors"]
+`);
+
+  expect(config).toEqual({
+    layers: ['pi', 'react'],
+    roles: { core: 'src/core', cli: 'src/cli' },
+    violations: [{ path: 'src', rule: 'role-folder', key: 'cli:src' }],
+    extraDocs: ['docs/vision.md'],
+  });
+});
+
+it.each([
+  { name: 'a version', line: 'version = "0.3.0"', field: '`version`' },
+  { name: 'a language', line: 'language = "typescript"', field: '`language`' },
+  { name: 'a kind', line: 'kind = "rust-cli"', field: '`kind`' },
+])('parseConfig reports $name as a field it does not read', ({ line, field }) => {
+  const found = reasons(`schema = 1\n${line}\n`);
+
+  expect(found).toHaveLength(1);
+  expect(found?.[0]).toContain(field);
+});
+
+it.each([
+  { name: 'no schema', text: 'layers = []\n' },
+  { name: 'another schema', text: 'schema = 2\n' },
+  { name: 'a float schema', text: 'schema = 1.0\n' },
+  { name: 'an exponent schema', text: 'schema = 1e0\n' },
+  { name: 'a string schema', text: 'schema = "1"\n' },
+])('parseConfig reports $name, naming the field', ({ text }) => {
+  const found = reasons(text);
+
+  expect(found).toHaveLength(1);
+  expect(found?.[0]).toContain('`schema`');
+});
+
+it('parseConfig reports a TOML syntax error with its line', () => {
+  const parsed = parseConfig('schema = 1\nlayers = [\n');
+
+  expect(parsed).toMatchObject({ kind: 'broken', line: 3 });
+  expect(reasons('schema = 1\nlayers = [\n')).toHaveLength(1);
+});
+
+it.each([
+  { name: 'layers that are not a list', text: 'layers = "react"', field: '`layers`' },
+  { name: 'a layer that is not a string', text: 'layers = [1]', field: '`layers[0]`' },
+  { name: 'roles that are not a table', text: 'roles = ["cli"]', field: '`roles`' },
+  { name: 'a role path that is not a string', text: '[roles]\ncli = 1', field: '`roles.cli`' },
+  {
+    name: 'an unknown exception field',
+    text: '[exceptions]\nextra = []',
+    field: '`exceptions.extra`',
+  },
+  {
+    name: 'a module without an entry',
+    text: '[modules.a]\npublic = []',
+    field: '`modules.a.entry`',
+  },
+  {
+    name: 'an unknown module row field',
+    text: '[modules.a]\nentry = "src/a.ts"\nexports = []',
+    field: '`modules.a.exports`',
+  },
+  { name: 'violations that are not a list', text: 'violations = 3', field: '`violations`' },
+  { name: 'a violation that is not a table', text: 'violations = [3]', field: '`violations[0]`' },
+  {
+    name: 'a violation without a rule',
+    text: '[[violations]]\npath = "a"\nkey = "k"',
+    field: '`violations[0].rule`',
+  },
+  {
+    name: 'a violation with a path that is not a string',
+    text: '[[violations]]\npath = 1\nrule = "role-folder"\nkey = "k"',
+    field: '`violations[0].path`',
+  },
+  {
+    name: 'an unknown violation field',
+    text: '[[violations]]\npath = "a"\nrule = "role-folder"\nkey = "k"\nreason = "x"',
+    field: '`violations[0].reason`',
+  },
+])('parseConfig reports $name, naming the field', ({ text, field }) => {
+  const found = reasons(`schema = 1\n${text}\n`);
+
+  expect(found).toHaveLength(1);
+  expect(found?.[0]).toContain(field);
+});
+
+it('parseConfig reports every field that does not match the schema', () => {
+  expect(reasons('schema = 2\nversion = "1"\nlayers = [1]\n')).toHaveLength(3);
+});
+
+it('parseConfig reports a violation of an unknown rule, naming the rule', () => {
+  const found = reasons(
+    'schema = 1\n[[violations]]\npath = "src"\nrule = "rust-file-case"\nkey = "k"\n',
+  );
+
+  expect(found).toHaveLength(1);
+  expect(found?.[0]).toContain('`rust-file-case`');
+});
+
+it('parseConfig reports a violation that is recorded twice', () => {
+  const entry = '[[violations]]\npath = "src"\nrule = "role-folder"\nkey = "cli:src"\n';
+  const other = '[[violations]]\npath = "src"\nrule = "role-folder"\nkey = "ui:src"\n';
+
+  expect(reasons(`schema = 1\n${entry}${other}${entry}`)).toHaveLength(1);
+  expect(reasons(`schema = 1\n${entry}${other}`)).toBeUndefined();
+});
+
+it.each([
+  { name: 'an unknown layer', layers: '["react", "vue"]', named: '`vue`' },
+  { name: 'a layer listed twice', layers: '["pi", "pi"]', named: '`pi`' },
+])('parseConfig reports $name, naming the layer', ({ layers, named }) => {
+  const found = reasons(`schema = 1\nlayers = ${layers}\n`);
+
+  expect(found).toHaveLength(1);
+  expect(found?.[0]).toContain(named);
+});
+
+it.each([
+  { name: 'an absolute entry', row: 'entry = "/src/a.ts"', named: '`/src/a.ts`' },
+  { name: 'an entry with a parent part', row: 'entry = "../src/a.ts"', named: '`../src/a.ts`' },
+  {
+    name: 'a public file with a parent part',
+    row: 'entry = "src/a.ts"\npublic = ["src/../b.ts"]',
+    named: '`src/../b.ts`',
+  },
+  {
+    name: 'an import of a module without a row',
+    row: 'entry = "src/a.ts"\nimports = ["errors"]',
+    named: '`errors`',
+  },
+])('parseConfig reports a module with $name', ({ row, named }) => {
+  const found = reasons(`schema = 1\n[modules.a]\n${row}\n`);
+
+  expect(found).toHaveLength(1);
+  expect(found?.[0]).toContain(named);
+});
+
+it.each([
+  { name: 'an absolute path', path: '/docs/extra.md' },
+  { name: 'a path with a parent part', path: 'docs/../extra.md' },
+  { name: 'a path outside docs', path: 'notes/extra.md' },
+  { name: 'the docs folder itself', path: 'docs' },
+  { name: 'a path inside docs/stomme', path: 'docs/stomme/extra.md' },
+  { name: 'a path that reaches docs/stomme through a dot', path: 'docs/./stomme/extra.md' },
+])('parseConfig reports an extra document with $name', ({ path }) => {
+  const found = reasons(`schema = 1\n[exceptions]\nextra_docs = ["${path}"]\n`);
+
+  expect(found).toHaveLength(1);
+  expect(found?.[0]).toContain(`\`${path}\``);
+});

@@ -1,17 +1,23 @@
 import type { ListItem, Nodes, PhrasingContent } from 'mdast';
 
-import { innerSource, nodeSource, parseMarkdown, plainText, sectionContent } from '../markdown.ts';
-import type { MarkdownDocument } from '../markdown.ts';
 import { adrNumber } from './adrFile.ts';
+import { innerSource, nodeSource, parseMarkdown, plainText, sectionContent } from './markdown.ts';
+import type { MarkdownDocument } from './markdown.ts';
 
 export interface IndexEntry {
   readonly file: string;
   readonly label: string;
+  readonly line: number | undefined;
+}
+
+export interface StrayLink {
+  readonly source: string;
+  readonly line: number | undefined;
 }
 
 export interface AdrIndex {
   readonly entries: readonly IndexEntry[];
-  readonly strayLinks: readonly string[];
+  readonly strayLinks: readonly StrayLink[];
   readonly retiredNumbers: ReadonlySet<string>;
 }
 
@@ -97,7 +103,7 @@ const entryOf = (document: MarkdownDocument, item: ListItem): IndexEntry | undef
     return undefined;
   }
 
-  return { file, label: innerSource(document, link) };
+  return { file, label: innerSource(document, link), line: item.position?.start.line };
 };
 
 const linkTypes = new Set(['definition', 'image', 'imageReference', 'link', 'linkReference']);
@@ -127,13 +133,13 @@ const retiredNumbers = (document: MarkdownDocument): Set<string> => {
 export const readAdrIndex = (text: string): AdrIndex => {
   const document = parseMarkdown(text);
   const entries: IndexEntry[] = [];
-  const strayLinks: string[] = [];
+  const strayLinks: StrayLink[] = [];
 
   // An entry is a list item of the section itself or of another such item. A list inside any
   // other block, such as a block quote, holds no entries.
   const visit = (node: Nodes, mayHoldEntries: boolean): void => {
     if (isLink(document, node)) {
-      strayLinks.push(nodeSource(document, node));
+      strayLinks.push({ source: nodeSource(document, node), line: node.position?.start.line });
 
       return;
     }

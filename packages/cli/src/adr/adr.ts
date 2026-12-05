@@ -3,29 +3,13 @@ import { join } from 'node:path';
 import { Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 
+import { pathKind } from '../pathKind.ts';
 import type { Problem } from '../problem.ts';
 import { classifyAdrName } from './adrFile.ts';
 import type { AdrEntry } from './adrFile.ts';
 import { findAdrProblems, indexFile } from './adrProblems.ts';
 
-const notAFile = () => Effect.succeed(false);
-
-// Follows symbolic links, so a link to a file counts. A path that cannot name a file, such as a
-// broken link, a link loop or a name that is too long, counts as no file. A denied stat fails.
-const isRegularFile = (path: string) =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const info = yield* fileSystem.stat(path);
-
-    return info.type === 'File';
-  }).pipe(
-    Effect.catchReason(
-      'PlatformError',
-      'PermissionDenied',
-      (_reason, error) => Effect.fail(error),
-      notAFile,
-    ),
-  );
+const isRegularFile = (path: string) => Effect.map(pathKind(path), (kind) => kind === 'file');
 
 export const hasAdrIndex = (
   root: string,
