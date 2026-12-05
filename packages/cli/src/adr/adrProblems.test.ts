@@ -1,0 +1,232 @@
+import { expect, it } from 'vitest';
+
+import type { Problem } from '../problem.ts';
+import type { AdrFile } from './adrFile.ts';
+import { fileNameProblems, findAdrProblems } from './adrProblems.ts';
+
+const folder = 'docs/adr';
+const indexPath = 'docs/adr/README.md';
+const scopePath = 'docs/adr/0001-documentation-scope.md';
+const scopeEntry = '- [0001: Documentation scope](./0001-documentation-scope.md)';
+
+const retiredTable = `| ADR  | Title      | Replaced by | Last commit |
+| ---- | ---------- | ----------- | ----------- |
+| 0002 | Old choice | 0001        | abc1234     |`;
+
+const indexOf = (entries: string, retired = retiredTable) => `# Architecture decision records
+
+Follow [the template](./TEMPLATE.md) for every new ADR.
+
+## Index
+
+${entries}
+
+## Retired
+
+${retired}
+`;
+
+const adr = (name: string, text: string): AdrFile => ({ name, number: name.slice(0, 4), text });
+const scope = adr('0001-documentation-scope.md', '# ADR 0001: Documentation scope\n\nText.\n');
+
+const found = (problems: readonly Problem[]) => problems.map(({ path, rule }) => [path, rule]);
+
+it('findAdrProblems passes a consistent ADR folder', () => {
+  expect(findAdrProblems(folder, [scope], indexOf(scopeEntry))).toEqual([]);
+});
+
+it.each([
+  ['another number', '# ADR 0002: Documentation scope'],
+  ['no ADR prefix', '# Documentation scope'],
+  ['no title', '# ADR 0001:'],
+  ['second level', '## ADR 0001: Documentation scope'],
+  ['no heading', 'Documentation scope'],
+  ['not the first heading', '# Draft\n\n# ADR 0001: Documentation scope'],
+  ['inside a block quote', '> # ADR 0001: Documentation scope'],
+  ['inside a list item', '- # ADR 0001: Documentation scope'],
+  ['inside an indented code block', '    # ADR 0001: Documentation scope'],
+  ['inside a fenced code block', '```md\n# ADR 0001: Documentation scope\n```'],
+])('findAdrProblems reports a first heading that does not name the ADR: %s', (_case, text) => {
+  const file = adr(scope.name, `${text}\n\nText.\n`);
+
+  expect(found(findAdrProblems(folder, [file], indexOf(scopeEntry)))).toEqual([
+    [scopePath, 'adr-heading'],
+  ]);
+});
+
+it.each([
+  ['indented by three spaces', '   # ADR 0001: Documentation scope'],
+  ['after text', 'Draft notes\n\n# ADR 0001: Documentation scope'],
+  [
+    'after a heading in an HTML comment',
+    '<!--\n# ADR 0001: Other\n-->\n\n# ADR 0001: Documentation scope',
+  ],
+  [
+    'after a heading in a code block',
+    '```md\n# ADR 0001: Other\n```\n\n# ADR 0001: Documentation scope',
+  ],
+  ['with a closing sequence', '# ADR 0001: Documentation scope #'],
+  ['underlined', 'ADR 0001: Documentation scope\n==='],
+])('findAdrProblems accepts a first-level heading that names the ADR: %s', (_case, text) => {
+  const file = adr(scope.name, `${text}\n`);
+
+  expect(findAdrProblems(folder, [file], indexOf(scopeEntry))).toEqual([]);
+});
+
+it('findAdrProblems reports each file that shares a number', () => {
+  const other = adr('0001-other.md', '# ADR 0001: Other\n');
+  const index = indexOf(`${scopeEntry}\n- [0001: Other](./0001-other.md)`);
+
+  expect(found(findAdrProblems(folder, [scope, other], index))).toEqual([
+    [scopePath, 'adr-duplicate-number'],
+    ['docs/adr/0001-other.md', 'adr-duplicate-number'],
+  ]);
+});
+
+it('findAdrProblems reports a file that uses a retired number', () => {
+  const reused = adr('0002-reused.md', '# ADR 0002: Reused\n');
+  const index = indexOf(`${scopeEntry}\n- [0002: Reused](./0002-reused.md)`);
+
+  expect(found(findAdrProblems(folder, [scope, reused], index))).toEqual([
+    ['docs/adr/0002-reused.md', 'adr-retired-number'],
+  ]);
+});
+
+it.each([
+  ['in a code block', '```\n| 0001 | Documentation scope | 0002 | abc1234 |\n```'],
+  ['in prose', 'ADR 0001 replaced an older choice.'],
+  ['in another column', `${retiredTable}\n| 0003 | Older choice | 0001 | abc1234 |`],
+])('findAdrProblems reads retired numbers from the first table column: %s', (_case, retired) => {
+  expect(findAdrProblems(folder, [scope], indexOf(scopeEntry, retired))).toEqual([]);
+});
+
+it.each([
+  ['no entry', '', [[indexPath, 'adr-index-count']]],
+  ['two entries', `${scopeEntry}\n${scopeEntry}`, [[indexPath, 'adr-index-count']]],
+  ['an entry in an HTML comment', `<!--\n${scopeEntry}\n-->`, [[indexPath, 'adr-index-count']]],
+  ['an entry in a code block', `\`\`\`\n${scopeEntry}\n\`\`\``, [[indexPath, 'adr-index-count']]],
+])(
+  'findAdrProblems reports an ADR the index does not list once: %s',
+  (_case, entries, expected) => {
+    expect(found(findAdrProblems(folder, [scope], indexOf(entries)))).toEqual(expected);
+  },
+);
+
+it('findAdrProblems reports the ADR when the index has no Index section', () => {
+  const index = indexOf(scopeEntry).replace('## Index', '## Listed');
+
+  expect(found(findAdrProblems(folder, [scope], index))).toEqual([[indexPath, 'adr-index-count']]);
+});
+
+it.each([
+  ['a dash', scopeEntry],
+  ['a star', scopeEntry.replace('-', '*')],
+  ['a plus', scopeEntry.replace('-', '+')],
+  ['an ordered list', scopeEntry.replace('-', '1.')],
+  ['a nested list', `- Topic\n  ${scopeEntry}`],
+  ['a nested list after a paragraph', `- Topic\n\n  Details\n\n  ${scopeEntry}`],
+  ['a group heading', `### Documentation\n\n${scopeEntry}`],
+  ['a target without the leading dot', scopeEntry.replace('./', '')],
+  ['a label on two lines', '- [0001: Documentation\n  scope](./0001-documentation-scope.md)'],
+])('findAdrProblems accepts an index entry in a list: %s', (_case, entries) => {
+  expect(findAdrProblems(folder, [scope], indexOf(entries))).toEqual([]);
+});
+
+it.each([
+  ['a shorter title', '0001: Documentation'],
+  ['no number', 'Documentation scope'],
+  ['another number', '0002: Documentation scope'],
+  ['other markup', '0001: Documentation `scope`'],
+])('findAdrProblems reports a label that is not the number and title: %s', (_case, label) => {
+  const index = indexOf(scopeEntry.replace('0001: Documentation scope', label));
+
+  expect(found(findAdrProblems(folder, [scope], index))).toEqual([[indexPath, 'adr-index-label']]);
+});
+
+it('findAdrProblems compares a label with the title as written', () => {
+  const file = adr('0003-build.md', '# ADR 0003: Build with `tsc`\n');
+  const index = indexOf(`${scopeEntry}\n- [0003: Build with \`tsc\`](./0003-build.md)`);
+
+  expect(findAdrProblems(folder, [scope, file], index)).toEqual([]);
+});
+
+it('findAdrProblems reports a listed file that does not exist once', () => {
+  const gone = '- [0009: Gone](./0009-gone.md)';
+  const index = indexOf(`${scopeEntry}\n${gone}\n${gone}`);
+
+  expect(found(findAdrProblems(folder, [scope], index))).toEqual([
+    [indexPath, 'adr-index-missing-file'],
+  ]);
+});
+
+it.each([
+  ['text after the link', `${scopeEntry} (see also 0002)`],
+  ['text before the link', '- See [0001: Documentation scope](./0001-documentation-scope.md)'],
+  ['no list item', '[0001: Documentation scope](./0001-documentation-scope.md)'],
+  [
+    'a target in another folder',
+    '- [0001: Documentation scope](../adr/0001-documentation-scope.md)',
+  ],
+  [
+    'a target with a fragment',
+    '- [0001: Documentation scope](./0001-documentation-scope.md#context)',
+  ],
+  ['a target that is not an ADR file', '- [Template](./TEMPLATE.md)'],
+  ['a link definition', '[scope]: ./0001-documentation-scope.md'],
+  ['a block quote', `> ${scopeEntry}`],
+])('findAdrProblems reports a link in the index that is not a plain entry: %s', (_case, line) => {
+  const index = indexOf(`${scopeEntry}\n\n${line}`);
+
+  expect(found(findAdrProblems(folder, [scope], index))).toEqual([[indexPath, 'adr-index-entry']]);
+});
+
+it('findAdrProblems reports a reference link and its definition in the index', () => {
+  const reference =
+    '- [0001: Documentation scope][scope]\n\n[scope]: ./0001-documentation-scope.md';
+
+  const index = indexOf(`${scopeEntry}\n${reference}`);
+
+  expect(found(findAdrProblems(folder, [scope], index))).toEqual([
+    [indexPath, 'adr-index-entry'],
+    [indexPath, 'adr-index-entry'],
+  ]);
+});
+
+it('findAdrProblems reads entries only from the Index section', () => {
+  const index = `${indexOf(scopeEntry)}\nSee [ADR 0009](./0009-gone.md) and ${scopeEntry}\n`;
+
+  expect(findAdrProblems(folder, [scope], index)).toEqual([]);
+});
+
+it('findAdrProblems reports every problem in one run', () => {
+  const file = adr(scope.name, '# Documentation scope\n');
+  const index = indexOf(`${scopeEntry}\n- [0009: Gone](./0009-gone.md)`);
+
+  expect(found(findAdrProblems(folder, [file], index))).toEqual([
+    [scopePath, 'adr-heading'],
+    [indexPath, 'adr-index-missing-file'],
+  ]);
+});
+
+it.each(['0001-.md', '0001.md', '001-short.md', '00001-long.md', '1.md'])(
+  'fileNameProblems reports a numbered Markdown file that is not NNNN-slug.md: %s',
+  (name) => {
+    expect(found(fileNameProblems(folder, [name]))).toEqual([
+      [`docs/adr/${name}`, 'adr-file-name'],
+    ]);
+  },
+);
+
+it('fileNameProblems ignores ADR files and files without a number', () => {
+  const names = [
+    '0001-documentation-scope.md',
+    'README.md',
+    'TEMPLATE.md',
+    'abcd-title.md',
+    '0001-scope.txt',
+    '猫猫.md',
+    'x',
+  ];
+
+  expect(fileNameProblems(folder, names)).toEqual([]);
+});
