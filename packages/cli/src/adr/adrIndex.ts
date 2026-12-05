@@ -18,17 +18,20 @@ export interface AdrIndex {
 const currentFolder = './';
 const fragmentOrQuery = /[#?]/u;
 
-const htmlComment = /<!--[\s\S]*?-->/gu;
-const linkTag = /<(?:a|area|img|link)\b/iu;
+// A comment is matched first at its start, so text or a tag inside it never matches on its own.
+const commentOrText = /<!--[\s\S]*?-->|\S/gu;
+const commentOrLinkTag = /<!--[\s\S]*?-->|<(?:a|area|img|link)\b/giu;
 const backslashEscape = /\\[\s\S]/gu;
 
 // A reference link without a definition parses as plain text.
 const unresolvedReference = /\]\[|\]\(/u;
 
-const withoutComments = (html: string) => html.replaceAll(htmlComment, '');
-
 const isComment = (node: Nodes) =>
-  node.type === 'html' && withoutComments(node.value).trim() === '';
+  node.type === 'html' &&
+  [...node.value.matchAll(commentOrText)].every(([match]) => match.startsWith('<!--'));
+
+const hasLinkTag = (html: string) =>
+  [...html.matchAll(commentOrLinkTag)].some(([match]) => !match.startsWith('<!--'));
 
 const entryOf = (document: MarkdownDocument, item: ListItem): IndexEntry | undefined => {
   const [paragraph] = item.children;
@@ -65,7 +68,7 @@ const linkTypes = new Set(['definition', 'image', 'imageReference', 'link', 'lin
 
 const isLink = (document: MarkdownDocument, node: Nodes) => {
   if (node.type === 'html') {
-    return linkTag.test(withoutComments(node.value));
+    return hasLinkTag(node.value);
   }
 
   if (node.type === 'text') {

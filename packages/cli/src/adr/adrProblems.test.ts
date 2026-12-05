@@ -234,6 +234,7 @@ it.each([
   ['an HTML link without a value', '- <a href>0009: Gone</a>'],
   ['an HTML image with a source set', '<img srcset="./0009-gone.png 1x">'],
   ['an HTML link after a comment', '<!-- note --> <a href="./0009-gone.md">Gone</a>'],
+  ['an HTML link between comments', '<!-- a --> <a href="./0009-gone.md">Gone</a> <!-- b -->'],
   ['an entry with a second paragraph', '- [0009: Gone](./0009-gone.md)\n\n  More details.'],
   ['a block quote', `> ${scopeEntry}`],
 ])('findAdrProblems reports a link in the index that is not a plain entry: %s', (_case, line) => {
