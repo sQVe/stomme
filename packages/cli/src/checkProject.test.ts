@@ -62,3 +62,19 @@ it('checkProject checks no role of a broken stomme.toml', async () => {
 
   expect(problems).toEqual([['stomme.toml', 'broken-installation']]);
 });
+
+it.each([
+  { field: 'a role path', config: '[roles]\ncli = "src/\\u0000cli"\n' },
+  {
+    field: 'an extra document path',
+    config: '[exceptions]\nextra_docs = ["docs/\\u0000vision.md"]\n',
+  },
+])('checkProject reports $field with a NUL byte alongside other findings', async ({ config }) => {
+  const { LICENSE: _removed, ...rest } = completeProject;
+  const files = { ...rest, 'stomme.toml': `schema = 1\n${config}` };
+
+  await expect(check(files)).resolves.toEqual([
+    ['stomme.toml', 'broken-installation'],
+    ['LICENSE', 'required-part'],
+  ]);
+});

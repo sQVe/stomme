@@ -14,7 +14,11 @@ const tomlTable = Schema.Unknown.check(
   ),
 );
 
-const rolesSchema = tomlTable.pipe(Schema.decodeTo(Schema.Record(Schema.String, Schema.String)));
+const fileSystemPath = Schema.String.check(
+  Schema.makeFilter((path) => !path.includes('\0'), { expected: 'a path without NUL bytes' }),
+);
+
+const rolesSchema = tomlTable.pipe(Schema.decodeTo(Schema.Record(Schema.String, fileSystemPath)));
 
 const moduleRowSchema = Schema.Struct({
   entry: Schema.String,
@@ -33,7 +37,7 @@ const violationSchema = Schema.Struct({
 });
 
 const exceptionsSchema = tomlTable.pipe(
-  Schema.decodeTo(Schema.Struct({ extra_docs: Schema.optionalKey(Schema.Array(Schema.String)) })),
+  Schema.decodeTo(Schema.Struct({ extra_docs: Schema.optionalKey(Schema.Array(fileSystemPath)) })),
 );
 
 const configSchema = Schema.Struct({
