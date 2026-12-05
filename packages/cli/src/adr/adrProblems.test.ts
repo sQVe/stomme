@@ -212,6 +212,11 @@ it('findAdrProblems reports a listed file that does not exist once', () => {
 });
 
 it.each([
+  ['a character reference after the link', `${scopeEntry}&nbsp;`],
+  [
+    'a character reference before the link',
+    '- &#32;[0001: Documentation scope](./0001-documentation-scope.md)',
+  ],
   ['text after the link', `${scopeEntry} (see also 0002)`],
   ['text before the link', '- See [0001: Documentation scope](./0001-documentation-scope.md)'],
   ['no list item', '[0001: Documentation scope](./0001-documentation-scope.md)'],
