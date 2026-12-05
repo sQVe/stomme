@@ -81,8 +81,8 @@ Checks reject changed synced text, missing required files, invalid ADR indexes, 
 imports, and dependency version drift. Existing projects may record violations by path and rule,
 but the list may only shrink.
 
-Rule metadata in the binary generates the shared rules table, so the table cannot drift from the
-checks. Each row names the rule's ID, owner, and status. Each enforced rule has a passing and a
+The shared rules table is kept by hand until the TypeScript CLI generates it from rule metadata.
+Until then, a test compares the table with the rule catalog. Each row names the rule's ID, owner, and status. Each enforced rule has a passing and a
 failing fixture. A local check is removed only after stomme passes its fixtures; rules not enforced
 remain explicitly identified as such.
 
