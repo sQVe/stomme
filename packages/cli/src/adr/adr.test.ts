@@ -129,6 +129,7 @@ it.each([
   ['a missing target', 'gone.md'],
   ['a path through a file', 'plain.txt/child.md'],
   ['a link loop', 'docs/adr/0001-.md'],
+  ['a name that is too long', `${'x'.repeat(300)}.md`],
 ])(
   'checkAdrs ignores a link named like an ADR that cannot be a file: %s',
   async (_case, target) => {
