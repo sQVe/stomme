@@ -208,7 +208,7 @@ it('findAdrProblems reports every problem in one run', () => {
   ]);
 });
 
-it.each(['0001-.md', '0001.md', '001-short.md', '00001-long.md', '1.md'])(
+it.each(['0001-.md', '0001.md', '001-short.md', '00001-long.md', '1.md', '001-draft\nnotes.md'])(
   'fileNameProblems reports a numbered Markdown file that is not NNNN-slug.md: %s',
   (name) => {
     expect(found(fileNameProblems(folder, [name]))).toEqual([

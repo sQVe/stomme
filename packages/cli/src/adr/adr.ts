@@ -8,6 +8,15 @@ import { adrNumber } from './adrFile.ts';
 import type { AdrFile } from './adrFile.ts';
 import { fileNameProblems, findAdrProblems, indexFile } from './adrProblems.ts';
 
+// Follows symbolic links, so a link to a file counts and a broken link fails with the platform error.
+const isRegularFile = (path: string) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const info = yield* fileSystem.stat(path);
+
+    return info.type === 'File';
+  });
+
 const readAdrFiles = (directory: string, names: readonly string[]) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -15,9 +24,10 @@ const readAdrFiles = (directory: string, names: readonly string[]) =>
 
     for (const name of names) {
       const number = adrNumber(name);
+      const path = join(directory, name);
 
-      if (number !== undefined) {
-        const text = yield* fileSystem.readFileString(join(directory, name));
+      if (number !== undefined && (yield* isRegularFile(path))) {
+        const text = yield* fileSystem.readFileString(path);
 
         files.push({ name, number, text });
       }
@@ -35,9 +45,9 @@ export const checkAdrs = (
     const fileSystem = yield* FileSystem.FileSystem;
     const directory = join(root, folder);
     const indexPath = join(directory, indexFile);
-    const hasIndex = yield* fileSystem.exists(indexPath);
+    const indexExists = yield* fileSystem.exists(indexPath);
 
-    if (!hasIndex) {
+    if (!indexExists || !(yield* isRegularFile(indexPath))) {
       return [];
     }
 

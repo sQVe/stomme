@@ -7,7 +7,7 @@ export interface AdrFile {
 }
 
 const adrFileName = /^(?<number>\d{4})-[^/]+\.md$/u;
-const numberedMarkdownFileName = /^\d.*\.md$/u;
+const numberedMarkdownFileName = /^\d.*\.md$/su;
 
 export const adrNumber = (name: string): string | undefined =>
   adrFileName.exec(name)?.groups?.number;
