@@ -5,7 +5,7 @@ export type RuleOwner = 'common' | 'typescript' | { readonly layer: LayerName };
 // `unenforced` names what a partly enforced rule does not detect.
 export type Enforcement =
   | { readonly kind: 'enforced'; readonly checker: string; readonly unenforced?: string }
-  | { readonly kind: 'notPorted'; readonly unenforced?: string }
+  | { readonly kind: 'notPorted' }
   | { readonly kind: 'pluginOwned'; readonly checker: string; readonly tests: string }
   | { readonly kind: 'guidanceOnly' }
   | { readonly kind: 'projectLocal' };
@@ -121,11 +121,7 @@ export const rules = {
     owner: 'common',
     applies: 'the project uses a framework that has a layer',
     fields: ['layers'],
-    enforcement: {
-      kind: 'notPorted',
-      unenforced:
-        'framework use without a `react` dependency or `pi` field in the root `package.json`, or a Herdr `mod.json` beside `main.ts`',
-    },
+    enforcement: { kind: 'notPorted' },
   },
   'tau-full-check': {
     summary: '`.pi/tau.json` names the full check as a non-empty `fullCheck.argv` of strings.',
@@ -327,10 +323,7 @@ export const rules = {
     owner: 'typescript',
     applies: 'always',
     fields: [],
-    enforcement: {
-      kind: 'notPorted',
-      unenforced: 'a test path without a `src` part and a `.spec.` test',
-    },
+    enforcement: { kind: 'notPorted' },
   },
   'fixture-import': {
     summary: 'Production code does not load fixtures.',
@@ -373,10 +366,7 @@ export const rules = {
     owner: { layer: 'react' },
     applies: 'always',
     fields: [],
-    enforcement: {
-      kind: 'notPorted',
-      unenforced: 'a PascalCase file that is not named after the component it exports',
-    },
+    enforcement: { kind: 'notPorted' },
   },
   'react-test-placement': {
     summary: 'A `.tsx` unit test sits beside its owner as `<owner>.test.tsx`.',
