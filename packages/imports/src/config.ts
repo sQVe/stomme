@@ -38,9 +38,6 @@ const isTable = (value: unknown): value is TomlTable =>
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
 
-const isStringTable = (value: unknown): value is Record<string, string> =>
-  isTable(value) && Object.values(value).every((item) => typeof item === 'string');
-
 const pathProblem = (name: string, path: string): string | undefined => {
   if (isAbsolute(path)) {
     return `has a module \`${name}\` path \`${path}\` that is absolute; use a path relative to the project root`;
@@ -191,26 +188,6 @@ const schemaProblem = (table: TomlTable): string | undefined => {
   return undefined;
 };
 
-const layersProblem = (table: TomlTable): string | undefined => {
-  const value = table.layers;
-
-  if (value !== undefined && !isStringList(value)) {
-    return 'has `layers` that is not a list of strings';
-  }
-
-  return undefined;
-};
-
-const rolesProblem = (table: TomlTable): string | undefined => {
-  const value = table.roles;
-
-  if (value !== undefined && !isStringTable(value)) {
-    return 'has `roles` that is not a table of strings';
-  }
-
-  return undefined;
-};
-
 export const parseConfig = (text: string, root: string): ConfigResult => {
   let table: TomlTable;
 
@@ -224,18 +201,6 @@ export const parseConfig = (text: string, root: string): ConfigResult => {
 
   if (schemaRefusal !== undefined) {
     return refuse(schemaRefusal);
-  }
-
-  const layersRefusal = layersProblem(table);
-
-  if (layersRefusal !== undefined) {
-    return refuse(layersRefusal);
-  }
-
-  const rolesRefusal = rolesProblem(table);
-
-  if (rolesRefusal !== undefined) {
-    return refuse(rolesRefusal);
   }
 
   const modules = parseModules(table.modules);

@@ -116,16 +116,6 @@ it('refuses a table schema without throwing', () => {
   expect(refusal(text)).toContain('not an integer');
 });
 
-it('refuses layers that are not a list of strings', () => {
-  expect(refusal(validConfig('layers = [1]'))).toContain('`layers` that is not a list of strings');
-});
-
-it('refuses roles that are not a table of strings', () => {
-  expect(refusal(validConfig('[roles]\ncore = 1'))).toContain(
-    '`roles` that is not a table of strings',
-  );
-});
-
 it('refuses modules that are not a table', () => {
   expect(refusal(validConfig('modules = "x"'))).toContain('`modules` that is not a table');
 });
@@ -193,6 +183,12 @@ it('ignores other top-level keys', () => {
     validConfig('[exceptions]\nextra_docs = ["docs/extra.md"]'),
     '/project',
   );
+
+  expect(result.ok).toBe(true);
+});
+
+it('leaves the shape of layers and roles to stomme check', () => {
+  const result = parseConfig(validConfig('layers = [1]\n[roles]\ncore = 1'), '/project');
 
   expect(result.ok).toBe(true);
 });
