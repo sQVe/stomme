@@ -1,10 +1,11 @@
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 import { Effect, FileSystem, PlatformError } from 'effect';
 import { expect, it } from 'vitest';
 
 import { pathsAndRules as found } from '../../tests/pathsAndRules.ts';
 import { runOnDisk } from '../../tests/runOnDisk.ts';
+import { writeProject } from '../../tests/writeProject.ts';
 import { checkAdrs } from './adr.ts';
 
 const folder = 'docs/adr';
@@ -21,21 +22,6 @@ ${entries}
 | ADR | Title | Replaced by | Last commit |
 | --- | ----- | ----------- | ----------- |
 `;
-
-const writeProject = (files: Readonly<Record<string, string>>) =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const root = yield* fileSystem.makeTempDirectoryScoped();
-
-    for (const [path, text] of Object.entries(files)) {
-      const target = join(root, path);
-
-      yield* fileSystem.makeDirectory(dirname(target), { recursive: true });
-      yield* fileSystem.writeFileString(target, text);
-    }
-
-    return root;
-  });
 
 const checkProject = (files: Readonly<Record<string, string>>) =>
   runOnDisk(Effect.flatMap(writeProject(files), (root) => checkAdrs(root, folder)));
