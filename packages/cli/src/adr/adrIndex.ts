@@ -18,6 +18,18 @@ export interface AdrIndex {
 const currentFolder = './';
 const fragmentOrQuery = /[#?]/u;
 
+const htmlComment = /<!--[\s\S]*?-->/gu;
+const linkTag = /<(?:a|area|img|link)\b/iu;
+const backslashEscape = /\\[\s\S]/gu;
+
+// A reference link without a definition parses as plain text.
+const unresolvedReference = /\]\[|\]\(/u;
+
+const withoutComments = (html: string) => html.replaceAll(htmlComment, '');
+
+const isComment = (node: Nodes) =>
+  node.type === 'html' && withoutComments(node.value).trim() === '';
+
 const entryOf = (document: MarkdownDocument, item: ListItem): IndexEntry | undefined => {
   const [paragraph] = item.children;
 
@@ -25,8 +37,8 @@ const entryOf = (document: MarkdownDocument, item: ListItem): IndexEntry | undef
     return undefined;
   }
 
-  // An entry holds only its link. Nested entries may follow it.
-  if (!item.children.slice(1).every((child) => child.type === 'list')) {
+  // An entry holds only its link. Nested entries and comments may follow it.
+  if (!item.children.slice(1).every((child) => child.type === 'list' || isComment(child))) {
     return undefined;
   }
 
@@ -50,19 +62,16 @@ const entryOf = (document: MarkdownDocument, item: ListItem): IndexEntry | undef
 };
 
 const linkTypes = new Set(['definition', 'image', 'imageReference', 'link', 'linkReference']);
-const htmlLink = /\s(?:href|src|srcset)(?=[\s=/>])/iu;
-
-// A reference link without a definition parses as plain text. Its source keeps any backslash
-// escapes, so escaped brackets do not match.
-const unresolvedReference = /\]\[|\]\(/u;
 
 const isLink = (document: MarkdownDocument, node: Nodes) => {
   if (node.type === 'html') {
-    return !node.value.startsWith('<!--') && htmlLink.test(node.value);
+    return linkTag.test(withoutComments(node.value));
   }
 
   if (node.type === 'text') {
-    return unresolvedReference.test(nodeSource(document, node));
+    const source = nodeSource(document, node).replaceAll(backslashEscape, '');
+
+    return unresolvedReference.test(source);
   }
 
   return linkTypes.has(node.type);

@@ -102,6 +102,14 @@ it.each([
     'a formatted number',
     (index: string) => index.replace('| 0002 | Old choice', '| **0002** | Old choice'),
   ],
+  [
+    'an HTML number',
+    (index: string) => index.replace('| 0002 | Old choice', '| <code>0002</code> | Old choice'),
+  ],
+  [
+    'a comment in the number',
+    (index: string) => index.replace('| 0002 | Old choice', '| 00<!-- old -->02 | Old choice'),
+  ],
 ])('findAdrProblems reads retired numbers through formatting: %s', (_case, format) => {
   const reused = adr('0002-reused.md', '# ADR 0002: Reused\n');
   const index = format(indexOf(`${scopeEntry}\n- [0002: Reused](./0002-reused.md)`));
@@ -111,10 +119,20 @@ it.each([
   ]);
 });
 
-it('findAdrProblems reads entries under a formatted Index heading', () => {
-  const index = indexOf(scopeEntry).replace('## Index', '## *Index*');
+it.each(['## *Index*', '## <em>Index</em>'])(
+  'findAdrProblems reads entries under a formatted Index heading: %s',
+  (heading) => {
+    const index = indexOf(scopeEntry).replace('## Index', heading);
 
-  expect(findAdrProblems(folder, [scope], index)).toEqual([]);
+    expect(findAdrProblems(folder, [scope], index)).toEqual([]);
+  },
+);
+
+it('findAdrProblems accepts an entry with a comment and nested entries under it', () => {
+  const other = adr('0003-other.md', '# ADR 0003: Other\n');
+  const entries = `${scopeEntry}\n  <!-- reviewed -->\n  - [0003: Other](./0003-other.md)`;
+
+  expect(findAdrProblems(folder, [scope, other], indexOf(entries))).toEqual([]);
 });
 
 it.each([
@@ -215,6 +233,7 @@ it.each([
   ['an image', '- ![0009](./0009-gone.md)'],
   ['an HTML link without a value', '- <a href>0009: Gone</a>'],
   ['an HTML image with a source set', '<img srcset="./0009-gone.png 1x">'],
+  ['an HTML link after a comment', '<!-- note --> <a href="./0009-gone.md">Gone</a>'],
   ['an entry with a second paragraph', '- [0009: Gone](./0009-gone.md)\n\n  More details.'],
   ['a block quote', `> ${scopeEntry}`],
 ])('findAdrProblems reports a link in the index that is not a plain entry: %s', (_case, line) => {
@@ -227,6 +246,11 @@ it.each([
   ['an HTML comment that holds a link', '<!-- <a href="./0009-gone.md">Gone</a> -->'],
   ['escaped brackets', 'The literal form is \\[label\\]\\(target\\).'],
   ['a data attribute', '<span data-href="./0009-gone.md">Gone</span>'],
+  ['an attribute word in a value', '<span title="Run with href available">Gone</span>'],
+  ['an attribute word in HTML text', '<div>Files live in the src folder.</div>'],
+  ['a comment inside an HTML block', '<div>\n<!-- <a href="./0009-gone.md">Gone</a> -->\n</div>'],
+  ['an indented comment', '  <!-- <a href="./0009-gone.md">Gone</a> -->'],
+  ['an escaped closing bracket', 'See \\[label\\](target).'],
 ])('findAdrProblems ignores text in the index that is not a link: %s', (_case, line) => {
   expect(findAdrProblems(folder, [scope], indexOf(`${scopeEntry}\n\n${line}`))).toEqual([]);
 });

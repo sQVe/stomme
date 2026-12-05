@@ -48,8 +48,13 @@ export const innerSource = (
     parent.children.at(-1)?.position?.end.offset,
   );
 
-// The text a reader sees, without markup, so `## **Index**` reads as `Index`.
+// The text a reader sees, without markup, so `## **Index**` and `## <em>Index</em>` read as
+// `Index`.
 export const plainText = (node: Nodes): string => {
+  if (node.type === 'html') {
+    return '';
+  }
+
   if ('value' in node) {
     return node.value;
   }
