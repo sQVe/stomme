@@ -278,9 +278,10 @@ it.each([
   ['a custom element named like a link tag', '<img-preview></img-preview>'],
   ['a backslash before a letter', 'items[0]\\d[1]'],
   ['an escaped backslash before a letter', 'items[0]\\\\d[1]'],
+  ['escaped punctuation between brackets', 'items[0]\\.[1]'],
   ['an escaped closing bracket', 'See \\[label\\](target).'],
 ])('findAdrProblems ignores text in the index that is not a link: %s', (_case, line) => {
-  expect(findAdrProblems(folder, [scope], indexOf(`${scopeEntry}\n\n${line}`))).toEqual([]);
+  expect(found(findAdrProblems(folder, [scope], indexOf(`${scopeEntry}\n\n${line}`)))).toEqual([]);
 });
 
 it('findAdrProblems scans repeated unterminated HTML tags within two seconds', () => {

@@ -108,7 +108,7 @@ const isLink = (document: MarkdownDocument, node: Nodes) => {
   }
 
   if (node.type === 'text') {
-    const source = nodeSource(document, node).replaceAll(backslashEscape, '');
+    const source = nodeSource(document, node).replaceAll(backslashEscape, ' ');
 
     return unresolvedReference.test(source);
   }
