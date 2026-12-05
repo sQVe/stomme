@@ -50,7 +50,7 @@ pnpm run check
 
 The full check runs `pnpm run check:tools` for typos, Taplo formatting, and actionlint.
 It then runs `pnpm run check:packages` for type checking, linting, formatting, building, and
-testing in both packages. The tests include packed package tests on Node and Bun. Install
+testing in each package. The tests include packed package tests on Node and Bun. Install
 dependencies with `pnpm install --frozen-lockfile` before running the check.
 
 Fix problems with these commands:
@@ -63,6 +63,7 @@ Fix problems with these commands:
 | TypeScript formatting | `pnpm --filter @sqve/stomme-ts-style run format` |
 | Import package style | `pnpm --filter @sqve/stomme-ts-imports run style:fix` |
 | Import package formatting | `pnpm --filter @sqve/stomme-ts-imports run format` |
+| CLI style and formatting | `pnpm --filter @sqve/stomme run style:fix` |
 
 The pre-commit hook runs typos and checks TOML formatting.
 
