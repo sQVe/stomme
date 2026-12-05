@@ -1,4 +1,4 @@
-const adrIndex = `# Architecture decision records
+export const adrIndex = `# Architecture decision records
 
 ## Index
 

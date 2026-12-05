@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
 import { expect, it } from 'vitest';
 
-import { completeProject } from '../tests/completeProject.ts';
+import { adrIndex, completeProject } from '../tests/completeProject.ts';
 import { pathsAndRules } from '../tests/pathsAndRules.ts';
 import { runOnDisk } from '../tests/runOnDisk.ts';
 import { writeProject } from '../tests/writeProject.ts';
@@ -36,7 +36,11 @@ it('checkProject reports the problems of every check in one run', async () => {
 });
 
 it('checkProject reads the ADRs in docs/adr and nowhere else', async () => {
-  const problems = await check({ ...completeProject, 'docs/decisions/0001-one.md': '# One\n' });
+  const problems = await check({
+    ...completeProject,
+    'docs/decisions/README.md': adrIndex,
+    'docs/decisions/0001-one.md': '# One\n',
+  });
 
   expect(problems).toEqual([]);
 });
