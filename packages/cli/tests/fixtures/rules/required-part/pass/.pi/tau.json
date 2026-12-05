@@ -1,1 +1,1 @@
-{ "fullCheck": { "argv": ["cargo", "xtask", "check"] } }
+{ "fullCheck": { "argv": ["pnpm", "run", "check"] } }

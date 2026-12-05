@@ -13,13 +13,11 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, it } from 'vitest';
 
-import { packageVersion, withPackageVersion } from '../tests/packageVersion.ts';
 import { findConfig, parseConfig } from './config.ts';
 
 const fixtures = fileURLToPath(new URL('../../cli/tests/fixtures/module-table', import.meta.url));
 
-const validConfig = (extra = '') =>
-  `schema = 1\nversion = "${packageVersion}"\nlanguage = "typescript"\n${extra}`;
+const validConfig = (extra = '') => `schema = 1\n${extra}`;
 
 const refusal = (text: string): string => {
   const result = parseConfig(text, '/project');
@@ -46,7 +44,7 @@ const caseFolders = (kind: 'accept' | 'reject') =>
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
 
-it('accepts and refuses the shared stomme.toml fixtures like the binary', () => {
+it('accepts and refuses the shared stomme.toml fixtures like the CLI', () => {
   for (const kind of ['accept', 'reject'] as const) {
     const cases = caseFolders(kind);
 
@@ -54,7 +52,7 @@ it('accepts and refuses the shared stomme.toml fixtures like the binary', () => 
 
     for (const name of cases) {
       const folder = join(fixtures, kind, name);
-      const text = withPackageVersion(readFileSync(join(folder, 'stomme.toml'), 'utf8'));
+      const text = readFileSync(join(folder, 'stomme.toml'), 'utf8');
       const result = parseConfig(text, folder);
       const detail = result.ok ? 'accepted' : result.reason;
 
@@ -63,20 +61,14 @@ it('accepts and refuses the shared stomme.toml fixtures like the binary', () => 
   }
 });
 
-it('refuses a rust project', () => {
-  const config = validConfig().replace('language = "typescript"', 'language = "rust"');
-  const reason = refusal(config);
-
-  expect(reason).toContain('rust');
-  expect(reason).toContain('typescript');
+it('accepts a config that holds only the schema', () => {
+  expect(parseConfig('schema = 1\n', '/project').ok).toBe(true);
 });
 
-it('refuses a version other than the package version', () => {
-  const config = validConfig().replace(`version = "${packageVersion}"`, 'version = "9.9.9"');
-  const reason = refusal(config);
+it('reads no version and no language', () => {
+  const result = parseConfig('schema = 1\nversion = 9\nlanguage = "rust"\n', '/project');
 
-  expect(reason).toContain('9.9.9');
-  expect(reason).toContain(packageVersion);
+  expect(result.ok).toBe(true);
 });
 
 it('refuses invalid TOML', () => {
@@ -87,9 +79,7 @@ it('refuses invalid TOML', () => {
 });
 
 it('refuses a missing schema', () => {
-  const text = `version = "${packageVersion}"\nlanguage = "typescript"`;
-
-  expect(refusal(text)).toContain('is missing `schema`');
+  expect(refusal('layers = []')).toContain('is missing `schema`');
 });
 
 it('refuses a schema other than 1', () => {
@@ -124,44 +114,6 @@ it('refuses a table schema without throwing', () => {
 
   expect(() => parseConfig(text, '/project')).not.toThrow();
   expect(refusal(text)).toContain('not an integer');
-});
-
-it('refuses a missing version', () => {
-  const text = `schema = 1\nlanguage = "typescript"`;
-
-  expect(refusal(text)).toContain('is missing `version`');
-});
-
-it('refuses a non-string version', () => {
-  const text = `schema = 1\nversion = 1\nlanguage = "typescript"`;
-
-  expect(refusal(text)).toContain('`version` that is not a string');
-});
-
-it('refuses a list version without throwing', () => {
-  const text = `schema = 1\nversion = [1]\nlanguage = "typescript"`;
-
-  expect(() => parseConfig(text, '/project')).not.toThrow();
-  expect(refusal(text)).toContain('`version` that is not a string');
-});
-
-it('refuses a missing language', () => {
-  const text = `schema = 1\nversion = "${packageVersion}"`;
-
-  expect(refusal(text)).toContain('is missing `language`');
-});
-
-it('refuses a non-string language', () => {
-  const text = `schema = 1\nversion = "${packageVersion}"\nlanguage = 1`;
-
-  expect(refusal(text)).toContain('`language` that is not a string');
-});
-
-it('refuses a list language without throwing', () => {
-  const text = `schema = 1\nversion = "${packageVersion}"\nlanguage = [1]`;
-
-  expect(() => parseConfig(text, '/project')).not.toThrow();
-  expect(refusal(text)).toContain('`language` that is not a string');
 });
 
 it('refuses layers that are not a list of strings', () => {
@@ -325,12 +277,7 @@ it('sees an edit after the file changes', () => {
     writeFileSync(path, validConfig());
     expect(findConfig(folder)?.ok).toBe(true);
 
-    const otherVersion = validConfig().replace(
-      `version = "${packageVersion}"`,
-      'version = "9.9.9"',
-    );
-
-    writeFileSync(path, otherVersion);
+    writeFileSync(path, 'schema = 2\n');
 
     utimesSync(path, new Date(), new Date(Date.now() + 10_000));
 

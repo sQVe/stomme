@@ -1,17 +1,29 @@
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
 import { Effect } from 'effect';
 import { expect, it } from 'vitest';
 
-import { checkAdrs, hasAdrIndex } from '../src/adr/adr.ts';
-import type { Rule } from '../src/rule.ts';
-import { rules } from '../src/rule.ts';
+import { hasAdrIndex } from '../src/adr/adr.ts';
+import { checkProject } from '../src/checkProject.ts';
+import { ruleFixtures, ruleIds, rules } from '../src/rule/rule.ts';
+import type { CheckedRule, Rule } from '../src/rule/rule.ts';
 import { pathsAndRules } from './pathsAndRules.ts';
+import { repositoryRoot } from './repositoryRoot.ts';
 import { runOnDisk } from './runOnDisk.ts';
 
-const folder = 'docs/adr';
+type Applies = (typeof rules)[CheckedRule]['applies'];
+
+const isChecked = (rule: Rule): rule is CheckedRule => rules[rule].enforcement.kind === 'enforced';
+
+const checkedRules = ruleIds.filter((rule) => isChecked(rule));
 
 const failPaths = {
+  'no-stomme': 'stomme.toml',
+  'broken-installation': 'stomme.toml',
+  'role-name': 'stomme.toml',
+  'role-path': 'stomme.toml',
+  'role-folder': 'src/tool',
+  'required-part': 'LICENSE',
   'adr-duplicate-number': 'docs/adr/0001-one.md',
   'adr-file-name': 'docs/adr/0001-.md',
   'adr-heading': 'docs/adr/0001-one.md',
@@ -20,21 +32,37 @@ const failPaths = {
   'adr-index-label': 'docs/adr/README.md',
   'adr-index-missing-file': 'docs/adr/README.md',
   'adr-retired-number': 'docs/adr/0002-two.md',
-} satisfies Record<Rule, string>;
+} satisfies Record<CheckedRule, string>;
+
+// A pass fixture proves nothing when the rule does not apply to it, so each condition a checked
+// rule applies under names the rules that tell the fixture does not meet it.
+const rulesThatRuleOut = {
+  always: [],
+  '`stomme.toml` exists': ['no-stomme'],
+  '`stomme.toml` is valid': ['no-stomme', 'broken-installation'],
+  '`docs/adr/README.md` exists': [],
+} satisfies Record<Applies, readonly Rule[]>;
 
 const fixture = (rule: Rule, kind: 'fail' | 'pass') =>
-  fileURLToPath(new URL(`./fixtures/rules/${rule}/${kind}`, import.meta.url));
+  join(repositoryRoot, ruleFixtures(rule), kind);
 
-const reported = (root: string) => runOnDisk(Effect.map(checkAdrs(root, folder), pathsAndRules));
+const reported = (root: string) => runOnDisk(Effect.map(checkProject(root), pathsAndRules));
 
-it.each(rules)('%s is reported at its path for its fail fixture', async (rule) => {
+it.each(checkedRules)('%s is reported at its path for its fail fixture', async (rule) => {
   expect(await reported(fixture(rule, 'fail'))).toContainEqual([failPaths[rule], rule]);
 });
 
-it.each(rules)('%s is not reported for its pass fixture', async (rule) => {
-  const root = fixture(rule, 'pass');
-  const problems = await reported(root);
+it.each(checkedRules)(
+  '%s is not reported for its pass fixture, which it applies to',
+  async (rule) => {
+    const root = fixture(rule, 'pass');
+    const reportedRules = (await reported(root)).map(([, reportedRule]) => reportedRule);
+    const { applies } = rules[rule];
+    const needsAdrIndex = applies === '`docs/adr/README.md` exists';
+    const rulingOut: readonly Rule[] = rulesThatRuleOut[applies];
 
-  expect(await runOnDisk(hasAdrIndex(root, folder))).toBe(true);
-  expect(problems.map(([, reportedRule]) => reportedRule)).not.toContain(rule);
-});
+    expect(reportedRules).not.toContain(rule);
+    expect(reportedRules.filter((reportedRule) => rulingOut.includes(reportedRule))).toEqual([]);
+    expect(!needsAdrIndex || (await runOnDisk(hasAdrIndex(root, 'docs/adr')))).toBe(true);
+  },
+);

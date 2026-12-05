@@ -9,8 +9,13 @@ The TypeScript CLI, named `@sqve/stomme`. The package is private and not publish
 - Follow [ADR 0018](../../docs/adr/0018-effect-in-stomme-code.md) for Effect: errors, services, and
   tests. Follow the other decisions in [docs/adr](../../docs/adr/README.md), and record new
   decisions there.
-- `src/rule.ts` lists the rules this package checks. Each one has a `pass` and a `fail` project in
-  `tests/fixtures/rules/<rule>/`, and `tests/ruleFixtures.test.ts` runs every pair.
+- `src/rule/rule.ts` is the rule registry. It lists every shared rule with its owner, its checker,
+  and its status. After you change it, run `pnpm xtask rules` to write the rules table.
+- A rule that this package enforces has a `pass` and a `fail` project in
+  `tests/fixtures/rules/<rule>/`. `tests/ruleFixtures.test.ts` runs every pair through
+  `checkProject` in `src/checkProject.ts`, which runs every check.
+- `src/main.ts` is the entry point. Only it runs an Effect, provides the Node layers, and writes to
+  the terminal.
 - Name values in camelCase and types in PascalCase. Never SCREAMING_CASE, not even for module
   constants.
 - Comment only what the code cannot say, such as a constraint or a workaround. Do not cite tickets,

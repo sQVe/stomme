@@ -35,10 +35,15 @@
 - `packages/style` is the `@sqve/stomme-ts-style` package in the pnpm workspace.
 - `packages/imports` is the `@sqve/stomme-ts-imports` package, which reads the module table in
   `stomme.toml`.
+- `packages/cli` is the `stomme` CLI, `@sqve/stomme`. It is private and not published yet.
 - `packages/cli/tests/fixtures` holds the CLI fixtures, including the module table fixtures used by
   the imports package.
-- `foundation/` holds the shared guides, ADRs, manifests, and starter files. Maintain the
-  [rules table](../foundation/shared/rules.md) by hand until the TypeScript CLI generates it.
+- `packages/xtask` holds the repository tasks. It is private and never published. Run a task with
+  `pnpm xtask <task>`.
+- `foundation/` holds the shared guides, ADRs, manifests, and starter files. The
+  [rules table](../foundation/shared/rules.md) is generated from the rule registry in
+  `packages/cli/src/rule/rule.ts`. After you change the registry, run `pnpm xtask rules`. It writes
+  the table, its synced copy in `docs/stomme/`, and the hash of the copy in the sync record.
 
 ## Check your work
 
@@ -50,8 +55,9 @@ pnpm run check
 
 The full check runs `pnpm run check:tools` for typos, Taplo formatting, and actionlint.
 It then runs `pnpm run check:packages` for type checking, linting, formatting, building, and
-testing in each package. The tests include packed package tests on Node and Bun. Install
-dependencies with `pnpm install --frozen-lockfile` before running the check.
+testing in each package. The tests include packed package tests on Node and Bun. Last, it runs
+`pnpm run check:stomme`, which runs `stomme check` from `packages/cli` on the repository itself.
+Install dependencies with `pnpm install --frozen-lockfile` before running the check.
 
 Fix problems with these commands:
 
@@ -64,6 +70,8 @@ Fix problems with these commands:
 | Import package style | `pnpm --filter @sqve/stomme-ts-imports run style:fix` |
 | Import package formatting | `pnpm --filter @sqve/stomme-ts-imports run format` |
 | CLI style and formatting | `pnpm --filter @sqve/stomme run style:fix` |
+| Repository task style and formatting | `pnpm --filter @sqve/stomme-xtask run style:fix` |
+| Rules table that differs from the registry | `pnpm xtask rules` |
 
 The pre-commit hook runs typos and checks TOML formatting.
 
@@ -71,7 +79,7 @@ The pre-commit hook runs typos and checks TOML formatting.
 
 [CI](../.github/workflows/ci.yml) runs on pull requests and pushes to `main`.
 
-- `Check` runs `pnpm run check:tools` on Linux.
+- `Check` runs `pnpm run check:tools` and `pnpm run check:stomme` on Linux.
 - `Test (Linux)` sets up Bun and runs `pnpm run check:packages` on Linux.
 - `review / OCR review` runs the [reusable OCR workflow](../.github/workflows/ocr-review.yml).
   The workflow reads the checked-in [OCR rules](./stomme/ocr-rules.json) and uses the binary in

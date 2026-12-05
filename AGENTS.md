@@ -13,6 +13,8 @@ A shared foundation for project structure, coding rules, and documentation. Read
   See [ADR 0002](docs/adr/0002-purpose-and-design.md).
 - `packages/cli` is the TypeScript `stomme` CLI, `@sqve/stomme`. It is private and not published
   yet.
+- `packages/xtask` holds the repository tasks, run with `pnpm xtask <task>`. It is private and
+  never published.
 - `packages/style` is the TypeScript style package, published as `@sqve/stomme-ts-style`.
 - `packages/imports` is the `@sqve/stomme-ts-imports` package, which reads the module table in
   `stomme.toml`.

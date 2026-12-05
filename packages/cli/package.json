@@ -12,6 +12,9 @@
     "url": "git+https://github.com/sQVe/stomme.git",
     "directory": "packages/cli"
   },
+  "bin": {
+    "stomme": "./dist/main.js"
+  },
   "type": "module",
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
@@ -26,13 +29,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@effect/platform-node": "4.2.0",
     "effect": "4.2.0",
     "mdast-util-from-markdown": "2.1.0",
     "mdast-util-gfm-table": "2.0.1",
-    "micromark-extension-gfm-table": "2.1.2"
+    "micromark-extension-gfm-table": "2.1.2",
+    "smol-toml": "1.9.1"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.2.0",
     "@types/mdast": "4.0.4",
     "@types/node": "24.13.3",
     "typescript": "7.0.2",

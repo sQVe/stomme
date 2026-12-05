@@ -4,7 +4,6 @@ import { join } from 'node:path';
 
 import { afterAll } from 'vitest';
 
-import { packageVersion } from '../../tests/packageVersion.ts';
 import { ruleTester } from '../../tests/ruleTester.ts';
 import { tauModuleConfig } from '../../tests/tauModuleConfig.ts';
 import { moduleBoundariesRule } from './moduleBoundaries.ts';
@@ -24,7 +23,7 @@ const projectRoot = (config: string | undefined): string => {
   return root;
 };
 
-const configHeader = `schema = 1\nversion = "${packageVersion}"\nlanguage = "typescript"\n`;
+const configHeader = 'schema = 1\n';
 
 afterAll(() => {
   for (const root of temporaryRoots) {
@@ -67,7 +66,7 @@ entry = "src/beta/index.cts"
 
 const tauRoot = projectRoot(tauModuleConfig);
 const noConfigRoot = projectRoot(undefined);
-const brokenRoot = projectRoot(configHeader.replace('typescript', 'rust'));
+const brokenRoot = projectRoot('schema = 2\n');
 
 const tauFile = (path: string) => join(tauRoot, path);
 
@@ -269,7 +268,7 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
         {
           messageId: 'brokenConfig',
           data: {
-            reason: 'has `language = "rust"`; this package reads only `language = "typescript"`',
+            reason: 'has `schema = 2`; this package reads `schema = 1`',
           },
         },
       ],

@@ -1,8 +1,4 @@
-import { packageVersion } from './packageVersion.ts';
-
 export const tauModuleConfig = `schema = 1
-version = "${packageVersion}"
-language = "typescript"
 
 [modules.checkRecord]
 entry = "src/checkRecord/checkRecord.ts"

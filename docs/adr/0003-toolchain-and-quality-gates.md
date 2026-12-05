@@ -26,17 +26,19 @@ mutation testing as advice.
 
 ### The full check
 
-- `pnpm run check` is the full repository check. It runs typos, Taplo, actionlint, and each
-  package's `check` script. The checks of the published packages include packed package tests on
-  Node and Bun.
+- `pnpm run check` is the full repository check. It runs typos, Taplo, actionlint, each
+  package's `check` script, and `stomme check` on the repository itself. The checks of the
+  published packages include packed package tests on Node and Bun.
+- `stomme check` runs from the source in `packages/cli`, so the repository is checked by the code
+  in the same commit.
 - A lint warning fails a package's check.
 - The check runs the actionlint that `mise which actionlint` resolves from the root `mise.toml`.
 - The check changes no tracked files, but may rebuild ignored package output. Dependency
   installation stays separate so checks cannot silently change the lockfile.
 - prek runs the typos and Taplo checks before commits, without changing files.
 - CI keeps jobs named `Check` and `Test (Linux)` so branch rules can require them. `Check` runs
-  `pnpm run check:tools`, and `Test (Linux)` runs `pnpm run check:packages`. Both install
-  dependencies with the frozen lockfile.
+  `pnpm run check:tools` and `pnpm run check:stomme`, and `Test (Linux)` runs
+  `pnpm run check:packages`. Both install dependencies with the frozen lockfile.
 
 ### Dependencies
 
