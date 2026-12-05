@@ -125,6 +125,36 @@ it('checkAdrs fails with the platform error when an ADR cannot be read', async (
   expect(failure).toBe(denied);
 });
 
+it('checkAdrs fails with the platform error when an ADR cannot be inspected', async () => {
+  const denied = PlatformError.systemError({
+    _tag: 'PermissionDenied',
+    module: 'FileSystem',
+    method: 'stat',
+  });
+
+  const failure = await runOnDisk(
+    Effect.gen(function* () {
+      const root = yield* writeProject({
+        [indexPath]: indexOf('- [0001: One](./0001-one.md)'),
+        'docs/adr/0001-one.md': '# ADR 0001: One\n',
+      });
+
+      const deniedPath = join(root, 'docs/adr/0001-one.md');
+
+      const denyingStat = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+        ...fileSystem,
+        stat: (path) => (path === deniedPath ? Effect.fail(denied) : fileSystem.stat(path)),
+      });
+
+      return yield* Effect.flip(
+        Effect.updateService(checkAdrs(root, folder), FileSystem.FileSystem, denyingStat),
+      );
+    }),
+  );
+
+  expect(failure).toBe(denied);
+});
+
 it.each([
   ['a missing target', 'gone.md'],
   ['a path through a file', 'plain.txt/child.md'],

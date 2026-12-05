@@ -1,4 +1,4 @@
-import type { ListItem, Nodes } from 'mdast';
+import type { ListItem, Nodes, PhrasingContent } from 'mdast';
 
 import { innerSource, nodeSource, parseMarkdown, plainText, sectionContent } from '../markdown.ts';
 import type { MarkdownDocument } from '../markdown.ts';
@@ -18,25 +18,61 @@ export interface AdrIndex {
 const currentFolder = './';
 const fragmentOrQuery = /[#?]/u;
 
-// A comment is matched first at its start, so text or a tag inside it never matches on its own.
-const commentOrText = /<!--[\s\S]*?-->|\S/gu;
-const commentOrLinkTag = /<!--[\s\S]*?-->|<(?:a|area|img|link)\b/giu;
-const backslashEscape = /\\[\s\S]/gu;
+const linkTags = new Set(['a', 'area', 'img', 'link']);
+
+// Consume a tag prefix even when its closing > is missing so the next match can resume at <.
+// Only a quoted value after an attribute name and = can carry the match across < or >.
+const htmlToken =
+  /<!--(?:-?>|[\s\S]*?-->)|<([A-Za-z][^\s/<>"'=]*)(?=[\s/>]|$)(?:[^\s/<>=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s<>]+))?|[\s/=]+)*(>)?|\S/gu;
+
+// CommonMark escapes only ASCII punctuation.
+const backslashEscape = /\\[!-/:-@[-`{-~]/gu;
 
 // A reference link without a definition parses as plain text.
 const unresolvedReference = /\]\[|\]\(/u;
 
+const isCommentToken = (token: string) => token.startsWith('<!--');
+
 const isComment = (node: Nodes) =>
   node.type === 'html' &&
-  [...node.value.matchAll(commentOrText)].every(([match]) => match.startsWith('<!--'));
+  [...node.value.matchAll(htmlToken)].every(([token]) => isCommentToken(token));
 
 const hasLinkTag = (html: string) =>
-  [...html.matchAll(commentOrLinkTag)].some(([match]) => !match.startsWith('<!--'));
+  [...html.matchAll(htmlToken)].some(
+    ([, name, close]) =>
+      close !== undefined && name !== undefined && linkTags.has(name.toLowerCase()),
+  );
+
+const isBlankText = (document: MarkdownDocument, node: PhrasingContent) => {
+  if (node.type !== 'text') {
+    return false;
+  }
+
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
+
+  if (start === undefined || end === undefined) {
+    return false;
+  }
+
+  const source = document.source.slice(start, end);
+
+  return /^[ \t\r\n]*$/u.test(source);
+};
+
+const isIgnorableInline = (document: MarkdownDocument, node: PhrasingContent) =>
+  isComment(node) || isBlankText(document, node);
 
 const entryOf = (document: MarkdownDocument, item: ListItem): IndexEntry | undefined => {
   const [paragraph] = item.children;
 
-  if (paragraph?.type !== 'paragraph' || paragraph.children.length !== 1) {
+  if (paragraph?.type !== 'paragraph') {
+    return undefined;
+  }
+
+  const content = paragraph.children.filter((child) => !isIgnorableInline(document, child));
+
+  if (content.length !== 1) {
     return undefined;
   }
 
@@ -45,7 +81,7 @@ const entryOf = (document: MarkdownDocument, item: ListItem): IndexEntry | undef
     return undefined;
   }
 
-  const [link] = paragraph.children;
+  const [link] = content;
 
   if (link?.type !== 'link') {
     return undefined;
@@ -72,7 +108,7 @@ const isLink = (document: MarkdownDocument, node: Nodes) => {
   }
 
   if (node.type === 'text') {
-    const source = nodeSource(document, node).replaceAll(backslashEscape, '');
+    const source = nodeSource(document, node).replaceAll(backslashEscape, ' ');
 
     return unresolvedReference.test(source);
   }
