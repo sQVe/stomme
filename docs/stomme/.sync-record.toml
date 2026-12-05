@@ -5,7 +5,7 @@ agents = "9d019ade339880219665ae726ca0995aad5bed8d6537b146973f6dfbc6a6ad0c"
 [files]
 "ocr-rules.json" = "4661ea3460a10d30f186dfb4596b5bef612653f75b1ede2c60b7da03397ef565"
 "ocr-rules/packages.md" = "7404aef6c9bf136f6b2dbba0657cfb35dc3002e01464cfa5b5926337afd70a36"
-"shared/adr/0001-documentation-scope.md" = "497f99dec90895ac7ed97d57e9e65eeb9bd5405bd3053eb26e78e25d901aea69"
+"shared/adr/0001-documentation-scope.md" = "a6c1bc1d9624da688b9cf2ec5354617ded0a07faf93044e85c85bba959077f65"
 "shared/adr/0002-capability-modules.md" = "668bfe2b43fa543ee9437fe14daa82775989cff08c18071263ceece81e180962"
 "shared/adr/0003-owner-folders-and-file-names.md" = "e36085702edbfc2187cecf0ef56ab0d5d404c59faa1b158686225e3a2062006c"
 "shared/adr/0004-roles-languages-and-layers.md" = "1829616d4f9e0953e05bbdb1aa09f71ec8f8d1be83fbe1d07e91064e28e91875"
