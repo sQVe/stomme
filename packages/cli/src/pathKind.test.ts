@@ -80,6 +80,28 @@ it('isSymbolicLink fails with the platform error when the path cannot be read', 
   expect(failure).toBe(error);
 });
 
+it('isSymbolicLink fails with the platform error when reading the link hits an I/O error', async () => {
+  const error = PlatformError.systemError({
+    _tag: 'Unknown',
+    module: 'FileSystem',
+    method: 'readLink',
+    pathOrDescriptor: 'any',
+    syscall: 'readlink',
+    cause: Object.assign(new Error('I/O error'), { code: 'EIO' }),
+  });
+
+  const failingRead = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+    ...fileSystem,
+    readLink: () => Effect.fail(error),
+  });
+
+  const failure = await runOnDisk(
+    Effect.flip(Effect.updateService(isSymbolicLink('any'), FileSystem.FileSystem, failingRead)),
+  );
+
+  expect(failure).toBe(error);
+});
+
 it.each([
   { name: 'a file in the folder', path: 'inside/file.txt', expected: true },
   { name: 'the folder itself', path: 'inside', expected: true },

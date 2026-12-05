@@ -5,20 +5,21 @@ import type { PlatformError } from 'effect';
 
 export type PathKind = 'directory' | 'file' | 'missing' | 'other';
 
-const isMissingPath = ({ reason }: PlatformError.PlatformError) => {
-  if (Predicate.isTagged(reason, 'NotFound')) {
-    return true;
-  }
-
-  // The Node layer shares reason tags between path lookup failures and other stat errors.
+// The Node layer gives path lookup failures and other errors the same reason tags.
+const hasErrorCode = ({ reason }: PlatformError.PlatformError, codes: readonly string[]) => {
   const { cause } = reason;
 
-  if (!Predicate.hasProperty(cause, 'code')) {
-    return false;
-  }
-
-  return cause.code === 'ENOTDIR' || cause.code === 'ELOOP' || cause.code === 'ENAMETOOLONG';
+  return Predicate.hasProperty(cause, 'code') && codes.some((code) => cause.code === code);
 };
+
+const pathLookupCodes = ['ENOTDIR', 'ELOOP', 'ENAMETOOLONG'];
+
+const isMissingPath = (error: PlatformError.PlatformError) =>
+  Predicate.isTagged(error.reason, 'NotFound') || hasErrorCode(error, pathLookupCodes);
+
+// Reading a path that exists but is not a link fails with EINVAL.
+const isNotALink = (error: PlatformError.PlatformError) =>
+  isMissingPath(error) || hasErrorCode(error, ['EINVAL']);
 
 // Follows symbolic links, so a link to a file is a file.
 export const pathKind = (
@@ -35,9 +36,6 @@ export const pathKind = (
     return info.type === 'Directory' ? ('directory' as const) : ('other' as const);
   }).pipe(Effect.catchIf(isMissingPath, () => Effect.succeed('missing' as const)));
 
-const notALink = () => Effect.succeed(false);
-
-// Reading a link fails for a path that is not one, so only a denied read is an error here.
 export const isSymbolicLink = (
   path: string,
 ): Effect.Effect<boolean, PlatformError.PlatformError, FileSystem.FileSystem> =>
@@ -47,14 +45,7 @@ export const isSymbolicLink = (
     yield* fileSystem.readLink(path);
 
     return true;
-  }).pipe(
-    Effect.catchReason(
-      'PlatformError',
-      'PermissionDenied',
-      (_reason, error) => Effect.fail(error),
-      notALink,
-    ),
-  );
+  }).pipe(Effect.catchIf(isNotALink, () => Effect.succeed(false)));
 
 // Compares the paths after following every symbolic link in them.
 export const resolvesInside = (
