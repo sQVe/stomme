@@ -8,7 +8,7 @@ import { namesRuleTextFile, parseProjectRules, projectRuleFile } from './project
 import type { ProjectRule, ProjectRules } from './projectRules.ts';
 import { resolveLink } from './syncedLinks.ts';
 import { refuse } from './syncRefusal.ts';
-import type { RefusalReason, SyncRefusal } from './syncRefusal.ts';
+import type { SyncRefusal } from './syncRefusal.ts';
 
 type Files<Value> = Effect.Effect<
   Value,
@@ -16,29 +16,14 @@ type Files<Value> = Effect.Effect<
   FileSystem.FileSystem
 >;
 
-const entryProblems: Partial<Record<RefusalReason, string>> = {
-  'not-a-file': 'is not a regular file',
-  'not-a-folder': 'is not a folder',
-  'not-text': 'is not valid UTF-8 text',
-  'symbolic-link': 'is a symbolic link; the review rules must stay inside the project',
-};
-
-// Rule text ends up in a synced file, so a link must not bring in a file from outside the
-// project. The note says which rule names the file.
-const readText = (root: string, path: string, note: string): Files<string | undefined> =>
+const readText = (root: string, path: string): Files<string | undefined> =>
   Effect.gen(function* () {
     yield* checkParents(root, path);
 
     const file = yield* readExistingText(root, path);
 
     return file?.text;
-  }).pipe(
-    Effect.catchTag('SyncRefusal', ({ refusal }) => {
-      const problem = entryProblems[refusal.reason] ?? 'cannot be read';
-
-      return refuse({ reason: 'ocr-rules', path: refusal.path, problem: `${problem}${note}` });
-    }),
-  );
+  });
 
 // OCR resolves a rule that names a file from the folder of the rule file.
 const withRuleText = (root: string, rule: ProjectRule, index: number): Files<ProjectRule> =>
@@ -58,10 +43,11 @@ const withRuleText = (root: string, rule: ProjectRule, index: number): Files<Pro
       return yield* refuse({ reason: 'ocr-rules', path: projectRuleFile, problem });
     }
 
-    const note = `; ${position} of \`${projectRuleFile}\` names it`;
-    const text = yield* readText(root, path, note);
+    const text = yield* readText(root, path);
 
     if (text === undefined) {
+      const note = `; ${position} of \`${projectRuleFile}\` names it`;
+
       return yield* refuse({ reason: 'ocr-rules', path, problem: `does not exist${note}` });
     }
 
@@ -78,7 +64,7 @@ export const readProjectRules = (
   FileSystem.FileSystem
 > =>
   Effect.gen(function* () {
-    const text = yield* readText(root, projectRuleFile, '');
+    const text = yield* readText(root, projectRuleFile);
 
     if (text === undefined) {
       return undefined;
