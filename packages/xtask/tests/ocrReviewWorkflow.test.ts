@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { readWorkflow, stepShell } from './workflow.ts';
+import { readWorkflow, stepShell } from './ocrReviewWorkflow.ts';
 
 const workflow = (step: string, jobDefaults = '', workflowDefaults = '') =>
   `on: workflow_call

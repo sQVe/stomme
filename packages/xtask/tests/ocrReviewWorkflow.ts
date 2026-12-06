@@ -4,7 +4,7 @@ import { Effect, FileSystem, Schema } from 'effect';
 import type { PlatformError } from 'effect';
 import { parse } from 'yaml';
 
-import { repositoryRoot } from '../../src/repositoryRoot.ts';
+import { repositoryRoot } from '../src/repositoryRoot.ts';
 
 const defaultsSchema = Schema.Struct({
   run: Schema.optional(Schema.Struct({ shell: Schema.optional(Schema.String) })),

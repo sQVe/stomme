@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 
-import { repositoryRoot } from '../../src/repositoryRoot.ts';
+import { repositoryRoot } from '../src/repositoryRoot.ts';
 
 const postingHelperFixture = join(
   repositoryRoot,

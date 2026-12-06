@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 
-import { runOnDisk } from '../../../cli/tests/runOnDisk.ts';
-import { head, mergeBase, otherHead } from './postingHelper.ts';
-import { runGithubStep } from './runner.ts';
+import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
+import { head, mergeBase, otherHead } from './ocrReviewPostingHelper.ts';
+import { runGithubStep } from './ocrReviewRunner.ts';
 
 const decide = (variables: Readonly<Record<string, string>>) =>
   runOnDisk(runGithubStep('Decide whether to review', { variables }));

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
-import { runOnDisk } from '../../../cli/tests/runOnDisk.ts';
-import { runGithubStep } from './runner.ts';
+import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
+import { runGithubStep } from './ocrReviewRunner.ts';
 
 const rulesPath = 'docs/stomme/ocr-rules.json';
 const packageRule = 'ocr-rules/packages.md';

@@ -1,15 +1,15 @@
 import { Effect } from 'effect';
 import { expect, it } from 'vitest';
 
-import { runOnDisk } from '../../../cli/tests/runOnDisk.ts';
+import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
 import {
   head,
   otherHead,
   postingHelperPath,
   readPinnedHelper,
   summaryMarker,
-} from './postingHelper.ts';
-import { runGithubStep } from './runner.ts';
+} from './ocrReviewPostingHelper.ts';
+import { runGithubStep } from './ocrReviewRunner.ts';
 
 interface CoverageRun {
   readonly coverage?: string | null;

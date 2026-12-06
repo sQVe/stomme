@@ -3,9 +3,15 @@ import { join } from 'node:path';
 import { Effect, FileSystem } from 'effect';
 import { expect, it } from 'vitest';
 
-import { runOnDisk } from '../../../cli/tests/runOnDisk.ts';
-import { writeProject } from '../../../cli/tests/writeProject.ts';
-import { executableMode, githubOutputs, readOutput, runShell, shellScript } from './runner.ts';
+import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
+import { writeProject } from '../../cli/tests/writeProject.ts';
+import {
+  executableMode,
+  githubOutputs,
+  readOutput,
+  runShell,
+  shellScript,
+} from './ocrReviewRunner.ts';
 
 const fakeOcr = `#!/bin/bash
 printf '%s\\n' "$@" > arguments

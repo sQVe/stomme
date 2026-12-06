@@ -3,10 +3,15 @@ import { join } from 'node:path';
 import { Effect, FileSystem, Schema } from 'effect';
 import { expect, it } from 'vitest';
 
-import { runOnDisk } from '../../../cli/tests/runOnDisk.ts';
-import { repositoryRoot } from '../../src/repositoryRoot.ts';
-import { mergeBase, otherHead, postingHelperPath, summaryMarker } from './postingHelper.ts';
-import { readOutput, runGithubStep } from './runner.ts';
+import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
+import { repositoryRoot } from '../src/repositoryRoot.ts';
+import {
+  mergeBase,
+  otherHead,
+  postingHelperPath,
+  summaryMarker,
+} from './ocrReviewPostingHelper.ts';
+import { readOutput, runGithubStep } from './ocrReviewRunner.ts';
 
 interface PostRun {
   readonly contents?: string;

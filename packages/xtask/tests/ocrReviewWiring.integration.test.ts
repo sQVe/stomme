@@ -2,12 +2,12 @@ import { Effect } from 'effect';
 import * as ChildProcess from 'effect/process/ChildProcess';
 import { expect, it } from 'vitest';
 
-import { runOnDisk } from '../../../cli/tests/runOnDisk.ts';
-import { writeProject } from '../../../cli/tests/writeProject.ts';
-import { runProcess } from '../../src/runProcess.ts';
-import { readPinnedHelper, summaryMarker } from './postingHelper.ts';
-import { reviewJob } from './runner.ts';
-import { loadWorkflow, workflowJob, workflowStep } from './workflow.ts';
+import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
+import { writeProject } from '../../cli/tests/writeProject.ts';
+import { runProcess } from '../src/runProcess.ts';
+import { readPinnedHelper, summaryMarker } from './ocrReviewPostingHelper.ts';
+import { reviewJob } from './ocrReviewRunner.ts';
+import { loadWorkflow, workflowJob, workflowStep } from './ocrReviewWorkflow.ts';
 
 const decisionGuard = "steps.decision.outputs.review == 'true'";
 const reviewGuard = "inputs.pull-request != '' || !github.event.pull_request.draft";
