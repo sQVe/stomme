@@ -100,15 +100,20 @@ it.each([
   { destination: '.', exitCode: 1 },
   { destination: '../outside', exitCode: 1 },
   { destination: '.git/guides', exitCode: 1 },
+  { destination: 'docs/stomme', exitCode: 1 },
   { destination: 'docs/stomme/guides', exitCode: 1 },
   { destination: 'nested/guides', exitCode: 1 },
   { destination: 'gitlink/guides', exitCode: 1 },
-  { destination: 'ignored', exitCode: 1 },
-  { destination: 'ignored-subtree/guides', exitCode: 1 },
-  { destination: 'link/guides', exitCode: 1 },
+  { destination: 'ignored', rule: 'Ignored guides directory', exitCode: 1 },
+  {
+    destination: 'ignored-subtree/guides',
+    rule: 'Ignored guides directory',
+    exitCode: 1,
+  },
+  { destination: 'link/guides', resolvedDestination: '../symlink-target/guides', exitCode: 1 },
 ])(
   'checks the guides destination $destination before writing',
-  async ({ destination, exitCode }) => {
+  async ({ destination, resolvedDestination, rule, exitCode }) => {
     const { jobs } = await readSyncWorkflow();
     const script = stepScript(jobs.sync.steps, 'Check the guides directory');
 
@@ -116,10 +121,13 @@ it.each([
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
 
-        const root = yield* writeProject({
-          '.gitignore': '/ignored/\n/ignored-subtree/\n',
-          'nested/src/index.ts': 'export const value = 1;\n',
+        const fixture = yield* writeProject({
+          'project/.gitignore': '/ignored/\n/ignored-subtree/\n',
+          'project/nested/src/index.ts': 'export const value = 1;\n',
         });
+
+        const root = yield* fileSystem.realPath(join(fixture, 'project'));
+        const expectedPath = join(root, resolvedDestination ?? destination);
 
         yield* git(root, ['init', '--quiet']);
         yield* git(join(root, 'nested'), ['init', '--quiet']);
@@ -131,19 +139,34 @@ it.each([
           `160000,${'1'.repeat(40)},gitlink`,
         ]);
 
-        yield* fileSystem.symlink('..', join(root, 'link'));
+        yield* fileSystem.makeDirectory(join(fixture, 'symlink-target'));
+        yield* fileSystem.symlink('../symlink-target', join(root, 'link'));
 
+        const before = yield* fileSystem.readDirectory(fixture, { recursive: true });
         const process = yield* runScript(root, script, { GUIDES_DIRECTORY: destination });
-        const written = yield* fileSystem.exists(join(root, 'vendor/stomme'));
+        const after = yield* fileSystem.readDirectory(fixture, { recursive: true });
 
-        return { exitCode: process.exitCode, written };
+        return { process, expectedPath, before, after };
       }),
     );
 
-    expect(result, `${syncWorkflowPath}: jobs.sync.steps.Check the guides directory`).toEqual({
-      exitCode,
-      written: false,
-    });
+    const { process, expectedPath, before, after } = result;
+    const annotation = /^::error(?: title=(?<rule>[^:]+))?::[^\n]+: (?<path>.+)$/mu;
+    const reported = annotation.exec(process.stdout)?.groups;
+    const path = exitCode === 1 ? expectedPath : undefined;
+    const step = `${syncWorkflowPath}: jobs.sync.steps.Check the guides directory`;
+
+    expect(
+      {
+        exitCode: process.exitCode,
+        path: reported?.path,
+        rule: reported?.rule,
+        stderr: process.stderr,
+      },
+      step,
+    ).toEqual({ exitCode, path, rule, stderr: '' });
+
+    expect(after.toSorted(), `${step}: ${destination}`).toEqual(before.toSorted());
   },
 );
 
