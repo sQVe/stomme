@@ -99,6 +99,7 @@ it.each([
   { destination: 'vendor/stomme', exitCode: 0 },
   { destination: '.', exitCode: 1 },
   { destination: '../outside', exitCode: 1 },
+  { destination: '.git', exitCode: 1 },
   { destination: '.git/guides', exitCode: 1 },
   { destination: 'docs/stomme', exitCode: 1 },
   { destination: 'docs/stomme/guides', exitCode: 1 },
