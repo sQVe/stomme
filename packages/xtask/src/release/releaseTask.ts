@@ -11,13 +11,9 @@ import { gateProject, pinRelease } from './releaseGate.ts';
 import { exitCodeOf, reportLines } from './releaseOutcome.ts';
 import type { Outcome } from './releaseOutcome.ts';
 import { packRelease } from './releasePack.ts';
-import type { PackRefusal, PackRequest, PublishedVersions } from './releasePack.ts';
+import type { PackRefusal, PackRequest } from './releasePack.ts';
 
-type TaskResult = Effect.Effect<
-  CommandResult,
-  never,
-  FileSystem.FileSystem | ChildProcessSpawner | PublishedVersions
->;
+type TaskResult = Effect.Effect<CommandResult, never, FileSystem.FileSystem | ChildProcessSpawner>;
 
 type Gate = Effect.Effect<
   Outcome,
@@ -111,7 +107,7 @@ const runPackTask = (root: string, rest: readonly string[]): TaskResult | undefi
 
   const output = resolve(root, flagged.operand);
 
-  return pack(root, { commit, output, scope });
+  return pack(root, { npm: 'npm', commit, output, scope });
 };
 
 // The report goes to standard output, which the release workflow appends to the job summary.

@@ -3,7 +3,6 @@ import type { FileSystem } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
 import type { CommandResult } from '../../cli/src/command.ts';
-import type { PublishedVersions } from './release/releasePack.ts';
 import { isReleaseTask, runReleaseTask } from './release/releaseTask.ts';
 import { writeRuleTables } from './ruleTables.ts';
 
@@ -45,11 +44,7 @@ const rules = (root: string) =>
 export const runTask = (
   taskArguments: readonly string[],
   root: string,
-): Effect.Effect<
-  CommandResult,
-  never,
-  FileSystem.FileSystem | ChildProcessSpawner | PublishedVersions
-> => {
+): Effect.Effect<CommandResult, never, FileSystem.FileSystem | ChildProcessSpawner> => {
   const [task = '', ...rest] = taskArguments;
 
   if (task === 'rules' && rest.length === 0) {

@@ -1,13 +1,14 @@
 import { join } from 'node:path';
 
-import { Effect, FileSystem, Layer } from 'effect';
+import { Effect, FileSystem } from 'effect';
 import { expect, it } from 'vitest';
 
 import { fileExists } from '../../../cli/tests/fileTree.ts';
 import { runOnDisk } from '../../../cli/tests/runOnDisk.ts';
 import { writeProject } from '../../../cli/tests/writeProject.ts';
+import { fakeNpm } from '../../tests/fakeNpm.ts';
 import { readPackedPackages } from './packedPackages.ts';
-import { packRelease, PublishedVersions, publicationOf, RegistryFailure } from './releasePack.ts';
+import { packRelease, publicationOf } from './releasePack.ts';
 import type { PackRequest } from './releasePack.ts';
 import { runProcess } from './runProcess.ts';
 
@@ -18,10 +19,6 @@ interface Packing {
   readonly scope?: PackRequest['scope'];
   readonly outputFiles?: Readonly<Record<string, string>>;
 }
-
-const unreachableRegistry = Layer.succeed(PublishedVersions, {
-  isPublished: (name, version) => Effect.fail(new RegistryFailure({ name, version, output: '' })),
-});
 
 const commit = '0123456789abcdef0123456789abcdef01234567';
 const cli = '@sqve/stomme';
@@ -36,11 +33,6 @@ const repository = {
   'packages/xtask/package.json': manifest({ name: 'xtask', version: '0.0.0', private: true }),
 };
 
-const registryWith = (published: readonly string[]) =>
-  Layer.succeed(PublishedVersions, {
-    isPublished: (name, version) => Effect.succeed(published.includes(`${name}@${version}`)),
-  });
-
 // Packs a repository with the files and returns the result with what the run left behind.
 const pack = ({
   files = repository,
@@ -53,9 +45,8 @@ const pack = ({
       const fileSystem = yield* FileSystem.FileSystem;
       const root = yield* writeProject(files);
       const output = yield* writeProject(outputFiles);
-      const packing = packRelease(root, { commit, output, scope });
-      const registry = published === 'unreachable' ? unreachableRegistry : registryWith(published);
-      const result = yield* Effect.result(Effect.provide(packing, registry));
+      const npm = yield* fakeNpm(published);
+      const result = yield* Effect.result(packRelease(root, { commit, output, scope, npm }));
       const hasList = yield* fileExists(output, 'packages.json');
 
       return {
@@ -127,6 +118,12 @@ it('packRelease fails and lists nothing when npm cannot say whether it has a ver
   const packed = await pack({ published: 'unreachable' });
 
   expect(packed.result).toMatchObject({ _tag: 'Failure', failure: { _tag: 'RegistryFailure' } });
+
+  expect(packed.result).toHaveProperty(
+    'failure.output',
+    expect.stringMatching(/^npm error code ENOTFOUND: view .+@.+ version --json\n$/u),
+  );
+
   expect(packed.outputEntries).toEqual([]);
 });
 

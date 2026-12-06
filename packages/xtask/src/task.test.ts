@@ -1,12 +1,12 @@
-import { basename, join } from 'node:path';
+import { basename, delimiter, dirname, join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
-import { expect, it } from '@effect/vitest';
-import { Effect, FileSystem, Layer } from 'effect';
+import { afterEach, expect, it, vi } from '@effect/vitest';
+import { Effect, FileSystem } from 'effect';
 
 import { writeProject } from '../../cli/tests/writeProject.ts';
+import { fakeNpm } from '../tests/fakeNpm.ts';
 import { writePackedPackages } from './release/packedPackages.ts';
-import { PublishedVersions } from './release/releasePack.ts';
 import { renderRuleTable } from './ruleTable.ts';
 import { runTask } from './task.ts';
 
@@ -19,9 +19,8 @@ const staleRepository = {
   [syncRecord]: `[files]\n"shared/rules.md" = "${'0'.repeat(64)}"\n`,
 };
 
-// A registry that has no version, so every public package is packed.
-const emptyRegistry = Layer.succeed(PublishedVersions, {
-  isPublished: () => Effect.succeed(false),
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 // Runs the task in a repository with the files, then reads the rules table.
@@ -31,7 +30,7 @@ const run = Effect.fn('run')(function* (
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const root = yield* writeProject(files);
-  const result = yield* Effect.provide(runTask(taskArguments, root), emptyRegistry);
+  const result = yield* runTask(taskArguments, root);
   const table = yield* fileSystem.readFileString(join(root, foundationTable));
 
   return { result, table };
@@ -101,7 +100,7 @@ const packages = {
 const runRelease = Effect.fn('runRelease')(function* (
   taskArguments: readonly string[],
   listed: readonly string[] = [],
-  registry = emptyRegistry,
+  published: readonly string[] = [],
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const root = yield* writeProject(packages);
@@ -115,7 +114,12 @@ const runRelease = Effect.fn('runRelease')(function* (
     argument.replace('{output}', output).replace('{tarballs}', tarballs),
   );
 
-  const result = yield* Effect.provide(runTask(resolved, root), registry);
+  const npm = yield* fakeNpm(published);
+  const toolPath = [dirname(npm), process.env.PATH ?? ''].join(delimiter);
+
+  vi.stubEnv('PATH', toolPath);
+
+  const result = yield* runTask(resolved, root);
 
   return {
     result,
@@ -145,12 +149,12 @@ it.effect('runTask release-pack packs the release, exits 0 and prints each tarba
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-const fullRegistry = Layer.succeed(PublishedVersions, { isPublished: () => Effect.succeed(true) });
+const publishedCli = ['@sqve/stomme@1.2.3'];
 
 it.effect('runTask release-pack packs no version that npm has', () =>
   Effect.gen(function* () {
     const taskArguments = ['release-pack', '--tag', 'v1.2.3', '--commit', commit, '{output}'];
-    const { result, outputEntries } = yield* runRelease(taskArguments, [], fullRegistry);
+    const { result, outputEntries } = yield* runRelease(taskArguments, [], publishedCli);
 
     expect(result.exitCode).toBe(0);
     expect(outputEntries).toEqual(['packages.json']);
@@ -160,7 +164,7 @@ it.effect('runTask release-pack packs no version that npm has', () =>
 it.effect('runTask release-pack --all packs a version that npm has without a tag', () =>
   Effect.gen(function* () {
     const taskArguments = ['release-pack', '--all', '--commit', commit, '{output}'];
-    const { result, outputEntries } = yield* runRelease(taskArguments, [], fullRegistry);
+    const { result, outputEntries } = yield* runRelease(taskArguments, [], publishedCli);
 
     expect(result.exitCode).toBe(0);
     expect(outputEntries).toEqual(['packages.json', 'sqve-stomme-1.2.3.tgz']);
@@ -179,7 +183,7 @@ it.effect('runTask release-pack --all shows usage and packs nothing when given a
       '{output}',
     ];
 
-    const { result, outputEntries } = yield* runRelease(taskArguments, [], fullRegistry);
+    const { result, outputEntries } = yield* runRelease(taskArguments, [], publishedCli);
 
     expect(result.lines).toEqual([expect.stringContaining('Usage:')]);
     expect(outputEntries).toEqual([]);

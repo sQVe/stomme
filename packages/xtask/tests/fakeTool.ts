@@ -9,11 +9,12 @@ const executable = 0o755;
 // removes, and returns its path.
 export const fakeTool = (
   body: string,
+  name = 'tool',
 ): Effect.Effect<string, PlatformError.PlatformError, FileSystem.FileSystem | Scope.Scope> =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const folder = yield* fileSystem.makeTempDirectoryScoped();
-    const path = join(folder, 'tool');
+    const path = join(folder, name);
 
     yield* fileSystem.writeFileString(path, `#!/bin/sh\n${body}\n`);
     yield* fileSystem.chmod(path, executable);

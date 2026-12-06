@@ -1,8 +1,8 @@
 import { dirname, join } from 'node:path';
 
-import { Context, Data, Effect, FileSystem, Layer } from 'effect';
+import { Data, Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
-import { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
+import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
 import { readManifests } from './packageVersions.ts';
 import type { InvalidManifest, PackageManifest } from './packageVersions.ts';
@@ -12,6 +12,7 @@ import { runProcess } from './runProcess.ts';
 import type { ProcessResult } from './runProcess.ts';
 
 export interface PackRequest {
+  readonly npm: string;
   readonly commit: string;
   readonly output: string;
   // A release packs the versions npm lacks. A trial run packs every public package.
@@ -30,16 +31,6 @@ export class RegistryFailure extends Data.TaggedError('RegistryFailure')<{
   readonly version: string;
   readonly output: string;
 }> {}
-
-export class PublishedVersions extends Context.Service<
-  PublishedVersions,
-  {
-    readonly isPublished: (
-      name: string,
-      version: string,
-    ) => Effect.Effect<boolean, PlatformError.PlatformError | RegistryFailure>;
-  }
->()('stomme/PublishedVersions') {}
 
 export class PackRefused extends Data.TaggedError('PackRefused')<{
   readonly refusal: PackRefusal;
@@ -60,28 +51,18 @@ export const publicationOf = ({ exitCode, output }: ProcessResult): Publication 
   return /\bE404\b/u.test(output) ? 'unpublished' : 'unknown';
 };
 
-export const publishedVersionsLayer: Layer.Layer<PublishedVersions, never, ChildProcessSpawner> =
-  Layer.effect(
-    PublishedVersions,
-    Effect.gen(function* () {
-      const spawner = yield* ChildProcessSpawner;
+const isPublished = (npm: string, { name, version }: PackageManifest) =>
+  Effect.gen(function* () {
+    const viewArguments = ['view', `${name}@${version}`, 'version', '--json'];
+    const result = yield* runProcess(npm, viewArguments, { cwd: process.cwd() });
+    const publication = publicationOf(result);
 
-      return {
-        isPublished: (name, version) =>
-          Effect.gen(function* () {
-            const viewArguments = ['view', `${name}@${version}`, 'version', '--json'];
-            const result = yield* runProcess('npm', viewArguments, { cwd: process.cwd() });
-            const publication = publicationOf(result);
+    if (publication === 'unknown') {
+      return yield* new RegistryFailure({ name, version, output: result.output });
+    }
 
-            if (publication === 'unknown') {
-              return yield* new RegistryFailure({ name, version, output: result.output });
-            }
-
-            return publication === 'published';
-          }).pipe(Effect.provideService(ChildProcessSpawner, spawner)),
-      };
-    }),
-  );
+    return publication === 'published';
+  });
 
 const releaseFile = 'release.json';
 
@@ -90,13 +71,12 @@ const refuse = (refusal: PackRefusal) => new PackRefused({ refusal });
 const tarballName = ({ name, version }: PackageManifest) =>
   `${name.replace(/^@/u, '').replaceAll('/', '-')}-${version}.tgz`;
 
-const unpublishedOf = (manifests: readonly PackageManifest[]) =>
+const unpublishedOf = (npm: string, manifests: readonly PackageManifest[]) =>
   Effect.gen(function* () {
-    const registry = yield* PublishedVersions;
     const unpublished: PackageManifest[] = [];
 
     for (const manifest of manifests) {
-      if (!(yield* registry.isPublished(manifest.name, manifest.version))) {
+      if (!(yield* isPublished(npm, manifest))) {
         unpublished.push(manifest);
       }
     }
@@ -106,10 +86,13 @@ const unpublishedOf = (manifests: readonly PackageManifest[]) =>
 
 // The public packages in the scope, with the CLI last. The CLI names the versions of the other
 // packages, so it is published after them.
-const packagesToPack = (manifests: readonly PackageManifest[], scope: PackRequest['scope']) =>
+const packagesToPack = (manifests: readonly PackageManifest[], { npm, scope }: PackRequest) =>
   Effect.gen(function* () {
     const publicPackages = manifests.filter(({ isPrivate }) => !isPrivate);
-    const selected = scope.kind === 'all' ? publicPackages : yield* unpublishedOf(publicPackages);
+
+    const selected =
+      scope.kind === 'all' ? publicPackages : yield* unpublishedOf(npm, publicPackages);
+
     const others = selected.filter(({ name }) => name !== cliPackage);
     const cli = selected.filter(({ name }) => name === cliPackage);
 
@@ -156,13 +139,14 @@ const withReleaseFile = <Value, Failure, Services>(
 // these tarballs and npm publishes them, so no package is packed a second time.
 export const packRelease = (
   root: string,
-  { commit, output, scope }: PackRequest,
+  request: PackRequest,
 ): Effect.Effect<
   readonly PackedPackage[],
   InvalidManifest | PackFailed | PackRefused | PlatformError.PlatformError | RegistryFailure,
-  FileSystem.FileSystem | ChildProcessSpawner | PublishedVersions
+  FileSystem.FileSystem | ChildProcessSpawner
 > =>
   Effect.gen(function* () {
+    const { commit, output, scope } = request;
     const fileSystem = yield* FileSystem.FileSystem;
     const manifests = yield* readManifests(root);
     const cli = manifests.find(({ name }) => name === cliPackage);
@@ -185,7 +169,7 @@ export const packRelease = (
       return yield* refuse({ reason: 'output-not-empty', path: output });
     }
 
-    const manifestsToPack = yield* packagesToPack(manifests, scope);
+    const manifestsToPack = yield* packagesToPack(manifests, request);
     const packEach = manifestsToPack.map((manifest) => packPackage(root, manifest, output));
     const packing = Effect.all(packEach);
     const cliFolder = join(root, dirname(cli.path));
