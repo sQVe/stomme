@@ -36,7 +36,10 @@ export const vitest: OxlintConfig = {
 export const effectUi: OxlintConfig = {
   rules: styleEnabled
     ? {
-        'stomme-style/naming-convention': ['error', { pascalCaseCallModules: ['effect'] }],
+        'stomme-style/naming-convention': [
+          'error',
+          { pascalCaseCallModules: ['effect'], pascalCaseMethods: ['pipe'] },
+        ],
         'stomme-style/no-unnamed-arguments': ['error', { chainRoots: ['h'] }],
       }
     : {},

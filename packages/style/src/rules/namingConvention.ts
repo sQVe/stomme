@@ -167,8 +167,11 @@ const isPascalCase = (name: string): boolean => /^[A-Z][a-zA-Z0-9]*$/.test(name)
 const isInModule = (source: string, module: string): boolean =>
   source === module || source.startsWith(`${module}/`);
 
-// `Base.pipe(...)` keeps the PascalCase of the value it extends.
-const isPascalCasePipe = (node: ESTree.CallExpression): boolean => {
+// A listed method, such as `Base.pipe(...)`, keeps the PascalCase of the value it extends.
+const isPascalCaseMethodCall = (
+  node: ESTree.CallExpression,
+  methods: readonly string[],
+): boolean => {
   const { callee } = node;
 
   if (callee.type !== 'MemberExpression' || callee.computed) {
@@ -177,7 +180,7 @@ const isPascalCasePipe = (node: ESTree.CallExpression): boolean => {
 
   const fromPascalCase = callee.object.type === 'Identifier' && isPascalCase(callee.object.name);
 
-  return fromPascalCase && callee.property.name === 'pipe';
+  return fromPascalCase && methods.includes(callee.property.name);
 };
 
 // `<Icon />` reads the binding as a component; `<icons.Check />` and `{Icon}` do not.
@@ -198,6 +201,7 @@ export const namingConventionRule: Rule = {
         type: 'object',
         properties: {
           pascalCaseCallModules: { type: 'array', items: { type: 'string' } },
+          pascalCaseMethods: { type: 'array', items: { type: 'string' } },
         },
         additionalProperties: false,
       },
@@ -208,6 +212,7 @@ export const namingConventionRule: Rule = {
     // JSX treats lowercase tags as built-in elements, so components need PascalCase names.
     const components = new Set<ESTree.Node>();
     const pascalCaseCallModules = stringListOption(context.options, 'pascalCaseCallModules');
+    const pascalCaseMethods = stringListOption(context.options, 'pascalCaseMethods');
 
     // A call from a listed module, such as a schema or a UI component factory, may make a
     // PascalCase value.
@@ -215,11 +220,11 @@ export const namingConventionRule: Rule = {
       const constant = constantInitializerOf(definition);
       const initializer = constant === undefined ? undefined : unwrapExpressionAndChain(constant);
 
-      if (pascalCaseCallModules.length === 0 || initializer?.type !== 'CallExpression') {
+      if (initializer?.type !== 'CallExpression') {
         return false;
       }
 
-      if (isPascalCasePipe(initializer)) {
+      if (isPascalCaseMethodCall(initializer, pascalCaseMethods)) {
         return true;
       }
 
