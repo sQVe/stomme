@@ -217,7 +217,7 @@ export const removeFile = (
     yield* fileSystem.remove(join(base, relativePath));
   }).pipe(Effect.catchIf(isNotFound, () => Effect.void));
 
-const createStaging = (target: string, content: string) =>
+const createStaging = (target: string, content: string, mode: number | undefined) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
 
@@ -227,10 +227,12 @@ const createStaging = (target: string, content: string) =>
         `${stagingPrefix}${process.pid}.${attempt}.${basename(target)}`,
       );
 
-      const created = yield* fileSystem.writeFileString(staging, content, { flag: 'wx' }).pipe(
-        Effect.as(true),
-        Effect.catchIf(isAlreadyExists, () => Effect.succeed(false)),
-      );
+      const created = yield* fileSystem
+        .writeFileString(staging, content, { flag: 'wx', mode })
+        .pipe(
+          Effect.as(true),
+          Effect.catchIf(isAlreadyExists, () => Effect.succeed(false)),
+        );
 
       if (created) {
         return staging;
@@ -259,17 +261,23 @@ export const writeFile = (
 
     yield* fileSystem.makeDirectory(dirname(target), { recursive: true });
 
+    let mode: number | undefined;
+
     // Renaming over a read-only file succeeds, so refuse it as an in-place write would.
     if (existing !== undefined) {
       yield* fileSystem.access(target, { writable: true });
+
+      const info = yield* fileSystem.stat(target);
+
+      mode = info.mode & modeBits;
     }
 
-    const mode = existing === undefined ? undefined : (yield* fileSystem.stat(target)).mode;
-    const staging = yield* createStaging(target, content);
+    const staging = yield* createStaging(target, content, mode);
 
     yield* Effect.gen(function* () {
       if (mode !== undefined) {
-        yield* fileSystem.chmod(staging, mode & modeBits);
+        // The umask can clear bits from the creation mode.
+        yield* fileSystem.chmod(staging, mode);
       }
 
       yield* fileSystem.rename(staging, target);
