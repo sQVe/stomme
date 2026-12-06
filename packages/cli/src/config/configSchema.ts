@@ -42,7 +42,7 @@ const exceptionsSchema = tomlTable.pipe(
 );
 
 const commandArgument = Schema.String.check(
-  Schema.makeFilter((argument) => !/[\r\n]/u.test(argument), {
+  Schema.makeFilter((argument) => !/[\n\v\f\r\u0085\u2028\u2029]/u.test(argument), {
     expected: 'an argument without line breaks',
   }),
   Schema.makeFilter((argument) => !argument.includes('\0'), {
