@@ -505,3 +505,14 @@ it.effect.each([
       expect(result.lines[0]).toContain('/packages.toml:');
     }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+it('formatProblem keeps a problem with line breaks on a single line', () => {
+  const line = formatProblem({
+    rule: 'package-pin',
+    path: 'package.json',
+    message: 'uses a version with\nstomme: fake line\r\n',
+  });
+
+  expect(line).not.toMatch(/[\r\n]/u);
+  expect(line).toMatch(/^package\.json: .* \[package-pin\]$/u);
+});
