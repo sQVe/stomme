@@ -125,22 +125,24 @@ it('syncProject does not create AGENTS.md', async () => {
 });
 
 it('syncProject run twice writes no file the second time', async () => {
-  const [before, after] = await inProject(projectFiles, (setup) =>
+  const result = await inProject(projectFiles, (setup) =>
     Effect.gen(function* () {
-      yield* sync(setup);
+      const firstRun = yield* sync(setup);
 
-      const first = yield* snapshot(setup.root);
+      const before = yield* snapshot(setup.root);
 
       yield* Effect.sleep('20 millis');
-      yield* sync(setup);
 
-      const second = yield* snapshot(setup.root);
+      const secondRun = yield* sync(setup);
+      const after = yield* snapshot(setup.root);
 
-      return [first, second] as const;
+      return { firstRun, secondRun, before, after };
     }),
   );
 
-  expect(after).toEqual(before);
+  expect(Result.isSuccess(result.firstRun)).toBe(true);
+  expect(Result.isSuccess(result.secondRun)).toBe(true);
+  expect(result.after).toEqual(result.before);
 });
 
 it('syncProject updates a synced file that the foundation changed', async () => {
@@ -178,6 +180,8 @@ it('syncProject refuses an edited managed block and changes nothing', async () =
       const agents = yield* readText(setup.root, 'AGENTS.md');
 
       yield* writeText(setup.root, 'AGENTS.md', agents.replace('# Shared rules', '# Rules'));
+      yield* writeText(setup.foundation, 'shared/rules.md', '# Rules\n\nNew.\n');
+      yield* writeText(setup.root, 'docs/stomme/shared/.stomme-staging.41.0.rules.md', 'half');
     }),
   );
 
