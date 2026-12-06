@@ -5,6 +5,7 @@ import { Effect } from 'effect';
 import { expect, it } from 'vitest';
 
 import { completeProject } from './completeProject.ts';
+import { readText } from './fileTree.ts';
 import { repositoryRoot } from './repositoryRoot.ts';
 import { runNode } from './runNode.ts';
 import { runOnDisk } from './runOnDisk.ts';
@@ -57,4 +58,26 @@ it('stomme ocr-coverage exits 2 for a partial review', async () => {
   const result = await runOnDisk(runNode(entryPoint, ['ocr-coverage', fixture]));
 
   expect(result.exitCode).toBe(2);
+});
+
+it('stomme init pins the commit from STOMME_RELEASE_COMMIT in a project that stomme check accepts', async () => {
+  const commit = '0123456789abcdef0123456789abcdef01234567';
+
+  const { init, check, workflow } = await runOnDisk(
+    Effect.gen(function* () {
+      const root = yield* writeProject({});
+      const environment = { STOMME_RELEASE_COMMIT: commit };
+
+      const initRun = yield* runNode(entryPoint, ['init', '--name', 'demo'], root, environment);
+      const checkRun = yield* runNode(entryPoint, ['check'], root);
+      const syncWorkflow = readText(root, '.github/workflows/sync-update.yml');
+      const written = yield* Effect.orElseSucceed(syncWorkflow, () => '');
+
+      return { init: initRun, check: checkRun, workflow: written };
+    }),
+  );
+
+  expect(init).toEqual({ exitCode: 0, stderr: '', stdout: '' });
+  expect(check).toEqual({ exitCode: 0, stderr: '', stdout: '' });
+  expect(workflow).toContain(`sync-update.yml@${commit} # v`);
 });

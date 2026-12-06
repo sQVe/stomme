@@ -1,8 +1,12 @@
 import { Effect, FileSystem } from 'effect';
-import type { PlatformError, Schema } from 'effect';
+import type { Config, PlatformError, Schema } from 'effect';
 
 import { checkProject } from './checkProject.ts';
 import { decodeUtf8 } from './decodeUtf8.ts';
+import { initProject } from './init/init.ts';
+import { initRefusalMessage, initRefusalPath } from './init/initRefusal.ts';
+import type { InitRefusal, InitRefusalDetail } from './init/initRefusal.ts';
+import { parseInitArguments } from './init/initRequest.ts';
 import {
   coverageExitCode,
   coverageFragment,
@@ -28,12 +32,16 @@ export interface CommandResult {
 }
 
 const usage = [
-  'Usage: stomme <check|sync|guides <dir>|ocr-coverage <result-file>>',
+  'Usage: stomme <check|sync|guides <dir>|init --name <name> [--layers <layers>]|ocr-coverage <result-file>>',
   '',
   'stomme check                      Check the project in the current directory.',
   'stomme sync                       Write the shared guides, the OCR rule files and the',
   '                                  managed AGENTS.md block.',
   'stomme guides <dir>               Write every guide to a folder, with no project needed.',
+  'stomme init --name <name> [--layers <layers>]',
+  '                                  Create a project in the current directory, which must be',
+  '                                  empty. The layers are a comma-separated list of herdr, pi',
+  '                                  and react.',
   'stomme ocr-coverage <result-file> Classify an Open Code Review result. Exits 0 when every',
   '                                  selected file was reviewed, 2 for a partial review, and 1',
   '                                  for a failed run or an unusable file.',
@@ -51,6 +59,13 @@ const formatProblems = (problems: readonly Problem[]): string[] =>
 
 const formatRefusal = ({ refusal }: SyncRefusal): string =>
   `stomme: ${escapedText(`${refusal.path}: ${refusalMessage(refusal)} [${refusal.reason}]`)}`;
+
+const formatInitRefusal = (refusal: InitRefusalDetail): string => {
+  const path = initRefusalPath(refusal);
+  const location = path === undefined ? '' : `${path}: `;
+
+  return `stomme: ${escapedText(`${location}${initRefusalMessage(refusal)} [${refusal.reason}]`)}`;
+};
 
 const failed = (lines: readonly string[]): CommandResult => ({ exitCode: 1, lines });
 
@@ -73,9 +88,11 @@ const write = (
   action: string,
   effect: Effect.Effect<
     void,
+    | InitRefusal
     | InstallationRefusal
     | InvalidPackagePins
     | SyncRefusal
+    | Config.ConfigError
     | PlatformError.PlatformError
     | Schema.SchemaError,
     FileSystem.FileSystem
@@ -84,6 +101,7 @@ const write = (
   effect.pipe(
     Effect.as<CommandResult>({ exitCode: 0, lines: [] }),
     Effect.catchTags({
+      InitRefusal: ({ refusal }) => Effect.succeed(failed([formatInitRefusal(refusal)])),
       InstallationRefusal: ({ problems }) => Effect.succeed(failed(formatProblems(problems))),
       SyncRefusal: (refusal) => Effect.succeed(failed([formatRefusal(refusal)])),
     }),
@@ -103,6 +121,19 @@ const guides = (directory: string) =>
     'write the guides',
     readRelease.pipe(Effect.flatMap((release) => writeGuides(directory, release))),
   );
+
+const init = (root: string, commandArguments: readonly string[]) => {
+  const parsed = parseInitArguments(commandArguments);
+
+  if (parsed.kind === 'refused') {
+    return Effect.succeed(failed([formatInitRefusal(parsed.refusal)]));
+  }
+
+  return write(
+    'create the project',
+    readRelease.pipe(Effect.flatMap((release) => initProject(root, parsed.request, release))),
+  );
+};
 
 // Prints the Markdown section on standard output and one line for each unreviewed file on
 // standard error, both of which the review workflow reads.
@@ -153,6 +184,10 @@ export const runCommand = (
 
   if (command === 'sync' && rest.length === 0) {
     return sync(root);
+  }
+
+  if (command === 'init') {
+    return init(root, rest);
   }
 
   const hasOneOperand = rest.length === 1 && operand !== '';
