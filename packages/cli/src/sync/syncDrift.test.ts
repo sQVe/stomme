@@ -171,3 +171,17 @@ it('findSyncedFileProblems reports a broken folder once and not the synced files
 
   expect(found(record, unreachable)).toEqual([['docs/stomme/shared', 'synced-files']]);
 });
+
+it.each([
+  { kind: 'not-a-file', reason: 'not-a-file' },
+  { kind: 'link', reason: 'symbolic-link' },
+] as const)('findSyncedFileProblems reports a dropped $kind as a refusal', ({ kind, reason }) => {
+  const key = 'layers/pi/guide.md';
+  const recorded = hashOf('3');
+  const files = { ...record.files, [key]: recorded };
+  const dropped = [{ key, recorded, state: { kind } }];
+
+  expect(
+    findSyncedFileProblems({ ...record, files }, '1.2.3', { ...folder, dropped }),
+  ).toMatchObject([{ key, kind: 'refusal', reason }]);
+});
