@@ -169,8 +169,9 @@ publishes the first `@sqve/stomme` version by hand, once, from the tarball the g
    `gh run download <run> --repo sQVe/stomme --name tarballs --dir <folder>`.
 3. Find the CLI tarball in the `file` field of the `@sqve/stomme` entry in
    `<folder>/packages.json`, and publish it with `npm publish <folder>/<file> --access public`.
-4. On npmjs.com, add a trusted publisher to `@sqve/stomme` for the repository `sQVe/stomme` and the
-   workflow `package-release.yml`.
+4. On npmjs.com, add a trusted publisher to `@sqve/stomme` for the repository `sQVe/stomme`, the
+   workflow `package-release.yml` and the environment `release`. Set the same environment on the
+   trusted publishers of the other packages.
 5. Run the failed jobs of the run again. `Publish` skips each version that npm has and creates the
    GitHub Release.
 

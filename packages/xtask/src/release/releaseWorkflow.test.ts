@@ -123,6 +123,16 @@ it.effect('the publish job waits for the full check of the tagged repository', (
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect('the publish job runs in the release environment', () =>
+  Effect.gen(function* () {
+    const workflow = yield* readText(repositoryRoot, workflowFile);
+    const [, publish] = workflow.split('\n  publish:\n');
+    const [publishHeader] = publish?.split('\n    steps:\n') ?? [];
+
+    expect(publishHeader).toContain('\n    environment: release\n');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect('the release workflow starts on stable version tags', () =>
   Effect.gen(function* () {
     const workflow = yield* readText(repositoryRoot, workflowFile);
