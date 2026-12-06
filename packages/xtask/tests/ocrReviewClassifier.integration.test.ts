@@ -334,28 +334,40 @@ it('posts the usable partial resume even when OCR exits nonzero', async () => {
   expect(result.attempts).toHaveLength(1);
 });
 
-it('annotates coverage errors from the resumed attempt in the report', async () => {
-  const result = await runOnDisk(
-    Effect.gen(function* () {
-      const { root, outputs } = yield* classify({
-        first: budgetResult,
-        coverage: 2,
-        resumeBody: budgetResult,
-        resumeCoverage: 2,
-      });
+it.each([
+  { resumeCode: 0, final: '2' },
+  { resumeCode: 1, final: '1' },
+])(
+  'annotates the unreviewed path from the resume for verdict $final',
+  async ({ resumeCode, final }) => {
+    const result = await runOnDisk(
+      Effect.gen(function* () {
+        const { root, outputs } = yield* classify({
+          first: budgetResult,
+          coverage: 2,
+          resumeBody: budgetResult,
+          resumeCoverage: 2,
+          resumeCode,
+        });
 
-      const script = yield* shellScript('Report the OCR result');
+        const script = yield* shellScript('Report the OCR result');
+        const verdict = outputs.get('final') ?? '';
 
-      return yield* runShell(root, script, {
-        FINAL: outputs.get('final') ?? '',
-        REASON: outputs.get('reason') ?? '',
-      });
-    }),
-  );
+        const report = yield* runShell(root, script, {
+          FINAL: verdict,
+          REASON: outputs.get('reason') ?? '',
+        });
 
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout).toMatch(/^::error::\.\/ocr-resume\.json:/m);
-});
+        return { ...report, verdict };
+      }),
+    );
+
+    expect(result.verdict).toBe(final);
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toMatch(/^::error::\.\/ocr-resume\.json:/m);
+    expect(result.stdout).not.toMatch(/^::error::\.\/ocr-result\.json:/m);
+  },
+);
 
 it('retains the first coverage and files the failed resume coverage separately', async () => {
   const result = await classifyRun({
