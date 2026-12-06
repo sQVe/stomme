@@ -1,10 +1,13 @@
-import { join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 
 import { Effect, FileSystem } from 'effect';
+import type { PlatformError, Scope } from 'effect';
+import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 import { expect, it } from 'vitest';
 
 import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
+import { fakeTool } from './fakeTool.ts';
 import {
   readSyncWorkflow,
   stepScript,
@@ -12,6 +15,14 @@ import {
   updateBranch,
 } from './syncUpdateWorkflow.ts';
 import { git, runScript } from './syncWorkflowProcess.ts';
+
+interface PinnedInstall {
+  readonly exitCode: number;
+  readonly stdout: string;
+  readonly temporary: string;
+  readonly npm: readonly string[] | undefined;
+  readonly searchPath: string;
+}
 
 const renovateActor = '29139614';
 const renovateAuthor = '29139614+renovate[bot]@users.noreply.github.com';
@@ -202,5 +213,142 @@ it.each([
   expect({ exitCode: result.exitCode, paths: reportedPaths }, syncWorkflowPath).toEqual({
     exitCode,
     paths,
+  });
+});
+
+const installStep = 'Install the pinned stomme';
+const recordingNpm = 'printf \'%s\\n\' "$PWD" "$*" > "$NPM_LOG"';
+
+const manifest = (devDependencies: Readonly<Record<string, string>>) =>
+  `${JSON.stringify({ name: 'project', devDependencies })}\n`;
+
+const installPinnedStomme = (
+  files: Readonly<Record<string, string>>,
+): Effect.Effect<
+  PinnedInstall,
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | ChildProcessSpawner | Scope.Scope
+> =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const { jobs } = yield* Effect.promise(readSyncWorkflow);
+    const script = stepScript(jobs.sync.steps, installStep);
+    const root = yield* writeProject(files);
+    const state = yield* writeProject({ path: '', 'temporary/.keep': '' });
+    const npm = yield* fakeTool(recordingNpm, 'npm');
+    const log = join(state, 'npm');
+
+    const run = yield* runScript(root, script, {
+      PATH: [dirname(npm), process.env.PATH].join(delimiter),
+      RUNNER_TEMP: join(state, 'temporary'),
+      GITHUB_PATH: join(state, 'path'),
+      NPM_LOG: log,
+    });
+
+    const called = yield* fileSystem.exists(log);
+    const recorded = called ? yield* fileSystem.readFileString(log) : undefined;
+
+    return {
+      exitCode: run.exitCode,
+      stdout: run.stdout,
+      temporary: join(state, 'temporary'),
+      npm: recorded?.trimEnd().split('\n'),
+      searchPath: yield* fileSystem.readFileString(join(state, 'path')),
+    };
+  });
+
+it.each(['0.3.1', '10.20.30', '0.3.0-rc.1'])(
+  'installs the pinned stomme %s alone and outside the checkout',
+  async (version) => {
+    const result = await runOnDisk(
+      installPinnedStomme({
+        'package.json': manifest({ '@sqve/stomme': version, typescript: '7.0.2' }),
+      }),
+    );
+
+    const [directory, command] = result.npm ?? [];
+    const step = `${syncWorkflowPath}: jobs.sync.steps.${installStep}`;
+
+    expect(result.exitCode, result.stdout).toBe(0);
+    expect(directory, step).toMatch(new RegExp(`^${result.temporary}/stomme\\.[^/]+$`, 'u'));
+
+    expect(command, step).toBe(
+      `install --prefix ${directory} --ignore-scripts --no-audit --no-fund @sqve/stomme@${version}`,
+    );
+
+    expect(result.searchPath, step).toBe(`${directory}/node_modules/.bin\n`);
+  },
+);
+
+const refusals = [
+  {
+    name: 'no package.json',
+    files: {},
+    error: 'Could not read package.json, so the stomme version is unknown.',
+  },
+  {
+    name: 'a package.json that is not JSON',
+    files: { 'package.json': '{ "devDependencies": ' },
+    error: 'Could not read package.json, so the stomme version is unknown.',
+  },
+  {
+    name: 'no development dependencies',
+    files: { 'package.json': '{ "name": "project" }\n' },
+    error: 'package.json names no @sqve/stomme under devDependencies.',
+  },
+  {
+    name: 'stomme only as a runtime dependency',
+    files: {
+      'package.json': `${JSON.stringify({
+        dependencies: { '@sqve/stomme': '0.3.1' },
+        devDependencies: { '@sqve/stomme-ts-style': '0.3.1' },
+      })}\n`,
+    },
+    error: 'package.json names no @sqve/stomme under devDependencies.',
+  },
+  ...[
+    '^0.3.1',
+    '~0.3.1',
+    '>=0.3.1',
+    '0.3',
+    '0.3.x',
+    'v0.3.1',
+    '0.3.1 || 0.4.0',
+    'latest',
+    'workspace:*',
+    'https://example.com/stomme-0.3.1.tgz',
+  ].map((pin) => ({
+    name: `the pin ${pin}`,
+    files: { 'package.json': manifest({ '@sqve/stomme': pin }) },
+    error: `package.json must pin @sqve/stomme to an exact version, such as 0.3.0, not: ${pin}`,
+  })),
+];
+
+it.each(refusals)('refuses to install stomme with $name', async ({ files, error }) => {
+  const result = await runOnDisk(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const install = yield* installPinnedStomme(files);
+      const created = yield* fileSystem.readDirectory(install.temporary);
+
+      return { ...install, created };
+    }),
+  );
+
+  expect(
+    {
+      exitCode: result.exitCode,
+      stdout: result.stdout,
+      npm: result.npm,
+      searchPath: result.searchPath,
+      created: result.created,
+    },
+    `${syncWorkflowPath}: jobs.sync.steps.${installStep}`,
+  ).toEqual({
+    exitCode: 1,
+    stdout: `::error::${error}\n`,
+    npm: undefined,
+    searchPath: '',
+    created: ['.keep'],
   });
 });

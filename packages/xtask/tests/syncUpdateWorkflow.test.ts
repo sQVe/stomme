@@ -60,19 +60,34 @@ it('gates every sync step on the required checks and inputs', async () => {
   expect(conditions, `${syncWorkflowPath}: jobs.sync.steps`).toEqual([
     ['actions/checkout', guarded],
     ['check', guarded],
-    ['jdx/mise-action', checked],
+    ['actions/setup-node', checked],
+    ['Install the pinned stomme', checked],
     ['Sync stomme files', checked],
     ['Check the guides directory', guides],
     ['Write the guides', guides],
     ['Check the written guides', guides],
     ['lockfile', checked],
     ['pnpm/action-setup', pnpm],
-    ['actions/setup-node', pnpm],
     ['Refresh the pnpm lockfile', pnpm],
     ['oven-sh/setup-bun', bun],
     ['Refresh the Bun lockfile', bun],
     ['commit', checked],
     ['upload', changed],
+  ]);
+});
+
+it('installs stomme alone and refreshes lockfiles without installing the project dependencies', async () => {
+  const { jobs } = await readSyncWorkflow();
+
+  const packageCommands = jobs.sync.steps
+    .flatMap((step) => (step.run ?? '').split('\n'))
+    .map((line) => line.trim())
+    .filter((line) => /^(?:npm|npx|pnpm|bun|yarn)\b/u.test(line));
+
+  expect(packageCommands, `${syncWorkflowPath}: jobs.sync.steps`).toEqual([
+    'npm install --prefix "$directory" --ignore-scripts --no-audit --no-fund "@sqve/stomme@$pin"',
+    'pnpm install --lockfile-only',
+    'bun install --lockfile-only',
   ]);
 });
 
@@ -157,7 +172,7 @@ it('keeps checkout, branch setup and artifact extraction actions out of the trus
   const { jobs } = await readSyncWorkflow();
 
   const branchSetup =
-    /actions\/checkout@|actions\/download-artifact@|jdx\/mise-action@|pnpm\/action-setup@|actions\/setup-node@|oven-sh\/setup-bun@|stomme (?:sync|guides)/u;
+    /actions\/checkout@|actions\/download-artifact@|npm install|pnpm\/action-setup@|actions\/setup-node@|oven-sh\/setup-bun@|stomme (?:sync|guides)/u;
 
   expect(JSON.stringify(jobs.push), `${syncWorkflowPath}: jobs.push`).not.toMatch(branchSetup);
 });
