@@ -13,6 +13,7 @@ import {
 import { pathFrom } from './pathKind.ts';
 import type { Problem } from './problem.ts';
 import { readRelease } from './sync/foundation.ts';
+import type { InvalidPackagePins } from './sync/foundation.ts';
 import { writeGuides } from './sync/guides.ts';
 import { syncProject } from './sync/sync.ts';
 import { refusalMessage } from './sync/syncRefusal.ts';
@@ -70,7 +71,11 @@ const write = (
   action: string,
   effect: Effect.Effect<
     void,
-    InstallationRefusal | SyncRefusal | PlatformError.PlatformError | Schema.SchemaError,
+    | InstallationRefusal
+    | InvalidPackagePins
+    | SyncRefusal
+    | PlatformError.PlatformError
+    | Schema.SchemaError,
     FileSystem.FileSystem
   >,
 ) =>

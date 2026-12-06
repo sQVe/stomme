@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { Effect, FileSystem, PlatformError } from 'effect';
 import { expect, it } from 'vitest';
@@ -433,3 +433,34 @@ it('runCommand guides follows a link before resolving a parent part', async () =
 
   expect(found).toEqual({ requested: true, normalized: false });
 });
+
+const withInvalidPins = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+  ...fileSystem,
+  readFileString: (path, encoding) =>
+    basename(path) === 'packages.toml'
+      ? Effect.succeed('invalid TOML')
+      : fileSystem.readFileString(path, encoding),
+});
+
+it.each([
+  { command: 'check', arguments: ['check'] },
+  { command: 'sync', arguments: ['sync'] },
+  { command: 'guides', arguments: ['guides', 'out'] },
+])(
+  'runCommand $command reports invalid release pin TOML as a command failure',
+  async ({ arguments: commandArguments }) => {
+    const result = await runOnDisk(
+      Effect.flatMap(writeProject({}), (root) =>
+        Effect.updateService(
+          runCommand(commandArguments, root),
+          FileSystem.FileSystem,
+          withInvalidPins,
+        ),
+      ),
+    );
+
+    expect(result.exitCode).toBe(1);
+    expect(result.lines).toHaveLength(1);
+    expect(result.lines[0]).toContain('/packages.toml:');
+  },
+);
