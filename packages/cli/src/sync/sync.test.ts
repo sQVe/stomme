@@ -469,6 +469,7 @@ it.each([
   'syncProject refuses invalid UTF-8 in $path and changes nothing',
   async ({ path, prefix, suffix }) => {
     const bytes = Buffer.concat([Buffer.from(prefix), Uint8Array.of(0xff), Buffer.from(suffix)]);
+
     const run = await refusedRun(projectFiles, ({ root }) =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
