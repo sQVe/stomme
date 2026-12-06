@@ -14,6 +14,10 @@ The TypeScript CLI, named `@sqve/stomme`. The package is private and not publish
 - A rule that this package enforces has a `pass` and a `fail` project in
   `tests/fixtures/rules/<rule>/`. `tests/ruleFixtures.test.ts` runs every pair through
   `checkProject` in `src/checkProject.ts`, which runs every check.
+- The fixture tests check against the release in `tests/fixtureRelease.ts`, not the package's own.
+  Its guides are in `tests/fixtures/foundation/`. The `synced-files` and `agents-block` fixtures
+  hold what `syncProject` writes for that release, so write them again with `syncProject` after you
+  change the managed block, the record format, or the fixture foundation.
 - `src/main.ts` is the entry point. Only it runs an Effect, provides the Node layers, and writes to
   the terminal.
 - Name values in camelCase and types in PascalCase. Never SCREAMING_CASE, not even for module

@@ -57,13 +57,14 @@ const formatRefusal = ({ refusal }: SyncRefusal): string[] => {
 const failed = (lines: readonly string[]): CommandResult => ({ exitCode: 1, lines });
 
 const check = (root: string) =>
-  checkProject(root).pipe(
+  readRelease.pipe(
+    Effect.flatMap((release) => checkProject(root, release)),
     Effect.map((problems): CommandResult => {
       const lines = problems.map((problem) => `stomme: ${formatProblem(problem)}`);
 
       return { exitCode: problems.length === 0 ? 0 : 1, lines };
     }),
-    Effect.catchTag('PlatformError', (error) =>
+    Effect.catch((error) =>
       Effect.succeed(failed([`stomme: could not check the project: ${error.message}`])),
     ),
   );
