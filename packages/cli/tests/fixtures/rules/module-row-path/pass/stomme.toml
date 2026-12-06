@@ -1,0 +1,9 @@
+schema = 1
+
+[modules.config]
+path = "src/config"
+public = ["src/config/models.ts"]
+imports = ["errors"]
+
+[modules.errors]
+path = "src/errors.ts"

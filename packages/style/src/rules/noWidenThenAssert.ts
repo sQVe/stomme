@@ -1,6 +1,6 @@
 import type { ESTree, Rule, SourceCode, Variable } from '@oxlint/plugins';
 
-import { constBinding, resolveVariable } from '../shared/variables.ts';
+import { constBinding, resolveVariable } from '../syntax/variables.ts';
 
 type BroadTypeKind = 'top' | 'object' | 'record';
 

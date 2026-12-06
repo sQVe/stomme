@@ -192,6 +192,9 @@ importers:
       '@oxlint/plugins':
         specifier: 1.93.0
         version: 1.93.0
+      '@sqve/stomme-ts-imports':
+        specifier: workspace:*
+        version: link:../imports
       '@stylistic/eslint-plugin':
         specifier: 5.10.0
         version: 5.10.0(eslint@10.15.0)

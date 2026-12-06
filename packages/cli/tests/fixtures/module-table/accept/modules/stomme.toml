@@ -1,9 +1,9 @@
 schema = 1
 
 [modules.errors]
-entry = "src/errors.ts"
+path = "src/errors.ts"
 
 [modules.config]
-entry = "src/config/config.ts"
+path = "src/config"
 public = ["src/config/models.ts"]
 imports = ["errors"]

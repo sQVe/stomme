@@ -42,18 +42,23 @@ export const rules = {
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/role.ts' },
   },
   'role-path': {
-    summary: 'Every role path is a relative folder inside the project.',
+    summary: 'Every role path is a relative folder inside the project, and no two roles share one.',
     owner: 'common',
     applies: '`stomme.toml` is valid',
     fields: ['roles'],
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/role.ts' },
   },
-  'role-folder': {
-    summary: 'A role folder is named after the role or ends with `-<role>`.',
+  'role-imports': {
+    summary:
+      'An import between role paths follows the role directions, with or without module rows.',
     owner: 'common',
-    applies: '`stomme.toml` is valid',
+    applies: 'the project has roles',
     fields: ['roles'],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/role.ts' },
+    enforcement: {
+      kind: 'pluginOwned',
+      checker: 'packages/imports/src/rules/roleImports.ts',
+      tests: 'packages/imports/src/rules/roleImports.test.ts',
+    },
   },
   'violation-stale': {
     summary: 'Every entry in `[[violations]]` matches a reported problem.',
@@ -210,6 +215,13 @@ export const rules = {
       tests: 'packages/imports/src/rules/moduleBoundaries.test.ts',
     },
   },
+  'module-row-path': {
+    summary: 'Every path in a module row exists.',
+    owner: 'common',
+    applies: '`stomme.toml` is valid',
+    fields: ['modules'],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/moduleRowPath.ts' },
+  },
   'module-table-order': {
     summary: 'Module registries and their lists are sorted and free of duplicates.',
     owner: 'typescript',
@@ -217,15 +229,8 @@ export const rules = {
     fields: [],
     enforcement: { kind: 'projectLocal' },
   },
-  'module-table-documented': {
-    summary: 'The import table in the module ADR equals the enforced module table.',
-    owner: 'typescript',
-    applies: 'the project has a module table',
-    fields: [],
-    enforcement: { kind: 'projectLocal' },
-  },
   'module-private-file': {
-    summary: 'Other modules use a folder module through its entry or public files only.',
+    summary: 'Other modules use a closed folder module through its entry or public files only.',
     owner: 'common',
     applies: 'the project has a module table',
     fields: ['modules'],
@@ -290,13 +295,6 @@ export const rules = {
     fields: [],
     enforcement: { kind: 'notPorted' },
   },
-  'typescript-owner-folder': {
-    summary: "A file that shares an owner's noun sits in the owner's folder.",
-    owner: 'typescript',
-    applies: 'always',
-    fields: [],
-    enforcement: { kind: 'notPorted' },
-  },
   'no-index-file': {
     summary: 'Source folders hold no index files.',
     owner: 'typescript',
@@ -314,9 +312,13 @@ export const rules = {
   'folder-module-entry': {
     summary: 'A folder module has an entry file named after its folder.',
     owner: 'typescript',
-    applies: 'always',
-    fields: [],
-    enforcement: { kind: 'projectLocal' },
+    applies: '`stomme.toml` is valid',
+    fields: ['modules'],
+    enforcement: {
+      kind: 'enforced',
+      checker: 'packages/cli/src/moduleRowPath.ts',
+      unenforced: 'a folder module without a row, and an open row',
+    },
   },
   'test-file-name': {
     summary: 'A source test file is named after a module beside it.',

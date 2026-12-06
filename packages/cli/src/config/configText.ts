@@ -15,11 +15,22 @@ export interface Violation {
   readonly key: string;
 }
 
+export type ModuleRow =
+  | { readonly kind: 'file'; readonly name: string; readonly path: string }
+  | { readonly kind: 'open'; readonly name: string; readonly path: string }
+  | {
+      readonly kind: 'closed';
+      readonly name: string;
+      readonly path: string;
+      readonly public: readonly string[];
+    };
+
 export interface Config {
   readonly layers: readonly string[];
   readonly roles: Readonly<Record<string, string>>;
   readonly violations: readonly Violation[];
   readonly extraDocs: readonly string[];
+  readonly modules: readonly ModuleRow[];
 }
 
 export type ParsedConfig =
@@ -29,6 +40,8 @@ export type ParsedConfig =
 type TomlRead =
   | { readonly kind: 'table'; readonly table: unknown }
   | { readonly kind: 'broken'; readonly reasons: readonly string[]; readonly line: number };
+
+type ModuleRowFile = NonNullable<ConfigFile['modules']>[string];
 
 export const docsFolder = 'docs';
 export const syncedFolder = 'docs/stomme';
@@ -82,11 +95,50 @@ const modulePathProblem = (name: string, path: string) => {
   return undefined;
 };
 
+export const sourceExtensions = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'];
+
+const sourceFile = new RegExp(`\\.(?:${sourceExtensions.join('|')})$`, 'u');
+
+const isFileRow = (row: ModuleRowFile) => sourceFile.test(normalizePath(row.path));
+
+const rowShapeProblems = (name: string, row: ModuleRowFile) => {
+  const hasPublic = (row.public ?? []).length > 0;
+  const problems: string[] = [];
+
+  if (isFileRow(row) && hasPublic) {
+    problems.push(
+      `has a module \`${name}\` for the file \`${row.path}\` with \`public\`; only a folder row lists public files`,
+    );
+  }
+
+  if (isFileRow(row) && row.open === true) {
+    problems.push(
+      `has a module \`${name}\` for the file \`${row.path}\` with \`open\`; only a folder row can be open`,
+    );
+  }
+
+  if (!isFileRow(row) && row.open === true && hasPublic) {
+    problems.push(
+      `has a module \`${name}\` with both \`open\` and \`public\`; an open row makes every file public`,
+    );
+  }
+
+  return problems;
+};
+
 const moduleProblems = (modules: NonNullable<ConfigFile['modules']>) => {
   const problems: string[] = [];
 
   for (const [name, row] of Object.entries(modules)) {
-    const paths = [row.entry, ...(row.public ?? [])];
+    problems.push(...rowShapeProblems(name, row));
+
+    if (normalizePath(row.path) === '') {
+      problems.push(
+        `has a module \`${name}\` whose path \`${row.path}\` is the project root; use a file or folder inside the project`,
+      );
+    }
+
+    const paths = [row.path, ...(row.public ?? [])];
     const pathProblems = paths.map((path) => modulePathProblem(name, path));
     const unknownImports = (row.imports ?? []).filter((target) => !Object.hasOwn(modules, target));
 
@@ -123,6 +175,30 @@ const extraDocProblem = (path: string) => {
 
   return undefined;
 };
+
+const moduleRowOf = (name: string, row: ModuleRowFile): ModuleRow => {
+  const path = normalizePath(row.path);
+
+  if (isFileRow(row)) {
+    return { kind: 'file', name, path };
+  }
+
+  if (row.open === true) {
+    return { kind: 'open', name, path };
+  }
+
+  return {
+    kind: 'closed',
+    name,
+    path,
+    public: (row.public ?? []).map((file) => normalizePath(file)),
+  };
+};
+
+const modulesOf = (modules: NonNullable<ConfigFile['modules']>): ModuleRow[] =>
+  Object.entries(modules)
+    .map(([name, row]) => moduleRowOf(name, row))
+    .toSorted((first, second) => (first.name < second.name ? -1 : 1));
 
 const violationsOf = (violations: NonNullable<ConfigFile['violations']>): Violation[] =>
   violations.flatMap(({ path, rule, key }) => (isRule(rule) ? [{ path, rule, key }] : []));
@@ -162,6 +238,7 @@ export const parseConfig = (text: string): ParsedConfig => {
       roles: { ...roles },
       violations: violationsOf(violations),
       extraDocs: extraDocs.map((path) => normalizePath(path)),
+      modules: modulesOf(modules),
     },
   };
 };

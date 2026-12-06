@@ -3,8 +3,8 @@ import { fileURLToPath } from 'node:url';
 
 import type { OxlintConfig } from 'vite-plus/lint';
 
-import { styleEnabled } from './shared/styleEnabled.ts';
-import { testFiles } from './shared/testFiles.ts';
+import { styleEnabled } from './styleEnabled.ts';
+import { testFiles } from './testFiles.ts';
 
 type Rules = NonNullable<OxlintConfig['rules']>;
 
@@ -16,6 +16,13 @@ const stylisticPlugin = fileURLToPath(import.meta.resolve('@stylistic/eslint-plu
 const stommeStylePlugin = fileURLToPath(
   new URL(`./plugin${extname(import.meta.url)}`, import.meta.url),
 );
+
+// This repository loads the imports plugin from its source; the published package loads its
+// installed dependency.
+const importsPlugin =
+  extname(import.meta.url) === '.ts'
+    ? fileURLToPath(new URL('../../imports/src/plugin.ts', import.meta.url))
+    : fileURLToPath(import.meta.resolve('@sqve/stomme-ts-imports'));
 
 const blockStatements = ['if', 'for', 'while', 'do', 'switch', 'try'];
 
@@ -89,6 +96,8 @@ const houseTestOverride = {
 } satisfies NonNullable<OxlintConfig['overrides']>[number];
 
 const ordinaryRules: Rules = {
+  'stomme-imports/module-boundaries': 'error',
+  'stomme-imports/role-imports': 'error',
   'typescript/no-unnecessary-condition': 'error',
   'typescript/prefer-readonly': 'error',
   'typescript/no-unsafe-type-assertion': 'error',
@@ -400,7 +409,10 @@ export const lint: OxlintConfig = {
     // Directives for house rules look unused when only ordinary rules load.
     ...(styleEnabled ? { reportUnusedDisableDirectives: 'error' } : {}),
   },
-  jsPlugins: styleEnabled ? houseConfig.jsPlugins : [],
+  jsPlugins: [
+    { name: 'stomme-imports', specifier: importsPlugin },
+    ...(styleEnabled ? houseConfig.jsPlugins : []),
+  ],
   rules: { ...(styleEnabled ? houseConfig.rules : {}), ...ordinaryRules },
   overrides: [...(styleEnabled ? houseConfig.overrides : []), testOverride],
 };

@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { parseConfig } from './configText.ts';
 import type { Config } from './configText.ts';
 
-const emptyConfig: Config = { layers: [], roles: {}, violations: [], extraDocs: [] };
+const emptyConfig: Config = { layers: [], roles: {}, violations: [], extraDocs: [], modules: [] };
 
 const validConfig = (text: string) => {
   const parsed = parseConfig(text);
@@ -38,23 +38,37 @@ extra_docs = ["docs/vision.md"]
 
 [[violations]]
 path = "src"
-rule = "role-folder"
+rule = "role-path"
 key = "cli:src"
 
 [modules.errors]
-entry = "./src/errors.ts"
+path = "./src/errors.ts"
 
 [modules.config]
-entry = "src/config/config.ts"
+path = "src/config/"
 public = ["src/config//models.ts"]
 imports = ["errors"]
+
+[modules.core]
+path = "src/core"
+open = true
 `);
 
   expect(config).toEqual({
     layers: ['pi', 'react'],
     roles: { core: 'src/core', cli: 'src/cli' },
-    violations: [{ path: 'src', rule: 'role-folder', key: 'cli:src' }],
+    violations: [{ path: 'src', rule: 'role-path', key: 'cli:src' }],
     extraDocs: ['docs/vision.md'],
+    modules: [
+      {
+        kind: 'closed',
+        name: 'config',
+        path: 'src/config',
+        public: ['src/config/models.ts'],
+      },
+      { kind: 'open', name: 'core', path: 'src/core' },
+      { kind: 'file', name: 'errors', path: 'src/errors.ts' },
+    ],
   });
 });
 
@@ -100,14 +114,24 @@ it.each([
     field: '`exceptions.extra`',
   },
   {
-    name: 'a module without an entry',
+    name: 'a module without a path',
     text: '[modules.a]\npublic = []',
-    field: '`modules.a.entry`',
+    field: '`modules.a.path`',
   },
   {
     name: 'an unknown module row field',
-    text: '[modules.a]\nentry = "src/a.ts"\nexports = []',
+    text: '[modules.a]\npath = "src/a.ts"\nexports = []',
     field: '`modules.a.exports`',
+  },
+  {
+    name: 'a module that names an entry',
+    text: '[modules.a]\npath = "src/a"\nentry = "src/a/a.ts"',
+    field: '`modules.a.entry`',
+  },
+  {
+    name: 'an open value that is not a boolean',
+    text: '[modules.a]\npath = "src/a"\nopen = "yes"',
+    field: '`modules.a.open`',
   },
   { name: 'violations that are not a list', text: 'violations = 3', field: '`violations`' },
   { name: 'a violation that is not a table', text: 'violations = [3]', field: '`violations[0]`' },
@@ -118,12 +142,12 @@ it.each([
   },
   {
     name: 'a violation with a path that is not a string',
-    text: '[[violations]]\npath = 1\nrule = "role-folder"\nkey = "k"',
+    text: '[[violations]]\npath = 1\nrule = "role-path"\nkey = "k"',
     field: '`violations[0].path`',
   },
   {
     name: 'an unknown violation field',
-    text: '[[violations]]\npath = "a"\nrule = "role-folder"\nkey = "k"\nreason = "x"',
+    text: '[[violations]]\npath = "a"\nrule = "role-path"\nkey = "k"\nreason = "x"',
     field: '`violations[0].reason`',
   },
 ])('parseConfig reports $name, naming the field', ({ text, field }) => {
@@ -147,8 +171,8 @@ it('parseConfig reports a violation of an unknown rule, naming the rule', () => 
 });
 
 it('parseConfig reports a violation that is recorded twice', () => {
-  const entry = '[[violations]]\npath = "src"\nrule = "role-folder"\nkey = "cli:src"\n';
-  const other = '[[violations]]\npath = "src"\nrule = "role-folder"\nkey = "ui:src"\n';
+  const entry = '[[violations]]\npath = "src"\nrule = "role-path"\nkey = "cli:src"\n';
+  const other = '[[violations]]\npath = "src"\nrule = "role-path"\nkey = "ui:src"\n';
 
   expect(reasons(`schema = 1\n${entry}${other}${entry}`)).toHaveLength(1);
   expect(reasons(`schema = 1\n${entry}${other}`)).toBeUndefined();
@@ -165,18 +189,31 @@ it.each([
 });
 
 it.each([
-  { name: 'an absolute entry', row: 'entry = "/src/a.ts"', named: '`/src/a.ts`' },
-  { name: 'an entry with a parent part', row: 'entry = "../src/a.ts"', named: '`../src/a.ts`' },
+  { name: 'an absolute path', row: 'path = "/src/a.ts"', named: '`/src/a.ts`' },
+  { name: 'a path with a parent part', row: 'path = "../src/a.ts"', named: '`../src/a.ts`' },
+  { name: 'the project root as its path', row: 'path = "."', named: 'project root' },
+  { name: 'an empty path', row: 'path = ""', named: 'project root' },
   {
     name: 'a public file with a parent part',
-    row: 'entry = "src/a.ts"\npublic = ["src/../b.ts"]',
+    row: 'path = "src/a"\npublic = ["src/../b.ts"]',
     named: '`src/../b.ts`',
   },
   {
     name: 'an import of a module without a row',
-    row: 'entry = "src/a.ts"\nimports = ["errors"]',
+    row: 'path = "src/a.ts"\nimports = ["errors"]',
     named: '`errors`',
   },
+  {
+    name: 'both open and public files',
+    row: 'path = "src/a"\nopen = true\npublic = ["src/a/b.ts"]',
+    named: '`open`',
+  },
+  {
+    name: 'public files on a file row',
+    row: 'path = "src/a.ts"\npublic = ["src/b.ts"]',
+    named: '`public`',
+  },
+  { name: 'open on a file row', row: 'path = "src/a.ts"\nopen = true', named: '`open`' },
 ])('parseConfig reports a module with $name', ({ row, named }) => {
   const found = reasons(`schema = 1\n[modules.a]\n${row}\n`);
 

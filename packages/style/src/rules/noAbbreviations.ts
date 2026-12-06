@@ -1,6 +1,6 @@
 import type { ESTree, Rule } from '@oxlint/plugins';
 
-import { forEachBinding } from '../shared/bindings.ts';
+import { forEachBinding } from '../syntax/bindings.ts';
 
 // Standard names such as `id`, `url`, `env`, `args`, `props`, `ref`, and loop counters stay
 // allowed: renaming them makes code harder to match against the APIs that use them.

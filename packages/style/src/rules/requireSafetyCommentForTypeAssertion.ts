@@ -1,6 +1,6 @@
 import type { ESTree, Rule, SourceCode } from '@oxlint/plugins';
 
-import { hasDisableReason, lineDisableScope } from '../shared/comments.ts';
+import { hasDisableReason, lineDisableScope } from '../syntax/comments.ts';
 
 type TypeAssertion = ESTree.TSAsExpression | ESTree.TSTypeAssertion;
 

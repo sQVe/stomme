@@ -1,0 +1,6 @@
+schema = 1
+
+[modules.a]
+path = "src/a"
+open = true
+public = ["src/a/b.ts"]

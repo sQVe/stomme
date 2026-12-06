@@ -1,6 +1,6 @@
 import type { Rule } from '@oxlint/plugins';
 
-import { isGlobalReflectMethodCall } from '../shared/reflectMethod.ts';
+import { isGlobalReflectMethodCall } from '../syntax/reflectMethod.ts';
 
 const receiverArgumentCount = 3;
 

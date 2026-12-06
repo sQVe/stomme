@@ -1,5 +1,5 @@
 schema = 1
 
 [modules.config]
-entry = "src/config.ts"
+path = "src/config.ts"
 imports = ["errors"]

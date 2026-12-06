@@ -7,21 +7,24 @@ import type { TestProject } from 'vitest/node';
 
 import { packPackage } from './consumer.ts';
 
+type TarballKey = 'tarball' | 'importsTarball';
+
 declare module 'vitest' {
   export interface ProvidedContext {
     tarball: string;
+    importsTarball: string;
   }
 }
 
 export const createPackSetup =
-  (prefix: string, packageDirectory: string) =>
+  (prefix: string, packageDirectory: string, key: TarballKey) =>
   async (project: TestProject): Promise<() => Promise<void>> => {
     const directory = await mkdtemp(join(tmpdir(), prefix));
 
     const removeDirectory = () => rm(directory, { recursive: true, force: true });
 
     try {
-      project.provide('tarball', await packPackage(directory, packageDirectory));
+      project.provide(key, await packPackage(directory, packageDirectory));
     } catch (error) {
       await removeDirectory();
 
@@ -32,6 +35,33 @@ export const createPackSetup =
   };
 
 const stylePackageDirectory = fileURLToPath(new URL('../', import.meta.url));
+const importsPackageDirectory = fileURLToPath(new URL('../../imports/', import.meta.url));
 
-// Packs once per run so every runtime's test file installs the same tarball.
-export default createPackSetup('style-pack-', stylePackageDirectory);
+const packStyle = createPackSetup('style-pack-', stylePackageDirectory, 'tarball');
+
+const packImports = createPackSetup(
+  'style-imports-pack-',
+  importsPackageDirectory,
+  'importsTarball',
+);
+
+// Packs once per run so every runtime's test file installs the same tarballs. The style package
+// depends on the imports package, which the consumer installs from its own tarball.
+const packStyleAndImports = async (project: TestProject): Promise<() => Promise<void>> => {
+  const removeStyle = await packStyle(project);
+
+  try {
+    const removeImports = await packImports(project);
+
+    return async () => {
+      await removeImports();
+      await removeStyle();
+    };
+  } catch (error) {
+    await removeStyle();
+
+    throw error;
+  }
+};
+
+export default packStyleAndImports;

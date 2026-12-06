@@ -21,7 +21,8 @@ it('checkProject reports the problems of every check in one run', async () => {
 
   const problems = await check({
     ...rest,
-    'stomme.toml': 'schema = 1\n\n[roles]\ncli = "src/tool"\nserver = "src/cli"\n',
+    'stomme.toml':
+      'schema = 1\n\n[roles]\ncli = "src/tool"\nserver = "src/cli"\n\n[modules.gone]\npath = "src/gone.ts"\n',
     'src/tool/tool.ts': '',
     'docs/adr/0001-one.md': '# One\n',
     'LICENSE/keep': '',
@@ -30,8 +31,8 @@ it('checkProject reports the problems of every check in one run', async () => {
   expect(problems).toEqual([
     ['LICENSE', 'required-part'],
     ['docs/adr/0001-one.md', 'adr-heading'],
-    ['src/tool', 'role-folder'],
     ['stomme.toml', 'role-name'],
+    ['stomme.toml', 'module-row-path'],
   ]);
 });
 
@@ -68,6 +69,11 @@ it.each([
   {
     field: 'an extra document path',
     config: '[exceptions]\nextra_docs = ["docs/\\u0000vision.md"]\n',
+  },
+  { field: 'a module path', config: '[modules.core]\npath = "src/\\u0000core"\n' },
+  {
+    field: 'a public path',
+    config: '[modules.core]\npath = "src/core"\npublic = ["src/core/\\u0000models.ts"]\n',
   },
 ])('checkProject reports $field with a NUL byte alongside other findings', async ({ config }) => {
   const { LICENSE: _removed, ...rest } = completeProject;

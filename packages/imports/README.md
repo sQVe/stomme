@@ -7,22 +7,36 @@ The package is public. The release publishes it to npm.
 
 ## Module table
 
-`stomme.toml` declares each module with an `entry`, the files it makes `public`, and the modules it
-`imports`:
+`stomme.toml` declares each module by the file or folder it claims, and the modules it `imports`. A
+closed folder module makes its entry file, `<folder>/<folder>.ts`, and the files in `public`
+available to other modules. An open folder module makes every file available.
 
 ```toml
 schema = 1
 
 [modules.errors]
-entry = "src/errors.ts"
+path = "src/errors.ts"
 
 [modules.config]
-entry = "src/config/config.ts"
+path = "src/config"
 public = ["src/config/models.ts"]
 imports = ["errors"]
+
+[modules.core]
+path = "src/core"
+open = true
 ```
 
-Paths are relative to the folder that holds `stomme.toml`.
+Paths are relative to the folder that holds `stomme.toml`. Without a `stomme.toml`, the plugin
+reports nothing.
+
+## Rules
+
+- `stomme-imports/module-boundaries` checks imports against the module table.
+- `stomme-imports/role-imports` checks relative imports between the paths in `[roles]` against the
+  shared role directions, with or without module rows. An import by package name is not checked.
+
+`@sqve/stomme-ts-style` loads this plugin, so a project that uses the style package needs no setup.
 
 ## Development
 

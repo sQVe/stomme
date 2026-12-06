@@ -54,22 +54,6 @@ const pathProblem = (root: string, name: string, path: string) =>
     return undefined;
   });
 
-const folderProblem = (name: string, path: string): Problem | undefined => {
-  const normalized = normalizePath(path);
-  const folder = normalized.split('/').at(-1) ?? '';
-
-  if (folder === name || folder.endsWith(`-${name}`)) {
-    return undefined;
-  }
-
-  return {
-    rule: 'role-folder',
-    path: normalized,
-    message: `gives role \`${name}\` the folder \`${normalized}\`; name the folder \`${name}\` or end it with \`-${name}\``,
-    key: `${name}:${folder}`,
-  };
-};
-
 const roleProblem = (root: string, name: string, path: string) =>
   Effect.gen(function* () {
     if (!roleNames.has(name)) {
@@ -80,15 +64,36 @@ const roleProblem = (root: string, name: string, path: string) =>
 
     const message = yield* pathProblem(root, name, path);
 
-    if (message !== undefined) {
-      return { rule: 'role-path', path: configFile, message } satisfies Problem;
+    if (message === undefined) {
+      return undefined;
     }
 
-    return folderProblem(name, path);
+    return { rule: 'role-path', path: configFile, message } satisfies Problem;
   });
 
 const byRoleName = ([first]: readonly [string, string], [second]: readonly [string, string]) =>
   first < second ? -1 : 1;
+
+const sharedFolderProblems = (entries: readonly (readonly [string, string])[]): Problem[] => {
+  const namesByFolder = new Map<string, string[]>();
+
+  for (const [name, path] of entries) {
+    const folder = normalizePath(path);
+    const names = namesByFolder.get(folder) ?? [];
+
+    names.push(name);
+    namesByFolder.set(folder, names);
+  }
+
+  const shared = [...namesByFolder].filter(([folder, names]) => folder !== '' && names.length > 1);
+
+  return shared.map(([folder, names]) => {
+    const roleNamesText = new Intl.ListFormat('en').format(names.map((name) => `\`${name}\``));
+    const message = `gives roles ${roleNamesText} the same folder \`${folder}\`; give each role its own folder`;
+
+    return { rule: 'role-path', path: configFile, message, key: folder } satisfies Problem;
+  });
+};
 
 export const checkRoles = (
   root: string,
@@ -99,5 +104,8 @@ export const checkRoles = (
     const checks = entries.map(([name, path]) => roleProblem(root, name, path));
     const problems = yield* Effect.all(checks);
 
-    return problems.filter((problem) => problem !== undefined);
+    const pathProblems = problems.filter((problem) => problem !== undefined);
+    const validEntries = entries.filter((_entry, index) => problems[index] === undefined);
+
+    return [...pathProblems, ...sharedFolderProblems(validEntries)];
   });

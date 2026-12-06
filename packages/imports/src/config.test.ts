@@ -125,53 +125,87 @@ it('refuses a module row that is not a table', () => {
 });
 
 it('refuses a module row with an unknown field', () => {
-  const text = validConfig('[modules.a]\nentry = "src/a.ts"\nexports = []');
+  const text = validConfig('[modules.a]\npath = "src/a.ts"\nexports = []');
 
   expect(refusal(text)).toContain('exports');
 });
 
-it('refuses a missing entry', () => {
-  expect(refusal(validConfig('[modules.a]\npublic = []'))).toContain('without a string `entry`');
+it('refuses a module row that names an entry', () => {
+  const text = validConfig('[modules.a]\nentry = "src/a/a.ts"');
+
+  expect(refusal(text)).toContain('`entry`');
 });
 
-it('refuses a non-string entry', () => {
-  expect(refusal(validConfig('[modules.a]\nentry = 1'))).toContain('without a string `entry`');
+it('refuses a missing path', () => {
+  expect(refusal(validConfig('[modules.a]\nimports = []'))).toContain('without a string `path`');
+});
+
+it('refuses a non-string path', () => {
+  expect(refusal(validConfig('[modules.a]\npath = 1'))).toContain('without a string `path`');
 });
 
 it('refuses public files that are not a list of strings', () => {
-  const text = validConfig('[modules.a]\nentry = "src/a.ts"\npublic = "src/a.ts"');
+  const text = validConfig('[modules.a]\npath = "src/a"\npublic = "src/a/b.ts"');
 
   expect(refusal(text)).toContain('`public` that is not a list of strings');
 });
 
 it('refuses imports that are not a list of strings', () => {
-  const text = validConfig('[modules.a]\nentry = "src/a.ts"\nimports = "b"');
+  const text = validConfig('[modules.a]\npath = "src/a.ts"\nimports = "b"');
 
   expect(refusal(text)).toContain('`imports` that is not a list of strings');
 });
 
-it('refuses an absolute entry path', () => {
-  expect(refusal(validConfig('[modules.a]\nentry = "/src/a.ts"'))).toContain('absolute');
+it('refuses an open value that is not a boolean', () => {
+  const text = validConfig('[modules.a]\npath = "src/a"\nopen = "yes"');
+
+  expect(refusal(text)).toContain('`open` that is not a boolean');
+});
+
+it('refuses an open row that lists public files', () => {
+  const text = validConfig('[modules.a]\npath = "src/a"\nopen = true\npublic = ["src/a/b.ts"]');
+
+  expect(refusal(text)).toContain('both `open` and `public`');
+});
+
+it('refuses public files on a file row', () => {
+  const text = validConfig('[modules.a]\npath = "src/a.ts"\npublic = ["src/b.ts"]');
+
+  expect(refusal(text)).toContain('file `src/a.ts` with `public`');
+});
+
+it('refuses open on a file row', () => {
+  const text = validConfig('[modules.a]\npath = "src/a.ts"\nopen = true');
+
+  expect(refusal(text)).toContain('file `src/a.ts` with `open`');
+});
+
+it('refuses an absolute path', () => {
+  expect(refusal(validConfig('[modules.a]\npath = "/src/a.ts"'))).toContain('absolute');
 });
 
 it('refuses an absolute public path', () => {
-  const text = validConfig('[modules.a]\nentry = "src/a.ts"\npublic = ["/src/a.ts"]');
+  const text = validConfig('[modules.a]\npath = "src/a"\npublic = ["/src/a/b.ts"]');
 
   expect(refusal(text)).toContain('absolute');
 });
 
-it('refuses an entry path with a parent part', () => {
-  expect(refusal(validConfig('[modules.a]\nentry = "../src/a.ts"'))).toContain('`..` part');
+it.each(['', '.', './'])('refuses the project root %j as a module path', (path) => {
+  expect(refusal(validConfig(`[modules.a]\npath = "${path}"`))).toContain('project root');
+});
+
+it('refuses a path with a parent part', () => {
+  expect(refusal(validConfig('[modules.a]\npath = "../src/a.ts"'))).toContain('`..` part');
 });
 
 it('refuses a public path with a parent part', () => {
-  const text = validConfig('[modules.a]\nentry = "src/a.ts"\npublic = ["src/../a.ts"]');
+  const text = validConfig('[modules.a]\npath = "src/a"\npublic = ["src/../a.ts"]');
 
   expect(refusal(text)).toContain('`..` part');
 });
 
 it('refuses an import of a module with no row', () => {
-  const text = validConfig('[modules.config]\nentry = "src/config.ts"\nimports = ["errors"]');
+  const text = validConfig('[modules.config]\npath = "src/config.ts"\nimports = ["errors"]');
   const reason = refusal(text);
 
   expect(reason).toContain('`errors`');
@@ -193,9 +227,46 @@ it('leaves the shape of layers and roles to stomme check', () => {
   expect(result.ok).toBe(true);
 });
 
-it('reads rows with their entry, public files, and imports', () => {
+it('reads the path of each shared role and skips other entries', () => {
   const text = validConfig(
-    '[modules.errors]\nentry = "src/errors.ts"\n\n[modules.config]\nentry = "src/config/config.ts"\npublic = ["src/config/models.ts"]\nimports = ["errors"]',
+    '[roles]\ncli = "src/cli"\ncore = "src/core/"\nserver = "src/server"\nui = 1',
+  );
+
+  const result = parseConfig(text, '/project');
+
+  expect(result.ok && [...result.config.roles]).toEqual([
+    ['cli', 'src/cli'],
+    ['core', 'src/core'],
+  ]);
+});
+
+it('skips a role path that is the project root or leaves the project', () => {
+  const text = validConfig('[roles]\napp = "."\ncli = "/src/cli"\ncore = "src/core"\nui = "../ui"');
+
+  const result = parseConfig(text, '/project');
+
+  expect(result.ok && [...result.config.roles]).toEqual([['core', 'src/core']]);
+});
+
+it('reads a public path with a trailing slash as the file', () => {
+  const text = validConfig(
+    '[modules.config]\npath = "src/config"\npublic = ["src/config/models.ts/"]',
+  );
+
+  const result = parseConfig(text, '/project');
+
+  expect(result.ok && result.config.modules.get('config')).toMatchObject({
+    public: ['src/config/models.ts'],
+  });
+});
+
+it('reads file, closed, and open rows', () => {
+  const text = validConfig(
+    [
+      '[modules.errors]\npath = "src/errors.ts"',
+      '[modules.config]\npath = "src/config/"\npublic = ["src/config//models.ts"]\nimports = ["errors"]',
+      '[modules.core]\npath = "src/core"\nopen = true',
+    ].join('\n\n'),
   );
 
   const result = parseConfig(text, '/project');
@@ -207,19 +278,27 @@ it('reads rows with their entry, public files, and imports', () => {
   }
 
   expect(result.config.root).toBe('/project');
-  expect([...result.config.modules.keys()]).toEqual(['config', 'errors']);
+  expect([...result.config.modules.keys()]).toEqual(['config', 'core', 'errors']);
 
   expect(result.config.modules.get('config')).toEqual({
+    kind: 'closed',
     name: 'config',
-    entry: 'src/config/config.ts',
+    path: 'src/config',
     public: ['src/config/models.ts'],
     imports: ['errors'],
   });
 
+  expect(result.config.modules.get('core')).toEqual({
+    kind: 'open',
+    name: 'core',
+    path: 'src/core',
+    imports: [],
+  });
+
   expect(result.config.modules.get('errors')).toEqual({
+    kind: 'file',
     name: 'errors',
-    entry: 'src/errors.ts',
-    public: [],
+    path: 'src/errors.ts',
     imports: [],
   });
 });

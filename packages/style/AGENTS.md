@@ -14,7 +14,7 @@ the [README](README.md) for usage.
 - Every rule in the package is on for every consumer. Do not add a rule that a consumer would need
   to turn off, and do not add options for turning rules off. Area-specific rules go in a preset.
 - Put each plugin rule in its own file under `src/rules/`, with its `RuleTester` test beside it.
-  Shared helpers go in `src/shared/`.
+  Shared syntax helpers go in `src/syntax/`.
 - Pin `vite-plus`, `@stylistic/eslint-plugin`, `@oxlint/plugins`, `oxlint`, `oxlint-tsgolint`, and
   `vitest` to exact versions, and upgrade them together. `tests/pins.test.ts` fails when a pin
   differs from the version Vite Plus declares.

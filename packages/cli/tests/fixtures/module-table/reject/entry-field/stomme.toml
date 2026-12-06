@@ -1,0 +1,4 @@
+schema = 1
+
+[modules.a]
+entry = "src/a/a.ts"

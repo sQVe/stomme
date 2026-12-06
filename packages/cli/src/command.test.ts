@@ -68,12 +68,12 @@ it('formatProblem writes the path, the message, and the rule', () => {
 
 it('formatProblem writes the line after the path and the key after the message', () => {
   const line = formatProblem({
-    rule: 'role-folder',
+    rule: 'role-path',
     path: 'src/tool',
     message: 'has another name',
     line: 4,
     key: 'cli:tool',
   });
 
-  expect(line).toBe('src/tool:4: has another name (key `cli:tool`) [role-folder]');
+  expect(line).toBe('src/tool:4: has another name (key `cli:tool`) [role-path]');
 });

@@ -1,11 +1,11 @@
 import type { Definition, ESTree, Reference, Rule, SourceCode, Variable } from '@oxlint/plugins';
 
-import { forEachBinding, isUnusedMarker } from '../shared/bindings.ts';
-import { callRootOf } from '../shared/callRoot.ts';
-import { staticPropertyName } from '../shared/memberExpressions.ts';
-import { stringListOption } from '../shared/ruleOptions.ts';
-import { resolveVariable } from '../shared/variables.ts';
-import { unwrapExpression, unwrapExpressionAndChain } from '../shared/wrappedExpression.ts';
+import { stringListOption } from '../ruleOptions.ts';
+import { forEachBinding, isUnusedMarker } from '../syntax/bindings.ts';
+import { callRootOf } from '../syntax/callRoot.ts';
+import { staticPropertyName } from '../syntax/memberExpressions.ts';
+import { resolveVariable } from '../syntax/variables.ts';
+import { unwrapExpression, unwrapExpressionAndChain } from '../syntax/wrappedExpression.ts';
 
 type Identifier = Extract<ESTree.Node, { type: 'Identifier' }>;
 

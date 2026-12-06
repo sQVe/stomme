@@ -24,6 +24,8 @@ stomme-ts-style pins `vite-plus`, `@stylistic/eslint-plugin`, `@oxlint/plugins`,
 - `@stylistic/eslint-plugin` is an exact dependency. The config passes its absolute path to Oxlint,
   resolved from the package, so pnpm and Bun consumers need not install it.
 - `@oxlint/plugins` is an exact dependency because the plugin's declaration files import its types.
+- `@sqve/stomme-ts-imports` is an exact dependency on the same release. The config passes its
+  absolute path to Oxlint, so consumers need not install it.
 - `oxlint-tsgolint` is an exact development dependency. Vite Plus supplies it to consumers. The pin
   keeps this package on the same version.
 - `oxlint` and `vitest` are exact development dependencies. Vite Plus depends on exact versions of

@@ -161,6 +161,66 @@ export const loadingTests: PackageTests = (context) => {
     expect(style.stdout).toContain('stomme-style(naming-convention)');
   });
 
+  it('checks imports against the module table and the roles with and without house rules', async ({
+    expect,
+    onTestFinished,
+  }) => {
+    const project = join(context.consumer.directory, 'modules');
+
+    await writeFiles(project, {
+      'package.json': JSON.stringify({ name: 'modules', private: true, type: 'module' }),
+      'tsconfig.json': JSON.stringify({ extends: '../tsconfig.json' }),
+      'vite.config.ts': lines(
+        "import { lint } from '@sqve/stomme-ts-style';",
+        "import { defineConfig } from 'vite-plus';",
+        '',
+        'export default defineConfig({ lint });',
+      ),
+      'stomme.toml': lines(
+        'schema = 1',
+        '',
+        '[modules.alpha]',
+        'path = "src/alpha.ts"',
+        '',
+        '[modules.beta]',
+        'path = "src/beta.ts"',
+        '',
+        '[modules.cli]',
+        'path = "src/cli"',
+        'open = true',
+        '',
+        '[modules.core]',
+        'path = "src/core"',
+        'open = true',
+        'imports = ["cli"]',
+        '',
+        '[roles]',
+        'cli = "src/cli"',
+        'core = "src/core"',
+      ),
+      'src/alpha.ts': lines("import { beta } from './beta.ts';", '', 'export const alpha = beta;'),
+      'src/beta.ts': lines('export const beta = 1;'),
+      'src/cli/main.ts': lines('export const main = 1;'),
+      'src/core/run.ts': lines(
+        "import { main } from '../cli/main.ts';",
+        '',
+        'export const run = main;',
+      ),
+    });
+
+    onTestFinished(() => rm(project, { recursive: true, force: true }));
+
+    const ordinary = await context.consumer.ordinaryLint(['src'], project);
+    const style = await context.consumer.styleLint(['src'], project);
+
+    for (const result of [ordinary, style]) {
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(1);
+      expect(linesWith(result.stdout, 'stomme-imports(module-boundaries)')).toHaveLength(1);
+      expect(linesWith(result.stdout, 'stomme-imports(role-imports)')).toHaveLength(1);
+    }
+  });
+
   it('loads the React and Vitest presets through extends', async ({ expect, onTestFinished }) => {
     const files = {
       'hooks.tsx': lines(

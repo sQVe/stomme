@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite-plus';
 
-import { format, lint, vitest } from '../style/src/index.ts';
+import { format, lint, vitest } from '../style/src/style.ts';
 
 export default defineConfig({
   lint: {

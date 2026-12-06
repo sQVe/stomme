@@ -28,8 +28,8 @@
   "type": "module",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+      "types": "./dist/style.d.ts",
+      "default": "./dist/style.js"
     },
     "./plugin": {
       "types": "./dist/plugin.d.ts",
@@ -55,6 +55,7 @@
   },
   "dependencies": {
     "@oxlint/plugins": "1.93.0",
+    "@sqve/stomme-ts-imports": "workspace:*",
     "@stylistic/eslint-plugin": "5.10.0"
   },
   "devDependencies": {

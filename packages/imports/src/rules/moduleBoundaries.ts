@@ -5,12 +5,13 @@ import type { ESTree, Rule } from '@oxlint/plugins';
 
 import type { ModuleRow, ProjectConfig } from '../config.ts';
 import { findConfig } from '../config.ts';
+import { literalSourceOf } from './importSource.ts';
 
 interface LocatedModule {
   row: ModuleRow;
-  entry: string;
   location: string;
-  isFolder: boolean;
+  // The folder, entry and public files of a closed module, without extensions.
+  publicPaths: ReadonlySet<string>;
 }
 
 const stripExtension = (path: string): string =>
@@ -60,44 +61,32 @@ const isSupportFile = (sourceRoot: string, path: string): boolean => {
   return relative.split('/').slice(0, -1).includes('fixtures');
 };
 
-const moduleEntryOf = (config: ProjectConfig, row: ModuleRow): string =>
-  stripExtension(posix.normalize(posix.join(config.root, row.entry)));
+const locateModule = (config: ProjectConfig, row: ModuleRow): LocatedModule => {
+  const location = stripExtension(posix.join(config.root, row.path));
 
-const isFolderModule = (entry: string): boolean =>
-  posix.basename(entry) === posix.basename(posix.dirname(entry));
+  if (row.kind !== 'closed') {
+    return { row, location, publicPaths: new Set() };
+  }
+
+  const entry = posix.join(location, posix.basename(location));
+  const publicFiles = row.public.map((file) => stripExtension(posix.join(config.root, file)));
+
+  return { row, location, publicPaths: new Set([location, entry, ...publicFiles]) };
+};
 
 const locateModules = (config: ProjectConfig): LocatedModule[] =>
-  [...config.modules.values()].map((row) => {
-    const entry = moduleEntryOf(config, row);
-    const isFolder = isFolderModule(entry);
+  [...config.modules.values()].map((row) => locateModule(config, row));
 
-    return {
-      row,
-      entry,
-      location: isFolder ? posix.dirname(entry) : entry,
-      isFolder,
-    };
-  });
-
+// A folder row matches the path with its extension, so `src/jobs.ts` stays outside the row `src/jobs`.
 const containsPath = (module: LocatedModule, path: string): boolean =>
-  module.isFolder
-    ? path === module.location || path.startsWith(`${module.location}/`)
-    : path === module.location;
+  module.row.kind === 'file'
+    ? stripExtension(path) === module.location
+    : path === module.location || path.startsWith(`${module.location}/`);
 
 const moduleOf = (modules: readonly LocatedModule[], path: string): LocatedModule | undefined =>
   modules
     .filter((module) => containsPath(module, path))
     .toSorted((first, second) => second.location.length - first.location.length)[0];
-
-const publicLocationsOf = (config: ProjectConfig, module: LocatedModule): string[] => [
-  module.entry,
-  ...module.row.public.map((file) =>
-    stripExtension(posix.normalize(posix.join(config.root, file))),
-  ),
-];
-
-const isPublicPath = (config: ProjectConfig, module: LocatedModule, path: string): boolean =>
-  publicLocationsOf(config, module).includes(path);
 
 const allowedTargetsOf = (
   config: ProjectConfig,
@@ -150,18 +139,6 @@ const permittedTargetsOf = (
   return new Set(ownModule.row.imports);
 };
 
-const literalSourceOf = (source: ESTree.Expression): string | undefined => {
-  if (source.type === 'Literal' && typeof source.value === 'string') {
-    return source.value;
-  }
-
-  if (source.type !== 'TemplateLiteral' || source.expressions.length > 0) {
-    return undefined;
-  }
-
-  return source.quasis[0]?.value.cooked ?? undefined;
-};
-
 export const moduleBoundariesRule: Rule = {
   meta: {
     type: 'problem',
@@ -172,30 +149,18 @@ export const moduleBoundariesRule: Rule = {
       private:
         'Import module "{{folder}}" through its entry file, not its private file "{{file}}". Add the file to public of [modules.{{folder}}] in stomme.toml if other modules depend on it.',
       unknownFile:
-        'File "{{file}}" is not in a module. Add a [modules.<name>] row with its entry in stomme.toml.',
+        'File "{{file}}" is not in a module. Add a [modules.<name>] row whose path holds it in stomme.toml.',
       computedImport:
         'Import a literal path so the module table can follow it. A computed import() hides its target.',
-      noConfig:
-        'No stomme.toml above this file. Add one with a [modules.<name>] row for each module.',
       brokenConfig: 'stomme.toml {{reason}}',
     },
   },
   create(context) {
     const filename = context.filename.replaceAll('\\', '/');
-    const sourceRoot = sourceRootOf(filename);
-
-    if (sourceRoot === undefined) {
-      return {};
-    }
-
     const result = findConfig(posix.dirname(filename));
 
     if (result === undefined) {
-      return {
-        Program(node) {
-          context.report({ node, messageId: 'noConfig' });
-        },
-      };
+      return {};
     }
 
     if (!result.ok) {
@@ -206,6 +171,12 @@ export const moduleBoundariesRule: Rule = {
       };
     }
 
+    const sourceRoot = sourceRootOf(filename);
+
+    if (sourceRoot === undefined) {
+      return {};
+    }
+
     const { config } = result;
 
     if (config.modules.size === 0) {
@@ -214,21 +185,17 @@ export const moduleBoundariesRule: Rule = {
 
     const modules = locateModules(config);
     const ownPath = stripExtension(filename);
-    const ownModule = moduleOf(modules, ownPath);
+    const ownModule = moduleOf(modules, filename);
     const support = isSupportFile(sourceRoot, filename);
     const sourceName = ownModule?.row.name ?? ownPath.slice(sourceRoot.length + 1);
     const allowedTargets = permittedTargetsOf(config, ownModule, support);
 
     const checkPrivateFile = (node: ESTree.Node, target: LocatedModule, targetPath: string) => {
-      if (!target.isFolder || targetPath === target.location) {
+      if (target.row.kind !== 'closed' || target.publicPaths.has(targetPath)) {
         return;
       }
 
-      if (isPublicPath(config, target, targetPath)) {
-        return;
-      }
-
-      if (!containsPath(target, ownPath)) {
+      if (target !== ownModule) {
         context.report({
           node,
           messageId: 'private',
@@ -241,15 +208,14 @@ export const moduleBoundariesRule: Rule = {
     };
 
     const checkTarget = (node: ESTree.Node, specifier: string) => {
-      const targetPath = stripExtension(
-        posix.normalize(posix.join(posix.dirname(filename), specifier)),
-      );
+      const resolvedPath = posix.normalize(posix.join(posix.dirname(filename), specifier));
+      const targetPath = stripExtension(resolvedPath);
 
       if (!targetPath.startsWith(`${sourceRoot}/`)) {
         return;
       }
 
-      const target = moduleOf(modules, targetPath);
+      const target = moduleOf(modules, resolvedPath);
 
       if (!support && target !== undefined) {
         checkPrivateFile(node, target, targetPath);

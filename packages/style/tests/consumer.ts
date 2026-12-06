@@ -4,6 +4,8 @@ import { mkdir, readdir, realpath, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { inject } from 'vitest';
+
 export interface Runtime {
   name: string;
   executable: string;
@@ -138,13 +140,16 @@ export const writeFiles = async (
   }
 };
 
-const consumerFiles = (tarball: string) => ({
+const consumerFiles = (tarball: string, importsTarball: string) => ({
   'package.json': JSON.stringify({
     name: 'consumer',
     private: true,
     type: 'module',
     devDependencies: { '@sqve/stomme-ts-style': `file:${tarball}`, 'vite-plus': '1.6.0' },
+    // Bun reads overrides here, and pnpm reads them from its workspace file.
+    overrides: { '@sqve/stomme-ts-imports': `file:${importsTarball}` },
   }),
+  'pnpm-workspace.yaml': `overrides:\n  '@sqve/stomme-ts-imports': 'file:${importsTarball}'\n`,
   'tsconfig.json': JSON.stringify({
     compilerOptions: {
       strict: true,
@@ -228,7 +233,7 @@ export const installConsumer = async (
   tarball: string,
   directory: string,
 ): Promise<Consumer> => {
-  await installPackage(runtime, directory, consumerFiles(tarball));
+  await installPackage(runtime, directory, consumerFiles(tarball, inject('importsTarball')));
 
   const cli = join(directory, 'node_modules/@sqve/stomme-ts-style/dist/cli.js');
   const vitePlus = join(directory, 'node_modules/vite-plus/dist/bin.js');
