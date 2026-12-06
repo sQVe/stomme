@@ -71,6 +71,9 @@ it.effect('runCommand check exits 1 and names the path when the project cannot b
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+const pinPaths = (lines: readonly string[]) =>
+  lines.filter((line) => line.endsWith(' [package-pin]')).map((line) => line.split(': ', 3)[1]);
+
 it.effect(
   'runCommand check compares package.json with the pins that the installed package records',
   () =>
@@ -78,15 +81,13 @@ it.effect(
       const { packagePins } = yield* readRelease;
       const [[name, pinned] = ['', '']] = Object.entries(packagePins);
       const manifest = (version: string) => JSON.stringify({ dependencies: { [name]: version } });
-      const pinLines = (lines: readonly string[]) => lines.filter((line) => line.includes(name));
 
       const pinnedRun = yield* run(['check'], { 'package.json': manifest(pinned) });
       const otherRun = yield* run(['check'], { 'package.json': manifest(`${pinned}-other`) });
 
       expect(name).not.toBe('');
-      expect(pinLines(pinnedRun.lines)).toEqual([]);
-      expect(pinLines(otherRun.lines)).toHaveLength(1);
-      expect(pinLines(otherRun.lines)[0]).toContain('[package-pin]');
+      expect(pinPaths(pinnedRun.lines)).toEqual([]);
+      expect(pinPaths(otherRun.lines)).toEqual(['package.json']);
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 

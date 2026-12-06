@@ -48,12 +48,16 @@ it('findSyncedFileProblems reports a record that another stomme version wrote', 
 });
 
 it.each([
-  { name: 'is missing', changed: withCoding({ kind: 'missing' }) },
-  { name: 'is not a regular file', changed: withCoding({ kind: 'not-a-file' }) },
-  { name: 'was edited', changed: withCoding(synced('9')) },
-  { name: 'an older release wrote', changed: withCoding(synced('1'), hashOf('8')) },
-])('findSyncedFileProblems reports a synced file that $name', ({ changed }) => {
-  expect(found(record, changed)).toEqual([['docs/stomme/shared/coding.md', 'synced-files']]);
+  { name: 'is missing', changed: withCoding({ kind: 'missing' }), kind: 'drift' },
+  { name: 'is not a regular file', changed: withCoding({ kind: 'not-a-file' }), kind: 'refusal' },
+  { name: 'was edited', changed: withCoding(synced('9')), kind: 'edited' },
+  { name: 'an older release wrote', changed: withCoding(synced('1'), hashOf('8')), kind: 'drift' },
+])('findSyncedFileProblems reports a synced file that $name', ({ changed, kind }) => {
+  const findings = findSyncedFileProblems(record, '1.2.3', changed);
+  const problems = findings.map(reportSyncedFileFinding);
+
+  expect(findings).toMatchObject([{ kind }]);
+  expect(pathsAndRules(problems)).toEqual([['docs/stomme/shared/coding.md', 'synced-files']]);
 });
 
 it.each([
