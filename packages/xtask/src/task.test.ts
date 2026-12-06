@@ -76,6 +76,7 @@ it.effect.each([
   { name: 'no task', taskArguments: [] },
   { name: 'an unknown task', taskArguments: ['mutation'] },
   { name: 'an argument after rules', taskArguments: ['rules', '--check'] },
+  { name: 'an argument after ocr-smoke', taskArguments: ['ocr-smoke', '--extra'] },
 ])('runTask exits 1 with the usage and writes nothing for $name', ({ taskArguments }) =>
   Effect.gen(function* () {
     const { result, table } = yield* run(taskArguments, staleRepository);

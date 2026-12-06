@@ -15,4 +15,4 @@ const main = Effect.gen(function* () {
   });
 });
 
-NodeRuntime.runMain(main.pipe(Effect.provide(NodeServices.layer)));
+NodeRuntime.runMain(main.pipe(Effect.scoped, Effect.provide(NodeServices.layer)));

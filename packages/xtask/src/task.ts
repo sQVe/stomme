@@ -1,14 +1,16 @@
 import { Effect } from 'effect';
-import type { FileSystem } from 'effect';
+import type { FileSystem, Scope } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
 import type { CommandResult } from '../../cli/src/command.ts';
+import { runOcrSmoke } from './ocrSmoke/smoke.ts';
 import { isReleaseTask, runReleaseTask } from './release/releaseTask.ts';
 import { writeRuleTables } from './ruleTables.ts';
 
 const usage = [
   'Usage:',
   '  pnpm xtask rules',
+  '  pnpm xtask ocr-smoke',
   '  pnpm xtask release-pack --tag <tag> --commit <sha> <empty-folder>',
   '  pnpm xtask release-pack --all --commit <sha> <empty-folder>',
   '  pnpm xtask release-pin --tarballs <folder> --commit <sha> <empty-folder>',
@@ -16,6 +18,7 @@ const usage = [
   '',
   'rules         Write the rules table from the rule registry, with its synced copy and the',
   '              hash in the sync record.',
+  'ocr-smoke     Check OCR file admission and rule precedence.',
   'release-pack  Pack the CLI and the other public packages whose versions npm lacks. Mark',
   '              the tarballs to publish and write the commit into the CLI package. With',
   '              `--all`, pack every public package without asking npm.',
@@ -44,11 +47,19 @@ const rules = (root: string) =>
 export const runTask = (
   taskArguments: readonly string[],
   root: string,
-): Effect.Effect<CommandResult, never, FileSystem.FileSystem | ChildProcessSpawner> => {
+): Effect.Effect<
+  CommandResult,
+  never,
+  FileSystem.FileSystem | ChildProcessSpawner | Scope.Scope
+> => {
   const [task = '', ...rest] = taskArguments;
 
   if (task === 'rules' && rest.length === 0) {
     return rules(root);
+  }
+
+  if (task === 'ocr-smoke' && rest.length === 0) {
+    return runOcrSmoke(root);
   }
 
   const releaseTask = isReleaseTask(task) ? runReleaseTask(task, rest, root) : undefined;
