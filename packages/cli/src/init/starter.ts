@@ -19,11 +19,13 @@ const readTexts = (folder: string) =>
 
     const paths = (yield* filePathsBelow(folder)).toSorted();
 
-    const texts = yield* Effect.all(
-      paths.map((path) => fileSystem.readFileString(join(folder, path))),
+    const entries = yield* Effect.all(
+      paths.map((path) =>
+        Effect.map(fileSystem.readFileString(join(folder, path)), (text) => [path, text] as const),
+      ),
     );
 
-    return Object.fromEntries(paths.map((path, index) => [path, texts[index] ?? '']));
+    return Object.fromEntries(entries);
   });
 
 const readStarter = (owner: string, skeleton: string) =>

@@ -122,30 +122,48 @@ const sortedKeys = (value: unknown): unknown => {
 const valueAt = (document: unknown, keys: readonly string[]): unknown =>
   keys.reduce<unknown>((value, key) => (isTable(value) ? value[key] : undefined), document);
 
-const parseFragments = (target: string, format: Format, fragments: readonly Fragment[]) => {
-  const documents: Document[] = [];
+const parseFragment = (target: string, format: Format, { owner, text }: Fragment) => {
+  const parsed = format.parse(text);
 
-  for (const { owner, text } of fragments) {
-    const parsed = format.parse(text);
+  if (Result.isFailure(parsed)) {
+    return refused({ reason: 'invalid-fragment', path: target, owner, problem: parsed.failure });
+  }
 
-    if (Result.isFailure(parsed)) {
-      return refused({
-        reason: 'invalid-fragment',
-        path: target,
-        owner,
-        problem: parsed.failure,
-      });
+  return { kind: 'parsed' as const, document: { owner, value: parsed.success } };
+};
+
+const parseFragments = (
+  target: string,
+  format: Format,
+  [head, ...tail]: readonly [Fragment, ...Fragment[]],
+) => {
+  const first = parseFragment(target, format, head);
+
+  if (first.kind === 'refused') {
+    return first;
+  }
+
+  const documents: [Document, ...Document[]] = [first.document];
+
+  for (const fragment of tail) {
+    const parsed = parseFragment(target, format, fragment);
+
+    if (parsed.kind === 'refused') {
+      return parsed;
     }
 
-    documents.push({ owner, value: parsed.success });
+    documents.push(parsed.document);
   }
 
   return { kind: 'parsed' as const, documents };
 };
 
 // A later fragment never replaces a value an earlier one set, so the order of the fragments
-// changes no value. Expects at least one fragment.
-export const mergeFragments = (target: string, fragments: readonly Fragment[]): MergedTarget => {
+// changes no value.
+export const mergeFragments = (
+  target: string,
+  fragments: readonly [Fragment, ...Fragment[]],
+): MergedTarget => {
   const format = formatOf(target);
 
   if (format === undefined) {
@@ -159,7 +177,7 @@ export const mergeFragments = (target: string, fragments: readonly Fragment[]): 
   }
 
   const [first, ...rest] = parsed.documents;
-  let merged = first?.value;
+  let merged = first.value;
 
   for (const [index, { owner, value }] of rest.entries()) {
     const merge = mergeValues(merged, value, []);

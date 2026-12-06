@@ -5,16 +5,20 @@ import { mergeFragments } from './mergeFragments.ts';
 
 const json = (value: unknown) => JSON.stringify(value);
 
-const textOf = (target: string, texts: readonly string[]) => {
-  const fragments = texts.map((text, index) => ({ owner: `owner-${index}`, text }));
-  const merged = mergeFragments(target, fragments);
+const mergeTexts = (target: string, [first, ...rest]: readonly [string, ...string[]]) => {
+  const fragments = rest.map((text, index) => ({ owner: `owner-${index + 1}`, text }));
+
+  return mergeFragments(target, [{ owner: 'owner-0', text: first }, ...fragments]);
+};
+
+const textOf = (target: string, texts: readonly [string, ...string[]]) => {
+  const merged = mergeTexts(target, texts);
 
   return merged.kind === 'merged' ? merged.text : undefined;
 };
 
-const refusalOf = (target: string, texts: readonly string[]) => {
-  const fragments = texts.map((text, index) => ({ owner: `owner-${index}`, text }));
-  const merged = mergeFragments(target, fragments);
+const refusalOf = (target: string, texts: readonly [string, ...string[]]) => {
+  const merged = mergeTexts(target, texts);
 
   return merged.kind === 'refused' ? merged.refusal : undefined;
 };
