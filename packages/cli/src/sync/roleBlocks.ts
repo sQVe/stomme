@@ -1,4 +1,4 @@
-import type { Html, ListItem, Nodes } from 'mdast';
+import type { Blockquote, Html, ListItem, Nodes } from 'mdast';
 
 import { parseMarkdown } from '../markdown.ts';
 import { isRole } from '../role.ts';
@@ -23,22 +23,29 @@ interface Marker {
   readonly end: LinePosition;
 }
 
+type Container = Blockquote | ListItem;
+
 interface Comment {
   readonly node: Html;
-  readonly items: readonly ListItem[];
+  readonly containers: readonly Container[];
 }
 
 const markerPattern = /^<!-- role:(?<role>.*) -->$/u;
 const tabWidth = 4;
 const notLastLine = 'a marked block is a list item whose marker ends its last line';
 
-const collectComments = (node: Nodes, items: readonly ListItem[], comments: Comment[]): void => {
+const collectComments = (
+  node: Nodes,
+  containers: readonly Container[],
+  comments: Comment[],
+): void => {
   if (node.type === 'html') {
-    comments.push({ node, items });
+    comments.push({ node, containers });
   }
 
   if ('children' in node) {
-    const inner = node.type === 'listItem' ? [...items, node] : items;
+    const isContainer = node.type === 'listItem' || node.type === 'blockquote';
+    const inner = isContainer ? [...containers, node] : containers;
 
     for (const child of node.children) {
       collectComments(child, inner, comments);
@@ -98,10 +105,10 @@ const blockText = (lines: readonly string[], content: LinePosition, marker: Line
 };
 
 // Where the one list item around a marker starts and ends, and where its content starts.
-const itemAround = (items: readonly ListItem[]) => {
-  const [item, ...nestedItems] = items;
+const itemAround = (containers: readonly Container[]) => {
+  const [item, ...nestedContainers] = containers;
 
-  if (nestedItems.length > 0) {
+  if (item?.type === 'blockquote' || nestedContainers.length > 0) {
     throw new Error('a marked block is a top-level list item, not a nested one');
   }
 
@@ -115,14 +122,17 @@ const itemAround = (items: readonly ListItem[]) => {
   return { position, content };
 };
 
-const blockOf = (lines: readonly string[], { node, items }: Comment): RoleBlock | undefined => {
+const blockOf = (
+  lines: readonly string[],
+  { node, containers }: Comment,
+): RoleBlock | undefined => {
   const marker = markerOf(lines, node);
 
   if (marker === undefined) {
     return undefined;
   }
 
-  const { position, content } = itemAround(items);
+  const { position, content } = itemAround(containers);
 
   if (position.end.line !== marker.end.line) {
     throw new Error(notLastLine);
