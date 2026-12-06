@@ -1,3 +1,4 @@
+import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
@@ -71,3 +72,56 @@ it.effect(
       }
     }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+const permissionLine = /^\s+([a-z-]+): (read|write|none)$/u;
+
+const readPermissions = (text: string) => {
+  const granted = new Map<string, string>();
+  let blockIndent: number | undefined;
+
+  for (const line of text.split('\n')) {
+    const indent = line.length - line.trimStart().length;
+    const match = permissionLine.exec(line);
+
+    if (line.trim() === 'permissions:') {
+      blockIndent = indent;
+    } else if (blockIndent !== undefined && indent > blockIndent && match) {
+      const [, scope = '', level = ''] = match;
+      const higher = granted.get(scope) === 'write' ? 'write' : level;
+
+      granted.set(scope, higher);
+    } else {
+      blockIndent = undefined;
+    }
+  }
+
+  return granted;
+};
+
+it('each starter workflow grants every permission its reusable stomme workflow asks for', async () => {
+  const callers = join(repositoryRoot, 'foundation/common/skeleton/files/.github/workflows');
+  const reusablePattern = /uses: sQVe\/stomme\/\.github\/workflows\/([\w.-]+)@/u;
+
+  for (const name of await readdir(callers)) {
+    const caller = await readFile(join(callers, name), 'utf8');
+    const reusableName = reusablePattern.exec(caller)?.[1];
+
+    expect(reusableName, name).toBeDefined();
+
+    const reusable = await readFile(
+      join(repositoryRoot, '.github/workflows', reusableName ?? ''),
+      'utf8',
+    );
+
+    const granted = readPermissions(caller);
+
+    for (const [scope, level] of readPermissions(reusable)) {
+      const callerLevel = granted.get(scope);
+      const covers = callerLevel === 'write' || callerLevel === level || level === 'none';
+
+      expect(covers, `${name} grants ${scope}: ${callerLevel ?? 'none'}, needs ${level}`).toBe(
+        true,
+      );
+    }
+  }
+});
