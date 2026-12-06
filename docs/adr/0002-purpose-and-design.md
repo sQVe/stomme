@@ -41,8 +41,9 @@ from the folders it writes to, after its checks pass and before it writes, and n
 the record names or a name outside that grammar. A run takes no lock. Two runs of one release write
 the same bytes, so the result is the same whichever finishes last. A run whose staging file another
 run removed fails, and running it again succeeds. Two runs of different releases can leave files
-from both releases. If the older release writes the final record, it can refuse a retry because it
-sees newer files as edits. A retry with the newer release can repair that mix.
+from both releases. A retry with the release that wrote the record last refuses because it sees
+files from the other release as edits. A run of the other release repairs the set. After that,
+either release can sync.
 `AGENTS.md` holds one managed block between `<!-- stomme:start -->` and
 `<!-- stomme:end -->` markers, and the record holds a hash of that block. Text outside the markers
 belongs to the project. `docs/adr/` holds only project ADRs, with independent numbering.
