@@ -1,6 +1,6 @@
 export interface BlockSelection {
   readonly layers: readonly string[];
-  readonly fullCheck: readonly string[] | undefined;
+  readonly fullCheck: readonly string[];
 }
 
 export type BlockSearch =
@@ -35,13 +35,11 @@ const codeSpan = (command: readonly string[]): string => {
 };
 
 export const renderBlock = ({ layers, fullCheck }: BlockSelection): string => {
-  const lines = [startMarker, '# Shared rules', ''];
-
-  if (fullCheck !== undefined) {
-    lines.push(`- Run the full check before finishing changes: ${codeSpan(fullCheck)}.`);
-  }
-
-  lines.push(
+  const lines = [
+    startMarker,
+    '# Shared rules',
+    '',
+    `- Run the full check before finishing changes: ${codeSpan(fullCheck)}.`,
     '- Format with the `format` script in `package.json`.',
     '- Follow the decisions in [docs/adr](docs/adr/README.md).',
     '- Follow the shared ADRs in [docs/stomme/shared/adr](docs/stomme/shared/adr/README.md).',
@@ -51,7 +49,7 @@ export const renderBlock = ({ layers, fullCheck }: BlockSelection): string => {
     '- Document decisions, not features. See [ADR 0001](docs/stomme/shared/adr/0001-documentation-scope.md).',
     '- Read [the general guide](docs/stomme/shared/coding.md).',
     '- Read [the TypeScript guide](docs/stomme/languages/typescript/guide.md).',
-  );
+  ];
 
   for (const layer of layers) {
     lines.push(`- Read [the ${layer} guide](docs/stomme/layers/${layer}/guide.md).`);

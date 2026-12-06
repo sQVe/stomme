@@ -5,19 +5,13 @@ import { findBlock, renderBlock, replaceBlock } from './agentsBlock.ts';
 const block = '<!-- stomme:start -->\n# Shared rules\n<!-- stomme:end -->\n';
 
 it('renderBlock links the guide of every selected layer', () => {
-  const text = renderBlock({ layers: ['pi', 'react'], fullCheck: undefined });
+  const text = renderBlock({ layers: ['pi', 'react'], fullCheck: ['pnpm', 'run', 'check'] });
 
   expect(text).toContain('(docs/stomme/layers/pi/guide.md)');
   expect(text).toContain('(docs/stomme/layers/react/guide.md)');
   expect(text).toContain('(docs/stomme/languages/typescript/guide.md)');
   expect(text.startsWith('<!-- stomme:start -->\n')).toBe(true);
   expect(text.endsWith('<!-- stomme:end -->\n')).toBe(true);
-});
-
-it('renderBlock names no full check when the project names none', () => {
-  const text = renderBlock({ layers: [], fullCheck: undefined });
-
-  expect(text).not.toContain('full check');
 });
 
 it.each([

@@ -91,7 +91,7 @@ it('formatProblem writes the line after the path and the key after the message',
 });
 
 const syncProjectFiles = {
-  'stomme.toml': 'schema = 1\n',
+  'stomme.toml': 'schema = 1\nfull_check = ["pnpm", "run", "check"]\n',
   'AGENTS.md': '# Project\n',
   'docs/adr/README.md': '# ADRs\n',
 };

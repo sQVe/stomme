@@ -152,7 +152,7 @@ const planBlock = (
       );
     }
 
-    const block = renderBlock({ layers: config.layers, fullCheck: undefined });
+    const block = renderBlock({ layers: config.layers, fullCheck: config.fullCheck });
     const missingTarget = yield* blockLinkProblem(root, block, files);
 
     if (missingTarget !== undefined) {
