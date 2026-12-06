@@ -151,6 +151,34 @@ it.each([
   expect(found?.[0]).toContain(field);
 });
 
+it.each([
+  { name: 'a missing command', text: '', field: '`full_check`' },
+  { name: 'a shell string', text: 'full_check = "pnpm run check"', field: '`full_check`' },
+  { name: 'an empty list', text: 'full_check = []', field: '`full_check[0]`' },
+  { name: 'an empty executable', text: 'full_check = ["", "check"]', field: '`full_check[0]`' },
+  { name: 'a numeric argument', text: 'full_check = ["pnpm", 1]', field: '`full_check[1]`' },
+  {
+    name: 'an argument with a line feed',
+    text: 'full_check = ["pnpm", "run\\ncheck"]',
+    field: '`full_check[1]`',
+  },
+  {
+    name: 'an argument with a carriage return',
+    text: 'full_check = ["pnpm", "run\\rcheck"]',
+    field: '`full_check[1]`',
+  },
+  {
+    name: 'an argument with a NUL byte',
+    text: 'full_check = ["pnpm", "run\\u0000check"]',
+    field: '`full_check[1]`',
+  },
+])('parseConfig reports $name as the full check, naming the field', ({ text, field }) => {
+  const found = reasons(`schema = 1\n${text}\n`);
+
+  expect(found).toHaveLength(1);
+  expect(found?.[0]).toContain(field);
+});
+
 it('parseConfig reports every field that does not match the schema', () => {
   expect(
     reasons('schema = 2\nfull_check = ["pnpm", "run", "check"]\nversion = "1"\nlayers = [1]\n'),
