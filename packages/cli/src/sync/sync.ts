@@ -13,7 +13,7 @@ import {
   entryKind,
   isStagingName,
   planOwned,
-  readExisting,
+  readExistingText,
   readRecordAt,
   removeFile,
   staleStagingIn,
@@ -125,31 +125,6 @@ const blockLinkProblem = (root: string, block: string, files: readonly SyncedFil
     }
 
     return undefined;
-  });
-
-const readExistingText = (root: string, path: string) =>
-  Effect.gen(function* () {
-    const bytes = yield* readExisting(root, path);
-
-    if (bytes === undefined) {
-      return undefined;
-    }
-
-    let text: string;
-
-    try {
-      text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
-    } catch (error) {
-      if (!(error instanceof TypeError)) {
-        throw error;
-      }
-
-      return yield* refuse({ reason: 'not-text', path });
-    }
-
-    const prefix = text.startsWith('\uFEFF') ? '\uFEFF' : '';
-
-    return { prefix, text: text.slice(prefix.length) };
   });
 
 // The markers claim the block for stomme. With no record, as on a project's first sync, the
