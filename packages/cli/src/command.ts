@@ -41,31 +41,27 @@ const fixedRefusalMessages = {
 };
 
 const refusalMessage = (refusal: Exclude<Refusal, { readonly problems: unknown }>): string => {
-  switch (refusal.reason) {
-    case 'block-link': {
-      return `the managed block links to \`${refusal.target}\`, which does not exist`;
-    }
-
-    case 'block-markers': {
-      return `has a ${refusal.problem} ${refusal.marker} marker; keep one start and one end marker`;
-    }
-
-    case 'broken-link': {
-      return `links to \`${refusal.target}\`, which is not in the synced set`;
-    }
-
-    case 'malformed-record': {
-      return `is not a valid sync record: ${refusal.problem}`;
-    }
-
-    case 'package-manifest': {
-      return refusal.problem;
-    }
-
-    default: {
-      return fixedRefusalMessages[refusal.reason];
-    }
+  if (refusal.reason === 'block-link') {
+    return `the managed block links to \`${refusal.target}\`, which does not exist`;
   }
+
+  if (refusal.reason === 'block-markers') {
+    return `has a ${refusal.problem} ${refusal.marker} marker; keep one start and one end marker`;
+  }
+
+  if (refusal.reason === 'broken-link') {
+    return `links to \`${refusal.target}\`, which is not in the synced set`;
+  }
+
+  if (refusal.reason === 'malformed-record') {
+    return `is not a valid sync record: ${refusal.problem}`;
+  }
+
+  if (refusal.reason === 'package-manifest') {
+    return refusal.problem;
+  }
+
+  return fixedRefusalMessages[refusal.reason];
 };
 
 // A refused installation prints what `check` prints for it.
