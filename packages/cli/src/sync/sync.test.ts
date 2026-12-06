@@ -290,6 +290,12 @@ it.each([
     path: 'AGENTS.md',
   },
   {
+    name: 'a file where a synced folder belongs',
+    files: { ...projectFiles, 'docs/stomme/shared': '' },
+    reason: 'not-a-folder',
+    path: 'docs/stomme/shared',
+  },
+  {
     name: 'a folder where a synced file belongs',
     files: { ...projectFiles, 'docs/stomme/shared/rules.md/keep': '' },
     reason: 'not-a-file',

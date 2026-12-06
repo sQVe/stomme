@@ -3,20 +3,18 @@ import { join } from 'node:path';
 import { Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 
-import { configFile, readInstallation } from '../config/config.ts';
+import { configFile, installationProblems, readInstallation } from '../config/config.ts';
 import { syncedFolder } from '../config/configText.ts';
 import type { Config } from '../config/configText.ts';
 import { agentsFile, findBlock, renderBlock, replaceBlock } from './agentsBlock.ts';
 import { readFoundation, syncedSet } from './foundation.ts';
 import type { Release } from './foundation.ts';
 import {
-  checkParents,
   entryKind,
   isStagingName,
   planOwned,
   readExisting,
   readRecordAt,
-  refuse,
   removeFile,
   staleStagingIn,
   writeFile,
@@ -26,6 +24,7 @@ import { brokenLink, linkTargets, relativeLink, resolveLink } from './syncedLink
 import type { SyncedFile } from './syncedLinks.ts';
 import { contentHash, recordFile, renderRecord } from './syncRecord.ts';
 import type { SyncRecord } from './syncRecord.ts';
+import { refuse } from './syncRefusal.ts';
 import type { SyncRefusal } from './syncRefusal.ts';
 
 type Files<Value> = Effect.Effect<
@@ -46,15 +45,14 @@ const readConfig = (root: string): Files<Config> =>
   Effect.gen(function* () {
     const installation = yield* readInstallation(root);
 
-    if (installation.kind === 'missing') {
-      return yield* refuse('no-stomme', configFile, 'is missing; add one with `schema = 1`');
+    if (installation.kind === 'valid') {
+      return installation.config;
     }
 
-    if (installation.kind === 'broken') {
-      return yield* refuse('broken-installation', configFile, installation.reasons.join('; '));
-    }
+    const reason = installation.kind === 'missing' ? 'no-stomme' : 'broken-installation';
+    const problems = installationProblems(installation);
 
-    return installation.config;
+    return yield* refuse({ reason, path: configFile, problems });
   });
 
 // Every file under the synced folder. A staging file left by a crashed run is stale; any other
@@ -80,13 +78,13 @@ const unownedFiles = (root: string, owned: ReadonlySet<string>): Files<string[]>
         if (kind === 'directory') {
           folders.push(path);
         } else if (kind === 'link') {
-          return yield* refuse('symbolic-link', path);
+          return yield* refuse({ reason: 'symbolic-link', path });
         } else if (kind !== 'file') {
-          return yield* refuse('not-a-file', path);
+          return yield* refuse({ reason: 'not-a-file', path });
         } else if (isStagingName(name)) {
           stale.push(path);
         } else if (!owned.has(key) && key !== recordFile) {
-          return yield* refuse('extra-file', path);
+          return yield* refuse({ reason: 'extra-file', path });
         }
       }
     }
@@ -126,37 +124,26 @@ const planBlock = (
   record: SyncRecord | undefined,
 ): Files<BlockPlan> =>
   Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const kind = yield* entryKind(join(root, agentsFile));
+    const bytes = yield* readExisting(root, agentsFile);
 
-    if (kind === 'missing') {
+    if (bytes === undefined) {
       return { text: undefined, digest: undefined };
     }
 
-    if (kind === 'link') {
-      return yield* refuse('symbolic-link', agentsFile);
-    }
-
-    if (kind !== 'file') {
-      return yield* refuse('not-a-file', agentsFile);
-    }
-
-    const existing = yield* fileSystem.readFileString(join(root, agentsFile));
+    const existing = new TextDecoder().decode(bytes);
     const search = findBlock(existing);
 
     if (search.kind === 'broken') {
-      return yield* refuse(
-        'block-markers',
-        agentsFile,
-        `${search.problem} ${search.marker} marker`,
-      );
+      const { problem, marker } = search;
+
+      return yield* refuse({ reason: 'block-markers', path: agentsFile, problem, marker });
     }
 
     const block = renderBlock({ layers: config.layers, fullCheck: config.fullCheck });
     const missingTarget = yield* blockLinkProblem(root, block, files);
 
     if (missingTarget !== undefined) {
-      return yield* refuse('block-link', agentsFile, missingTarget);
+      return yield* refuse({ reason: 'block-link', path: agentsFile, target: missingTarget });
     }
 
     const digest = contentHash(block);
@@ -170,10 +157,10 @@ const planBlock = (
       current !== undefined && record !== undefined && record.agents !== contentHash(current);
 
     if (isEdited) {
-      return yield* refuse('edited', agentsFile);
+      return yield* refuse({ reason: 'edited', path: agentsFile });
     }
 
-    return { text: replaceBlock(existing, block), digest };
+    return { text: replaceBlock(existing, search, block), digest };
   });
 
 const planManifest = (
@@ -190,7 +177,11 @@ const planManifest = (
     const pinned = pinPackages(new TextDecoder().decode(bytes), packagePins);
 
     if (pinned.kind === 'broken') {
-      return yield* refuse('package-manifest', manifestFile, pinned.reason);
+      return yield* refuse({
+        reason: 'package-manifest',
+        path: manifestFile,
+        problem: pinned.reason,
+      });
     }
 
     return pinned.kind === 'changed' ? pinned.text : undefined;
@@ -201,7 +192,7 @@ const planManifest = (
 export const syncProject = (
   root: string,
   { foundation: foundationFolder, version, packagePins }: Release,
-): Files<void> =>
+): Effect.Effect<void, SyncRefusal | PlatformError.PlatformError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const config = yield* readConfig(root);
     const foundation = yield* readFoundation(foundationFolder);
@@ -209,10 +200,10 @@ export const syncProject = (
     const broken = brokenLink(files);
 
     if (broken !== undefined) {
-      yield* refuse('broken-link', `${syncedFolder}/${broken.path}`, broken.target);
-    }
+      const path = `${syncedFolder}/${broken.path}`;
 
-    yield* checkParents(root, recordPath);
+      yield* refuse({ reason: 'broken-link', path, target: broken.target });
+    }
 
     const record = yield* readRecordAt(root, recordPath);
     const plan = yield* planOwned(root, syncedFolder, files, record);
