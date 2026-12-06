@@ -51,6 +51,10 @@ const refusalLine = (refusal: PackRefusal) => {
     return `${refusal.path} must be empty; remove its contents before packing`;
   }
 
+  if (refusal.reason === 'prerelease-version') {
+    return `cannot pack ${refusal.name}@${refusal.version}; use a stable version`;
+  }
+
   const { tag, version } = refusal;
 
   return `tag \`${tag}\` does not name the CLI version ${version}, whose tag is \`v${version}\``;

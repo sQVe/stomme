@@ -23,6 +23,7 @@ export interface PackRequest {
 export type PackRefusal =
   | { readonly reason: 'no-cli-package' }
   | { readonly reason: 'tag-version-mismatch'; readonly tag: string; readonly version: string }
+  | { readonly reason: 'prerelease-version'; readonly name: string; readonly version: string }
   | { readonly reason: 'output-not-empty'; readonly path: string };
 
 export type Publication = 'published' | 'unpublished' | 'unknown';
@@ -69,6 +70,12 @@ const refuse = (refusal: PackRefusal) => new PackRefused({ refusal });
 
 const tarballName = ({ name, version }: PackageManifest) =>
   `${name.replace(/^@/u, '').replaceAll('/', '-')}-${version}.tgz`;
+
+const hasPrerelease = ({ version }: PackageManifest) => {
+  const [versionWithoutBuild = ''] = version.split('+', 1);
+
+  return versionWithoutBuild.includes('-');
+};
 
 type SelectedPackage = PackageManifest & Pick<PackedPackage, 'publish'>;
 
@@ -168,6 +175,14 @@ export const packRelease = (
     }
 
     const manifestsToPack = yield* packagesToPack(manifests, request);
+    const prerelease = manifestsToPack.find(hasPrerelease);
+
+    if (prerelease !== undefined) {
+      const { name, version } = prerelease;
+
+      return yield* refuse({ reason: 'prerelease-version', name, version });
+    }
+
     const packEach = manifestsToPack.map((manifest) => packPackage(root, manifest, output));
     const packing = Effect.all(packEach);
     const cliFolder = join(root, dirname(cli.path));

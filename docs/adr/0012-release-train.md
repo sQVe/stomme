@@ -30,6 +30,7 @@ binaries.
 - Changesets sets the version of every package. A push to `main` opens or updates the version
   pull request. Merging it changes versions and changelogs, and publishes nothing.
 - The release tag names the CLI version. The workflow refuses a tag that names another version.
+- Release tags use `vX.Y.Z`, and each packed package must have a stable version.
 - The workflow requires the tag's commit to be an ancestor of `main`.
 - The tag's commit is the commit that a project's workflow calls pin, as
   [ADR 0016](./0016-pin-the-sync-workflow-by-release-commit.md) decides.

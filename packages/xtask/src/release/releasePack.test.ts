@@ -161,6 +161,29 @@ it('packRelease refuses an output folder that holds a file and packs nothing', a
   expect(packed.outputEntries).toEqual(['old.tgz']);
 });
 
+it('packRelease refuses a prerelease package before packing any tarball', async () => {
+  const version = '2.0.0-rc.1';
+  const files = {
+    ...repository,
+    'packages/imports/package.json': manifest({
+      name: '@sqve/stomme-ts-imports',
+      version: '2.0.0',
+    }),
+    'packages/style/package.json': manifest({ name: style, version }),
+  };
+  const packed = await pack({ files });
+
+  expect(packed.result).toMatchObject({
+    _tag: 'Failure',
+    failure: {
+      _tag: 'PackRefused',
+      refusal: { reason: 'prerelease-version', name: style, version },
+    },
+  });
+  expect(packed.outputEntries).toEqual([]);
+  expect(packed.hasReleaseFile).toBe(false);
+});
+
 it('packRelease refuses a repository without the CLI package', async () => {
   const { 'packages/cli/package.json': _removed, ...files } = repository;
   const packed = await pack({ files });

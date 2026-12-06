@@ -66,6 +66,13 @@ it('the publish job waits for the full check of the tagged repository', async ()
   expect(checkJob).toContain('bun-version: 1.4.2');
 });
 
+it('the release workflow starts on stable version tags', async () => {
+  const workflow = await runOnDisk(readText(repositoryRoot, workflowFile));
+  const tagFilter = workflow.split('\n').find((line) => line.startsWith('    tags: '));
+
+  expect(tagFilter).toBe("    tags: ['v[0-9]+.[0-9]+.[0-9]+']");
+});
+
 const publish = (view: string, publishes = true) =>
   runOnDisk(
     Effect.gen(function* () {

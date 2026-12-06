@@ -5,7 +5,7 @@ on:
   # breaks the packed CLI fails before a release.
   pull_request:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
 concurrency:
   group: release-${{ github.ref }}
