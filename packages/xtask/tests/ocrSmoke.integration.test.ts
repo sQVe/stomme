@@ -17,6 +17,7 @@ import {
 import { runOcrSmoke } from '../src/ocrSmoke/smoke.ts';
 import { repositoryRoot } from '../src/repositoryRoot.ts';
 import { runProcess } from '../src/runProcess.ts';
+import { writeExecutable } from './writeExecutable.ts';
 
 interface Change {
   readonly path: string;
@@ -160,8 +161,8 @@ const probe = (body: string) =>
       const fileSystem = yield* FileSystem.FileSystem;
       const manifest = JSON.stringify({ devDependencies: { [packageName]: '1.2.3' } });
       const script = ['#!/bin/sh', 'printf "%s\\n" "$*" >> calls', body].join('\n');
-      const root = yield* writeProject({ 'package.json': manifest, [binary]: script });
-      yield* fileSystem.chmod(join(root, binary), 0o700);
+      const root = yield* writeProject({ 'package.json': manifest });
+      yield* writeExecutable(join(root, binary), script);
 
       const result = yield* runOcrSmoke(root);
       const calls = yield* fileSystem.readFileString(join(root, 'calls'));

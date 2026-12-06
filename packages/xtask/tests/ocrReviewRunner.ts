@@ -40,7 +40,7 @@ export const readOutput = (
     return exists ? yield* fileSystem.readFileString(path) : undefined;
   });
 
-export const executableMode = 0o700;
+const localizeOcrPaths = (script: string) => script.replaceAll('/tmp/ocr-', './ocr-');
 
 export const runShell = (
   root: string,
@@ -51,7 +51,7 @@ export const runShell = (
     const fileSystem = yield* FileSystem.FileSystem;
     const scriptPath = join(root, 'step.sh');
 
-    yield* fileSystem.writeFileString(scriptPath, script.body.replaceAll('/tmp/ocr-', './ocr-'));
+    yield* fileSystem.writeFileString(scriptPath, script.body);
 
     const [executable, ...shellArguments] = script.shell;
     const commandArguments = shellArguments.map((token) => token.replace('{0}', scriptPath));
@@ -80,7 +80,7 @@ export const shellScript = (
         throw new Error(`The ${name} step has no shell script`);
       }
 
-      return { body: step.run, shell: stepShell(workflow, 'review', name) };
+      return { body: localizeOcrPaths(step.run), shell: stepShell(workflow, 'review', name) };
     }),
   );
 
@@ -182,7 +182,7 @@ export const runGithubStep = (
       throw new TypeError(`The ${name} step has no GitHub script`);
     }
 
-    const body = script.replaceAll('/tmp/ocr-', './ocr-');
+    const body = localizeOcrPaths(script);
 
     const runner = [
       githubRunner,

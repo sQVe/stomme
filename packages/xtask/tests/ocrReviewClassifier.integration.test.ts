@@ -1,17 +1,12 @@
 import { join } from 'node:path';
 
-import { Effect, FileSystem } from 'effect';
+import { Effect } from 'effect';
 import { expect, it } from 'vitest';
 
 import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
-import {
-  executableMode,
-  githubOutputs,
-  readOutput,
-  runShell,
-  shellScript,
-} from './ocrReviewRunner.ts';
+import { githubOutputs, readOutput, runShell, shellScript } from './ocrReviewRunner.ts';
+import { writeExecutable } from './writeExecutable.ts';
 
 interface ClassifierRun {
   readonly first?: string;
@@ -79,9 +74,8 @@ const classifierEnvironment = ({
 
 const classify = (run: ClassifierRun = {}) =>
   Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
     const script = yield* shellScript('Classify and resume the review');
-    const files: Record<string, string> = { 'bin/ocr': ocrCommand, 'bin/stomme': coverageCommand };
+    const files: Record<string, string> = {};
 
     if (run.first !== undefined) {
       files['ocr-result.json'] = run.first;
@@ -89,8 +83,8 @@ const classify = (run: ClassifierRun = {}) =>
 
     const root = yield* writeProject(files);
 
-    yield* fileSystem.chmod(join(root, 'bin/stomme'), executableMode);
-    yield* fileSystem.chmod(join(root, 'bin/ocr'), executableMode);
+    yield* writeExecutable(join(root, 'bin/stomme'), coverageCommand);
+    yield* writeExecutable(join(root, 'bin/ocr'), ocrCommand);
 
     const { exitCode, stdout } = yield* runShell(root, script, {
       GITHUB_OUTPUT: 'output',

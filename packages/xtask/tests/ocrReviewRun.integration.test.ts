@@ -1,17 +1,12 @@
 import { join } from 'node:path';
 
-import { Effect, FileSystem } from 'effect';
+import { Effect } from 'effect';
 import { expect, it } from 'vitest';
 
 import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
-import {
-  executableMode,
-  githubOutputs,
-  readOutput,
-  runShell,
-  shellScript,
-} from './ocrReviewRunner.ts';
+import { githubOutputs, readOutput, runShell, shellScript } from './ocrReviewRunner.ts';
+import { writeExecutable } from './writeExecutable.ts';
 
 const fakeOcr = `#!/bin/bash
 printf '%s\\n' "$@" > arguments
@@ -23,10 +18,9 @@ exit "$REVIEW_EXIT"
 const review = (exit: string, range: Readonly<Record<string, string>> = {}) =>
   runOnDisk(
     Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
       const script = yield* shellScript('Run the review');
-      const root = yield* writeProject({ 'bin/ocr': fakeOcr });
-      yield* fileSystem.chmod(join(root, 'bin/ocr'), executableMode);
+      const root = yield* writeProject({});
+      yield* writeExecutable(join(root, 'bin/ocr'), fakeOcr);
 
       const result = yield* runShell(root, script, {
         GITHUB_ENV: 'environment',
