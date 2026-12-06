@@ -6,7 +6,7 @@ import type { FileSystem, PlatformError } from 'effect';
 import { syncedFolder } from '../config/configText.ts';
 import { isInsideFolder } from '../projectPath.ts';
 import { agentsFile } from './agentsBlock.ts';
-import { checkParents, readExistingText } from './ownedFiles.ts';
+import { checkParents, isStagingName, readExistingText } from './ownedFiles.ts';
 import { namesRuleTextFile, parseProjectRules, projectRuleFile } from './projectRules.ts';
 import type { ProjectRule, ProjectRules } from './projectRules.ts';
 import { resolveLink } from './syncedLinks.ts';
@@ -63,6 +63,12 @@ const withRuleText = (root: string, rule: ProjectRule, index: number): Files<Pro
 
     if (isInsideFolder(foldedPath, syncedFolder)) {
       const problem = `${position} names \`${rule.rule}\` inside the synced folder \`${syncedFolder}/\``;
+
+      return yield* refuse({ reason: 'ocr-rules', path: projectRuleFile, problem });
+    }
+
+    if (isStagingName(posix.basename(foldedPath))) {
+      const problem = `${position} names \`${rule.rule}\`, which uses a name reserved for sync staging files`;
 
       return yield* refuse({ reason: 'ocr-rules', path: projectRuleFile, problem });
     }

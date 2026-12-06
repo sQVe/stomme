@@ -683,6 +683,23 @@ it.effect('syncProject refuses an edited rule text and changes nothing', () =>
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect(
+  'syncProject refuses a project rule text file with a staging name and changes nothing',
+  () =>
+    Effect.gen(function* () {
+      const file = '.stomme-staging.9.1.AGENTS.md';
+      const rules = JSON.stringify({
+        rules: [{ name: 'web', path: 'src/**', rule: `../${file}` }],
+      });
+      const files = { ...projectFiles, [ruleFile]: rules, [file]: 'Keep modules small.\n' };
+      const run = yield* refusedRun(files, () => Effect.void);
+
+      expect(run.after[file]).toBeDefined();
+      expect(run.found).toEqual({ reason: 'ocr-rules', path: ruleFile });
+      expect(run.after).toEqual(run.before);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect.each([
   { name: 'a project rule file that is not JSON', files: { [ruleFile]: '{' }, path: ruleFile },
   {
