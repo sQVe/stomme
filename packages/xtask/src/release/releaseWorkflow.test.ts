@@ -219,7 +219,7 @@ it.effect.each([
 );
 
 it.effect(
-  'the version script formats changelogs across the workspace',
+  'the version script syncs stomme and formats changelogs across the workspace',
   () =>
     Effect.gen(function* () {
       const manifest = yield* readText(repositoryRoot, 'package.json');
@@ -234,6 +234,8 @@ it.effect(
       const files: Record<string, string> = {
         'package.json': JSON.stringify(scripts),
         'pnpm-workspace.yaml': 'packages: [packages/*]\n',
+        'packages/cli/src/main.ts':
+          "import { writeFileSync } from 'node:fs';\nwriteFileSync('cli-arguments', process.argv.slice(2).join(' '));\n",
       };
 
       for (const name of packages) {
@@ -258,11 +260,13 @@ it.effect(
 
       const paths = Object.keys(files).filter((path) => path.endsWith('/CHANGELOG.md'));
       const changelogs = yield* Effect.all(paths.map((path) => readText(folder, path)));
+      const cliArguments = yield* readText(folder, 'cli-arguments');
 
-      const versioned = { result, changelogs };
+      const versioned = { result, changelogs, cliArguments };
 
       expect(versioned.result.exitCode, versioned.result.output).toBe(0);
       expect(versioned.changelogs).toEqual(['formatted\n', 'formatted\n', 'formatted\n']);
+      expect(versioned.cliArguments).toBe('sync');
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
