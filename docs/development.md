@@ -160,11 +160,10 @@ The three tasks publish nothing. `release-pack` builds the packages, so it repla
 tarballs=$(mktemp -d)
 project=$(mktemp -d)
 commit=$(git rev-parse HEAD)
-version=$(jq --raw-output .version packages/cli/package.json)
 
-pnpm xtask release-pack --all --tag "v$version" --commit "$commit" "$tarballs"
+pnpm xtask release-pack --all --commit "$commit" "$tarballs"
 pnpm xtask release-pin --tarballs "$tarballs" --commit "$commit" "$project"
 pnpm xtask release-gate --tarballs "$tarballs" "$project"
 ```
 
-Without `--all`, `release-pack` asks npm and packs only the packages whose version npm lacks.
+With `--tag`, `release-pack` asks npm and packs only the packages whose version npm lacks.

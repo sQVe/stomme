@@ -16,7 +16,6 @@ interface Packing {
   // The versions npm has, or a registry that cannot be reached.
   readonly published?: readonly string[] | 'unreachable';
   readonly scope?: PackRequest['scope'];
-  readonly tag?: string;
   readonly outputFiles?: Readonly<Record<string, string>>;
 }
 
@@ -46,8 +45,7 @@ const registryWith = (published: readonly string[]) =>
 const pack = ({
   files = repository,
   published = [],
-  scope = 'unpublished',
-  tag = 'v1.2.3',
+  scope = { kind: 'release', tag: 'v1.2.3' },
   outputFiles = {},
 }: Packing) =>
   runOnDisk(
@@ -55,7 +53,7 @@ const pack = ({
       const fileSystem = yield* FileSystem.FileSystem;
       const root = yield* writeProject(files);
       const output = yield* writeProject(outputFiles);
-      const packing = packRelease(root, { tag, commit, output, scope });
+      const packing = packRelease(root, { commit, output, scope });
       const registry = published === 'unreachable' ? unreachableRegistry : registryWith(published);
       const result = yield* Effect.result(Effect.provide(packing, registry));
       const hasList = yield* fileExists(output, 'packages.json');
@@ -120,7 +118,7 @@ it('packRelease lists no package when npm has every version', async () => {
 });
 
 it('packRelease packs every public package without asking npm when the scope is all', async () => {
-  const packed = await pack({ published: 'unreachable', scope: 'all' });
+  const packed = await pack({ published: 'unreachable', scope: { kind: 'all' } });
 
   expect(packed.list?.map(({ name }) => name)).toEqual([style, cli]);
 });
@@ -136,7 +134,7 @@ it.each([
   { name: 'another version', tag: 'v1.2.4' },
   { name: 'the version without the prefix', tag: '1.2.3' },
 ])('packRelease refuses a tag that names $name and packs nothing', async ({ tag }) => {
-  const packed = await pack({ tag });
+  const packed = await pack({ scope: { kind: 'release', tag } });
 
   expect(packed.result).toMatchObject({
     _tag: 'Failure',

@@ -146,22 +146,43 @@ it.effect('runTask release-pack packs the release, exits 0 and prints each tarba
 );
 
 const fullRegistry = Layer.succeed(PublishedVersions, { isPublished: () => Effect.succeed(true) });
-const packArguments = ['--tag', 'v1.2.3', '--commit', commit, '{output}'];
 
-it.effect.each([
-  { name: 'packs no version that npm has', flags: [], expected: ['packages.json'] },
-  {
-    name: 'packs a version that npm has with `--all`',
-    flags: ['--all'],
-    expected: ['packages.json', 'sqve-stomme-1.2.3.tgz'],
-  },
-])('runTask release-pack $name', ({ flags, expected }) =>
+it.effect('runTask release-pack packs no version that npm has', () =>
   Effect.gen(function* () {
-    const taskArguments = ['release-pack', ...flags, ...packArguments];
+    const taskArguments = ['release-pack', '--tag', 'v1.2.3', '--commit', commit, '{output}'];
     const { result, outputEntries } = yield* runRelease(taskArguments, [], fullRegistry);
 
     expect(result.exitCode).toBe(0);
-    expect(outputEntries).toEqual(expected);
+    expect(outputEntries).toEqual(['packages.json']);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('runTask release-pack --all packs a version that npm has without a tag', () =>
+  Effect.gen(function* () {
+    const taskArguments = ['release-pack', '--all', '--commit', commit, '{output}'];
+    const { result, outputEntries } = yield* runRelease(taskArguments, [], fullRegistry);
+
+    expect(result.exitCode).toBe(0);
+    expect(outputEntries).toEqual(['packages.json', 'sqve-stomme-1.2.3.tgz']);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('runTask release-pack --all shows usage and packs nothing when given a tag', () =>
+  Effect.gen(function* () {
+    const taskArguments = [
+      'release-pack',
+      '--all',
+      '--tag',
+      'v1.2.3',
+      '--commit',
+      commit,
+      '{output}',
+    ];
+
+    const { result, outputEntries } = yield* runRelease(taskArguments, [], fullRegistry);
+
+    expect(result.lines).toEqual([expect.stringContaining('Usage:')]);
+    expect(outputEntries).toEqual([]);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
@@ -321,6 +342,7 @@ it.effect.each(releaseTasks)(
   ({ task, flag, value }) =>
     Effect.gen(function* () {
       const flags = task === 'release-gate' ? [] : commitArguments;
+
       const { result, outputEntries } = yield* runRelease([
         task,
         flag,

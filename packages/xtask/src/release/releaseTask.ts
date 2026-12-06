@@ -11,9 +11,7 @@ import { gateProject, pinRelease } from './releaseGate.ts';
 import { exitCodeOf, reportLines } from './releaseOutcome.ts';
 import type { Outcome } from './releaseOutcome.ts';
 import { packRelease } from './releasePack.ts';
-import type { PackRefusal, PublishedVersions } from './releasePack.ts';
-
-export type ReleaseTask = 'release-pack' | 'release-pin' | 'release-gate';
+import type { PackRefusal, PackRequest, PublishedVersions } from './releasePack.ts';
 
 type TaskResult = Effect.Effect<
   CommandResult,
@@ -27,66 +25,31 @@ type Gate = Effect.Effect<
   FileSystem.FileSystem | ChildProcessSpawner | Scope.Scope
 >;
 
-interface ReleaseArguments {
-  // The value of the task's first flag: the tag, or the folder with the tarballs.
-  readonly first: string;
-  readonly commit: string;
-  readonly folder: string;
-  // Whether `release-pack` packs every public package, also a version that npm has.
-  readonly packsAll: boolean;
-}
+const releaseTasks = ['release-pack', 'release-pin', 'release-gate'] as const;
 
-type ParsedArguments =
-  | { readonly kind: 'parsed'; readonly arguments: ReleaseArguments }
-  | { readonly kind: 'usage' }
-  | { readonly kind: 'refused'; readonly line: string };
+export type ReleaseTask = (typeof releaseTasks)[number];
 
-const tarballsFlag = '--tarballs';
-
-const firstFlags: Readonly<Record<ReleaseTask, string>> = {
-  'release-pack': '--tag',
-  'release-pin': tarballsFlag,
-  'release-gate': tarballsFlag,
-};
-
-export const isReleaseTask = (task: string): task is ReleaseTask => Object.hasOwn(firstFlags, task);
+export const isReleaseTask = (task: string): task is ReleaseTask =>
+  releaseTasks.some((name) => name === task);
 
 const failed = (lines: readonly string[]): CommandResult => ({ exitCode: 1, lines });
-const refused = (line: string): ParsedArguments => ({ kind: 'refused', line: `xtask: ${line}` });
+const refused = (reason: string): TaskResult => Effect.succeed(failed([`xtask: ${reason}`]));
 
+const commitFlag = '--commit';
+const tarballsFlag = '--tarballs';
+const tagFlag = '--tag';
 const allFlag = '--all';
 
-const parseArguments = (
-  task: Exclude<ReleaseTask, 'release-gate'>,
-  rest: readonly string[],
-): ParsedArguments => {
-  const firstFlag = firstFlags[task];
-  const packsAll = task === 'release-pack' && rest[0] === allFlag;
-  const flaggedArguments = packsAll ? rest.slice(1) : rest;
-  const flagged = parseFlagged(flaggedArguments, [firstFlag, '--commit']);
+const commitProblem = (commit: string) =>
+  isCommit(commit)
+    ? undefined
+    : `\`${commitFlag}\` takes a commit ID of 40 lowercase hex characters, not \`${commit}\``;
 
-  if (flagged === undefined) {
-    return { kind: 'usage' };
-  }
+const tarballsProblem = (path: string) =>
+  isLossyPath(path) ? `the \`${tarballsFlag}\` folder is not valid UTF-8` : undefined;
 
-  const [first = '', commit = ''] = flagged.values;
-
-  if (!isCommit(commit)) {
-    return refused(
-      `\`--commit\` takes a commit ID of 40 lowercase hex characters, not \`${commit}\``,
-    );
-  }
-
-  if (firstFlag === tarballsFlag && isLossyPath(first)) {
-    return refused(`the \`${tarballsFlag}\` folder is not valid UTF-8`);
-  }
-
-  if (isLossyPath(flagged.operand)) {
-    return refused('the folder argument is not valid UTF-8');
-  }
-
-  return { kind: 'parsed', arguments: { first, commit, folder: flagged.operand, packsAll } };
-};
+const folderProblem = (path: string) =>
+  isLossyPath(path) ? 'the folder argument is not valid UTF-8' : undefined;
 
 const refusalLine = (refusal: PackRefusal) => {
   if (refusal.reason === 'no-cli-package') {
@@ -102,13 +65,8 @@ const refusalLine = (refusal: PackRefusal) => {
   return `tag \`${tag}\` does not name the CLI version ${version}, whose tag is \`v${version}\``;
 };
 
-const pack = (
-  root: string,
-  { first: tag, commit, folder, packsAll }: ReleaseArguments,
-): TaskResult => {
-  const scope = packsAll ? 'all' : 'unpublished';
-
-  return packRelease(root, { tag, commit, output: resolve(root, folder), scope }).pipe(
+const pack = (root: string, request: PackRequest): TaskResult =>
+  packRelease(root, request).pipe(
     Effect.map((packages): CommandResult => {
       const outputLines = packages.map(({ name, version, file }) => `${name} ${version}: ${file}`);
 
@@ -128,6 +86,32 @@ const pack = (
         Effect.succeed(failed([`xtask: could not pack the release: ${message}`])),
     }),
   );
+
+const runPackTask = (root: string, rest: readonly string[]): TaskResult | undefined => {
+  const all = rest[0] === allFlag;
+
+  const flagged = all
+    ? parseFlagged(rest.slice(1), [commitFlag])
+    : parseFlagged(rest, [tagFlag, commitFlag]);
+
+  if (flagged === undefined) {
+    return undefined;
+  }
+
+  const commit = flagged.values.at(-1) ?? '';
+  const problem = commitProblem(commit) ?? folderProblem(flagged.operand);
+
+  if (problem !== undefined) {
+    return refused(problem);
+  }
+
+  const scope: PackRequest['scope'] = all
+    ? { kind: 'all' }
+    : { kind: 'release', tag: flagged.values[0] ?? '' };
+
+  const output = resolve(root, flagged.operand);
+
+  return pack(root, { commit, output, scope });
 };
 
 // The report goes to standard output, which the release workflow appends to the job summary.
@@ -144,7 +128,29 @@ const check = (project: string, gate: Gate): TaskResult =>
     ),
   );
 
-const gate = (root: string, rest: readonly string[]): TaskResult | undefined => {
+const runPinTask = (root: string, rest: readonly string[]): TaskResult | undefined => {
+  const flagged = parseFlagged(rest, [tarballsFlag, commitFlag]);
+
+  if (flagged === undefined) {
+    return undefined;
+  }
+
+  const [tarballs = '', commit = ''] = flagged.values;
+
+  const problem =
+    commitProblem(commit) ?? tarballsProblem(tarballs) ?? folderProblem(flagged.operand);
+
+  if (problem !== undefined) {
+    return refused(problem);
+  }
+
+  const folder = resolve(root, flagged.operand);
+  const request = { pnpm: 'pnpm', tarballs: resolve(root, tarballs), commit, folder };
+
+  return check(folder, pinRelease(root, request));
+};
+
+const runGateTask = (root: string, rest: readonly string[]): TaskResult | undefined => {
   const flagged = parseFlagged(rest, [tarballsFlag]);
 
   if (flagged === undefined) {
@@ -152,13 +158,10 @@ const gate = (root: string, rest: readonly string[]): TaskResult | undefined => 
   }
 
   const [tarballs = ''] = flagged.values;
+  const problem = tarballsProblem(tarballs) ?? folderProblem(flagged.operand);
 
-  if (isLossyPath(tarballs)) {
-    return Effect.succeed(failed([`xtask: the \`${tarballsFlag}\` folder is not valid UTF-8`]));
-  }
-
-  if (isLossyPath(flagged.operand)) {
-    return Effect.succeed(failed(['xtask: the folder argument is not valid UTF-8']));
+  if (problem !== undefined) {
+    return refused(problem);
   }
 
   const folder = resolve(root, flagged.operand);
@@ -167,33 +170,15 @@ const gate = (root: string, rest: readonly string[]): TaskResult | undefined => 
   return check(folder, gateProject(request));
 };
 
+const runRelease = {
+  'release-pack': runPackTask,
+  'release-pin': runPinTask,
+  'release-gate': runGateTask,
+};
+
 // Returns undefined for arguments that do not fit the task, so the caller prints the usage.
 export const runReleaseTask = (
   task: ReleaseTask,
   rest: readonly string[],
   root: string,
-): TaskResult | undefined => {
-  if (task === 'release-gate') {
-    return gate(root, rest);
-  }
-
-  const parsed = parseArguments(task, rest);
-
-  if (parsed.kind === 'usage') {
-    return undefined;
-  }
-
-  if (parsed.kind === 'refused') {
-    return Effect.succeed(failed([parsed.line]));
-  }
-
-  if (task === 'release-pack') {
-    return pack(root, parsed.arguments);
-  }
-
-  const { first, commit, folder } = parsed.arguments;
-  const project = resolve(root, folder);
-  const request = { pnpm: 'pnpm', tarballs: resolve(root, first), commit, folder: project };
-
-  return check(project, pinRelease(root, request));
-};
+): TaskResult | undefined => runRelease[task](root, rest);

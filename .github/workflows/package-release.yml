@@ -32,7 +32,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # A tag packs the packages whose version npm lacks. A pull request has no tag, so it packs
-      # every public package under the tag that its CLI version would get.
+      # every public package.
       - name: Pack the release
         id: pack
         env:
@@ -42,8 +42,7 @@ jobs:
           if [ -n "$TAG" ]; then
             pnpm xtask release-pack --tag "$TAG" --commit "$COMMIT" "$RUNNER_TEMP/tarballs"
           else
-            version=$(jq --raw-output .version packages/cli/package.json)
-            pnpm xtask release-pack --all --tag "v$version" --commit "$COMMIT" "$RUNNER_TEMP/tarballs"
+            pnpm xtask release-pack --all --commit "$COMMIT" "$RUNNER_TEMP/tarballs"
           fi
 
           echo "count=$(jq length "$RUNNER_TEMP/tarballs/packages.json")" >> "$GITHUB_OUTPUT"

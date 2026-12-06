@@ -12,11 +12,10 @@ import { runProcess } from './runProcess.ts';
 import type { ProcessResult } from './runProcess.ts';
 
 export interface PackRequest {
-  readonly tag: string;
   readonly commit: string;
   readonly output: string;
   // A release packs the versions npm lacks. A trial run packs every public package.
-  readonly scope: 'unpublished' | 'all';
+  readonly scope: { readonly kind: 'release'; readonly tag: string } | { readonly kind: 'all' };
 }
 
 export type PackRefusal =
@@ -110,7 +109,7 @@ const unpublishedOf = (manifests: readonly PackageManifest[]) =>
 const packagesToPack = (manifests: readonly PackageManifest[], scope: PackRequest['scope']) =>
   Effect.gen(function* () {
     const publicPackages = manifests.filter(({ isPrivate }) => !isPrivate);
-    const selected = scope === 'all' ? publicPackages : yield* unpublishedOf(publicPackages);
+    const selected = scope.kind === 'all' ? publicPackages : yield* unpublishedOf(publicPackages);
     const others = selected.filter(({ name }) => name !== cliPackage);
     const cli = selected.filter(({ name }) => name === cliPackage);
 
@@ -157,7 +156,7 @@ const withReleaseFile = <Value, Failure, Services>(
 // these tarballs and npm publishes them, so no package is packed a second time.
 export const packRelease = (
   root: string,
-  { tag, commit, output, scope }: PackRequest,
+  { commit, output, scope }: PackRequest,
 ): Effect.Effect<
   readonly PackedPackage[],
   InvalidManifest | PackFailed | PackRefused | PlatformError.PlatformError | RegistryFailure,
@@ -172,8 +171,12 @@ export const packRelease = (
       return yield* refuse({ reason: 'no-cli-package' });
     }
 
-    if (tag !== `v${cli.version}`) {
-      return yield* refuse({ reason: 'tag-version-mismatch', tag, version: cli.version });
+    if (scope.kind === 'release' && scope.tag !== `v${cli.version}`) {
+      return yield* refuse({
+        reason: 'tag-version-mismatch',
+        tag: scope.tag,
+        version: cli.version,
+      });
     }
 
     yield* fileSystem.makeDirectory(output, { recursive: true });
