@@ -20,12 +20,14 @@ it('checkModuleRowPaths accepts file, closed, and open rows whose paths exist', 
       'src/config/config.ts': '',
       'src/config/models.ts': '',
       'src/view/view.tsx': '',
+      'src/tool/tool.mts': '',
       'src/core/lesson.ts': '',
     },
     [
       { kind: 'file', name: 'errors', path: 'src/errors.ts' },
       { kind: 'closed', name: 'config', path: 'src/config', public: ['src/config/models.ts'] },
       { kind: 'closed', name: 'view', path: 'src/view', public: [] },
+      { kind: 'closed', name: 'tool', path: 'src/tool', public: [] },
       { kind: 'open', name: 'core', path: 'src/core' },
     ],
   );
@@ -50,11 +52,6 @@ it.each([
     key: 'gone:src/gone',
   },
   {
-    name: 'a closed row without its entry file',
-    row: { kind: 'closed', name: 'config', path: 'src/config', public: [] },
-    key: 'config:src/config/config.ts',
-  },
-  {
     name: 'a closed row with a public file that does not exist',
     row: { kind: 'closed', name: 'report', path: 'src/report', public: ['src/report/gone.ts'] },
     key: 'report:src/report/gone.ts',
@@ -74,3 +71,11 @@ it.each([
     expect(found(problems)).toEqual([['stomme.toml', 'module-row-path', key]]);
   },
 );
+
+it('checkModuleRowPaths reports a closed folder row without its entry file as folder-module-entry', async () => {
+  const problems = await check({ 'src/config/models.ts': '' }, [
+    { kind: 'closed', name: 'config', path: 'src/config', public: ['src/config/models.ts'] },
+  ]);
+
+  expect(found(problems)).toEqual([['stomme.toml', 'folder-module-entry', 'config']]);
+});

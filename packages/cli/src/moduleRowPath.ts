@@ -14,11 +14,9 @@ interface ExpectedPath {
   kind: PathKind;
 }
 
-const entryCandidates = (folder: string) => {
-  const entry = posix.join(folder, posix.basename(folder));
+const sourceExtensions = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'];
 
-  return [`${entry}.ts`, `${entry}.tsx`];
-};
+const entryOf = (folder: string) => posix.join(folder, posix.basename(folder));
 
 const pathsOf = (row: ModuleRow): ExpectedPath[] => {
   if (row.kind === 'file') {
@@ -51,20 +49,23 @@ const entryProblem = (root: string, row: ModuleRow) =>
       return undefined;
     }
 
-    const candidates = entryCandidates(row.path);
-    const kinds = yield* Effect.all(candidates.map((path) => pathKind(posix.join(root, path))));
+    const entry = entryOf(row.path);
+
+    const candidates = sourceExtensions.map((extension) =>
+      posix.join(root, `${entry}.${extension}`),
+    );
+
+    const kinds = yield* Effect.all(candidates.map((path) => pathKind(path)));
 
     if (kinds.includes('file')) {
       return undefined;
     }
 
-    const [entry = row.path] = candidates;
-
     return {
-      rule: 'module-row-path',
+      rule: 'folder-module-entry',
       path: configFile,
-      message: `has a closed module \`${row.name}\` without its entry file \`${entry}\`; add the entry or make the row open`,
-      key: `${row.name}:${entry}`,
+      message: `has a closed module \`${row.name}\` without its entry file \`${entry}.ts\``,
+      key: row.name,
     } satisfies Problem;
   });
 

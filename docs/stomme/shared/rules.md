@@ -31,7 +31,7 @@ enforced. The Status column names what a partly enforced rule does not detect.
 | `adr-index-entry` | Every link in the ADR index's Index section is a list item that holds only `[NNNN: Title](./NNNN-slug.md)`. | common | `docs/adr/README.md` exists | none | packages/cli/src/adr/adrProblems.ts | packages/cli/tests/fixtures/rules/adr-index-entry | enforced |
 | `module-imports` | Imports follow the module table: a module imports only the modules its row allows. | common | the project has a module table | `modules` | packages/imports/src/rules/moduleBoundaries.ts | packages/imports/src/rules/moduleBoundaries.test.ts | plugin-owned |
 | `module-listed` | Every source file belongs to a module in the module table. | common | the project has a module table | `modules` | packages/imports/src/rules/moduleBoundaries.ts | packages/imports/src/rules/moduleBoundaries.test.ts | plugin-owned |
-| `module-row-path` | Every path in a module row exists, and a closed folder row has its entry file. | common | `stomme.toml` is valid | `modules` | packages/cli/src/moduleRowPath.ts | packages/cli/tests/fixtures/rules/module-row-path | enforced |
+| `module-row-path` | Every path in a module row exists. | common | `stomme.toml` is valid | `modules` | packages/cli/src/moduleRowPath.ts | packages/cli/tests/fixtures/rules/module-row-path | enforced |
 | `module-table-order` | Module registries and their lists are sorted and free of duplicates. | typescript | the project has a module table | none | none | none | project-local |
 | `module-private-file` | Other modules use a closed folder module through its entry or public files only. | common | the project has a module table | `modules` | packages/imports/src/rules/moduleBoundaries.ts | packages/imports/src/rules/moduleBoundaries.test.ts | plugin-owned |
 | `composition-root-import` | No module imports the composition root. | typescript | the project has a composition root | none | none | none | project-local |
@@ -43,7 +43,7 @@ enforced. The Status column names what a partly enforced rule does not detect.
 | `typescript-catch-all-name` | A TypeScript file or folder is not named after a catch-all. | typescript | always | none | not ported | packages/cli/tests/fixtures/rules/typescript-catch-all-name | not enforced |
 | `no-index-file` | Source folders hold no index files. | typescript | always | none | not ported | packages/cli/tests/fixtures/rules/no-index-file | not enforced |
 | `one-file-folder` | A module with one production source file is a flat file, not a folder. | typescript | always | none | none | none | project-local |
-| `folder-module-entry` | A folder module has an entry file named after its folder. | typescript | always | none | none | none | project-local |
+| `folder-module-entry` | A folder module has an entry file named after its folder. | typescript | `stomme.toml` is valid | `modules` | packages/cli/src/moduleRowPath.ts | packages/cli/tests/fixtures/rules/folder-module-entry | partial; not enforced: a folder module without a row, and an open row |
 | `test-file-name` | A source test file is named after a module beside it. | typescript | always | none | not ported | packages/cli/tests/fixtures/rules/test-file-name | not enforced |
 | `fixture-import` | Production code does not load fixtures. | typescript | always | none | none | none | project-local |
 | `versioned-record` | A versioned record format has a version literal and current, newer, and malformed fixtures. | typescript | the project writes versioned records | none | none | none | project-local |

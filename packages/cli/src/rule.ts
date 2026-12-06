@@ -216,7 +216,7 @@ export const rules = {
     },
   },
   'module-row-path': {
-    summary: 'Every path in a module row exists, and a closed folder row has its entry file.',
+    summary: 'Every path in a module row exists.',
     owner: 'common',
     applies: '`stomme.toml` is valid',
     fields: ['modules'],
@@ -312,9 +312,13 @@ export const rules = {
   'folder-module-entry': {
     summary: 'A folder module has an entry file named after its folder.',
     owner: 'typescript',
-    applies: 'always',
-    fields: [],
-    enforcement: { kind: 'projectLocal' },
+    applies: '`stomme.toml` is valid',
+    fields: ['modules'],
+    enforcement: {
+      kind: 'enforced',
+      checker: 'packages/cli/src/moduleRowPath.ts',
+      unenforced: 'a folder module without a row, and an open row',
+    },
   },
   'test-file-name': {
     summary: 'A source test file is named after a module beside it.',

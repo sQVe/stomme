@@ -23,6 +23,7 @@ const failPaths = {
   'role-name': 'stomme.toml',
   'role-path': 'stomme.toml',
   'module-row-path': 'stomme.toml',
+  'folder-module-entry': 'stomme.toml',
   'required-part': 'LICENSE',
   'adr-duplicate-number': 'docs/adr/0001-one.md',
   'adr-file-name': 'docs/adr/0001-.md',
