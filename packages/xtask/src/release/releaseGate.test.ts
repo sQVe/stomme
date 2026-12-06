@@ -14,8 +14,6 @@ import { gateProject, pinRelease } from './releaseGate.ts';
 import { renderWorkflow } from './workflowDifference.ts';
 
 interface FakePnpm {
-  // What `pnpm config get` prints: the overrides the project already has.
-  readonly overrides?: string;
   // Shell lines that run for `pnpm add`, `pnpm install` and `pnpm exec`.
   readonly add?: string;
   readonly install?: string;
@@ -45,12 +43,11 @@ const syncWorkflow = '.github/workflows/sync-update.yml';
 const ocrWorkflow = '.github/workflows/ocr.yml';
 
 // A pnpm that appends each call to `calls` in the folder it runs in.
-const fakePnpm = ({ overrides = 'null', add = '', install = '', exec = '' }: FakePnpm) =>
+const fakePnpm = ({ add = '', install = '', exec = '' }: FakePnpm) =>
   fakeTool(
     [
       'echo "$*" >> calls',
       'case "$1" in',
-      `  config) if [ "$2" = get ]; then echo '${overrides}'; fi ;;`,
       `  add) : ; ${add} ;;`,
       `  install) : ; ${install} ;;`,
       `  exec) : ; ${exec} ;;`,
@@ -79,7 +76,6 @@ const gate = ({
       const outcome = yield* gateProject({
         pnpm: yield* fakePnpm(pnpm),
         tarballs,
-        commit,
         folder,
       });
 
@@ -106,27 +102,21 @@ it('gateProject passes after it installs the tarballs, syncs and runs the full c
   expect(checked).toBe(true);
 
   expect(calls).toEqual([
-    'config get --json overrides',
     `config set --location project --json overrides ${overrides}`,
     'install --no-frozen-lockfile',
     'exec stomme sync',
   ]);
 });
 
-it('gateProject overrides each package at the version of its tarball and keeps the overrides of the project', async () => {
-  const { calls, tarballs } = await gate({
-    pnpm: { overrides: '{ "vite": "npm:other@1.0.0" }' },
-    packages: [styleTarball, cliTarball],
-  });
-
-  const [, set = ''] = calls;
+it('gateProject overrides each package at the version of its tarball', async () => {
+  const { calls, tarballs } = await gate({ packages: [styleTarball, cliTarball] });
+  const [set = ''] = calls;
 
   const written: unknown = JSON.parse(
     set.replace('config set --location project --json overrides ', ''),
   );
 
   expect(written).toEqual({
-    vite: 'npm:other@1.0.0',
     '@sqve/stomme-ts-style@2.0.0': `file:${join(tarballs, styleTarball.file)}`,
     '@sqve/stomme@1.2.3': `file:${join(tarballs, cliTarball.file)}`,
   });
@@ -152,7 +142,7 @@ it.each([
   expect(checked).toBe(false);
 });
 
-it('gateProject moves the workflow calls to the release commit before it installs', async () => {
+it('gateProject leaves existing workflow calls intact before it installs', async () => {
   const call = '    uses: sQVe/stomme/.github/workflows/sync-update.yml@v0.2.0\n';
 
   const { text } = await gate({
@@ -161,9 +151,7 @@ it('gateProject moves the workflow calls to the release commit before it install
     read: 'seen-at-install',
   });
 
-  expect(text).toBe(
-    `    uses: sQVe/stomme/.github/workflows/sync-update.yml@${commit} # v${version}\n`,
-  );
+  expect(text).toBe(call);
 });
 
 it('gateProject fails at install with the output and runs no sync and no check', async () => {

@@ -87,12 +87,9 @@ jobs:
             "$RUNNER_TEMP/project" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Run the full check of the new project
         shell: bash
-        env:
-          COMMIT: ${{ github.sha }}
         run: |
           pnpm --silent xtask release-gate \
             --tarballs "$RUNNER_TEMP/tarballs" \
-            --commit "$COMMIT" \
             "$RUNNER_TEMP/project" | tee -a "$GITHUB_STEP_SUMMARY"
 
   publish:

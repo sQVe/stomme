@@ -73,14 +73,13 @@ configuration.
 
 ### The release gate
 
-The release gate installs the packed CLI outside the workspace and runs its `stomme init` in an
+`release-pin` installs the packed CLI outside the workspace and runs its `stomme init` in an
 empty folder, with `STOMME_RELEASE_COMMIT` removed from the environment. It requires each workflow
 to equal its common skeleton with `{{commit}}` and `{{version}}` replaced. A package that holds the
-wrong commit or none, or writes any other difference, fails before npm has it. The 0.2.x gate ran
-the same check on the candidate binary.
+wrong commit or none, or writes any other difference, fails before npm has it.
 
-Before it checks a project, the gate moves the project's reusable stomme workflow calls to the tag
-commit with the candidate version, as the project's update does.
+`release-gate` uses the project that `release-pin` creates. Its workflow calls already pin the
+release commit.
 
 ## Consequences
 

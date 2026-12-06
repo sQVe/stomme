@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 
-import { Effect, FileSystem, Schema } from 'effect';
-import type { PlatformError, Scope } from 'effect';
+import { Effect, FileSystem } from 'effect';
+import type { PlatformError, Schema, Scope } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
 import { configFile, readInstallation } from '../../../cli/src/config/config.ts';
@@ -11,15 +11,17 @@ import { failedAt, passed } from './releaseOutcome.ts';
 import type { Outcome } from './releaseOutcome.ts';
 import { checkPin } from './releasePin.ts';
 import { runProcess } from './runProcess.ts';
-import { moveProjectWorkflowCalls } from './workflowCalls.ts';
 
 export interface ReleaseRequest {
   // The executable that installs packages, which a test replaces.
   readonly pnpm: string;
   // The folder with the tarballs of the release and their list.
   readonly tarballs: string;
-  readonly commit: string;
   readonly folder: string;
+}
+
+interface PinReleaseRequest extends ReleaseRequest {
+  readonly commit: string;
 }
 
 type Gate = Effect.Effect<
@@ -44,7 +46,7 @@ const noCandidate = (tarballs: string) =>
 
 // Installs the CLI tarball into a temporary folder, outside the workspace and the folder that
 // `stomme init` must find empty, and checks the workflows its `stomme init` writes.
-export const pinRelease = (root: string, request: ReleaseRequest): Gate =>
+export const pinRelease = (root: string, request: PinReleaseRequest): Gate =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const candidate = yield* readCandidate(request.tarballs);
@@ -72,10 +74,6 @@ export const pinRelease = (root: string, request: ReleaseRequest): Gate =>
     });
   });
 
-const overridesSchema = Schema.fromJsonString(
-  Schema.NullOr(Schema.Record(Schema.String, Schema.String)),
-);
-
 // An override for a version applies only where the project asks for that version, so a package
 // that the project pins at an earlier version still comes from npm.
 const tarballOverrides = (tarballs: string, packages: readonly PackedPackage[]) =>
@@ -86,43 +84,24 @@ const tarballOverrides = (tarballs: string, packages: readonly PackedPackage[]) 
     ]),
   );
 
-// pnpm reads and writes the overrides, so the project's other settings stay as they are.
-const overridePackages = (request: ReleaseRequest, packages: readonly PackedPackage[]) =>
-  Effect.gen(function* () {
-    const options = { cwd: request.folder };
-    const read = yield* runProcess(request.pnpm, ['config', 'get', '--json', 'overrides'], options);
-
-    if (read.exitCode !== 0) {
-      return read;
-    }
-
-    const existing = yield* Schema.decodeUnknownEffect(overridesSchema)(read.output);
-    const overrides = { ...existing, ...tarballOverrides(request.tarballs, packages) };
-    const setArguments = ['config', 'set', '--location', 'project', '--json', 'overrides'];
-
-    return yield* runProcess(request.pnpm, [...setArguments, JSON.stringify(overrides)], options);
-  });
-
 const install = (request: ReleaseRequest, packages: readonly PackedPackage[]) =>
   Effect.gen(function* () {
-    const overridden = yield* overridePackages(request, packages);
+    const options = { cwd: request.folder };
+    const overrides = JSON.stringify(tarballOverrides(request.tarballs, packages));
+    const setArguments = ['config', 'set', '--location', 'project', '--json', 'overrides'];
+    const overridden = yield* runProcess(request.pnpm, [...setArguments, overrides], options);
 
     if (overridden.exitCode !== 0) {
       return overridden;
     }
 
     // A changed override changes the lockfile, which pnpm refuses by default in CI.
-    return yield* runProcess(request.pnpm, ['install', '--no-frozen-lockfile'], {
-      cwd: request.folder,
-    });
+    return yield* runProcess(request.pnpm, ['install', '--no-frozen-lockfile'], options);
   });
 
-// Updates a project to the release as its own update does, then runs its full check: the calls
-// of the stomme workflows move to the release commit, the tarballs replace the registry copies,
-// and the release's `stomme sync` runs.
 export const gateProject = (request: ReleaseRequest): Gate =>
   Effect.gen(function* () {
-    const { folder, pnpm, tarballs, commit } = request;
+    const { folder, pnpm, tarballs } = request;
     const candidate = yield* readCandidate(tarballs);
 
     if (candidate === undefined) {
@@ -140,8 +119,6 @@ export const gateProject = (request: ReleaseRequest): Gate =>
 
       return failedAt('project', reasons.join('\n'));
     }
-
-    yield* moveProjectWorkflowCalls(folder, candidate.cli.version, commit);
 
     const installed = yield* install(request, candidate.packages);
 

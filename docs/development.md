@@ -139,8 +139,9 @@ The [Package release workflow](../.github/workflows/package-release.yml) then ru
 
 - `Pack` packs each public package whose version npm lacks. It writes the tag's commit into the
   CLI package as `release.json`.
-- `Gate` installs the packed CLI outside the checkout and runs its `stomme init` in an empty
-  folder. It installs the packed files in the new project, then runs that project's full check.
+- `Gate` runs `release-pin` to install the packed CLI outside the checkout and run its `stomme
+  init` in an empty folder. Then `release-gate` installs the packed files in that project, syncs
+  it, and runs its full check.
 - `Publish` publishes the packed files to npm, the CLI last, and creates the GitHub Release.
 
 A release that failed partway is run again from the same tag. It skips each version that npm has.
@@ -163,7 +164,7 @@ version=$(jq --raw-output .version packages/cli/package.json)
 
 pnpm xtask release-pack --all --tag "v$version" --commit "$commit" "$tarballs"
 pnpm xtask release-pin --tarballs "$tarballs" --commit "$commit" "$project"
-pnpm xtask release-gate --tarballs "$tarballs" --commit "$commit" "$project"
+pnpm xtask release-gate --tarballs "$tarballs" "$project"
 ```
 
 Without `--all`, `release-pack` asks npm and packs only the packages whose version npm lacks.

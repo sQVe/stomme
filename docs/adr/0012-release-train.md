@@ -48,17 +48,15 @@ version in the repository until a release moves it.
 The workflow packs each package once. The gate and the publish step use those files, so npm gets
 the bytes that the gate tested.
 
-- The gate installs the packed CLI outside the workspace and runs its `stomme init` in an empty
-  folder.
+- `release-pin` installs the packed CLI outside the workspace and runs its `stomme init` in an
+  empty folder.
 - In the new project, each packed package replaces the registry copy where the project asks for
   exactly that version. A package that the project pins at an earlier version comes from npm, as
   it will for a real project.
-- The gate then runs the release's `stomme sync` and the project's full check. A failure stops
-  the release before npm and before the GitHub Release.
+- `release-gate` runs the release's `stomme sync` and the full check of the project
+  `release-pin` creates. A failure stops the release before npm and before the GitHub Release.
 - A pull request runs the same pack and gate steps for every public package and publishes
   nothing, so a change that breaks the packed CLI fails before a release.
-- The gate takes any project folder, so a release can also gate an adopted project. The workflow
-  gates only the new project until the adopted projects install the npm package.
 
 ### Publishing
 

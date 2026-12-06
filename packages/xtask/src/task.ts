@@ -12,7 +12,7 @@ const usage = [
   '  pnpm xtask rules',
   '  pnpm xtask release-pack [--all] --tag <tag> --commit <sha> <empty-folder>',
   '  pnpm xtask release-pin --tarballs <folder> --commit <sha> <empty-folder>',
-  '  pnpm xtask release-gate --tarballs <folder> --commit <sha> <project-folder>',
+  '  pnpm xtask release-gate --tarballs <folder> <project-folder>',
   '',
   'rules         Write the rules table from the rule registry, with its synced copy and the',
   '              hash in the sync record.',
@@ -21,7 +21,8 @@ const usage = [
   '              public package without asking npm.',
   'release-pin   Run `stomme init` from the packed CLI in the folder and require its workflow',
   '              calls to pin the commit.',
-  'release-gate  Install the packed packages in the project, sync it and run its full check.',
+  'release-gate  Install the packed packages in the project release-pin creates, then sync',
+  '              it and run its full check.',
 ].join('\n');
 
 const failed = (reason: string): CommandResult => ({

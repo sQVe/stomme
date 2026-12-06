@@ -89,6 +89,8 @@ it.effect.each([
 );
 
 const commit = '0123456789abcdef0123456789abcdef01234567';
+const commitArguments = ['--commit', commit];
+const pinCommitArguments = (task: string) => (task === 'release-pin' ? commitArguments : []);
 
 const packages = {
   'packages/cli/package.json': '{ "name": "@sqve/stomme", "version": "1.2.3" }\n',
@@ -172,8 +174,7 @@ it.effect.each(['release-pin', 'release-gate'])(
         '--all',
         '--tarballs',
         '{tarballs}',
-        '--commit',
-        commit,
+        ...pinCommitArguments(task),
         '{output}',
       ]);
 
@@ -208,7 +209,7 @@ it.effect.each(['release-pin', 'release-gate'])(
   (task) =>
     Effect.gen(function* () {
       const { result, output } = yield* runRelease(
-        [task, '--tarballs', '{tarballs}', '--commit', commit, '{output}'],
+        [task, '--tarballs', '{tarballs}', ...pinCommitArguments(task), '{output}'],
         ['@sqve/stomme-ts-style'],
       );
 
@@ -229,8 +230,7 @@ it.effect.each(['release-pin', 'release-gate'])(
         task,
         '--tarballs',
         '{output}',
-        '--commit',
-        commit,
+        ...pinCommitArguments(task),
         '{output}',
       ]);
 
@@ -241,9 +241,42 @@ it.effect.each(['release-pin', 'release-gate'])(
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-const releaseTasks = [
+it.effect('runTask release-gate checks a project without a commit argument', () =>
+  Effect.gen(function* () {
+    const { result, output } = yield* runRelease(
+      ['release-gate', '--tarballs', '{tarballs}', '{output}'],
+      ['@sqve/stomme-ts-style'],
+    );
+
+    expect(result.outputLines?.slice(0, 2)).toEqual([
+      `### ${basename(output)}`,
+      'Failed at candidate',
+    ]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('runTask release-gate shows usage for a commit argument', () =>
+  Effect.gen(function* () {
+    const { result } = yield* runRelease([
+      'release-gate',
+      '--tarballs',
+      '{tarballs}',
+      '--commit',
+      commit,
+      '{output}',
+    ]);
+
+    expect(result.lines).toEqual([expect.stringContaining('Usage:')]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+const tasksWithCommit = [
   { task: 'release-pack', flag: '--tag', value: 'v1.2.3' },
   { task: 'release-pin', flag: '--tarballs', value: '{tarballs}' },
+];
+
+const releaseTasks = [
+  ...tasksWithCommit,
   { task: 'release-gate', flag: '--tarballs', value: '{tarballs}' },
 ];
 
@@ -270,7 +303,7 @@ it.effect.each([
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect.each(releaseTasks)(
+it.effect.each(tasksWithCommit)(
   'runTask $task exits 1 and names `--commit` for a commit that is not a full commit ID',
   ({ task, flag, value }) =>
     Effect.gen(function* () {
@@ -287,12 +320,12 @@ it.effect.each(releaseTasks)(
   'runTask $task exits 1 and writes nothing for a folder argument that is not valid UTF-8',
   ({ task, flag, value }) =>
     Effect.gen(function* () {
+      const flags = task === 'release-gate' ? [] : commitArguments;
       const { result, outputEntries } = yield* runRelease([
         task,
         flag,
         value,
-        '--commit',
-        commit,
+        ...flags,
         '{output}/bad\uFFFDname',
       ]);
 
@@ -312,8 +345,7 @@ it.effect.each(['release-pin', 'release-gate'])(
         task,
         '--tarballs',
         '{tarballs}/bad\uFFFDname',
-        '--commit',
-        commit,
+        ...pinCommitArguments(task),
         '{output}',
       ]);
 
@@ -328,7 +360,8 @@ it.effect.each(releaseTasks)(
   'runTask $task exits 1 with the usage for a misspelled flag',
   ({ task, flag, value }) =>
     Effect.gen(function* () {
-      const { result } = yield* runRelease([task, flag, value, '--commit-x', commit, '{output}']);
+      const flags = task === 'release-gate' ? [] : commitArguments;
+      const { result } = yield* runRelease([task, `${flag}-x`, value, ...flags, '{output}']);
 
       expect(result.exitCode).toBe(1);
       expect(result.lines).toHaveLength(1);

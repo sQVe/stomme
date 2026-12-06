@@ -26,8 +26,7 @@ it.effect(
   'xtask release-gate exits 1 with a message for a project folder whose bytes are not valid UTF-8',
   () =>
     Effect.gen(function* () {
-      const commit = '0123456789abcdef0123456789abcdef01234567';
-      const task = `release-gate --tarballs tarballs --commit ${commit}`;
+      const task = 'release-gate --tarballs tarballs';
       const script = `exec "$0" "$1" ${task} "$(printf 'bad\\377name')"`;
 
       const result = yield* runProcess('sh', ['-c', script, process.execPath, entryPoint], {

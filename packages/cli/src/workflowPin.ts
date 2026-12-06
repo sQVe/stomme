@@ -7,7 +7,7 @@ import { isCommit } from './commit.ts';
 import { entryKind } from './pathKind.ts';
 import type { Problem } from './problem.ts';
 
-export interface Call {
+interface Call {
   readonly workflow: string;
   readonly owner: string;
   readonly reference: string;
@@ -17,7 +17,7 @@ export interface Call {
 
 const githubFolder = '.github';
 
-export const workflowsFolder = `${githubFolder}/workflows`;
+const workflowsFolder = `${githubFolder}/workflows`;
 const workflowName = /\.ya?ml$/u;
 const workflowsPrefix = 'sqve/stomme/.github/workflows/';
 const renovateOwner = 'sQVe/stomme';
@@ -98,9 +98,7 @@ const callProblem = (call: Call, version: string): string | undefined => {
 
 // Every call of a stomme workflow in the text, with the index of its line. A line inside a block
 // scalar is text, not a call.
-export const findStommeCalls = (
-  text: string,
-): { readonly index: number; readonly call: Call }[] => {
+const findStommeCalls = (text: string): { readonly index: number; readonly call: Call }[] => {
   const calls: { readonly index: number; readonly call: Call }[] = [];
   let scalarIndent: number | undefined;
 
@@ -149,7 +147,7 @@ export const findWorkflowPinProblems = (path: string, text: string, version: str
 
 // The names of the workflow files of a project. A symbolic link is skipped, so a caller reads
 // and writes no file outside the workflows folder.
-export const workflowNames = Effect.fn('workflowNames')(function* (
+const workflowNames = Effect.fn('workflowNames')(function* (
   root: string,
 ): Effect.fn.Return<string[], PlatformError.PlatformError, FileSystem.FileSystem> {
   const fileSystem = yield* FileSystem.FileSystem;
