@@ -618,6 +618,17 @@ it('syncProject refuses an edited rule text and changes nothing', async () => {
   expect(run.after).toEqual(run.before);
 });
 
+it('syncProject refuses a project rule text file with a staging name and changes nothing', async () => {
+  const file = '.stomme-staging.9.1.AGENTS.md';
+  const rules = JSON.stringify({ rules: [{ name: 'web', path: 'src/**', rule: `../${file}` }] });
+  const files = { ...projectFiles, [ruleFile]: rules, [file]: 'Keep modules small.\n' };
+  const run = await refusedRun(files, () => Effect.void);
+
+  expect(run.after[file]).toBeDefined();
+  expect(run.found).toEqual({ reason: 'ocr-rules', path: ruleFile });
+  expect(run.after).toEqual(run.before);
+});
+
 it.each([
   { name: 'a project rule file that is not JSON', files: { [ruleFile]: '{' }, path: ruleFile },
   {
