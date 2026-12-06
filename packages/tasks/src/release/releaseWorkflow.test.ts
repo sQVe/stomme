@@ -13,6 +13,12 @@ import { runProcess } from './runProcess.ts';
 
 const workflowFile = '.github/workflows/package-release.yml';
 
+const scriptsSchema = Schema.fromJsonString(
+  Schema.Struct({ scripts: Schema.Record(Schema.String, Schema.String) }),
+);
+
+const pnpmScriptCall = /\bpnpm (?:--silent )?(?:run )?([a-z][\w:-]*)/gu;
+
 const stepScript = (workflow: string, name: string) => {
   const [, namedStep] = workflow.split(`      - name: ${name}\n`);
   const [step] = namedStep?.split(/\n      - (?:name|uses): /u) ?? [];
@@ -84,6 +90,25 @@ esac`);
       expect(outputs).toBe('commit=release-commit\n');
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
+);
+
+it.effect('the workflow runs only pnpm scripts that the root package defines', () =>
+  Effect.gen(function* () {
+    const manifest = yield* readText(repositoryRoot, 'package.json');
+    const workflow = yield* readText(repositoryRoot, workflowFile);
+    const scripts = yield* Schema.decodeUnknownEffect(scriptsSchema)(manifest);
+
+    const called = [...workflow.matchAll(pnpmScriptCall)]
+      .map((match) => match[1])
+      .filter((name) => name !== 'install');
+
+    const undefinedScripts = called.filter(
+      (name) => name === undefined || !(name in scripts.scripts),
+    );
+
+    expect(called).toContain('task');
+    expect(undefinedScripts).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
 );
 
 it.effect('the pack job replaces the tarballs artifact on a rerun', () =>
@@ -233,10 +258,6 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const manifest = yield* readText(repositoryRoot, 'package.json');
-
-      const scriptsSchema = Schema.fromJsonString(
-        Schema.Struct({ scripts: Schema.Record(Schema.String, Schema.String) }),
-      );
 
       const scripts = yield* Schema.decodeUnknownEffect(scriptsSchema)(manifest);
       const packages = ['@sqve/stomme', '@sqve/stomme-ts-imports', '@sqve/stomme-ts-style'];
