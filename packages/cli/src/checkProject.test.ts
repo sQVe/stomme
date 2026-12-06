@@ -9,15 +9,16 @@ import { pathsAndRules } from '../tests/pathsAndRules.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import { checkProject } from './checkProject.ts';
 import { readRelease } from './sync/foundation.ts';
+import type { Release } from './sync/foundation.ts';
 import { syncProject } from './sync/sync.ts';
 
 type Files = Readonly<Record<string, string>>;
 
 // Syncs a project with a valid `stomme.toml` first, then writes the files that drift from it.
-const check = Effect.fn('check')(function* (
+const checkedProblems = Effect.fn('checkedProblems')(function* (
   files: Files,
   drift: Files = {},
-  release = fixtureRelease,
+  release: Release = fixtureRelease,
 ) {
   const root = yield* writeProject(files);
 
@@ -27,7 +28,15 @@ const check = Effect.fn('check')(function* (
     yield* writeText(root, path, text);
   }
 
-  return pathsAndRules(yield* checkProject(root, release));
+  return yield* checkProject(root, release);
+});
+
+const check = Effect.fn('check')(function* (
+  files: Files,
+  drift: Files = {},
+  release: Release = fixtureRelease,
+) {
+  return pathsAndRules(yield* checkedProblems(files, drift, release));
 });
 
 const movingCall =
@@ -108,11 +117,12 @@ path = "src/c.ts"
 
     const release = yield* readRelease;
 
-    const result = yield* check(files, {}, release);
+    const problems = yield* checkedProblems(files, {}, release);
+    const identities = problems.map(({ path, rule, key }) => [path, rule, key]);
 
-    expect(result).toEqual([
-      ['stomme.toml', 'module-row-path'],
-      ['stomme.toml', 'module-row-path'],
+    expect(identities).toEqual([
+      ['stomme.toml', 'module-row-path', 'b:src/b.ts'],
+      ['stomme.toml', 'module-row-path', 'c:src/c.ts'],
     ]);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
