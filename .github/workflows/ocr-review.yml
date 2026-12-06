@@ -273,7 +273,10 @@ jobs:
       - name: Install stomme from the project pin
         if: steps.decision.outputs.review == 'true' && !inputs.workspace-cli
         run: |
-          if ! pin=$(jq -r '.devDependencies["@sqve/stomme"] // empty' package.json); then
+          if ! pin=$(jq -cs '
+            if length == 1 then .[0] else error("Expected one JSON value") end
+            | .devDependencies["@sqve/stomme"] | select(. != null)
+          ' package.json); then
             echo "::error::Could not read package.json, so the stomme version is unknown."
             exit 1
           fi
@@ -283,10 +286,14 @@ jobs:
             exit 1
           fi
 
-          if ! [[ "$pin" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::package.json must pin @sqve/stomme to an exact version, such as 0.3.0, not: $pin"
+          # Validate the JSON string before removing its quotes so escapes cannot become part of a version.
+          number='(0|[1-9][0-9]*)'
+          identifier="($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+          if ! [[ "$pin" =~ ^\"$number\.$number\.$number(-$identifier(\.$identifier)*)?\"$ ]]; then
+            printf '::error::package.json must pin @sqve/stomme to an exact version, such as 0.3.0, not: %s\n' "${pin//%/%25}"
             exit 1
           fi
+          pin=${pin:1:-1}
 
           # npm must not read the checkout's .npmrc, which could name another registry.
           directory=$(mktemp -d "$RUNNER_TEMP/stomme.XXXXXX")

@@ -293,6 +293,11 @@ const refusals = [
     error: 'Could not read package.json, so the stomme version is unknown.',
   },
   {
+    name: 'a package.json with two JSON values',
+    files: { 'package.json': `${manifest({ '@sqve/stomme': '0.3.0' }).trimEnd()}{}` },
+    error: 'Could not read package.json, so the stomme version is unknown.',
+  },
+  {
     name: 'no development dependencies',
     files: { 'package.json': '{ "name": "project" }\n' },
     error: 'package.json names no @sqve/stomme under devDependencies.',
@@ -306,6 +311,17 @@ const refusals = [
       })}\n`,
     },
     error: 'package.json names no @sqve/stomme under devDependencies.',
+  },
+  {
+    name: 'a pin with a trailing newline',
+    files: { 'package.json': manifest({ '@sqve/stomme': '0.3.0\n' }) },
+    error: 'package.json must pin @sqve/stomme to an exact version, such as 0.3.0, not: "0.3.0\\n"',
+  },
+  {
+    name: 'a pin with an embedded newline',
+    files: { 'package.json': manifest({ '@sqve/stomme': '0.3.0\n::warning::x' }) },
+    error:
+      'package.json must pin @sqve/stomme to an exact version, such as 0.3.0, not: "0.3.0\\n::warning::x"',
   },
   ...[
     '^0.3.1',
@@ -321,7 +337,7 @@ const refusals = [
   ].map((pin) => ({
     name: `the pin ${pin}`,
     files: { 'package.json': manifest({ '@sqve/stomme': pin }) },
-    error: `package.json must pin @sqve/stomme to an exact version, such as 0.3.0, not: ${pin}`,
+    error: `package.json must pin @sqve/stomme to an exact version, such as 0.3.0, not: ${JSON.stringify(pin)}`,
   })),
 ];
 
