@@ -1,10 +1,12 @@
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, FileSystem } from 'effect';
+import { Effect, FileSystem, Layer } from 'effect';
 
 import { writeProject } from '../../cli/tests/writeProject.ts';
+import { writePackedPackages } from './release/packedPackages.ts';
+import { PublishedVersions } from './release/releasePack.ts';
 import { renderRuleTable } from './ruleTable.ts';
 import { runTask } from './task.ts';
 
@@ -17,6 +19,11 @@ const staleRepository = {
   [syncRecord]: `[files]\n"shared/rules.md" = "${'0'.repeat(64)}"\n`,
 };
 
+// A registry that has no version, so every public package is packed.
+const emptyRegistry = Layer.succeed(PublishedVersions, {
+  isPublished: () => Effect.succeed(false),
+});
+
 // Runs the task in a repository with the files, then reads the rules table.
 const run = Effect.fn('run')(function* (
   taskArguments: readonly string[],
@@ -24,7 +31,7 @@ const run = Effect.fn('run')(function* (
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const root = yield* writeProject(files);
-  const result = yield* runTask(taskArguments, root);
+  const result = yield* Effect.provide(runTask(taskArguments, root), emptyRegistry);
   const table = yield* fileSystem.readFileString(join(root, foundationTable));
 
   return { result, table };
@@ -79,4 +86,252 @@ it.effect.each([
     expect(result.lines[0]).toContain('xtask rules');
     expect(table).toBe('stale\n');
   }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+const commit = '0123456789abcdef0123456789abcdef01234567';
+
+const packages = {
+  'packages/cli/package.json': '{ "name": "@sqve/stomme", "version": "1.2.3" }\n',
+};
+
+// Runs a release task in a repository with the packages. `{output}` in an argument stands for
+// an empty folder, and `{tarballs}` for a folder that lists the tarballs of a release.
+const runRelease = Effect.fn('runRelease')(function* (
+  taskArguments: readonly string[],
+  listed: readonly string[] = [],
+  registry = emptyRegistry,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const root = yield* writeProject(packages);
+  const output = yield* writeProject({});
+  const tarballs = yield* writeProject({});
+  const list = listed.map((name) => ({ name, version: '1.2.3', file: `${name}.tgz` }));
+
+  yield* writePackedPackages(tarballs, list);
+
+  const resolved = taskArguments.map((argument) =>
+    argument.replace('{output}', output).replace('{tarballs}', tarballs),
+  );
+
+  const result = yield* Effect.provide(runTask(resolved, root), registry);
+
+  return {
+    result,
+    output,
+    outputEntries: (yield* fileSystem.readDirectory(output)).toSorted(),
+  };
+});
+
+it.effect('runTask release-pack packs the release, exits 0 and prints each tarball', () =>
+  Effect.gen(function* () {
+    const { result, outputEntries } = yield* runRelease([
+      'release-pack',
+      '--tag',
+      'v1.2.3',
+      '--commit',
+      commit,
+      '{output}',
+    ]);
+
+    expect(result).toEqual({
+      exitCode: 0,
+      lines: [],
+      outputLines: ['@sqve/stomme 1.2.3: sqve-stomme-1.2.3.tgz'],
+    });
+
+    expect(outputEntries).toEqual(['packages.json', 'sqve-stomme-1.2.3.tgz']);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+const fullRegistry = Layer.succeed(PublishedVersions, { isPublished: () => Effect.succeed(true) });
+const packArguments = ['--tag', 'v1.2.3', '--commit', commit, '{output}'];
+
+it.effect.each([
+  { name: 'packs no version that npm has', flags: [], expected: ['packages.json'] },
+  {
+    name: 'packs a version that npm has with `--all`',
+    flags: ['--all'],
+    expected: ['packages.json', 'sqve-stomme-1.2.3.tgz'],
+  },
+])('runTask release-pack $name', ({ flags, expected }) =>
+  Effect.gen(function* () {
+    const taskArguments = ['release-pack', ...flags, ...packArguments];
+    const { result, outputEntries } = yield* runRelease(taskArguments, [], fullRegistry);
+
+    expect(result.exitCode).toBe(0);
+    expect(outputEntries).toEqual(expected);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each(['release-pin', 'release-gate'])(
+  'runTask %s exits 1 with the usage for `--all`',
+  (task) =>
+    Effect.gen(function* () {
+      const { result } = yield* runRelease([
+        task,
+        '--all',
+        '--tarballs',
+        '{tarballs}',
+        '--commit',
+        commit,
+        '{output}',
+      ]);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.lines).toHaveLength(1);
+      expect(result.lines[0]).toContain(`xtask ${task}`);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  'runTask release-pack exits 1, names the tag and packs nothing for a tag of another version',
+  () =>
+    Effect.gen(function* () {
+      const { result, outputEntries } = yield* runRelease([
+        'release-pack',
+        '--tag',
+        'v9.9.9',
+        '--commit',
+        commit,
+        '{output}',
+      ]);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.lines).toHaveLength(1);
+      expect(result.lines[0]).toContain('v9.9.9');
+      expect(outputEntries).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each(['release-pin', 'release-gate'])(
+  'runTask %s exits 1 and reports the failed step on standard output',
+  (task) =>
+    Effect.gen(function* () {
+      const { result, output } = yield* runRelease(
+        [task, '--tarballs', '{tarballs}', '--commit', commit, '{output}'],
+        ['@sqve/stomme-ts-style'],
+      );
+
+      expect(result.exitCode).toBe(1);
+      expect(result.lines).toEqual([]);
+
+      const heading = `### ${basename(output)}`;
+
+      expect(result.outputLines?.slice(0, 2)).toEqual([heading, 'Failed at candidate']);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each(['release-pin', 'release-gate'])(
+  'runTask %s exits 1 and names the folder whose list of tarballs cannot be read',
+  (task) =>
+    Effect.gen(function* () {
+      const { result } = yield* runRelease([
+        task,
+        '--tarballs',
+        '{output}',
+        '--commit',
+        commit,
+        '{output}',
+      ]);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.lines).toHaveLength(1);
+      expect(result.lines[0]).toContain('packages.json');
+      expect(result.outputLines).toBeUndefined();
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+const releaseTasks = [
+  { task: 'release-pack', flag: '--tag', value: 'v1.2.3' },
+  { task: 'release-pin', flag: '--tarballs', value: '{tarballs}' },
+  { task: 'release-gate', flag: '--tarballs', value: '{tarballs}' },
+];
+
+it.effect.each([
+  { name: 'shorter', value: '0123456789abcdef0123456789abcdef0123456' },
+  { name: 'longer', value: '0123456789abcdef0123456789abcdef012345678' },
+  { name: 'uppercase', value: '0123456789ABCDEF0123456789ABCDEF01234567' },
+  { name: 'not hex at the end', value: '0123456789abcdef0123456789abcdef0123456g' },
+])('runTask release-pack exits 1 and packs nothing for a commit that is $name', ({ value }) =>
+  Effect.gen(function* () {
+    const { result, outputEntries } = yield* runRelease([
+      'release-pack',
+      '--tag',
+      'v1.2.3',
+      '--commit',
+      value,
+      '{output}',
+    ]);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.lines).toHaveLength(1);
+    expect(result.lines[0]).toContain('--commit');
+    expect(outputEntries).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each(releaseTasks)(
+  'runTask $task exits 1 and names `--commit` for a commit that is not a full commit ID',
+  ({ task, flag, value }) =>
+    Effect.gen(function* () {
+      const { result } = yield* runRelease([task, flag, value, '--commit', 'main', '{output}']);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.lines).toHaveLength(1);
+      expect(result.lines[0]).toContain('--commit');
+      expect(result.outputLines).toBeUndefined();
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each(releaseTasks)(
+  'runTask $task exits 1 and writes nothing for a folder argument that is not valid UTF-8',
+  ({ task, flag, value }) =>
+    Effect.gen(function* () {
+      const { result, outputEntries } = yield* runRelease([
+        task,
+        flag,
+        value,
+        '--commit',
+        commit,
+        '{output}/bad\uFFFDname',
+      ]);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.lines).toHaveLength(1);
+      expect(result.lines[0]).toContain('UTF-8');
+      expect(result.outputLines).toBeUndefined();
+      expect(outputEntries).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each(['release-pin', 'release-gate'])(
+  'runTask %s exits 1 and names `--tarballs` for a tarball folder that is not valid UTF-8',
+  (task) =>
+    Effect.gen(function* () {
+      const { result } = yield* runRelease([
+        task,
+        '--tarballs',
+        '{tarballs}/bad\uFFFDname',
+        '--commit',
+        commit,
+        '{output}',
+      ]);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.lines).toHaveLength(1);
+      expect(result.lines[0]).toContain('--tarballs');
+      expect(result.outputLines).toBeUndefined();
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each(releaseTasks)(
+  'runTask $task exits 1 with the usage for a misspelled flag',
+  ({ task, flag, value }) =>
+    Effect.gen(function* () {
+      const { result } = yield* runRelease([task, flag, value, '--commit-x', commit, '{output}']);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.lines).toHaveLength(1);
+      expect(result.lines[0]).toContain(`xtask ${task}`);
+    }).pipe(Effect.provide(NodeServices.layer)),
 );

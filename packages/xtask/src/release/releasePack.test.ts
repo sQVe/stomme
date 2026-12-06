@@ -1,0 +1,213 @@
+import { join } from 'node:path';
+
+import { Effect, FileSystem, Layer } from 'effect';
+import { expect, it } from 'vitest';
+
+import { fileExists } from '../../../cli/tests/fileTree.ts';
+import { runOnDisk } from '../../../cli/tests/runOnDisk.ts';
+import { writeProject } from '../../../cli/tests/writeProject.ts';
+import { readPackedPackages } from './packedPackages.ts';
+import { packRelease, PublishedVersions, publicationOf, RegistryFailure } from './releasePack.ts';
+import type { PackRequest } from './releasePack.ts';
+import { runProcess } from './runProcess.ts';
+
+interface Packing {
+  readonly files?: Readonly<Record<string, string>>;
+  // The versions npm has, or a registry that cannot be reached.
+  readonly published?: readonly string[] | 'unreachable';
+  readonly scope?: PackRequest['scope'];
+  readonly tag?: string;
+  readonly outputFiles?: Readonly<Record<string, string>>;
+}
+
+const unreachableRegistry = Layer.succeed(PublishedVersions, {
+  isPublished: (name, version) => Effect.fail(new RegistryFailure({ name, version, output: '' })),
+});
+
+const commit = '0123456789abcdef0123456789abcdef01234567';
+const cli = '@sqve/stomme';
+const style = '@sqve/stomme-ts-style';
+const releaseFile = 'packages/cli/release.json';
+
+const manifest = (fields: Readonly<Record<string, unknown>>) => `${JSON.stringify(fields)}\n`;
+
+const repository = {
+  'packages/cli/package.json': manifest({ name: cli, version: '1.2.3', files: ['release.json'] }),
+  'packages/style/package.json': manifest({ name: style, version: '2.0.0' }),
+  'packages/xtask/package.json': manifest({ name: 'xtask', version: '0.0.0', private: true }),
+};
+
+const registryWith = (published: readonly string[]) =>
+  Layer.succeed(PublishedVersions, {
+    isPublished: (name, version) => Effect.succeed(published.includes(`${name}@${version}`)),
+  });
+
+// Packs a repository with the files and returns the result with what the run left behind.
+const pack = ({
+  files = repository,
+  published = [],
+  scope = 'unpublished',
+  tag = 'v1.2.3',
+  outputFiles = {},
+}: Packing) =>
+  runOnDisk(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* writeProject(files);
+      const output = yield* writeProject(outputFiles);
+      const packing = packRelease(root, { tag, commit, output, scope });
+      const registry = published === 'unreachable' ? unreachableRegistry : registryWith(published);
+      const result = yield* Effect.result(Effect.provide(packing, registry));
+      const hasList = yield* fileExists(output, 'packages.json');
+
+      return {
+        result,
+        output,
+        list: hasList ? yield* readPackedPackages(output) : undefined,
+        outputEntries: (yield* fileSystem.readDirectory(output)).toSorted(),
+        hasReleaseFile: yield* fileExists(root, releaseFile),
+        releaseFileInTarball: (yield* fileExists(output, 'sqve-stomme-1.2.3.tgz'))
+          ? (yield* runProcess(
+              'tar',
+              ['-xOzf', join(output, 'sqve-stomme-1.2.3.tgz'), 'package/release.json'],
+              { cwd: output },
+            )).output
+          : undefined,
+      };
+    }),
+  );
+
+it('packRelease packs each public package that npm lacks, the CLI last, and lists them', async () => {
+  const packed = await pack({});
+
+  const expected = [
+    { name: style, version: '2.0.0', file: 'sqve-stomme-ts-style-2.0.0.tgz' },
+    { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz' },
+  ];
+
+  expect(packed.result).toMatchObject({ _tag: 'Success', success: expected });
+  expect(packed.list).toEqual(expected);
+
+  expect(packed.outputEntries).toEqual([
+    'packages.json',
+    'sqve-stomme-1.2.3.tgz',
+    'sqve-stomme-ts-style-2.0.0.tgz',
+  ]);
+});
+
+it('packRelease writes the release commit into the CLI tarball and leaves no release file behind', async () => {
+  const packed = await pack({});
+
+  expect(packed.releaseFileInTarball).toBe(`{ "commit": "${commit}" }\n`);
+  expect(packed.hasReleaseFile).toBe(false);
+});
+
+it('packRelease leaves out a version that npm already has', async () => {
+  const packed = await pack({ published: [`${cli}@1.2.3`, `${style}@1.0.0`] });
+
+  expect(packed.list).toEqual([
+    { name: style, version: '2.0.0', file: 'sqve-stomme-ts-style-2.0.0.tgz' },
+  ]);
+
+  expect(packed.hasReleaseFile).toBe(false);
+});
+
+it('packRelease lists no package when npm has every version', async () => {
+  const packed = await pack({ published: [`${cli}@1.2.3`, `${style}@2.0.0`] });
+
+  expect(packed.list).toEqual([]);
+  expect(packed.outputEntries).toEqual(['packages.json']);
+});
+
+it('packRelease packs every public package without asking npm when the scope is all', async () => {
+  const packed = await pack({ published: 'unreachable', scope: 'all' });
+
+  expect(packed.list?.map(({ name }) => name)).toEqual([style, cli]);
+});
+
+it('packRelease fails and lists nothing when npm cannot say whether it has a version', async () => {
+  const packed = await pack({ published: 'unreachable' });
+
+  expect(packed.result).toMatchObject({ _tag: 'Failure', failure: { _tag: 'RegistryFailure' } });
+  expect(packed.outputEntries).toEqual([]);
+});
+
+it.each([
+  { name: 'another version', tag: 'v1.2.4' },
+  { name: 'the version without the prefix', tag: '1.2.3' },
+])('packRelease refuses a tag that names $name and packs nothing', async ({ tag }) => {
+  const packed = await pack({ tag });
+
+  expect(packed.result).toMatchObject({
+    _tag: 'Failure',
+    failure: {
+      _tag: 'PackRefused',
+      refusal: { reason: 'tag-version-mismatch', tag, version: '1.2.3' },
+    },
+  });
+
+  expect(packed.outputEntries).toEqual([]);
+});
+
+it('packRelease refuses an output folder that holds a file and packs nothing', async () => {
+  const packed = await pack({ outputFiles: { 'old.tgz': 'previous run' } });
+
+  expect(packed.result).toMatchObject({
+    _tag: 'Failure',
+    failure: { _tag: 'PackRefused', refusal: { reason: 'output-not-empty', path: packed.output } },
+  });
+
+  expect(packed.outputEntries).toEqual(['old.tgz']);
+});
+
+it('packRelease refuses a repository without the CLI package', async () => {
+  const { 'packages/cli/package.json': _removed, ...files } = repository;
+  const packed = await pack({ files });
+
+  expect(packed.result).toMatchObject({
+    _tag: 'Failure',
+    failure: { _tag: 'PackRefused', refusal: { reason: 'no-cli-package' } },
+  });
+});
+
+it('packRelease fails with the package that cannot be packed, lists nothing and leaves no release file behind', async () => {
+  const failing = manifest({
+    name: cli,
+    version: '1.2.3',
+    files: ['release.json'],
+    scripts: { prepack: 'echo "build failed" && exit 1' },
+  });
+
+  const packed = await pack({ files: { ...repository, 'packages/cli/package.json': failing } });
+
+  expect(packed.result).toMatchObject({
+    _tag: 'Failure',
+    failure: { _tag: 'PackFailed', path: 'packages/cli/package.json' },
+  });
+
+  expect(packed.list).toBeUndefined();
+  expect(packed.hasReleaseFile).toBe(false);
+});
+
+it.each([
+  {
+    name: 'a version that npm has',
+    exitCode: 0,
+    output: '[\n  "2.0.0"\n]\n',
+    expected: 'published',
+  },
+  {
+    name: 'a version that npm lacks',
+    exitCode: 1,
+    output: 'npm error code E404\nnpm error 404 No match found for version 9.9.9\n',
+    expected: 'unpublished',
+  },
+  {
+    name: 'a registry that cannot be reached',
+    exitCode: 1,
+    output: 'npm error code ENOTFOUND\nnpm error network request failed\n',
+    expected: 'unknown',
+  },
+])('publicationOf reads $name as $expected', ({ exitCode, output, expected }) => {
+  expect(publicationOf({ exitCode, output })).toBe(expected);
+});
