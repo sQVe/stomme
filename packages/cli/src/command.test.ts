@@ -294,12 +294,14 @@ it.effect('runCommand ocr-coverage reads a result file relative to the working d
 
 it.effect('runCommand ocr-coverage exits 1 and prints no fragment for an unusable result', () =>
   Effect.gen(function* () {
-    const result = yield* run(['ocr-coverage', 'result.json'], { 'result.json': '{"status":1}' });
+    const file = 'a\nb\\c.json';
+    const result = yield* run(['ocr-coverage', file], { [file]: '{"status":1}' });
 
     expect(result.exitCode).toBe(1);
     expect(result.outputLines).toBeUndefined();
     expect(result.lines).toHaveLength(1);
-    expect(result.lines[0]).toMatch(/^stomme: result\.json /u);
+    expect(result.lines[0]).toContain(String.raw`a\nb\\c.json`);
+    expect(result.lines[0]).not.toMatch(/[\n\r]/u);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
