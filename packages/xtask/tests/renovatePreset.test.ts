@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { join, matchesGlob } from 'node:path';
 
 import { Effect, FileSystem, Schema } from 'effect';
 import { expect, it } from 'vitest';
@@ -6,10 +6,17 @@ import { expect, it } from 'vitest';
 import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
 import { repositoryRoot } from '../src/repositoryRoot.ts';
 
+interface Update {
+  readonly name: string;
+  readonly manager: string;
+  readonly packageName: string;
+  readonly file: string;
+}
+
 const presetPath = 'renovate/stomme.json';
 const stomme = 'sQVe/stomme';
+const stommePackage = '@sqve/stomme';
 const workflowPattern = '/^\\.github\\/workflows\\/[^/]+\\.ya?ml$/';
-const configPattern = '/^stomme\\.toml$/';
 const originalDigest = '89abcdef0123456789abcdef0123456789abcdef';
 const newDigest = '0123456789abcdef0123456789abcdef01234567';
 const originalTag = 'v0.2.0';
@@ -35,7 +42,6 @@ const ruleFields = Schema.Struct({
   matchDepNames: matchList,
   matchPackageNames: matchList,
   matchFileNames: matchList,
-  extractVersion: Schema.optionalKey(Schema.String),
   pinDigests: Schema.optionalKey(Schema.Boolean),
   enabled: Schema.optionalKey(Schema.Boolean),
   groupName: Schema.optionalKey(Schema.String),
@@ -140,52 +146,18 @@ const call = (kind: string, tag: string, digest?: string) => {
   return `    uses: ${reference(kind)}@${pin}\n`;
 };
 
-const releaseVersion = (pattern: string | undefined, tag: string) =>
-  pattern === undefined ? undefined : new RegExp(pattern, 'u').exec(tag)?.groups?.version;
+it('leaves the stomme version to the npm package alone', async () => {
+  const { customManagers, packageRules } = await readPreset();
 
-const bareReleaseVersions = [
-  { tag: originalTag, version: '0.2.0' },
-  { tag: 'v0.2.14', version: '0.2.14' },
-  { tag: 'v1.0.0', version: '1.0.0' },
-];
+  expect(
+    customManagers.map((manager) => manager.managerFilePatterns),
+    presetPath,
+  ).toEqual([[workflowPattern]]);
 
-it('extracts a bare release version for the mise GitHub dependency', async () => {
-  const rules = await readPackageRules('mise');
-
-  expect(rules, presetPath).toEqual([
-    expect.objectContaining({
-      matchManagers: ['mise'],
-      matchPackageNames: [stomme],
-      matchDepNames: ['github:sQVe/stomme'],
-    }),
-  ]);
-
-  for (const { tag, version } of bareReleaseVersions) {
-    expect(releaseVersion(rules[0]?.extractVersion, tag), `${presetPath}: mise ${tag}`).toBe(
-      version,
-    );
-  }
-});
-
-it('matches a root stomme.toml version to a bare GitHub release version', async () => {
-  const manager = await readManager(configPattern);
-  const fallthrough = 'language = "typescript"\n[project]\nversion = "9.9.9"\n';
-  const config = `# Project rules\nversion = "0.2.0"\n${fallthrough}`;
-
-  expect(manager, presetPath).toMatchObject({
-    customType: 'regex',
-    managerFilePatterns: [configPattern],
-    datasourceTemplate: 'github-releases',
-  });
-
-  expect(dependencies(manager, config), presetPath).toEqual([{ currentValue: '0.2.0' }]);
-  expect(dependencies(manager, fallthrough), presetPath).toEqual([]);
-
-  for (const { tag, version } of bareReleaseVersions) {
-    expect(releaseVersion(manager.extractVersionTemplate, tag), `${presetPath}: ${tag}`).toBe(
-      version,
-    );
-  }
+  expect(
+    packageRules.filter((rule) => (rule.matchManagers ?? []).includes('mise')),
+    presetPath,
+  ).toEqual([]);
 });
 
 it('defines one regex manager that keeps release tags for both reusable workflows', async () => {
@@ -326,7 +298,62 @@ it('disables the GitHub Actions manager for the stomme package', async () => {
   expect(rules.map(matchKeys), presetPath).toEqual([['matchManagers', 'matchPackageNames']]);
 });
 
-it('groups stomme updates together across managers, files and release types', async () => {
+const listMatches = (allowed: readonly string[] | undefined, value: string) =>
+  allowed === undefined || allowed.includes(value);
+
+const fileMatches = (globs: readonly string[] | undefined, file: string) =>
+  globs === undefined || globs.some((glob) => matchesGlob(file, glob));
+
+const nameMatches = (rule: PackageRule, name: string) =>
+  listMatches(rule.matchPackageNames, name) && listMatches(rule.matchDepNames, name);
+
+const appliesTo = (rule: PackageRule, update: Update) =>
+  listMatches(rule.matchManagers, update.manager) &&
+  nameMatches(rule, update.packageName) &&
+  fileMatches(rule.matchFileNames, update.file);
+
+const settingsFor = (rules: readonly PackageRule[], update: Update) => {
+  const settings: Record<string, unknown> = {};
+
+  for (const rule of rules.filter((candidate) => appliesTo(candidate, update))) {
+    Object.assign(settings, rule);
+  }
+
+  return settings;
+};
+
+const stommeUpdates: readonly Update[] = [
+  { name: 'pnpm package', manager: 'npm', packageName: stommePackage, file: 'package.json' },
+  { name: 'Bun package', manager: 'bun', packageName: stommePackage, file: 'package.json' },
+  {
+    name: 'sync workflow pin',
+    manager: 'custom.regex',
+    packageName: stomme,
+    file: '.github/workflows/sync-update.yml',
+  },
+  {
+    name: 'OCR workflow pin',
+    manager: 'custom.regex',
+    packageName: stomme,
+    file: '.github/workflows/ocr.yml',
+  },
+];
+
+it.each(stommeUpdates)('moves the $name in the one stomme update', async (update) => {
+  const { packageRules } = await readPreset();
+  const settings = settingsFor(packageRules, update);
+
+  expect(settings, presetPath).toMatchObject({
+    groupName: 'stomme',
+    groupSlug: 'stomme',
+    groupSingleUpdates: true,
+    separateMajorMinor: false,
+  });
+
+  expect(settings.enabled, presetPath).not.toBe(false);
+});
+
+it('groups the npm package with the workflow pins by package name only', async () => {
   const { customManagers, packageRules } = await readPreset();
   const managers = stommeManagersFor(customManagers, workflowPattern);
 
@@ -339,13 +366,7 @@ it('groups stomme updates together across managers, files and release types', as
   expect(packageNames, presetPath).toEqual([stomme]);
 
   expect(groups, presetPath).toEqual([
-    expect.objectContaining({
-      matchPackageNames: [stomme],
-      groupName: 'stomme',
-      groupSlug: 'stomme',
-      groupSingleUpdates: true,
-      separateMajorMinor: false,
-    }),
+    expect.objectContaining({ matchPackageNames: [stomme, stommePackage] }),
   ]);
 
   expect(groups.map(matchKeys), presetPath).toEqual([['matchPackageNames']]);

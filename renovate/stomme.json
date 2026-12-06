@@ -3,16 +3,6 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^stomme\\.toml$/"],
-      "matchStrings": [
-        "^(?:[^\\[\\n]*\\n)*?[ \\t]*version[ \\t]*=[ \\t]*\"(?<currentValue>[^\"]+)\""
-      ],
-      "depNameTemplate": "sQVe/stomme",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.*)$"
-    },
-    {
-      "customType": "regex",
       "description": "Pins a reusable stomme workflow by commit with a `# vX.Y.Z` comment. The digest and comment prefix is optional, so the manager converts an old tag call and keeps the SHA form. Only the unquoted `uses:` form is rewritten; quoted calls are left alone.",
       "managerFilePatterns": ["/^\\.github\\/workflows\\/[^/]+\\.ya?ml$/"],
       "matchStringsStrategy": "any",
@@ -31,20 +21,15 @@
       "enabled": false
     },
     {
-      "description": "Adds a commit digest to a reusable stomme workflow called by tag. `stomme.toml` pins a version, not a workflow call, so this rule covers workflow files only.",
+      "description": "Adds a commit digest to a reusable stomme workflow called by tag.",
       "matchManagers": ["custom.regex"],
       "matchFileNames": [".github/workflows/**"],
       "matchPackageNames": ["sQVe/stomme"],
       "pinDigests": true
     },
     {
-      "matchManagers": ["mise"],
-      "matchDepNames": ["github:sQVe/stomme"],
-      "matchPackageNames": ["sQVe/stomme"],
-      "extractVersion": "^v(?<version>.*)$"
-    },
-    {
-      "matchPackageNames": ["sQVe/stomme"],
+      "description": "Moves the `@sqve/stomme` package and the commit of both reusable workflow calls in one pull request, because `stomme check` refuses a call that names another version than the installed package.",
+      "matchPackageNames": ["sQVe/stomme", "@sqve/stomme"],
       "groupName": "stomme",
       "groupSlug": "stomme",
       "groupSingleUpdates": true,
