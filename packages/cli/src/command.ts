@@ -1,9 +1,16 @@
-import { resolve } from 'node:path';
-
-import { Effect } from 'effect';
-import type { FileSystem, PlatformError, Schema } from 'effect';
+import { Effect, FileSystem } from 'effect';
+import type { PlatformError, Schema } from 'effect';
 
 import { checkProject } from './checkProject.ts';
+import { decodeUtf8 } from './decodeUtf8.ts';
+import {
+  coverageExitCode,
+  coverageFragment,
+  coverageStatusLines,
+  escapedText,
+  parseCoverage,
+} from './ocrCoverage.ts';
+import { pathFrom } from './pathKind.ts';
 import type { Problem } from './problem.ts';
 import { readRelease } from './sync/foundation.ts';
 import { writeGuides } from './sync/guides.ts';
@@ -12,15 +19,22 @@ import type { Refusal, SyncRefusal } from './sync/syncRefusal.ts';
 
 export interface CommandResult {
   readonly exitCode: number;
+  // The lines for standard error.
   readonly lines: readonly string[];
+  // The lines for standard output, for a command whose result another program reads.
+  readonly outputLines?: readonly string[];
 }
 
 const usage = [
-  'Usage: stomme <check|sync|guides <dir>>',
+  'Usage: stomme <check|sync|guides <dir>|ocr-coverage <result-file>>',
   '',
-  'stomme check        Check the project in the current directory.',
-  'stomme sync         Write the shared guides and the managed AGENTS.md block.',
-  'stomme guides <dir> Write every guide to a folder, with no project needed.',
+  'stomme check                      Check the project in the current directory.',
+  'stomme sync                       Write the shared guides, the OCR rule files and the',
+  '                                  managed AGENTS.md block.',
+  'stomme guides <dir>               Write every guide to a folder, with no project needed.',
+  'stomme ocr-coverage <result-file> Classify an Open Code Review result. Exits 0 when every',
+  '                                  selected file was reviewed, 2 for a partial review, and 1',
+  '                                  for a failed run or an unusable file.',
 ].join('\n');
 
 export const formatProblem = (problem: Problem): string => {
@@ -37,7 +51,7 @@ const fixedRefusalMessages = {
   'not-a-file': 'is not a regular file',
   'not-a-folder': 'is not a folder',
   'not-text': 'is not valid UTF-8 text',
-  'symbolic-link': 'is a symbolic link; synced files must stay inside the folder',
+  'symbolic-link': 'is a symbolic link; use a regular file or folder',
 };
 
 const refusalMessage = (refusal: Exclude<Refusal, { readonly problems: unknown }>): string => {
@@ -57,7 +71,7 @@ const refusalMessage = (refusal: Exclude<Refusal, { readonly problems: unknown }
     return `is not a valid sync record: ${refusal.problem}`;
   }
 
-  if (refusal.reason === 'package-manifest') {
+  if (refusal.reason === 'package-manifest' || refusal.reason === 'ocr-rules') {
     return refusal.problem;
   }
 
@@ -115,13 +129,48 @@ const guides = (directory: string) =>
     readRelease.pipe(Effect.flatMap((release) => writeGuides(directory, release))),
   );
 
+// Prints the Markdown section on standard output and one line for each unreviewed file on
+// standard error, both of which the review workflow reads.
+const ocrCoverage = (root: string, file: string) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = pathFrom(root, file);
+    const bytes = yield* fileSystem.readFile(path);
+    const text = decodeUtf8(bytes);
+    const label = escapedText(file);
+
+    if (text === undefined) {
+      return failed([`stomme: ${label} is not a usable OCR result: the file is not valid UTF-8`]);
+    }
+
+    const parsed = parseCoverage(text);
+
+    if (parsed.kind === 'unusable') {
+      return failed([`stomme: ${label} ${parsed.message}`]);
+    }
+
+    const { coverage } = parsed;
+
+    return {
+      exitCode: coverageExitCode(coverage),
+      lines: coverageStatusLines(coverage).map((line) => `stomme: ${line}`),
+      outputLines: coverageFragment(coverage),
+    };
+  }).pipe(
+    Effect.catchTag('PlatformError', (error) => {
+      const cause = escapedText(error.message);
+
+      return Effect.succeed(failed([`stomme: could not read ${escapedText(file)}: ${cause}`]));
+    }),
+  );
+
 // Returns what to print and the exit code, so only the entry point writes to the terminal.
 export const runCommand = (
   commandArguments: readonly string[],
   root: string,
 ): Effect.Effect<CommandResult, never, FileSystem.FileSystem> => {
   const [command, ...rest] = commandArguments;
-  const [directory = ''] = rest;
+  const [operand = ''] = rest;
 
   if (command === 'check' && rest.length === 0) {
     return check(root);
@@ -131,10 +180,16 @@ export const runCommand = (
     return sync(root);
   }
 
-  const namesOneFolder = rest.length === 1 && directory !== '';
+  const hasOneOperand = rest.length === 1 && operand !== '';
 
-  if (command === 'guides' && namesOneFolder) {
-    return guides(resolve(root, directory));
+  if (command === 'guides' && hasOneOperand) {
+    const directory = pathFrom(root, operand);
+
+    return guides(directory);
+  }
+
+  if (command === 'ocr-coverage' && hasOneOperand) {
+    return ocrCoverage(root, operand);
   }
 
   return Effect.succeed(failed([usage]));

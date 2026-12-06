@@ -1,7 +1,11 @@
+import { join } from 'node:path';
+
 import { Effect, FileSystem, PlatformError } from 'effect';
 import { expect, it } from 'vitest';
 
 import { completeProject } from '../tests/completeProject.ts';
+import { linkTo, snapshot } from '../tests/fileTree.ts';
+import { repositoryRoot } from '../tests/repositoryRoot.ts';
 import { runOnDisk } from '../tests/runOnDisk.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import { formatProblem, runCommand } from './command.ts';
@@ -151,4 +155,253 @@ it.each([
 
   expect(result.exitCode).toBe(1);
   expect(result.lines[0]).toContain('stomme guides <dir>');
+});
+
+const resultFixtures = join(repositoryRoot, 'packages/cli/tests/fixtures/ocr-results');
+const coverage = (file: string) => run(['ocr-coverage', file], {});
+
+it('runCommand ocr-coverage exits 0 for the complete result', async () => {
+  expect(await coverage(join(resultFixtures, 'complete.json'))).toEqual({
+    exitCode: 0,
+    outputLines: ['### Review coverage', '', 'OCR reviewed 1 of 1 selected file.'],
+    lines: ['stomme: OCR review complete: reviewed 1 of 1 selected file'],
+  });
+});
+
+it('runCommand ocr-coverage exits 2 for the partial result and names only the unreviewed file', async () => {
+  expect(await coverage(join(resultFixtures, 'partial.json'))).toEqual({
+    exitCode: 2,
+    outputLines: [
+      '### Review coverage',
+      '',
+      'OCR reviewed 5 of 6 selected files. The check fails until every selected file is reviewed.',
+      '',
+      'Not reviewed:',
+      '',
+      '- `crates/stomme-cli/src/sync.rs`: `budget`, `reached the maximum tool-request rounds without finishing`',
+      '',
+      '<details>',
+      '<summary>12 files excluded by the review rules</summary>',
+      '',
+      '- `crates/stomme-cli/src/check/synced_files/tests.rs`: `default_path`',
+      '- `crates/stomme-cli/src/guides/tests.rs`: `default_path`',
+      '- `crates/stomme-cli/src/ocr_rules/tests.rs`: `default_path`',
+      '- `crates/stomme-cli/src/owned/tests.rs`: `default_path`',
+      '- `crates/stomme-cli/src/sync/tests.rs`: `default_path`',
+      '- `docs/adr/0002-purpose-and-design.md`: `unsupported_ext`',
+      '- `docs/adr/0013-consumer-guides.md`: `unsupported_ext`',
+      '- `docs/adr/0016-open-code-review.md`: `unsupported_ext`',
+      '- `docs/adr/README.md`: `unsupported_ext`',
+      '- `docs/development.md`: `unsupported_ext`',
+      '- `docs/stomme/.sync-record.toml`: `user_exclude`',
+      '- `docs/stomme/ocr-rules.json`: `user_exclude`',
+      '</details>',
+    ],
+    lines: [
+      'stomme: OCR review partial: reviewed 5 of 6 selected files',
+      'stomme: crates/stomme-cli/src/sync.rs: not reviewed (budget: reached the maximum tool-request rounds without finishing)',
+    ],
+  });
+});
+
+it('runCommand ocr-coverage exits 1 for the failed result and names every file', async () => {
+  expect(await coverage(join(resultFixtures, 'failed.json'))).toEqual({
+    exitCode: 1,
+    outputLines: [
+      '### Review coverage',
+      '',
+      'The OCR review failed. OCR reviewed 0 of 1 selected file.',
+      '',
+      'Not reviewed:',
+      '',
+      '- `main.rs`: `provider`, `provider or subtask request failed`',
+    ],
+    lines: [
+      'stomme: OCR review failed: reviewed 0 of 1 selected file',
+      'stomme: main.rs: not reviewed (provider: provider or subtask request failed)',
+    ],
+  });
+});
+
+it('runCommand ocr-coverage exits 0 for the skipped result', async () => {
+  expect(await coverage(join(resultFixtures, 'skipped.json'))).toEqual({
+    exitCode: 0,
+    outputLines: [
+      '### Review coverage',
+      '',
+      'OCR selected no files to review.',
+      '',
+      '<details>',
+      '<summary>1 file excluded by the review rules</summary>',
+      '',
+      '- `main.rs`: `user_exclude`',
+      '</details>',
+    ],
+    lines: ['stomme: OCR review skipped: no files selected'],
+  });
+});
+
+it('runCommand ocr-coverage reads a result file relative to the working directory', async () => {
+  const result = await run(['ocr-coverage', 'out/result.json'], {
+    'out/result.json': JSON.stringify({
+      status: 'skipped',
+      manifest: {
+        schema_version: 'ocr.run-manifest/v1',
+        terminal_state: 'skipped',
+        coverage: { selected: [], completed: [], reused: [], failed: [], waived: [], excluded: [] },
+      },
+    }),
+  });
+
+  expect(result.exitCode).toBe(0);
+  expect(result.outputLines).toContain('OCR selected no files to review.');
+});
+
+it('runCommand ocr-coverage exits 1 and prints no fragment for an unusable result', async () => {
+  const file = 'a\nb\\c.json';
+  const result = await run(['ocr-coverage', file], { [file]: '{"status":1}' });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.outputLines).toBeUndefined();
+  expect(result.lines).toHaveLength(1);
+  expect(result.lines[0]).toContain(String.raw`a\nb\\c.json`);
+  expect(result.lines[0]).not.toMatch(/[\n\r]/u);
+});
+
+it('runCommand ocr-coverage refuses invalid UTF-8 even in an unused field', async () => {
+  const file = 'result.json';
+
+  const result = await runOnDisk(
+    Effect.gen(function* () {
+      const root = yield* writeProject({});
+      const fileSystem = yield* FileSystem.FileSystem;
+      const complete = yield* fileSystem.readFileString(join(resultFixtures, 'complete.json'));
+      const fields = complete.replace(/^\s*\{/u, '');
+
+      const bytes = Buffer.concat([
+        Buffer.from('{"ignored":"'),
+        Uint8Array.of(0xff),
+        Buffer.from(`",${fields}`),
+      ]);
+
+      yield* fileSystem.writeFile(join(root, file), bytes);
+
+      return yield* runCommand(['ocr-coverage', file], root);
+    }),
+  );
+
+  expect(result.exitCode).toBe(1);
+  expect(result.outputLines).toBeUndefined();
+});
+
+it.each([
+  { name: 'a missing result file', file: 'missing.json', label: 'missing.json' },
+  {
+    name: 'a missing result file with a line break in its name',
+    file: 'missing\n.json',
+    label: String.raw`missing\n.json`,
+  },
+])('runCommand ocr-coverage exits 1 with one line for $name', async ({ file, label }) => {
+  const result = await coverage(file);
+
+  expect(result.exitCode).toBe(1);
+  expect(result.outputLines).toBeUndefined();
+  expect(result.lines).toHaveLength(1);
+  expect(result.lines[0]?.startsWith(`stomme: could not read ${label}: `)).toBe(true);
+  expect(result.lines[0]).not.toContain('\n');
+});
+
+it.each([
+  { name: 'ocr-coverage without a result file', commandArguments: ['ocr-coverage'] },
+  { name: 'ocr-coverage with an empty result file', commandArguments: ['ocr-coverage', ''] },
+  { name: 'ocr-coverage with two result files', commandArguments: ['ocr-coverage', 'a', 'b'] },
+])('runCommand exits 1 with the usage for $name', async ({ commandArguments }) => {
+  const result = await run(commandArguments, { a: '', b: '' });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.outputLines).toBeUndefined();
+  expect(result.lines[0]).toContain('stomme ocr-coverage <result-file>');
+});
+
+it('runCommand sync exits 1 and says what is wrong with a project OCR rule file', async () => {
+  const files = {
+    ...syncProjectFiles,
+    '.opencodereview/rule.json': '{"rules":[{"path":"src/**"}]}',
+  };
+
+  const result = await run(['sync'], files);
+
+  expect(result.exitCode).toBe(1);
+  expect(result.lines).toHaveLength(1);
+  expect(result.lines[0]).toMatch(/^stomme: \.opencodereview\/rule\.json: .+ \[ocr-rules\]$/u);
+  expect(result.lines[0]).not.toContain('undefined');
+});
+
+it('runCommand ocr-coverage follows a link before resolving a parent part', async () => {
+  const result = await runOnDisk(
+    Effect.gen(function* () {
+      const fixture = join(resultFixtures, 'complete.json');
+      const fileSystem = yield* FileSystem.FileSystem;
+      const complete = yield* fileSystem.readFileString(fixture);
+      const root = yield* writeProject({ 'out/nested/keep': '', 'out/result.json': complete });
+
+      yield* fileSystem.symlink(join(root, 'out/nested'), join(root, 'link'));
+
+      return yield* runCommand(['ocr-coverage', 'link/../result.json'], root);
+    }),
+  );
+
+  expect(result.exitCode).toBe(0);
+});
+
+it.each([
+  { operand: 'out/', absolute: false },
+  { operand: 'out/.', absolute: false },
+  { operand: 'out/', absolute: true },
+])(
+  'runCommand guides refuses a link for $operand (absolute: $absolute)',
+  async ({ operand, absolute }) => {
+    const outcome = await runOnDisk(
+      Effect.gen(function* () {
+        const root = yield* writeProject({ 'elsewhere/keep': 'Keep this file.\n' });
+        const target = join(root, 'elsewhere');
+        const directory = `${root}/${operand}`;
+        const argument = absolute ? directory : operand;
+
+        yield* linkTo(root, 'elsewhere', 'out');
+
+        const before = yield* snapshot(target);
+        const result = yield* runCommand(['guides', argument], root);
+        const after = yield* snapshot(target);
+
+        return { result, directory, before, after };
+      }),
+    );
+
+    expect(outcome.result.exitCode).toBe(1);
+    expect(outcome.result.lines).toHaveLength(1);
+    expect(outcome.result.lines[0]).toContain(`${outcome.directory}:`);
+    expect(outcome.result.lines[0]).toMatch(/\[symbolic-link\]$/u);
+    expect(outcome.after).toEqual(outcome.before);
+  },
+);
+
+it('runCommand guides follows a link before resolving a parent part', async () => {
+  const found = await runOnDisk(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* writeProject({ 'actual/nested/keep': '' });
+
+      yield* fileSystem.symlink(join(root, 'actual/nested'), join(root, 'link'));
+      yield* runCommand(['guides', 'link/../out'], root);
+
+      const guide = 'out/layers/pi/guide.md';
+      const requested = yield* fileSystem.exists(join(root, 'actual', guide));
+      const normalized = yield* fileSystem.exists(join(root, guide));
+
+      return { requested, normalized };
+    }),
+  );
+
+  expect(found).toEqual({ requested: true, normalized: false });
 });
