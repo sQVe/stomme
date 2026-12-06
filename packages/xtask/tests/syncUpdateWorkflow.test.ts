@@ -77,6 +77,33 @@ it('gates every sync step on the required checks and inputs', async () => {
   ]);
 });
 
+it('finds package commands after shell separators and wrappers', () => {
+  const commands = [
+    'cd x && npm ci',
+    'false||npm ci',
+    'cd x;pnpm install',
+    'echo input|yarn install',
+    '(bun install)',
+    'command npm ci',
+    'corepack pnpm install',
+    'exec npm ci',
+  ];
+
+  const name = 'Install dependencies';
+  const run = [...commands, '# npm ci', 'test -f pnpm-lock.yaml'].join('\n');
+
+  expect(packageCommands([{ name, run }])).toEqual(commands.map((line) => [name, line]));
+});
+
+it('finds install inputs on package manager setup actions', () => {
+  const steps = [
+    { name: 'Set up pnpm', uses: 'pnpm/action-setup@v6', with: { run_install: true } },
+    { name: 'Set up Bun', uses: 'oven-sh/setup-bun@v2', with: { 'bun-version': '1.4.2' } },
+  ];
+
+  expect(packageCommands(steps)).toEqual([['Set up pnpm', 'pnpm/action-setup@v6 run_install']]);
+});
+
 it('installs stomme alone and refreshes lockfiles without installing the project dependencies', async () => {
   const { jobs } = await readSyncWorkflow();
 

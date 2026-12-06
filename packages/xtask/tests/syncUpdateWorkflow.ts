@@ -6,6 +6,13 @@ import { parse } from 'yaml';
 import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
 import { repositoryRoot } from '../src/repositoryRoot.ts';
 
+interface PackageCommandStep {
+  readonly name?: string | undefined;
+  readonly run?: string | undefined;
+  readonly uses?: string | undefined;
+  readonly with?: Readonly<Record<string, unknown>> | undefined;
+}
+
 export const syncWorkflowPath = '.github/workflows/sync-update.yml';
 export const updateBranch = 'refs/heads/renovate/stomme';
 
@@ -70,18 +77,34 @@ export const readSyncWorkflow = (): Promise<typeof workflowSchema.Type> =>
     }),
   );
 
-const packageManager = /^(?:npm|npx|pnpm|bun|yarn)\b/u;
+const packageManager = /(?:^|[\s;&|(])(?:npm|npx|pnpm|bun|yarn)(?=$|[\s;&|()<>])/u;
+
+const packageManagerSetup =
+  /\/setup-(?:node|npm|pnpm|bun|yarn|corepack)@|^(?:npm|pnpm|bun|yarn|yarnpkg|corepack)\/action-setup@/iu;
+
+const installInput = /^(?:run[-_])?install$/iu;
+
+const setupInstallCommands = ({ uses, with: inputs }: PackageCommandStep): string[] => {
+  if (uses === undefined || !packageManagerSetup.test(uses)) {
+    return [];
+  }
+
+  return Object.keys(inputs ?? {})
+    .filter((input) => installInput.test(input))
+    .map((input) => `${uses} ${input}`);
+};
 
 export const packageCommands = (
-  steps: readonly { name?: string | undefined; run?: string | undefined }[],
+  steps: readonly PackageCommandStep[],
 ): (readonly [string | undefined, string])[] =>
-  steps.flatMap((step) =>
-    (step.run ?? '')
+  steps.flatMap((step) => {
+    const lines = (step.run ?? '')
       .split('\n')
       .map((line) => line.trim())
-      .filter((line) => packageManager.test(line))
-      .map((line) => [step.name, line] as const),
-  );
+      .filter((line) => !line.startsWith('#') && packageManager.test(line));
+
+    return [...lines, ...setupInstallCommands(step)].map((line) => [step.name, line] as const);
+  });
 
 export const workflowStep = (steps: readonly WorkflowStep[], label: string): WorkflowStep => {
   const step = steps.find((candidate) => stepLabel(candidate) === label);
