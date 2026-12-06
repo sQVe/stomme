@@ -167,7 +167,11 @@ const isPascalCase = (name: string): boolean => /^[A-Z][a-zA-Z0-9]*$/.test(name)
 const isInModule = (source: string, module: string): boolean =>
   source === module || source.startsWith(`${module}/`);
 
-// A listed method, such as `Base.pipe(...)`, keeps the PascalCase of the value it extends.
+const memberNameOf = (node: ESTree.Node): string | undefined =>
+  node.type === 'MemberExpression' && !node.computed ? node.property.name : undefined;
+
+// A listed method, such as `Base.pipe(...)` or `pages.Base.pipe(...)`, keeps the PascalCase of the
+// value it extends.
 const isPascalCaseMethodCall = (
   node: ESTree.CallExpression,
   methods: readonly string[],
@@ -178,7 +182,9 @@ const isPascalCaseMethodCall = (
     return false;
   }
 
-  const fromPascalCase = callee.object.type === 'Identifier' && isPascalCase(callee.object.name);
+  const receiver = callee.object;
+  const receiverName = receiver.type === 'Identifier' ? receiver.name : memberNameOf(receiver);
+  const fromPascalCase = receiverName !== undefined && isPascalCase(receiverName);
 
   return fromPascalCase && methods.includes(callee.property.name);
 };
