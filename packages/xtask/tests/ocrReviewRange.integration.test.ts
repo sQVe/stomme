@@ -115,11 +115,13 @@ TARGET_TO="$feature_merge"
 TARGET_FROM=$(git merge-base "$base_merge" "$feature_merge")
 export GIT_TRACE=1
 `);
+
   const mergeBaseCalls = result.stderr.match(/git merge-base --(?:is-ancestor|all)\b/g);
 
   expect(result.exitCode, result.stderr).toBe(1);
   expect(result.stdout).toMatch(/^::error::/);
   expect(result.environment).toBeUndefined();
+
   expect(mergeBaseCalls).toEqual([
     'git merge-base --is-ancestor',
     'git merge-base --is-ancestor',

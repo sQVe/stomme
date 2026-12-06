@@ -343,6 +343,7 @@ it('annotates coverage errors from the resumed attempt in the report', async () 
         resumeBody: budgetResult,
         resumeCoverage: 2,
       });
+
       const script = yield* shellScript('Report the OCR result');
 
       return yield* runShell(root, script, {

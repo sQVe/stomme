@@ -239,6 +239,7 @@ it('checks out the posting helper only for a full review that runs', async () =>
 it('posts a successful review, a resumed result, or a targeted partial result when reviewing', async () => {
   const job = await loadReview();
   const post = workflowStep(job, postingStep);
+
   const eligibleResults = [
     "steps.review.outputs.exit_code == '0'",
     "steps.outcome.outputs.post_resumed == 'true'",
