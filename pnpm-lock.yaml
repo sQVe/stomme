@@ -146,6 +146,9 @@ importers:
       '@effect/tsgo':
         specifier: 0.74.1
         version: 0.74.1
+      '@effect/vitest':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.1.0)
       '@types/mdast':
         specifier: 4.0.4
         version: 4.0.4
@@ -233,6 +236,9 @@ importers:
       '@effect/tsgo':
         specifier: 0.74.1
         version: 0.74.1
+      '@effect/vitest':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.1.0)
       '@types/node':
         specifier: 24.13.3
         version: 24.13.3
@@ -432,6 +438,12 @@ packages:
   '@effect/tsgo@0.74.1':
     resolution: {integrity: sha512-SGfx5zK3mMRDxe5Meli8saW07eQPJTwPhUgFsZ+8uNqWLuHoCHK7Xc2Mv0VWc2X0Z/0YDgwdvwx6bgAsxqxPtw==}
     hasBin: true
+
+  '@effect/vitest@4.2.0':
+    resolution: {integrity: sha512-Aifs7PrGY+6tSYrUjHsnWsdA/DY3RmPiwom0kIbF4U7pf3KwVPe5OllrBhUTQabdFiS4+trc76rPbPEwQBWIfA==}
+    peerDependencies:
+      effect: ^4.2.0
+      vitest: '>=5.0.0 <6.0.0'
 
   '@eslint-community/eslint-utils@4.10.1':
     resolution: {integrity: sha512-cuadcxVFE8sDK6iWJbs8Sn0av2Nrh2QSGQhVlBW9AaAHqHwjWsZHT8LJ4hFGPh7ASBV2deFdM7H/DPjulmh8rg==}
@@ -2235,6 +2247,11 @@ snapshots:
       '@effect/tsgo-linux-x64': 0.74.1
       '@effect/tsgo-win32-arm64': 0.74.1
       '@effect/tsgo-win32-x64': 0.74.1
+
+  '@effect/vitest@4.2.0(effect@4.2.0)(vitest@5.1.0)':
+    dependencies:
+      effect: 4.2.0
+      vitest: 5.1.0(@types/node@24.13.3)(@vitest/browser-preview@5.1.0)(@vitest/ui@5.1.0)(@voidzero-dev/vite-plus-core@1.6.0(@types/node@24.13.3)(typescript@7.0.2)(yaml@2.9.1))
 
   '@eslint-community/eslint-utils@4.10.1(eslint@10.15.0)':
     dependencies:
