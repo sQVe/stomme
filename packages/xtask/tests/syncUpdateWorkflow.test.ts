@@ -184,6 +184,19 @@ it('fetches and validates the bundle before creating the App token', async () =>
     EXPECTED_SHA: expression('github.sha'),
     EXPECTED_COMMIT: expression('needs.sync.outputs.commit'),
   });
+
+  const token = workflowStep(steps, 'token');
+
+  expect(token, `${syncWorkflowPath}: jobs.push.steps.token`).not.toHaveProperty('if');
+});
+
+it('checks the branch tip against the triggering commit', async () => {
+  const { jobs } = await readSyncWorkflow();
+  const check = workflowStep(jobs.sync.steps, 'check');
+
+  expect(check.env, `${syncWorkflowPath}: jobs.sync.steps.check`).toMatchObject({
+    EXPECTED_SHA: expression('github.sha'),
+  });
 });
 
 it('pushes the validated tip with the App token and disables hooks', async () => {

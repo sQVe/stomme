@@ -110,14 +110,19 @@ const bundleArchive = (
     return archive;
   });
 
-const checkArchive = (script: string, work: string, environment: Record<string, string>) =>
+const checkArchive = (
+  script: string,
+  root: string,
+  work: string,
+  environment: Record<string, string>,
+) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const output = join(work, 'output');
 
     yield* fileSystem.writeFileString(output, '');
 
-    const result = yield* runScript(work, script, {
+    const result = yield* runScript(root, script, {
       ...environment,
       WORK: work,
       GITHUB_TOKEN: 'runner-token',
@@ -137,11 +142,12 @@ it('fetches a ZIP and reads only its bundle entry', async () => {
       const fileSystem = yield* FileSystem.FileSystem;
       const fixture = yield* prepareRepositories();
       const tip = yield* commitSync(fixture.repositoryDirectory, 1);
+      const artifactFixture = yield* fileSystem.makeTempDirectoryScoped();
       const extras = ['--add-virtual-file=.git/config:[user]\nname = fixture\n'];
 
       const archive = yield* bundleArchive(
         fixture.repositoryDirectory,
-        fixture.root,
+        artifactFixture,
         fixture.base,
         extras,
       );
@@ -169,7 +175,7 @@ it('fetches a ZIP and reads only its bundle entry', async () => {
 
       const entries = yield* fileSystem.readDirectory(work);
 
-      const checked = yield* checkArchive(check, work, {
+      const checked = yield* checkArchive(check, fixture.root, work, {
         ...fixture.environment,
         EXPECTED_COMMIT: tip,
       });
@@ -234,7 +240,7 @@ it.each([
           fixture.base,
         ]);
 
-        const checked = yield* checkArchive(script, work, fixture.environment);
+        const checked = yield* checkArchive(script, fixture.root, work, fixture.environment);
         const initialized = yield* fileSystem.exists(join(work, '.git'));
 
         return { ...checked, initialized };
@@ -282,7 +288,7 @@ it.each([
 
       yield* bundleArchive(directory, work, fixture.base);
 
-      return yield* checkArchive(script, work, {
+      return yield* checkArchive(script, fixture.root, work, {
         ...fixture.environment,
         EXPECTED_COMMIT: expectedCommit,
       });
