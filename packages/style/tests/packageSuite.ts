@@ -161,6 +161,46 @@ export const loadingTests: PackageTests = (context) => {
     expect(style.stdout).toContain('stomme-style(naming-convention)');
   });
 
+  it('checks imports against the module table with and without house rules', async ({
+    expect,
+    onTestFinished,
+  }) => {
+    const project = join(context.consumer.directory, 'modules');
+
+    await writeFiles(project, {
+      'package.json': JSON.stringify({ name: 'modules', private: true, type: 'module' }),
+      'tsconfig.json': JSON.stringify({ extends: '../tsconfig.json' }),
+      'vite.config.ts': lines(
+        "import { lint } from '@sqve/stomme-ts-style';",
+        "import { defineConfig } from 'vite-plus';",
+        '',
+        'export default defineConfig({ lint });',
+      ),
+      'stomme.toml': lines(
+        'schema = 1',
+        '',
+        '[modules.alpha]',
+        'path = "src/alpha.ts"',
+        '',
+        '[modules.beta]',
+        'path = "src/beta.ts"',
+      ),
+      'src/alpha.ts': lines("import { beta } from './beta.ts';", '', 'export const alpha = beta;'),
+      'src/beta.ts': lines('export const beta = 1;'),
+    });
+
+    onTestFinished(() => rm(project, { recursive: true, force: true }));
+
+    const ordinary = await context.consumer.ordinaryLint(['src'], project);
+    const style = await context.consumer.styleLint(['src'], project);
+
+    for (const result of [ordinary, style]) {
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(1);
+      expect(linesWith(result.stdout, 'stomme-imports(module-boundaries)')).toHaveLength(1);
+    }
+  });
+
   it('loads the React and Vitest presets through extends', async ({ expect, onTestFinished }) => {
     const files = {
       'hooks.tsx': lines(

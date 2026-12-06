@@ -17,6 +17,13 @@ const stommeStylePlugin = fileURLToPath(
   new URL(`./plugin${extname(import.meta.url)}`, import.meta.url),
 );
 
+// This repository loads the imports plugin from its source; the published package loads its
+// installed dependency.
+const importsPlugin =
+  extname(import.meta.url) === '.ts'
+    ? fileURLToPath(new URL('../../imports/src/plugin.ts', import.meta.url))
+    : fileURLToPath(import.meta.resolve('@sqve/stomme-ts-imports'));
+
 const blockStatements = ['if', 'for', 'while', 'do', 'switch', 'try'];
 
 const multilineStatements = [
@@ -89,6 +96,7 @@ const houseTestOverride = {
 } satisfies NonNullable<OxlintConfig['overrides']>[number];
 
 const ordinaryRules: Rules = {
+  'stomme-imports/module-boundaries': 'error',
   'typescript/no-unnecessary-condition': 'error',
   'typescript/prefer-readonly': 'error',
   'typescript/no-unsafe-type-assertion': 'error',
@@ -400,7 +408,10 @@ export const lint: OxlintConfig = {
     // Directives for house rules look unused when only ordinary rules load.
     ...(styleEnabled ? { reportUnusedDisableDirectives: 'error' } : {}),
   },
-  jsPlugins: styleEnabled ? houseConfig.jsPlugins : [],
+  jsPlugins: [
+    { name: 'stomme-imports', specifier: importsPlugin },
+    ...(styleEnabled ? houseConfig.jsPlugins : []),
+  ],
   rules: { ...(styleEnabled ? houseConfig.rules : {}), ...ordinaryRules },
   overrides: [...(styleEnabled ? houseConfig.overrides : []), testOverride],
 };

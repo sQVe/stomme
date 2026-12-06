@@ -55,6 +55,7 @@
   },
   "dependencies": {
     "@oxlint/plugins": "1.93.0",
+    "@sqve/stomme-ts-imports": "workspace:*",
     "@stylistic/eslint-plugin": "5.10.0"
   },
   "devDependencies": {
