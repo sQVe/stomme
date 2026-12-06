@@ -257,12 +257,14 @@ it('runCommand ocr-coverage reads a result file relative to the working director
 });
 
 it('runCommand ocr-coverage exits 1 and prints no fragment for an unusable result', async () => {
-  const result = await run(['ocr-coverage', 'result.json'], { 'result.json': '{"status":1}' });
+  const file = 'a\nb\\c.json';
+  const result = await run(['ocr-coverage', file], { [file]: '{"status":1}' });
 
   expect(result.exitCode).toBe(1);
   expect(result.outputLines).toBeUndefined();
   expect(result.lines).toHaveLength(1);
-  expect(result.lines[0]).toMatch(/^stomme: result\.json /u);
+  expect(result.lines[0]).toContain(String.raw`a\nb\\c.json`);
+  expect(result.lines[0]).not.toMatch(/[\n\r]/u);
 });
 
 it('runCommand ocr-coverage refuses invalid UTF-8 even in an unused field', async () => {

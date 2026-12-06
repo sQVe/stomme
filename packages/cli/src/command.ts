@@ -137,17 +137,16 @@ const ocrCoverage = (root: string, file: string) =>
     const fileSystem = yield* FileSystem.FileSystem;
     const bytes = yield* fileSystem.readFile(resolve(root, file));
     const text = decodeUtf8(bytes);
+    const label = escapedText(file);
 
     if (text === undefined) {
-      return failed([
-        `stomme: ${escapedText(file)} is not a usable OCR result: the file is not valid UTF-8`,
-      ]);
+      return failed([`stomme: ${label} is not a usable OCR result: the file is not valid UTF-8`]);
     }
 
-    const parsed = parseCoverage(text, file);
+    const parsed = parseCoverage(text);
 
     if (parsed.kind === 'unusable') {
-      return failed([`stomme: ${parsed.message}`]);
+      return failed([`stomme: ${label} ${parsed.message}`]);
     }
 
     const { coverage } = parsed;

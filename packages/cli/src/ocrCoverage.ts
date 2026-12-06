@@ -22,16 +22,9 @@ export interface Coverage {
   readonly outcome: 'failed' | 'partial' | 'reviewed';
 }
 
-export type UnusableReason =
-  | 'inconsistent-partial'
-  | 'invalid-json'
-  | 'status-mismatch'
-  | 'unknown-status'
-  | 'unsupported-schema';
-
 export type ParsedCoverage =
   | { readonly kind: 'coverage'; readonly coverage: Coverage }
-  | { readonly kind: 'unusable'; readonly reason: UnusableReason; readonly message: string };
+  | { readonly kind: 'unusable'; readonly message: string };
 
 const manifestSchemaVersion = 'ocr.run-manifest/v1';
 const unknownClassification = 'unknown';
@@ -177,20 +170,15 @@ const coverageOf = (status: string, record: CoverageRecord): Coverage => {
   };
 };
 
-// The label names the result file in the message of an unusable result.
-export const parseCoverage = (text: string, label: string): ParsedCoverage => {
-  const file = escapedText(label);
+const unusable = (message: string): ParsedCoverage => ({ kind: 'unusable', message });
 
-  const unusable = (reason: UnusableReason, problem: string): ParsedCoverage => ({
-    kind: 'unusable',
-    reason,
-    message: `${file} ${problem}`,
-  });
-
+export const parseCoverage = (text: string): ParsedCoverage => {
   const json = readJson(text);
 
   if (Result.isFailure(json)) {
-    return unusable('invalid-json', `is not a usable OCR result: ${escapedText(json.failure)}`);
+    const problem = escapedText(json.failure);
+
+    return unusable(`is not a usable OCR result: ${problem}`);
   }
 
   const decoded = decode(json.success);
@@ -198,7 +186,7 @@ export const parseCoverage = (text: string, label: string): ParsedCoverage => {
   if (Result.isFailure(decoded)) {
     const problem = escapedText(schemaMessage(decoded.failure));
 
-    return unusable('invalid-json', `is not a usable OCR result: ${problem}`);
+    return unusable(`is not a usable OCR result: ${problem}`);
   }
 
   const { status, manifest } = decoded.success;
@@ -206,29 +194,27 @@ export const parseCoverage = (text: string, label: string): ParsedCoverage => {
   if (manifest.schema_version !== manifestSchemaVersion) {
     const found = escapedText(manifest.schema_version);
 
-    return unusable(
-      'unsupported-schema',
-      `has unsupported schema ${found}, expected ${manifestSchemaVersion}`,
-    );
+    return unusable(`has unsupported schema ${found}, expected ${manifestSchemaVersion}`);
   }
 
+  const escapedStatus = escapedText(status);
+
   if (!statuses.has(status)) {
-    return unusable('unknown-status', `has unknown status ${escapedText(status)}`);
+    return unusable(`has unknown status ${escapedStatus}`);
   }
 
   if (status !== manifest.terminal_state) {
     const terminalState = escapedText(manifest.terminal_state);
 
     return unusable(
-      'status-mismatch',
-      `status ${status} differs from manifest terminal state ${terminalState}`,
+      `status ${escapedStatus} differs from manifest terminal state ${terminalState}`,
     );
   }
 
   const coverage = coverageOf(status, manifest.coverage);
 
   if (status === 'partial' && coverage.unreviewed.length === 0) {
-    return unusable('inconsistent-partial', 'is partial but every selected item is reviewed');
+    return unusable('is partial but every selected item is reviewed');
   }
 
   return { kind: 'coverage', coverage };

@@ -50,7 +50,7 @@ const result = (status: string, record: Partial<Record>, terminalState = status)
 });
 
 const coverageOf = (value: unknown): Coverage => {
-  const parsed = parseCoverage(JSON.stringify(value), 'result.json');
+  const parsed = parseCoverage(JSON.stringify(value));
 
   if (parsed.kind !== 'coverage') {
     throw new Error(`expected a usable result: ${parsed.message}`);
@@ -59,8 +59,8 @@ const coverageOf = (value: unknown): Coverage => {
   return parsed.coverage;
 };
 
-const unusable = (value: unknown, label = 'result.json') => {
-  const parsed = parseCoverage(JSON.stringify(value), label);
+const unusable = (value: unknown) => {
+  const parsed = parseCoverage(JSON.stringify(value));
 
   return parsed.kind === 'unusable' ? parsed : undefined;
 };
@@ -277,7 +277,6 @@ it.each([
       selected: [item('src/a.ts')],
       completed: [item('src/a.ts')],
     }),
-    reason: 'inconsistent-partial',
   },
   {
     name: 'another schema version',
@@ -285,15 +284,13 @@ it.each([
       status: 'complete',
       manifest: { ...result('complete', {}).manifest, schema_version: 'ocr.run-manifest/v2' },
     },
-    reason: 'unsupported-schema',
   },
   {
     name: 'a status that differs from the terminal state',
     value: result('complete', {}, 'partial'),
-    reason: 'status-mismatch',
   },
-  { name: 'an unknown status', value: result('running', {}), reason: 'unknown-status' },
-  { name: 'a result without a manifest', value: { status: 'complete' }, reason: 'invalid-json' },
+  { name: 'an unknown status', value: result('running', {}) },
+  { name: 'a result without a manifest', value: { status: 'complete' } },
   {
     name: 'a record without the waived list',
     value: {
@@ -303,33 +300,20 @@ it.each([
         coverage: { selected: [], completed: [], reused: [], failed: [], excluded: [] },
       },
     },
-    reason: 'invalid-json',
   },
   {
     name: 'a selected file without an item id',
     value: result('complete', { selected: [{ path: 'src/a.ts' } as Item] }),
-    reason: 'invalid-json',
   },
-  { name: 'a root that is not an object', value: [], reason: 'invalid-json' },
-])('parseCoverage refuses $name', ({ value, reason }) => {
-  expect(unusable(value)?.reason).toBe(reason);
+  { name: 'a root that is not an object', value: [] },
+])('parseCoverage refuses $name', ({ value }) => {
+  expect(parseCoverage(JSON.stringify(value)).kind).toBe('unusable');
 });
 
 it('parseCoverage refuses text that is not JSON', () => {
-  const parsed = parseCoverage('{', 'result.json');
-
-  expect(parsed).toMatchObject({ kind: 'unusable', reason: 'invalid-json' });
-});
-
-it.each([
-  { name: 'text that is not JSON', text: '{\n"status":\n' },
-  { name: 'a missing field', text: JSON.stringify({ status: 'complete' }) },
-  { name: 'a status that differs', text: JSON.stringify(result('complete', {}, 'partial')) },
-])('parseCoverage names the file with $name on one escaped line', ({ text }) => {
-  const parsed = parseCoverage(text, 'a\nb\\c.json');
+  const parsed = parseCoverage('{');
 
   expect(parsed.kind).toBe('unusable');
-  expect(parsed.kind === 'unusable' && parsed.message).toMatch(/^a\\nb\\\\c\.json [^\n\r]+$/u);
 });
 
 it.each([
