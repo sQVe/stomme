@@ -27,8 +27,13 @@ package that imports `effect` or an `effect/*` module. The `effect` layer's guid
 ### Where Effect applies
 
 A function that does I/O, or that fails in a way its caller handles, returns an `Effect`. Its full
-type shows what it can fail with and which services it reaches. Domain calculations stay plain
-functions, so most rules are tested without Effect. Only an entry point and tests run an `Effect`.
+type shows what it can fail with and which services it reaches. A function whose body is a
+generator is defined with `Effect.fn`, so each call gets a named span and stack frame. Domain
+calculations stay plain functions, so most rules are tested without Effect. Only an entry point and
+tests run an `Effect`.
+
+The `effect` package ships docs for agents, and the guide points to them. Where they differ from
+the guide, the guide wins.
 
 ### Errors
 
@@ -79,9 +84,15 @@ tells these failures apart, and the platform error already names the operation a
 
 ### The Effect test runner for Vitest
 
-Write tests with `it.effect` and `layer` from `@effect/vitest`. Rejected because the shared style
-preset rejects both forms: `vitest/no-standalone-expect` does not see `it.effect` as a test, and
-`eslint/no-shadow` rejects the `it` that `layer` passes in.
+Write tests with `it.effect` and `layer` from `@effect/vitest`. Rejected for two reasons:
+
+- The Vitest bans in the shared style preset do not see `it.effect.only` and `it.effect.skip`, so a
+  focused or skipped test would pass the check. `vitest/no-standalone-expect` can learn the
+  `it.effect` forms, but `vitest/no-focused-tests` and `vitest/no-disabled-tests` take no options.
+- A `layer` shared by a whole suite provides every service to every test, while a test may fake
+  only the one operation the real boundary cannot produce.
+
+Revisit this when a project needs `TestClock` and the preset can ban the focused and skipped forms.
 
 ### The layer for the whole project
 

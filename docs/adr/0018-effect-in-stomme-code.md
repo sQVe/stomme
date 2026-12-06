@@ -34,17 +34,31 @@ which import `effect`, follow shared ADR 0012 and the
 - A check succeeds with the list of problems it found, and it fails only when it cannot do its job.
 - Name a schema in camelCase, such as `manifestSchema`, as the shared style preset requires.
 
+### Effect diagnostics
+
+The typecheck of `packages/cli` and `packages/xtask` runs `effect-tsgo tsc` from `@effect/tsgo`,
+which adds the Effect language service diagnostics to TypeScript. A floating `Effect`, or an error
+or service missing from a signature, fails the check.
+
+- `@effect/tsgo` is pinned exactly, apart from the Effect version, and updates with `typescript`.
+- `unstableApiUsage` is off, because the exact Effect pin already decides when an unstable API
+  changes.
+- This is a trial in stomme only. The shared rules stay guidance only, because `stomme check` does
+  not run these diagnostics in projects.
+
 ## Consequences
 
 ### Positive
 
 - stomme's CLI follows the same layer that projects select, so its code is an example for them.
 - The shared style preset applies unchanged to the CLI and the tasks.
+- The compiler reports Effect mistakes that the types alone accept.
 
 ### Negative
 
 - Effect is a large dependency of the CLI, and its major versions change API names.
 - The packages of one repository follow two mechanisms.
+- `@effect/tsgo` must support a TypeScript version before stomme can upgrade to it.
 
 ## Alternatives considered
 
@@ -62,3 +76,9 @@ synchronously, so an Effect runtime would add a layer with no service to provide
 
 Use the previous major version. Rejected because version 4 is the stable major, and stomme has no
 version 3 code to keep.
+
+### Effect diagnostics in every project that selects the layer
+
+Ship the `@effect/tsgo` setup with the `effect` layer now. Deferred because each project would
+set rule severities in its own `tsconfig.json`, which breaks zero configuration, and the trial has
+not yet shown which diagnostics hold for code outside stomme.

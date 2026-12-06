@@ -357,7 +357,8 @@ export const rules = {
     enforcement: { kind: 'projectLocal' },
   },
   'effect-pin': {
-    summary: '`effect` and every `@effect/*` package that releases with it pin one exact version.',
+    summary:
+      '`effect` and every `@effect/*` package that releases with it pin one exact version, and each upgrade counts as breaking.',
     owner: { layer: 'effect' },
     applies: 'a package that imports `effect` or an `effect/*` module',
     fields: [],
@@ -371,7 +372,8 @@ export const rules = {
     enforcement: { kind: 'guidanceOnly' },
   },
   'effect-signature': {
-    summary: 'An exported function that returns an `Effect` writes out its full type.',
+    summary:
+      'An exported function that returns an `Effect` writes out its full type, and a function whose body is a generator uses `Effect.fn`.',
     owner: { layer: 'effect' },
     applies: 'a package that imports `effect` or an `effect/*` module',
     fields: [],

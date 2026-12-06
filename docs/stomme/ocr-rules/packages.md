@@ -153,19 +153,34 @@ These rules replace the default mechanism of
 [ADR 0006](../../shared/adr/0006-side-effect-records.md). The principles of both ADRs still apply.
 [ADR 0012](../../shared/adr/0012-effect-mechanism.md) gives the reasons.
 
+The `effect` package ships its own docs for agents: `node_modules/effect/AGENTS.md` and the examples
+in `node_modules/effect/ai-docs/`. Read them at the version the project pins, not on the web. Where
+they differ from this guide, this guide wins. They test with `@effect/vitest`, `layer()`, and whole
+fake `layerTest` services, which `effect-test-run` replaces.
+
 ## Version
 
 - `effect-pin`: Pin `effect` and every `@effect/*` package that releases with it to one exact
-  version, and change them together.
+  version, and change them together. Treat every Effect upgrade, a minor one too, as a breaking
+  upgrade: an API marked `@stability unstable`, such as `FileSystem`, may break in a minor
+  release.
 
 ## Where Effect applies
 
 - `effect-pure-code`: Keep domain calculations as plain functions that return plain values and run
   without an Effect runtime. A synchronous decoder at a boundary may use `Schema` and return a plain
   value.
-- `effect-signature`: Write out the full `Effect.Effect<Value, Error, Services>` type of an exported
-  function that returns an `Effect`.
-- `effect-run-edge`: Run an `Effect` only in an entry point or a test. Other code returns it.
+- `effect-signature`: Write out the full type of an exported function that returns an `Effect`.
+  Define a function whose body is a generator with `Effect.fn("name")`, named after the function,
+  and give the generator an `Effect.fn.Return<Value, Error, Services>` return type. When `Effect.fn`
+  also takes a step that changes the result, such as `Effect.catchIf`, annotate the exported
+  constant with the function type instead. Annotate any other function with
+  `Effect.Effect<Value, Error, Services>`. Use `Effect.gen` only inline, never as the whole body of
+  a function.
+- `effect-run-edge`: Run an `Effect` only in an entry point or a test. Other code returns it. A
+  process entry runs it with `runMain` from the platform package, such as `NodeRuntime.runMain`. A
+  framework that calls Effect code runs it through a `ManagedRuntime` that the framework's adapter
+  creates and disposes.
 
 ## Errors
 
@@ -179,8 +194,13 @@ These rules replace the default mechanism of
 ## Services
 
 - `effect-service`: A side effect reaches code as a service that the code yields where it uses it.
-  Use Effect's own service when one exists, such as `FileSystem`. Code outside a layer imports no
-  I/O module, such as `node:fs`.
+  Use Effect's own service when one exists: `FileSystem` for files, `Clock` and `DateTime` for
+  time, `Config` for the environment, with `Config.redacted` for secrets, `Effect.log` for
+  diagnostics, and `Console` for program output. Code outside a layer imports no I/O module, such
+  as `node:fs`, and reads neither the time nor the environment from a global, such as `Date.now`
+  or `process.env`. Define a project service
+  as a `Context.Service` class whose identifier names its package and path, such as
+  `"myapp/db/Database"`, with its implementation in `static readonly layer`.
 - `effect-provide-entry`: The entry point provides the layers, once. A layer that requires `effect`
   may replace this rule in the `ui` and `app` roles.
 

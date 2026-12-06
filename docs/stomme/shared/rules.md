@@ -49,9 +49,9 @@ enforced. The Status column names what a partly enforced rule does not detect.
 | `versioned-record` | A versioned record format has a version literal and current, newer, and malformed fixtures. | typescript | the project writes versioned records | none | none | none | project-local |
 | `test-project` | Every test file belongs to exactly one test project. | typescript | the project splits tests into projects | none | none | none | project-local |
 | `test-environment` | The cached test tasks declare every environment variable that test code reads. | typescript | the project caches test tasks | none | none | none | project-local |
-| `effect-pin` | `effect` and every `@effect/*` package that releases with it pin one exact version. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
+| `effect-pin` | `effect` and every `@effect/*` package that releases with it pin one exact version, and each upgrade counts as breaking. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
 | `effect-pure-code` | Domain calculations return plain values and run without an Effect runtime. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
-| `effect-signature` | An exported function that returns an `Effect` writes out its full type. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
+| `effect-signature` | An exported function that returns an `Effect` writes out its full type, and a function whose body is a generator uses `Effect.fn`. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
 | `effect-run-edge` | Only an entry point or a test runs an `Effect`. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
 | `effect-tagged-error` | A failure a caller branches on is its own `Data.TaggedError` class. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
 | `effect-defect` | A bug is a defect, never in the error channel. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
