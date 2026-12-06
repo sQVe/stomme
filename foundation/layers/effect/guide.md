@@ -1,7 +1,7 @@
 # Effect guide
 
 Apply these rules with the [TypeScript coding guide](../../languages/typescript/guide.md) to every
-package whose `package.json` depends on `effect`. Other packages of the project keep the default
+package whose `package.json` lists `effect` as a dependency or a peer dependency. Other packages of the project keep the default
 mechanisms. Each rule starts with its ID in the [rules table](../../shared/rules.md).
 
 These rules replace the default mechanism of

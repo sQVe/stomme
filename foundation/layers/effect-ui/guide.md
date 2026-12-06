@@ -18,7 +18,9 @@ pins.
 ## Components
 
 - `effect-ui-component-file`: Name a file that mainly exports one component after that component,
-  in PascalCase, such as `NoteEditor.ts`. Effect UI uses no JSX, so the file uses `.ts`.
+  in PascalCase, such as `NoteEditor.ts`. This treats a component like a class under the file name
+  rules of [ADR 0003](../../shared/adr/0003-owner-folders-and-file-names.md). Effect UI uses no
+  JSX, so the file uses `.ts`.
 - `effect-ui-message-name`: Name messages, events, commands, and mounts as the Naming section of
   Effect UI's `LLMS.md` says. A message states a fact, such as `ClickedDiscard`, and a command or a
   mount states an action, such as `SaveNote`.

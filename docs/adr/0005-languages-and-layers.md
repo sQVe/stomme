@@ -34,7 +34,8 @@ starter files. Its manifest declares `requires` and `conflicts`. The npm package
 as files, and one registry entry registers the layer. This keeps a layer's shared material
 together and makes its inclusion in the package explicit.
 
-Layers only add or narrow rules. Each rule has one owner and one ID. A rule that needs two parts
+Layers only add or narrow rules, apart from a shared ADR's marked default mechanism, which one
+selected layer may replace. Each rule has one owner and one ID. A rule that needs two parts
 still has one named owner, so combining layers cannot create competing definitions of that rule.
 
 ### Explicit compatibility
@@ -58,7 +59,8 @@ changes meaning.
 ### Negative
 
 - Project owners must list required layers themselves.
-- Layers cannot override shared rules to accommodate incompatible choices.
+- Layers cannot override shared rules to accommodate incompatible choices, apart from a marked
+  default mechanism.
 - Each new layer needs both its owned folder and explicit registration in the package.
 - A project in another language cannot use stomme.
 
