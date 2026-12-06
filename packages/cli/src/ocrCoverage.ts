@@ -1,5 +1,7 @@
 import { Result, Schema } from 'effect';
 
+import { schemaMessage } from './schemaMessage.ts';
+
 export interface Unreviewed {
   readonly path: string;
   readonly classification: string;
@@ -209,7 +211,7 @@ export const parseCoverage = (bytes: Uint8Array, label: string): ParsedCoverage 
   const decoded = decode(json.success);
 
   if (Result.isFailure(decoded)) {
-    const problem = escapedText(decoded.failure.message);
+    const problem = escapedText(schemaMessage(decoded.failure));
 
     return unusable('invalid-json', `is not a usable OCR result: ${problem}`);
   }
