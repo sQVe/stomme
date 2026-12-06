@@ -1,11 +1,11 @@
 # stomme repository tasks
 
-Tasks that maintain this repository, named `@sqve/stomme-xtask`. The package is private and never
-published. Run a task from the repository root with `pnpm xtask <task>`.
+Tasks that maintain this repository, named `@sqve/stomme-tasks`. The package is private and never
+published. Run a task from the repository root with `pnpm task <task>`.
 
-- Run `pnpm --filter @sqve/stomme-xtask run check` before finishing changes. It runs typechecking,
+- Run `pnpm --filter @sqve/stomme-tasks run check` before finishing changes. It runs typechecking,
   the style check through `stomme-ts-style`, the format check, and all tests.
-- Fix style with `pnpm --filter @sqve/stomme-xtask style:fix`; it lints with the house rules, then
+- Fix style with `pnpm --filter @sqve/stomme-tasks style:fix`; it lints with the house rules, then
   formats.
 - Follow [the Effect guide](../../foundation/layers/effect/guide.md) and
   [ADR 0018](../../docs/adr/0018-effect-in-stomme-code.md) for Effect, and the code and test rules

@@ -12,7 +12,7 @@ The TypeScript CLI, published as `@sqve/stomme`. Only the release workflow publi
   choices. Follow the other decisions in [docs/adr](../../docs/adr/README.md), and record new
   decisions there.
 - `src/rule.ts` is the rule registry. It lists every shared rule with its owner, its checker, and
-  its status. After you change it, run `pnpm xtask rules` to write the rules table.
+  its status. After you change it, run `pnpm task rules` to write the rules table.
 - A rule that this package enforces has a `pass` and a `fail` project in
   `tests/fixtures/rules/<rule>/`. `tests/ruleFixtures.test.ts` runs every pair through
   `checkProject` in `src/checkProject.ts`, which runs every check.

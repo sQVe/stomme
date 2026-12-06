@@ -61,7 +61,7 @@ it.effect(
           '',
           'Not reviewed:',
           '',
-          '- `main.rs`: `provider`, `provider or subtask request failed`',
+          '- `main.ts`: `provider`, `provider or subtask request failed`',
           '',
         ].join('\n'),
       );
@@ -69,7 +69,7 @@ it.effect(
       expect(result.stderr).toBe(
         [
           'stomme: OCR review failed: reviewed 0 of 1 selected file',
-          'stomme: main.rs: not reviewed (provider: provider or subtask request failed)',
+          'stomme: main.ts: not reviewed (provider: provider or subtask request failed)',
           '',
         ].join('\n'),
       );

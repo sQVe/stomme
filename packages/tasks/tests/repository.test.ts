@@ -9,7 +9,7 @@ import { repositoryRoot } from '../src/repositoryRoot.ts';
 import { ruleTableFiles } from '../src/ruleTables.ts';
 
 it.effect(
-  'the committed rules table, its synced copy, and the sync record equal what `pnpm xtask rules` writes',
+  'the committed rules table, its synced copy, and the sync record equal what `pnpm task rules` writes',
   () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;

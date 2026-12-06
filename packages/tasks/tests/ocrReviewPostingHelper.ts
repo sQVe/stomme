@@ -7,7 +7,7 @@ import { repositoryRoot } from '../src/repositoryRoot.ts';
 
 const postingHelperFixture = join(
   repositoryRoot,
-  'packages/xtask/tests/fixtures/ocrPostReviewCommentsExports.cjs.txt',
+  'packages/tasks/tests/fixtures/ocrPostReviewCommentsExports.cjs.txt',
 );
 
 export const postingHelperPath = '.ocr-action/scripts/github-actions/post-review-comments.js';

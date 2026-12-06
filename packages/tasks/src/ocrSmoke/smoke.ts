@@ -169,7 +169,7 @@ const cases: readonly SmokeCase[] = [
   },
   {
     name: 'TypeScript consumer',
-    ruleFile: 'packages/xtask/tests/fixtures/ocr-smoke/typescript.json',
+    ruleFile: 'packages/tasks/tests/fixtures/ocr-smoke/typescript.json',
     admission: [{ path: nestedTestPath, state: 'reviewed' }],
     precedence: { [nestedTestPath]: typeScriptPattern },
   },

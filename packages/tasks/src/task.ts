@@ -9,12 +9,12 @@ import { writeRuleTables } from './ruleTables.ts';
 
 const usage = [
   'Usage:',
-  '  pnpm xtask rules',
-  '  pnpm xtask ocr-smoke',
-  '  pnpm xtask release-pack --tag <tag> --commit <sha> <empty-folder>',
-  '  pnpm xtask release-pack --all --commit <sha> <empty-folder>',
-  '  pnpm xtask release-pin --tarballs <folder> --commit <sha> <empty-folder>',
-  '  pnpm xtask release-gate --tarballs <folder> <project-folder>',
+  '  pnpm task rules',
+  '  pnpm task ocr-smoke',
+  '  pnpm task release-pack --tag <tag> --commit <sha> <empty-folder>',
+  '  pnpm task release-pack --all --commit <sha> <empty-folder>',
+  '  pnpm task release-pin --tarballs <folder> --commit <sha> <empty-folder>',
+  '  pnpm task release-gate --tarballs <folder> <project-folder>',
   '',
   'rules         Write the rules table from the rule registry, with its synced copy and the',
   '              hash in the sync record.',
@@ -30,7 +30,7 @@ const usage = [
 
 const failed = (reason: string): CommandResult => ({
   exitCode: 1,
-  lines: [`xtask: could not write the rules table: ${reason}`],
+  lines: [`task: could not write the rules table: ${reason}`],
 });
 
 const rules = (root: string) =>

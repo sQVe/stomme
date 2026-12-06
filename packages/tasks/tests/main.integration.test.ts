@@ -11,19 +11,19 @@ import { runProcess } from '../src/release/runProcess.ts';
 const entryPoint = fileURLToPath(new URL('../src/main.ts', import.meta.url));
 
 it.effect(
-  'xtask exits 1 for an unknown task',
+  'task exits 1 for an unknown task',
   () =>
     Effect.gen(function* () {
       const result = yield* runNode(entryPoint, ['unknown-task']);
 
-      expect(result.stderr).toContain('pnpm xtask rules');
+      expect(result.stderr).toContain('pnpm task rules');
       expect(result.exitCode).toBe(1);
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
 
 it.effect(
-  'xtask release-gate exits 1 with a message for a project folder whose bytes are not valid UTF-8',
+  'task release-gate exits 1 with a message for a project folder whose bytes are not valid UTF-8',
   () =>
     Effect.gen(function* () {
       const task = 'release-gate --tarballs tarballs';
@@ -35,7 +35,7 @@ it.effect(
 
       expect(result).toEqual({
         exitCode: 1,
-        output: 'xtask: the folder argument is not valid UTF-8\n',
+        output: 'task: the folder argument is not valid UTF-8\n',
       });
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,

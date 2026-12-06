@@ -39,8 +39,8 @@ it.effect(
 
 const repositoryRules = 'docs/stomme/ocr-rules.json';
 const repositoryText = 'docs/stomme/ocr-rules/packages.md';
-const consumerRules = 'packages/xtask/tests/fixtures/ocr-smoke/typescript.json';
-const consumerText = 'packages/xtask/tests/fixtures/ocr-smoke/typescript.md';
+const consumerRules = 'packages/tasks/tests/fixtures/ocr-smoke/typescript.json';
+const consumerText = 'packages/tasks/tests/fixtures/ocr-smoke/typescript.md';
 const binary = 'node_modules/.bin/ocr';
 
 const fileSchema = Schema.fromJsonString(
@@ -273,7 +273,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const scratch = yield* writeProject({});
-      const entryPoint = join(repositoryRoot, 'packages/xtask/src/main.ts');
+      const entryPoint = join(repositoryRoot, 'packages/tasks/src/main.ts');
 
       const command = ChildProcess.make(process.execPath, [entryPoint, 'ocr-smoke'], {
         cwd: scratch,

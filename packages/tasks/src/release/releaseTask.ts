@@ -24,7 +24,7 @@ export const isReleaseTask = (task: string): task is ReleaseTask =>
   releaseTasks.some((name) => name === task);
 
 const failed = (lines: readonly string[]): CommandResult => ({ exitCode: 1, lines });
-const refused = (reason: string): TaskResult => Effect.succeed(failed([`xtask: ${reason}`]));
+const refused = (reason: string): TaskResult => Effect.succeed(failed([`task: ${reason}`]));
 
 const commitFlag = '--commit';
 const tarballsFlag = '--tarballs';
@@ -75,20 +75,20 @@ const pack = (root: string, request: PackRequest): TaskResult =>
       return { exitCode: 0, lines: [], outputLines };
     }),
     Effect.catchTags({
-      PackRefused: ({ refusal }) => Effect.succeed(failed([`xtask: ${refusalLine(refusal)}`])),
+      PackRefused: ({ refusal }) => Effect.succeed(failed([`task: ${refusalLine(refusal)}`])),
       PackFailed: ({ path, output }) =>
-        Effect.succeed(failed([`xtask: could not pack ${path}:`, output.trimEnd()])),
+        Effect.succeed(failed([`task: could not pack ${path}:`, output.trimEnd()])),
       RegistryFailure: ({ name, version, output }) =>
         Effect.succeed(
-          failed([`xtask: could not ask npm for ${name}@${version}:`, output.trimEnd()]),
+          failed([`task: could not ask npm for ${name}@${version}:`, output.trimEnd()]),
         ),
       InvalidManifest: ({ path, message }) =>
-        Effect.succeed(failed([`xtask: ${path} is not a usable manifest: ${message}`])),
-      InvalidPackagePins: ({ message }) => Effect.succeed(failed([`xtask: ${message}`])),
+        Effect.succeed(failed([`task: ${path} is not a usable manifest: ${message}`])),
+      InvalidPackagePins: ({ message }) => Effect.succeed(failed([`task: ${message}`])),
       SchemaError: ({ message }) =>
-        Effect.succeed(failed([`xtask: packages.toml is not a usable pin table: ${message}`])),
+        Effect.succeed(failed([`task: packages.toml is not a usable pin table: ${message}`])),
       PlatformError: ({ message }) =>
-        Effect.succeed(failed([`xtask: could not pack the release: ${message}`])),
+        Effect.succeed(failed([`task: could not pack the release: ${message}`])),
     }),
   );
 
@@ -129,7 +129,7 @@ const check = (project: string, gate: Gate): TaskResult =>
     })),
     Effect.scoped,
     Effect.catch(({ message }) =>
-      Effect.succeed(failed([`xtask: could not check the release: ${message}`])),
+      Effect.succeed(failed([`task: could not check the release: ${message}`])),
     ),
   );
 

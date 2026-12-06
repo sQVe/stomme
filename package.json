@@ -11,7 +11,7 @@
     "changeset": "changeset",
     "changeset:check": "changeset status --since=origin/main",
     "changeset:version": "changeset version && node packages/cli/src/main.ts sync && pnpm -r --if-present run format",
-    "xtask": "node packages/xtask/src/main.ts"
+    "task": "node packages/tasks/src/main.ts"
   },
   "devDependencies": {
     "@alibaba-group/open-code-review": "1.14.2",

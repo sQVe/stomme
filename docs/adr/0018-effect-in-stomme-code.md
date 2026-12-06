@@ -17,7 +17,7 @@ I/O. They have no use for an Effect runtime.
 
 ## Decision
 
-stomme selects the `effect` layer in its `stomme.toml`, so `packages/cli` and `packages/xtask`,
+stomme selects the `effect` layer in its `stomme.toml`, so `packages/cli` and `packages/tasks`,
 which import `effect`, follow shared ADR 0012 and the
 [Effect guide](../../foundation/layers/effect/guide.md). `packages/style` and
 `packages/imports` keep the default mechanisms.
@@ -35,7 +35,7 @@ which import `effect`, follow shared ADR 0012 and the
 
 ### Effect diagnostics
 
-The `typecheck` script of `packages/cli` and `packages/xtask` runs `effect-tsgo tsc` in place of
+The `typecheck` script of `packages/cli` and `packages/tasks` runs `effect-tsgo tsc` in place of
 `tsc`, so the type-check step reports the Effect diagnostics that `effect-diagnostics` asks for.
 The CLI's build still runs plain `tsc` over its sources.
 

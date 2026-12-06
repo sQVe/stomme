@@ -117,7 +117,7 @@ it.effect('readManifests reads each package and skips an entry without a manifes
     const manifests = yield* Effect.flatMap(
       writeProject({
         [styleManifest]: manifestText(style, '1.0.0'),
-        'packages/xtask/package.json': '{ "name": "xtask", "version": "0.0.0", "private": true }\n',
+        'packages/tasks/package.json': '{ "name": "tasks", "version": "0.0.0", "private": true }\n',
         'packages/notes/readme.md': '',
         'packages/README.md': '',
       }),
@@ -126,7 +126,7 @@ it.effect('readManifests reads each package and skips an entry without a manifes
 
     expect(manifests).toEqual([
       { name: style, version: '1.0.0', isPrivate: false, path: styleManifest },
-      { name: 'xtask', version: '0.0.0', isPrivate: true, path: 'packages/xtask/package.json' },
+      { name: 'tasks', version: '0.0.0', isPrivate: true, path: 'packages/tasks/package.json' },
     ]);
   }).pipe(Effect.provide(NodeServices.layer)),
 );

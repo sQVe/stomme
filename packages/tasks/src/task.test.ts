@@ -83,7 +83,7 @@ it.effect.each([
 
     expect(result.exitCode).toBe(1);
     expect(result.lines).toHaveLength(1);
-    expect(result.lines[0]).toContain('xtask rules');
+    expect(result.lines[0]).toContain('task rules');
     expect(table).toBe('stale\n');
   }).pipe(Effect.provide(NodeServices.layer)),
 );
@@ -212,7 +212,7 @@ it.effect.each(['release-pin', 'release-gate'])(
 
       expect(result.exitCode).toBe(1);
       expect(result.lines).toHaveLength(1);
-      expect(result.lines[0]).toContain(`xtask ${task}`);
+      expect(result.lines[0]).toContain(`task ${task}`);
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 
@@ -398,6 +398,6 @@ it.effect.each(releaseTasks)(
 
       expect(result.exitCode).toBe(1);
       expect(result.lines).toHaveLength(1);
-      expect(result.lines[0]).toContain(`xtask ${task}`);
+      expect(result.lines[0]).toContain(`task ${task}`);
     }).pipe(Effect.provide(NodeServices.layer)),
 );

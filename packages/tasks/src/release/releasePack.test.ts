@@ -32,7 +32,7 @@ const repository = {
   'packages.toml': `"${style}" = "2.0.0"\n`,
   'packages/cli/package.json': manifest({ name: cli, version: '1.2.3', files: ['release.json'] }),
   'packages/style/package.json': manifest({ name: style, version: '2.0.0' }),
-  'packages/xtask/package.json': manifest({ name: 'xtask', version: '0.0.0', private: true }),
+  'packages/tasks/package.json': manifest({ name: 'tasks', version: '0.0.0', private: true }),
 };
 
 // Packs a repository with the files and returns the result with what the run left behind.

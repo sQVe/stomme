@@ -46,10 +46,10 @@ jobs:
               exit 1
             fi
 
-            pnpm xtask release-pack --tag "$TAG" --commit "$COMMIT" "$RUNNER_TEMP/tarballs"
+            pnpm task release-pack --tag "$TAG" --commit "$COMMIT" "$RUNNER_TEMP/tarballs"
           else
             COMMIT=$(git rev-parse HEAD)
-            pnpm xtask release-pack --all --commit "$COMMIT" "$RUNNER_TEMP/tarballs"
+            pnpm task release-pack --all --commit "$COMMIT" "$RUNNER_TEMP/tarballs"
           fi
 
           printf 'commit=%s\n' "$COMMIT" >> "$GITHUB_OUTPUT"
@@ -87,14 +87,14 @@ jobs:
           COMMIT: ${{ needs.pack.outputs.commit }}
         run: |
           mkdir "$RUNNER_TEMP/project"
-          pnpm --silent xtask release-pin \
+          pnpm --silent task release-pin \
             --tarballs "$RUNNER_TEMP/tarballs" \
             --commit "$COMMIT" \
             "$RUNNER_TEMP/project" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Run the full check of the new project
         shell: bash
         run: |
-          pnpm --silent xtask release-gate \
+          pnpm --silent task release-gate \
             --tarballs "$RUNNER_TEMP/tarballs" \
             "$RUNNER_TEMP/project" | tee -a "$GITHUB_STEP_SUMMARY"
 
