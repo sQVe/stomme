@@ -161,7 +161,7 @@ export const loadingTests: PackageTests = (context) => {
     expect(style.stdout).toContain('stomme-style(naming-convention)');
   });
 
-  it('checks imports against the module table with and without house rules', async ({
+  it('checks imports against the module table and the roles with and without house rules', async ({
     expect,
     onTestFinished,
   }) => {
@@ -184,9 +184,28 @@ export const loadingTests: PackageTests = (context) => {
         '',
         '[modules.beta]',
         'path = "src/beta.ts"',
+        '',
+        '[modules.cli]',
+        'path = "src/cli"',
+        'open = true',
+        '',
+        '[modules.core]',
+        'path = "src/core"',
+        'open = true',
+        'imports = ["cli"]',
+        '',
+        '[roles]',
+        'cli = "src/cli"',
+        'core = "src/core"',
       ),
       'src/alpha.ts': lines("import { beta } from './beta.ts';", '', 'export const alpha = beta;'),
       'src/beta.ts': lines('export const beta = 1;'),
+      'src/cli/main.ts': lines('export const main = 1;'),
+      'src/core/run.ts': lines(
+        "import { main } from '../cli/main.ts';",
+        '',
+        'export const run = main;',
+      ),
     });
 
     onTestFinished(() => rm(project, { recursive: true, force: true }));
@@ -198,6 +217,7 @@ export const loadingTests: PackageTests = (context) => {
       expect(result.error).toBeUndefined();
       expect(result.status).toBe(1);
       expect(linesWith(result.stdout, 'stomme-imports(module-boundaries)')).toHaveLength(1);
+      expect(linesWith(result.stdout, 'stomme-imports(role-imports)')).toHaveLength(1);
     }
   });
 

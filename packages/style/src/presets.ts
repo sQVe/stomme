@@ -1,7 +1,7 @@
 import type { OxlintConfig } from 'vite-plus/lint';
 
 import { styleEnabled } from './styleEnabled.ts';
-import { testFiles } from './syntax/testFiles.ts';
+import { testFiles } from './testFiles.ts';
 
 export const react: OxlintConfig = {
   plugins: ['react'],

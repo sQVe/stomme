@@ -3,19 +3,15 @@ import { posix } from 'node:path';
 
 import type { ESTree, Rule } from '@oxlint/plugins';
 
-import type { ModuleRow, ProjectConfig, RoleName } from '../config.ts';
+import type { ModuleRow, ProjectConfig } from '../config.ts';
 import { findConfig } from '../config.ts';
+import { literalSourceOf } from './importSource.ts';
 
 interface LocatedModule {
   row: ModuleRow;
-  entry: string;
   location: string;
-  isFolder: boolean;
-}
-
-interface LocatedRole {
-  name: RoleName;
-  location: string;
+  // The folder, entry and public files of a closed module, without extensions.
+  publicPaths: ReadonlySet<string>;
 }
 
 const stripExtension = (path: string): string =>
@@ -68,61 +64,28 @@ const isSupportFile = (sourceRoot: string, path: string): boolean => {
 const locateModule = (config: ProjectConfig, row: ModuleRow): LocatedModule => {
   const location = stripExtension(posix.join(config.root, row.path));
 
-  if (row.kind === 'file') {
-    return { row, entry: location, location, isFolder: false };
+  if (row.kind !== 'closed') {
+    return { row, location, publicPaths: new Set() };
   }
 
-  return { row, entry: posix.join(location, posix.basename(location)), location, isFolder: true };
+  const entry = posix.join(location, posix.basename(location));
+  const publicFiles = row.public.map((file) => stripExtension(posix.join(config.root, file)));
+
+  return { row, location, publicPaths: new Set([location, entry, ...publicFiles]) };
 };
 
 const locateModules = (config: ProjectConfig): LocatedModule[] =>
   [...config.modules.values()].map((row) => locateModule(config, row));
 
 const containsPath = (module: LocatedModule, path: string): boolean =>
-  module.isFolder
-    ? path === module.location || path.startsWith(`${module.location}/`)
-    : path === module.location;
+  module.row.kind === 'file'
+    ? path === module.location
+    : path === module.location || path.startsWith(`${module.location}/`);
 
 const moduleOf = (modules: readonly LocatedModule[], path: string): LocatedModule | undefined =>
   modules
     .filter((module) => containsPath(module, path))
     .toSorted((first, second) => second.location.length - first.location.length)[0];
-
-const isPublicPath = (config: ProjectConfig, module: LocatedModule, path: string): boolean => {
-  if (module.row.kind !== 'closed') {
-    return true;
-  }
-
-  const publicFiles = module.row.public.map((file) =>
-    stripExtension(posix.normalize(posix.join(config.root, file))),
-  );
-
-  return path === module.entry || publicFiles.includes(path);
-};
-
-const roleImports: Readonly<Record<RoleName, readonly RoleName[]>> = {
-  core: [],
-  kit: [],
-  ui: ['core', 'kit'],
-  cli: ['core'],
-  app: ['cli', 'core', 'kit', 'ui'],
-};
-
-const locateRoles = (config: ProjectConfig): LocatedRole[] =>
-  [...config.roles].map(([name, path]) => ({ name, location: posix.join(config.root, path) }));
-
-const roleOf = (roles: readonly LocatedRole[], path: string): RoleName | undefined =>
-  roles
-    .filter((role) => path.startsWith(`${role.location}/`))
-    .toSorted((first, second) => second.location.length - first.location.length)[0]?.name;
-
-const breaksRoleDirection = (source: RoleName | undefined, target: RoleName | undefined) => {
-  if (source === undefined || target === undefined || source === target) {
-    return false;
-  }
-
-  return !roleImports[source].includes(target);
-};
 
 const allowedTargetsOf = (
   config: ProjectConfig,
@@ -175,18 +138,6 @@ const permittedTargetsOf = (
   return new Set(ownModule.row.imports);
 };
 
-const literalSourceOf = (source: ESTree.Expression): string | undefined => {
-  if (source.type === 'Literal' && typeof source.value === 'string') {
-    return source.value;
-  }
-
-  if (source.type !== 'TemplateLiteral' || source.expressions.length > 0) {
-    return undefined;
-  }
-
-  return source.quasis[0]?.value.cooked ?? undefined;
-};
-
 export const moduleBoundariesRule: Rule = {
   meta: {
     type: 'problem',
@@ -197,11 +148,9 @@ export const moduleBoundariesRule: Rule = {
       private:
         'Import module "{{folder}}" through its entry file, not its private file "{{file}}". Add the file to public of [modules.{{folder}}] in stomme.toml if other modules depend on it.',
       unknownFile:
-        'File "{{file}}" is not in a module. Add a [modules.<name>] row with its entry in stomme.toml.',
+        'File "{{file}}" is not in a module. Add a [modules.<name>] row whose path holds it in stomme.toml.',
       computedImport:
         'Import a literal path so the module table can follow it. A computed import() hides its target.',
-      roleDirection:
-        'Role "{{source}}" must not import role "{{target}}". Move the code to a role that "{{source}}" may use.',
       brokenConfig: 'stomme.toml {{reason}}',
     },
   },
@@ -229,38 +178,19 @@ export const moduleBoundariesRule: Rule = {
 
     const { config } = result;
 
-    if (config.modules.size === 0 && config.roles.size === 0) {
+    if (config.modules.size === 0) {
       return {};
     }
 
-    const hasModules = config.modules.size > 0;
     const modules = locateModules(config);
-    const roles = locateRoles(config);
     const ownPath = stripExtension(filename);
     const ownModule = moduleOf(modules, ownPath);
     const support = isSupportFile(sourceRoot, filename);
     const sourceName = ownModule?.row.name ?? ownPath.slice(sourceRoot.length + 1);
     const allowedTargets = permittedTargetsOf(config, ownModule, support);
-    const ownRole = roleOf(roles, filename);
-
-    const checkRole = (node: ESTree.Node, targetPath: string) => {
-      const targetRole = roleOf(roles, targetPath);
-
-      if (!support && breaksRoleDirection(ownRole, targetRole)) {
-        context.report({
-          node,
-          messageId: 'roleDirection',
-          data: { source: ownRole, target: targetRole },
-        });
-      }
-    };
 
     const checkPrivateFile = (node: ESTree.Node, target: LocatedModule, targetPath: string) => {
-      if (!target.isFolder || targetPath === target.location) {
-        return;
-      }
-
-      if (isPublicPath(config, target, targetPath)) {
+      if (target.row.kind !== 'closed' || target.publicPaths.has(targetPath)) {
         return;
       }
 
@@ -282,12 +212,6 @@ export const moduleBoundariesRule: Rule = {
       );
 
       if (!targetPath.startsWith(`${sourceRoot}/`)) {
-        return;
-      }
-
-      checkRole(node, targetPath);
-
-      if (!hasModules) {
         return;
       }
 
@@ -328,7 +252,7 @@ export const moduleBoundariesRule: Rule = {
 
     return {
       Program(node) {
-        if (hasModules && ownModule === undefined && !support) {
+        if (ownModule === undefined && !support) {
           context.report({
             node,
             messageId: 'unknownFile',

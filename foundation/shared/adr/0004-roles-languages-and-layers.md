@@ -45,7 +45,8 @@ rule can rely on it. Adding a role is a change to this ADR.
 
 The import check enforces these directions between role paths, with or without module rows. A
 file belongs to the role whose path holds it. Code outside every role path is not checked by them.
-A role's folder may have any name.
+The check follows relative imports only, so an import of another workspace package by its name is
+not checked. A role's folder may have any name.
 
 ### Language
 

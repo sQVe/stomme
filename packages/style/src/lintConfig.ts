@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { OxlintConfig } from 'vite-plus/lint';
 
 import { styleEnabled } from './styleEnabled.ts';
-import { testFiles } from './syntax/testFiles.ts';
+import { testFiles } from './testFiles.ts';
 
 type Rules = NonNullable<OxlintConfig['rules']>;
 
@@ -97,6 +97,7 @@ const houseTestOverride = {
 
 const ordinaryRules: Rules = {
   'stomme-imports/module-boundaries': 'error',
+  'stomme-imports/role-imports': 'error',
   'typescript/no-unnecessary-condition': 'error',
   'typescript/prefer-readonly': 'error',
   'typescript/no-unsafe-type-assertion': 'error',

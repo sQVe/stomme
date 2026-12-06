@@ -27,9 +27,14 @@ path = "src/core"
 open = true
 ```
 
-Paths are relative to the folder that holds `stomme.toml`. Imports between the paths in `[roles]`
-also follow the shared role directions, with or without module rows. Without a `stomme.toml`, the
-plugin reports nothing.
+Paths are relative to the folder that holds `stomme.toml`. Without a `stomme.toml`, the plugin
+reports nothing.
+
+## Rules
+
+- `stomme-imports/module-boundaries` checks imports against the module table.
+- `stomme-imports/role-imports` checks relative imports between the paths in `[roles]` against the
+  shared role directions, with or without module rows. An import by package name is not checked.
 
 `@sqve/stomme-ts-style` loads this plugin, so a project that uses the style package needs no setup.
 

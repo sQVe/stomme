@@ -86,22 +86,6 @@ ui = "src/ui"
 `,
 );
 
-const roleTableRoot = projectRoot(
-  `${configHeader}
-[roles]
-cli = "src/cli"
-core = "src/core"
-
-[modules.cli]
-path = "src/cli"
-imports = ["core"]
-
-[modules.core]
-path = "src/core"
-imports = ["cli"]
-`,
-);
-
 const tauRoot = projectRoot(tauModuleConfig);
 const noConfigRoot = projectRoot(undefined);
 const brokenRoot = projectRoot('schema = 2\n');
@@ -124,16 +108,6 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       name: 'places a nested file in the folder row above it',
       code: "import { other } from '../other.js';\n\nexport const value = other;",
       filename: join(openRoot, 'src/core/lesson/lesson.ts'),
-    },
-    {
-      name: 'allows an import that the role directions allow',
-      code: "import { run } from '../core/run.js';\n\nexport const value = run;",
-      filename: join(roleRoot, 'src/cli/main.ts'),
-    },
-    {
-      name: 'allows ui to import kit',
-      code: "import { button } from '../kit/button.js';\n\nexport const value = button;",
-      filename: join(roleRoot, 'src/ui/page.ts'),
     },
     {
       name: 'reports no unlisted file in a project with roles and no rows',
@@ -327,24 +301,6 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       code: "import { allowed } from './config/allowed.js';\n\nexport const value = allowed;",
       filename: join(folderRoot, 'src/consumer.ts'),
       errors: [{ messageId: 'private', data: { folder: 'config', file: 'allowed' } }],
-    },
-    {
-      name: 'reports an import that breaks a role direction, naming both roles',
-      code: "import { main } from '../cli/main.js';\n\nexport const value = main;",
-      filename: join(roleRoot, 'src/core/run.ts'),
-      errors: [{ messageId: 'roleDirection', data: { source: 'core', target: 'cli' } }],
-    },
-    {
-      name: 'reports kit importing the domain',
-      code: "import { run } from '../core/run.js';\n\nexport const value = run;",
-      filename: join(roleRoot, 'src/kit/button.ts'),
-      errors: [{ messageId: 'roleDirection', data: { source: 'kit', target: 'core' } }],
-    },
-    {
-      name: 'reports a role direction that a row edge allows',
-      code: "import { main } from '../cli/cli.js';\n\nexport const value = main;",
-      filename: join(roleTableRoot, 'src/core/core.ts'),
-      errors: [{ messageId: 'roleDirection', data: { source: 'core', target: 'cli' } }],
     },
     {
       name: 'reports a refused stomme.toml once',
