@@ -68,6 +68,10 @@ const refusalMessage = (refusal: Exclude<Refusal, { readonly problems: unknown }
       return 'is not a folder';
     }
 
+    case 'not-text': {
+      return 'is not valid UTF-8 text';
+    }
+
     case 'package-manifest': {
       return refusal.problem;
     }

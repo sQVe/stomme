@@ -34,6 +34,7 @@ export type Refusal =
         | 'not-a-directory'
         | 'not-a-file'
         | 'not-a-folder'
+        | 'not-text'
         | 'symbolic-link';
       readonly path: string;
     };

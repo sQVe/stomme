@@ -13,6 +13,7 @@ import {
 } from '../../tests/fileTree.ts';
 import { runOnDisk } from '../../tests/runOnDisk.ts';
 import { writeProject } from '../../tests/writeProject.ts';
+import { renderBlock } from './agentsBlock.ts';
 import { syncProject } from './sync.ts';
 
 interface Setup {
@@ -201,6 +202,24 @@ it('syncProject replaces a managed block that has no record, as on the first syn
 
   expect(agents).toMatch(/^a\n<!-- stomme:start -->\n# Shared rules\n/u);
   expect(agents).toMatch(/<!-- stomme:end -->\nb\n$/u);
+});
+
+it('syncProject keeps the UTF-8 BOM and text outside the managed block byte for byte', async () => {
+  const block = renderBlock({ layers: ['pi'], fullCheck: ['pnpm', 'run', 'check'] });
+  const suffix = 'Own text.\r\n';
+  const agents = `\uFEFF<!-- stomme:start -->\nold\n<!-- stomme:end -->\n${suffix}`;
+
+  const bytes = await inProject({ ...projectFiles, 'AGENTS.md': agents }, (setup) =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+
+      yield* sync(setup);
+
+      return yield* fileSystem.readFile(join(setup.root, 'AGENTS.md'));
+    }),
+  );
+
+  expect(bytes).toEqual(Buffer.from(`\uFEFF${block}${suffix}`));
 });
 
 it('syncProject refuses a file under docs/stomme that it does not own', async () => {
@@ -400,6 +419,44 @@ it('syncProject pins a declared stomme package and a second run leaves package.j
   expect(first).toContain('"vitest": "5.1.0"');
   expect(second).toBe(first);
 });
+
+it('syncProject keeps the UTF-8 BOM when pinning a package in package.json', async () => {
+  const manifest = '\uFEFF{"devDependencies":{"@sqve/stomme-ts-style":"0.9.0"}}';
+
+  const bytes = await inProject({ ...projectFiles, 'package.json': manifest }, (setup) =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+
+      yield* sync(setup);
+
+      return yield* fileSystem.readFile(join(setup.root, 'package.json'));
+    }),
+  );
+
+  const pinned = '\uFEFF{\n  "devDependencies": {\n    "@sqve/stomme-ts-style": "1.0.0"\n  }\n}\n';
+
+  expect(bytes).toEqual(Buffer.from(pinned));
+});
+
+it.each([
+  { path: 'AGENTS.md', prefix: '# Project\n\n', suffix: '\n' },
+  { path: 'package.json', prefix: '{"name":"', suffix: '"}' },
+])(
+  'syncProject refuses invalid UTF-8 in $path and changes nothing',
+  async ({ path, prefix, suffix }) => {
+    const bytes = Buffer.concat([Buffer.from(prefix), Uint8Array.of(0xff), Buffer.from(suffix)]);
+    const run = await refusedRun(projectFiles, ({ root }) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+
+        yield* fileSystem.writeFile(join(root, path), bytes);
+      }),
+    );
+
+    expect(run.found).toEqual({ reason: 'not-text', path });
+    expect(run.after).toEqual(run.before);
+  },
+);
 
 it('syncProject refuses a package.json that is not valid JSON and changes nothing', async () => {
   const run = await refusedRun({ ...projectFiles, 'package.json': '{' }, () => Effect.void);
