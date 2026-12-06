@@ -20,14 +20,14 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
   version, and change them together. Treat every Effect upgrade, a minor one too, as a breaking
   upgrade: an API marked `@stability unstable`, such as `FileSystem`, may break in a minor
   release.
-- `effect-diagnostics`: Type-check each Effect package with `effect-tsgo tsc` from `@effect/tsgo`, in
-  the project's check. Turn on the plugin `@effect/language-service` in `tsconfig.json` with
+- `effect-diagnostics`: Type-check each Effect package with `effect-tsgo tsc` from `@effect/tsgo`,
+  in the project's check. Turn on the plugin `@effect/language-service` in `tsconfig.json` with
   `unstableApiUsage` off, because `effect-pin` already decides when an unstable API changes. Pin
   `@effect/tsgo` exactly. Upgrade `typescript` only to a version that the pinned `@effect/tsgo`
   ships, because `effect-tsgo tsc` otherwise checks with an older compiler without saying so.
   Diagnostics at the suggestion severity, such as `allOfMapToForEach`, are advice and do not fail
-  the check. The layer's starter sets the `typecheck`
-  script to `effect-tsgo tsc --noEmit`, so the check type-checks once.
+  the check. The layer's starter sets the `typecheck` script to `effect-tsgo tsc --noEmit`, so the
+  check type-checks once.
 
 ## Where Effect applies
 
@@ -38,9 +38,9 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
   Define a function whose body is a generator with `Effect.fn("name")`, named after the function,
   and give the generator an `Effect.fn.Return<Value, Error, Services>` return type. When a step
   passed to `Effect.fn` changes the success or error type, such as `Effect.catchTag` that removes an
-  error, annotate the exported constant with the function type instead. Annotate any other function with
-  `Effect.Effect<Value, Error, Services>`. Use `Effect.gen` only inline, never as the whole body of
-  a function.
+  error, annotate the exported constant with the function type instead. Annotate any other function
+  with `Effect.Effect<Value, Error, Services>`. Use `Effect.gen` only inline, never as the whole
+  body of a function.
 - `effect-run-edge`: Run an `Effect` only in an entry point or a test. Other code returns it. A
   process entry runs it with `runMain` from the platform package, such as `NodeRuntime.runMain`. A
   framework that calls Effect code runs it through a `ManagedRuntime` that the framework's adapter
@@ -59,22 +59,23 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
 ## Services
 
 - `effect-service`: A side effect reaches code as a service that the code yields where it uses it.
-  Use Effect's own service when one exists: `FileSystem` for files, `Clock` and `DateTime` for
-  time, `Config` for the environment, with `Config.redacted` for secrets, `Effect.log` for
-  diagnostics, and `Console` for program output. Code outside a layer imports no I/O module, such
-  as `node:fs`, and reads neither the time nor the environment from a global, such as `Date.now`
-  or `process.env`. Define a project service
-  as a `Context.Service` class whose identifier names its package and path, such as
-  `"myapp/db/Database"`, with its implementation in `static readonly layer`.
+  Use Effect's own service when one exists: `FileSystem` for files, `Clock` and `DateTime` for time,
+  `Config` for the environment, with `Config.Redacted` for secrets, `Effect.log` for diagnostics,
+  and `Console` for program output. Code outside a layer imports no I/O module, such as `node:fs`,
+  and reads neither the time nor the environment from a global, such as `Date.now` or `process.env`.
+  Define a project service as a `Context.Service` class whose identifier names its package and path,
+  such as `"myapp/db/Database"`, with its implementation in `static readonly layer`.
 - `effect-provide-entry`: The entry point provides the layers, once. A layer that requires `effect`
   may replace this rule in the `ui` and `app` roles.
 
 ## Tests
 
 - `effect-test-run`: Write a test that runs an `Effect` with `it.effect` from `@effect/vitest`, and
-  assert inside the Effect. Use `it.live` only when the test needs the real clock, and
-  `it.effect.prop` with schemas for a property test. Provide the layers in each test with
-  `Effect.provide`, never with `layer()`. A test that touches files uses a scoped temporary
-  directory and the real platform layer. A test fakes only the service operation the real boundary
-  cannot produce, with `Effect.updateService`. Add the `vitest` preset of `@sqve/stomme-ts-style`,
-  which treats `it.effect` as a test and bans its focused and skipped forms.
+  assert inside the Effect. Import `it` under its own name and call `it.effect` and `it.live` on it,
+  because the `vitest` preset knows only those names as tests. Use `it.live` only when the test
+  needs the real clock, and `it.effect.prop` with schemas for a property test. Provide the layers in
+  each test with `Effect.provide`, never with `layer()`. A test that touches files uses a scoped
+  temporary directory and the real platform layer. A test fakes only the service operation the real
+  boundary cannot produce, with `Effect.updateService`. Add the `vitest` preset of
+  `@sqve/stomme-ts-style`, which treats `it.effect` as a test and bans its focused and skipped
+  forms.
