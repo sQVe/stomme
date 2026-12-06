@@ -116,23 +116,23 @@ through the Package release workflow.
 
 ### Changesets
 
-For changes under `packages/style/src`, add a Changeset from the repository root with
-`pnpm changeset`. Select `@sqve/stomme-ts-style`, choose the version bump, and describe the change.
-Commit the generated file with the code. The Changeset workflow checks that source changes have one
-with `pnpm changeset:check`.
+Add a Changeset from the repository root with `pnpm changeset`.
+Select `@sqve/stomme` for every release, because the release tag names the CLI version. Also
+select `@sqve/stomme-ts-style` or `@sqve/stomme-ts-imports` if the release includes a new version
+of that package. Choose the version bump for each selected package and describe the changes.
+Commit the generated file with the code. The Changeset workflow checks changes under
+`packages/style/src` with `pnpm changeset:check`.
 
 The [Version packages workflow](../.github/workflows/version-packages.yml) uses Changesets on
 `main`. It opens a version pull request with `pnpm changeset:version`. Merging that pull request
 changes versions and changelogs, and publishes nothing.
 
-`packages.toml` records the package pins for the released CLI. A repository test accepts a pin
-that trails the version in the repository, and refuses a pin that is ahead of it.
-`@sqve/stomme-ts-imports` does not use a changeset and keeps its 0.2.14 version during the port.
-
 ### Release a version
 
-1. Merge the version pull request.
-2. Push the tag `v<version>` on the merged commit, where the version is the one in
+1. In the version pull request, update the pins in `packages.toml` to match the new style or
+   imports versions it sets. The CLI ships these pins and writes them into projects.
+2. Merge the version pull request.
+3. Push the tag `v<version>` on the merged commit, where the version is the one in
    `packages/cli/package.json`.
 
 The [Package release workflow](../.github/workflows/package-release.yml) then runs four jobs:
@@ -140,9 +140,9 @@ The [Package release workflow](../.github/workflows/package-release.yml) then ru
 - `Pack` packs the CLI and the other public packages whose versions npm lacks. It marks the
   tarballs to publish and writes the tag's commit into the CLI package as `release.json`.
 - `Gate` runs `release-pin` to install the packed CLI outside the checkout and run its `stomme
-  init` in an empty folder. Then `release-gate` installs the packed CLI and style in that project,
-  syncs it, and runs its full check. It installs and runs the packed imports plugin in a separate
-  lint check.
+  init` in an empty folder. Then `release-gate` installs the project's pinned dependencies, using
+  a tarball when its package name and version match. It syncs the project and runs its full check.
+  It installs and runs the packed imports plugin in a separate lint check.
 - `Check tagged commit` runs `pnpm run check` on the tagged commit.
 - `Publish` waits for the gate and the repository check to pass. It publishes the tarballs whose
   versions npm lacks, the CLI last, then creates the GitHub Release.
