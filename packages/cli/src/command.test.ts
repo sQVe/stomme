@@ -335,3 +335,20 @@ it('runCommand sync exits 1 and says what is wrong with a project OCR rule file'
   expect(result.lines[0]).toMatch(/^stomme: \.opencodereview\/rule\.json: .+ \[ocr-rules\]$/u);
   expect(result.lines[0]).not.toContain('undefined');
 });
+
+it('runCommand ocr-coverage follows a link before resolving a parent part', async () => {
+  const result = await runOnDisk(
+    Effect.gen(function* () {
+      const fixture = join(resultFixtures, 'complete.json');
+      const fileSystem = yield* FileSystem.FileSystem;
+      const complete = yield* fileSystem.readFileString(fixture);
+      const root = yield* writeProject({ 'out/nested/keep': '', 'out/result.json': complete });
+
+      yield* fileSystem.symlink(join(root, 'out/nested'), join(root, 'link'));
+
+      return yield* runCommand(['ocr-coverage', 'link/../result.json'], root);
+    }),
+  );
+
+  expect(result.exitCode).toBe(0);
+});
