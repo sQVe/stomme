@@ -5,12 +5,10 @@ import type { PlatformError } from 'effect';
 
 import { isCommit } from '../commit.ts';
 import { pathKind } from '../pathKind.ts';
-import { refuseInit } from './initRefusal.ts';
-import type { InitRefusal, InitRefusalDetail } from './initRefusal.ts';
+import { refused, refuseInit } from './initRefusal.ts';
+import type { InitRefusal, Refused } from './initRefusal.ts';
 
-export type ChosenCommit =
-  | { readonly kind: 'commit'; readonly commit: string }
-  | { readonly kind: 'refused'; readonly refusal: InitRefusalDetail };
+export type ChosenCommit = { readonly kind: 'commit'; readonly commit: string } | Refused;
 
 // The release build writes this file with the commit of the release tag.
 const releaseFile = fileURLToPath(new URL('../../release.json', import.meta.url));
@@ -56,11 +54,11 @@ export const chooseReleaseCommit = (
   }
 
   if (override === undefined) {
-    return { kind: 'refused', refusal: { reason: 'unknown-release-commit', version } };
+    return refused({ reason: 'unknown-release-commit', version });
   }
 
   if (!isCommit(override)) {
-    return { kind: 'refused', refusal: { reason: 'invalid-release-commit', value: override } };
+    return refused({ reason: 'invalid-release-commit', value: override });
   }
 
   return { kind: 'commit', commit: override };

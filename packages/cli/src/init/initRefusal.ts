@@ -31,7 +31,14 @@ export type InitRefusalDetail =
   | { readonly reason: 'unknown-release-commit'; readonly version: string }
   | { readonly reason: 'invalid-release-commit'; readonly value: string };
 
+export interface Refused {
+  readonly kind: 'refused';
+  readonly refusal: InitRefusalDetail;
+}
+
 type Clash = Extract<InitRefusalDetail, { readonly first: string }>;
+
+export const refused = (refusal: InitRefusalDetail): Refused => ({ kind: 'refused', refusal });
 
 // Init refuses before it writes, so a refusal leaves the folder as it was.
 export class InitRefusal extends Data.TaggedError('InitRefusal')<{

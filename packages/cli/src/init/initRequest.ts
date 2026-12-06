@@ -1,18 +1,15 @@
 import { layerSetProblems } from '../layer.ts';
-import type { InitRefusalDetail } from './initRefusal.ts';
+import { refused } from './initRefusal.ts';
+import type { InitRefusalDetail, Refused } from './initRefusal.ts';
 
 export interface InitRequest {
   readonly name: string;
   readonly layers: readonly string[];
 }
 
-export type ParsedRequest =
-  | { readonly kind: 'request'; readonly request: InitRequest }
-  | { readonly kind: 'refused'; readonly refusal: InitRefusalDetail };
+export type ParsedRequest = { readonly kind: 'request'; readonly request: InitRequest } | Refused;
 
-type FlagValues =
-  | { readonly kind: 'read'; readonly values: ReadonlyMap<string, string> }
-  | { readonly kind: 'refused'; readonly refusal: InitRefusalDetail };
+type FlagValues = { readonly kind: 'read'; readonly values: ReadonlyMap<string, string> } | Refused;
 
 const nameFlag = '--name';
 const layersFlag = '--layers';
@@ -22,8 +19,6 @@ const projectName = /^[a-z][\da-z-]*$/u;
 
 // The longest name npm accepts for a package.
 const nameLengthLimit = 214;
-
-const refused = (refusal: InitRefusalDetail) => ({ kind: 'refused' as const, refusal });
 
 const readFlags = (commandArguments: readonly string[]): FlagValues => {
   const values = new Map<string, string>();
