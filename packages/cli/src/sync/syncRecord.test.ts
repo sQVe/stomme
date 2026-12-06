@@ -44,3 +44,10 @@ it.each([
 ])('parseRecord rejects $name', ({ text }) => {
   expect(parseRecord(text).kind).toBe('malformed');
 });
+
+it.each([
+  { name: 'with files', files: record.files },
+  { name: 'without files', files: {} },
+])('renderRecord ends a record $name with one line break', ({ files }) => {
+  expect(renderRecord({ ...record, files })).toMatch(/[^\n]\n$/u);
+});

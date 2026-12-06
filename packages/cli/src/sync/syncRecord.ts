@@ -50,12 +50,12 @@ export const renderRecord = ({ version, agents, files }: SyncRecord): string => 
   const entries = Object.entries(files).toSorted(([left], [right]) => (left < right ? -1 : 1));
   const sortedFiles = Object.fromEntries(entries);
 
-  return `${stringifyToml({
+  return stringifyToml({
     schema: Number(recordSchemaVersion),
     version,
     ...(agents === undefined ? {} : { agents }),
     files: sortedFiles,
-  })}\n`;
+  });
 };
 
 const readTable = (text: string): Result.Result<TomlTable, string> => {
