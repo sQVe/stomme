@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 
 import { pathsAndRules } from '../../tests/pathsAndRules.ts';
 import { renderBlock } from './agentsBlock.ts';
-import { findBlockProblem, findSyncedFileProblems } from './syncDrift.ts';
+import { findBlockProblem, findSyncedFileProblems, reportSyncedFileFinding } from './syncDrift.ts';
 import type { FileState, SyncedFolder } from './syncDrift.ts';
 import { contentHash } from './syncRecord.ts';
 import type { SyncRecord } from './syncRecord.ts';
@@ -21,6 +21,7 @@ const folder: SyncedFolder = {
     { key: 'shared/coding.md', expected: hashOf('1'), state: synced('1') },
     { key: 'shared/rules.md', expected: hashOf('2'), state: synced('2') },
   ],
+  dropped: [],
   present: ['.sync-record.toml', 'shared/coding.md', 'shared/rules.md'],
 };
 
@@ -29,8 +30,12 @@ const withCoding = (state: FileState, expected = hashOf('1')): SyncedFolder => (
   owned: [{ key: 'shared/coding.md', expected, state }, ...folder.owned.slice(1)],
 });
 
-const found = (changedRecord: SyncRecord, changedFolder: SyncedFolder, version = '1.2.3') =>
-  pathsAndRules(findSyncedFileProblems(changedRecord, version, changedFolder));
+const found = (changedRecord: SyncRecord, changedFolder: SyncedFolder, version = '1.2.3') => {
+  const findings = findSyncedFileProblems(changedRecord, version, changedFolder);
+  const problems = findings.map(reportSyncedFileFinding);
+
+  return pathsAndRules(problems);
+};
 
 it('findSyncedFileProblems reports nothing for a folder that equals the owned set and its record', () => {
   expect(found(record, folder)).toEqual([]);
@@ -64,24 +69,48 @@ it.each([
 });
 
 it('findSyncedFileProblems reports a recorded file that this release does not own', () => {
-  const files = { ...record.files, 'layers/pi/guide.md': hashOf('3') };
-  const present = [...folder.present, 'layers/pi/guide.md'];
+  const key = 'layers/pi/guide.md';
+  const recorded = hashOf('3');
+  const files = { ...record.files, [key]: recorded };
+  const present = [...folder.present, key];
+  const dropped = [{ key, recorded, state: synced('3') }];
 
-  expect(found({ ...record, files }, { ...folder, present })).toEqual([
-    ['docs/stomme/layers/pi/guide.md', 'synced-files'],
-  ]);
+  expect(
+    findSyncedFileProblems({ ...record, files }, '1.2.3', { ...folder, present, dropped }),
+  ).toMatchObject([{ key, kind: 'drift' }]);
 
-  expect(found({ ...record, files }, folder)).toEqual([
+  const missing = {
+    ...folder,
+    dropped: [{ key, recorded, state: { kind: 'missing' } }],
+  } satisfies SyncedFolder;
+
+  expect(found({ ...record, files }, missing)).toEqual([
     ['docs/stomme/layers/pi/guide.md', 'synced-files'],
   ]);
 });
 
+it('findSyncedFileProblems reports an edited file that this release dropped as edited', () => {
+  const key = 'layers/pi/guide.md';
+  const recorded = hashOf('3');
+  const files = { ...record.files, [key]: recorded };
+
+  const changed = {
+    ...folder,
+    dropped: [{ key, recorded, state: synced('9') }],
+    present: [...folder.present, key],
+  };
+
+  expect(findSyncedFileProblems({ ...record, files }, '1.2.3', changed)).toMatchObject([
+    { key, kind: 'edited' },
+  ]);
+});
+
 it('findSyncedFileProblems reports each file that is neither owned nor recorded, in path order', () => {
-  const present = ['shared/.stomme-staging.1.0.rules.md', 'notes.md', ...folder.present];
+  const present = ['shared/notes.md', 'notes.md', ...folder.present];
 
   expect(found(record, { ...folder, present })).toEqual([
     ['docs/stomme/notes.md', 'synced-files'],
-    ['docs/stomme/shared/.stomme-staging.1.0.rules.md', 'synced-files'],
+    ['docs/stomme/shared/notes.md', 'synced-files'],
   ]);
 });
 
@@ -131,6 +160,7 @@ it.each([
 
 it('findSyncedFileProblems reports a broken folder once and not the synced files below it', () => {
   const unreachable: SyncedFolder = {
+    ...folder,
     owned: folder.owned.map(({ key, expected }) => ({
       key,
       expected,

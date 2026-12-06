@@ -11,6 +11,7 @@ import { contentHash, parseRecord } from './syncRecord.ts';
 import type { SyncRecord } from './syncRecord.ts';
 import { refuse } from './syncRefusal.ts';
 import type { SyncRefusal } from './syncRefusal.ts';
+import { classifyContent } from './syncState.ts';
 
 export interface OwnedPlan {
   readonly writes: readonly SyncedFile[];
@@ -213,13 +214,23 @@ export const planOwned = (
 
       const existing = yield* readExisting(base, path);
 
-      hashes[file.key] = contentHash(file.content);
+      const expected = contentHash(file.content);
 
-      if (existing !== undefined && sameBytes(existing, file.content)) {
+      hashes[file.key] = expected;
+
+      if (existing === undefined) {
+        writes.push(file);
+
         continue;
       }
 
-      if (existing !== undefined && recorded[file.key] !== contentHash(existing)) {
+      const state = classifyContent(contentHash(existing), expected, recorded[file.key]);
+
+      if (state === 'synced') {
+        continue;
+      }
+
+      if (state !== 'stale') {
         return yield* refuse({ reason: 'edited', path });
       }
 
@@ -239,7 +250,9 @@ export const planOwned = (
         continue;
       }
 
-      if (recorded[key] !== contentHash(existing)) {
+      const state = classifyContent(contentHash(existing), undefined, recorded[key]);
+
+      if (state !== 'stale') {
         return yield* refuse({ reason: 'edited', path });
       }
 

@@ -29,6 +29,7 @@ import { contentHash, recordFile, renderRecord } from './syncRecord.ts';
 import type { SyncRecord } from './syncRecord.ts';
 import { refuse } from './syncRefusal.ts';
 import type { SyncRefusal } from './syncRefusal.ts';
+import { classifyContent } from './syncState.ts';
 
 type Files<Value> = Effect.Effect<
   Value,
@@ -147,17 +148,18 @@ const planBlock = (
     }
 
     const digest = contentHash(block);
-    const current = search.kind === 'found' ? existing.slice(search.start, search.end) : undefined;
 
-    if (current === block) {
-      return { text: undefined, digest };
-    }
+    if (search.kind === 'found') {
+      const current = existing.slice(search.start, search.end);
+      const state = classifyContent(contentHash(current), digest, record?.agents);
 
-    const isEdited =
-      current !== undefined && record !== undefined && record.agents !== contentHash(current);
+      if (state === 'synced') {
+        return { text: undefined, digest };
+      }
 
-    if (isEdited) {
-      return yield* refuse({ reason: 'edited', path: agentsFile });
+      if (record !== undefined && state !== 'stale') {
+        return yield* refuse({ reason: 'edited', path: agentsFile });
+      }
     }
 
     const updated = replaceBlock(existing, search, block);
