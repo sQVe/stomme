@@ -1,63 +1,82 @@
-import type { ESTree, Rule } from '@oxlint/plugins';
+import type { ESTree, Rule, SourceCode } from '@oxlint/plugins';
 
 import { effectTesters } from '../effectTesters.ts';
 import { staticPropertyName } from '../syntax/memberExpressions.ts';
+import { resolveVariable } from '../syntax/variables.ts';
 
-interface EffectImports {
-  testRoots: Set<string>;
-  testers: Set<string>;
-}
+type Identifier = Extract<ESTree.Node, { type: 'Identifier' }>;
+
+const namespaceImport = '*';
 
 const modifierMessages = new Map<string, 'focused' | 'skipped'>([
   ['only', 'focused'],
   ['skip', 'skipped'],
 ]);
 
-const importedName = (specifier: ESTree.ImportSpecifier): string =>
-  specifier.imported.type === 'Identifier' ? specifier.imported.name : specifier.imported.value;
-
-// Local names bound to `it`, `effect`, and `live` from `@effect/vitest`.
-const collectEffectImports = (program: ESTree.Program): EffectImports => {
-  const imports: EffectImports = { testRoots: new Set(), testers: new Set() };
-
-  for (const statement of program.body) {
-    if (statement.type !== 'ImportDeclaration' || statement.source.value !== '@effect/vitest') {
-      continue;
-    }
-
-    for (const specifier of statement.specifiers) {
-      if (specifier.type !== 'ImportSpecifier') {
-        continue;
-      }
-
-      const name = importedName(specifier);
-
-      if (name === 'it') {
-        imports.testRoots.add(specifier.local.name);
-      }
-
-      if (effectTesters.includes(name)) {
-        imports.testers.add(specifier.local.name);
-      }
-    }
+const specifierName = (specifier: ESTree.Node): string | undefined => {
+  if (specifier.type === 'ImportNamespaceSpecifier') {
+    return namespaceImport;
   }
 
-  return imports;
+  if (specifier.type !== 'ImportSpecifier') {
+    return undefined;
+  }
+
+  return specifier.imported.type === 'Identifier'
+    ? specifier.imported.name
+    : specifier.imported.value;
 };
 
-// `it.effect`, `it.live`, or a directly imported `effect` or `live`.
-const isEffectTester = (node: ESTree.Expression, imports: EffectImports): boolean => {
-  if (node.type === 'Identifier') {
-    return imports.testers.has(node.name);
+// The name a binding imports from `@effect/vitest`, `*` for the namespace, or undefined for any
+// other binding, so a parameter that shadows an import is not a tester.
+const effectImportName = (sourceCode: SourceCode, identifier: Identifier): string | undefined => {
+  const definition = resolveVariable(sourceCode, identifier)?.defs[0];
+
+  if (definition?.type !== 'ImportBinding') {
+    return undefined;
   }
 
-  if (node.type !== 'MemberExpression' || node.object.type !== 'Identifier') {
+  const declaration = definition.parent;
+
+  if (declaration?.type !== 'ImportDeclaration' || declaration.source.value !== '@effect/vitest') {
+    return undefined;
+  }
+
+  return specifierName(definition.node);
+};
+
+const importsAs = (sourceCode: SourceCode, node: ESTree.Node, name: string): node is Identifier =>
+  node.type === 'Identifier' && effectImportName(sourceCode, node) === name;
+
+// `it`, or `Vitest.it` on the namespace.
+const isTestRoot = (sourceCode: SourceCode, node: ESTree.Node): boolean => {
+  if (importsAs(sourceCode, node, 'it')) {
+    return true;
+  }
+
+  return (
+    node.type === 'MemberExpression' &&
+    staticPropertyName(node) === 'it' &&
+    importsAs(sourceCode, node.object, namespaceImport)
+  );
+};
+
+// `it.effect` and `it.live`, the directly imported `effect` and `live`, or either on the namespace.
+const isEffectTester = (sourceCode: SourceCode, node: ESTree.Node): boolean => {
+  if (node.type === 'Identifier') {
+    return effectTesters.includes(effectImportName(sourceCode, node) ?? '');
+  }
+
+  if (node.type !== 'MemberExpression') {
     return false;
   }
 
   const tester = staticPropertyName(node) ?? '';
+  const onTestRoot = isTestRoot(sourceCode, node.object);
+  const onNamespace = importsAs(sourceCode, node.object, namespaceImport);
+  const onEffectImport = onTestRoot || onNamespace;
 
-  return imports.testRoots.has(node.object.name) && effectTesters.includes(tester);
+  return effectTesters.includes(tester) && onEffectImport;
 };
 
 export const noFocusedOrSkippedEffectTestsRule: Rule = {
@@ -70,17 +89,12 @@ export const noFocusedOrSkippedEffectTestsRule: Rule = {
     },
   },
   create(context) {
-    let imports: EffectImports = { testRoots: new Set(), testers: new Set() };
-
     return {
-      Program(node) {
-        imports = collectEffectImports(node);
-      },
       MemberExpression(node) {
         const modifier = staticPropertyName(node) ?? '';
         const messageId = modifierMessages.get(modifier);
 
-        if (messageId !== undefined && isEffectTester(node.object, imports)) {
+        if (messageId !== undefined && isEffectTester(context.sourceCode, node.object)) {
           context.report({ node, messageId });
         }
       },
