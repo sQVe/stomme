@@ -5,6 +5,7 @@ import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem, PlatformError } from 'effect';
 
 import { completeProject } from '../tests/completeProject.ts';
+import { linkTo, snapshot } from '../tests/fileTree.ts';
 import { repositoryRoot } from '../tests/repositoryRoot.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import { formatProblem, runCommand } from './command.ts';
@@ -390,6 +391,33 @@ it.effect('runCommand ocr-coverage follows a link before resolving a parent part
     const result = yield* runCommand(['ocr-coverage', 'link/../result.json'], root);
 
     expect(result.exitCode).toBe(0);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each([
+  { operand: 'out/', absolute: false },
+  { operand: 'out/.', absolute: false },
+  { operand: 'out/', absolute: true },
+])('runCommand guides refuses a link for $operand (absolute: $absolute)', ({ operand, absolute }) =>
+  Effect.gen(function* () {
+    const root = yield* writeProject({ 'elsewhere/keep': 'Keep this file.\n' });
+    const target = join(root, 'elsewhere');
+    const directory = `${root}/${operand}`;
+    const argument = absolute ? directory : operand;
+
+    yield* linkTo(root, 'elsewhere', 'out');
+
+    const before = yield* snapshot(target);
+    const result = yield* runCommand(['guides', argument], root);
+    const after = yield* snapshot(target);
+
+    const outcome = { result, directory, before, after };
+
+    expect(outcome.result.exitCode).toBe(1);
+    expect(outcome.result.lines).toHaveLength(1);
+    expect(outcome.result.lines[0]).toContain(`${outcome.directory}:`);
+    expect(outcome.result.lines[0]).toMatch(/\[symbolic-link\]$/u);
+    expect(outcome.after).toEqual(outcome.before);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
