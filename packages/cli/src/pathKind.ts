@@ -1,4 +1,4 @@
-import { isAbsolute, sep } from 'node:path';
+import { isAbsolute, parse, sep } from 'node:path';
 
 import { Effect, FileSystem, Predicate } from 'effect';
 import type { PlatformError } from 'effect';
@@ -36,13 +36,35 @@ export const pathKind = (
     return info.type === 'Directory' ? ('directory' as const) : ('other' as const);
   }).pipe(Effect.catchIf(isMissingPath, () => Effect.succeed('missing' as const)));
 
+const pathSeparator = sep === '\\' ? /[/\\]/u : /\//u;
+
+// Trailing separators and dot parts make readLink follow the final entry.
+const linkEntryPath = (path: string) => {
+  const { root } = parse(path);
+  const parts = path.slice(root.length).split(pathSeparator);
+  let end = path.length;
+
+  for (const part of parts.toReversed()) {
+    if (part !== '' && part !== '.') {
+      break;
+    }
+
+    end -= part.length + 1;
+  }
+
+  const entry = path.slice(0, Math.max(root.length, end));
+
+  return entry === '' ? path : entry;
+};
+
 export const isSymbolicLink = (
   path: string,
 ): Effect.Effect<boolean, PlatformError.PlatformError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
+    const entry = linkEntryPath(path);
 
-    yield* fileSystem.readLink(path);
+    yield* fileSystem.readLink(entry);
 
     return true;
   }).pipe(Effect.catchIf(isNotALink, () => Effect.succeed(false)));

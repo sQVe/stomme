@@ -4,6 +4,7 @@ import { Effect, FileSystem, PlatformError } from 'effect';
 import { expect, it } from 'vitest';
 
 import { completeProject } from '../tests/completeProject.ts';
+import { linkTo, snapshot } from '../tests/fileTree.ts';
 import { repositoryRoot } from '../tests/repositoryRoot.ts';
 import { runOnDisk } from '../tests/runOnDisk.ts';
 import { writeProject } from '../tests/writeProject.ts';
@@ -352,6 +353,38 @@ it('runCommand ocr-coverage follows a link before resolving a parent part', asyn
 
   expect(result.exitCode).toBe(0);
 });
+
+it.each([
+  { operand: 'out/', absolute: false },
+  { operand: 'out/.', absolute: false },
+  { operand: 'out/', absolute: true },
+])(
+  'runCommand guides refuses a link for $operand (absolute: $absolute)',
+  async ({ operand, absolute }) => {
+    const outcome = await runOnDisk(
+      Effect.gen(function* () {
+        const root = yield* writeProject({ 'elsewhere/keep': 'Keep this file.\n' });
+        const target = join(root, 'elsewhere');
+        const directory = `${root}/${operand}`;
+        const argument = absolute ? directory : operand;
+
+        yield* linkTo(root, 'elsewhere', 'out');
+
+        const before = yield* snapshot(target);
+        const result = yield* runCommand(['guides', argument], root);
+        const after = yield* snapshot(target);
+
+        return { result, directory, before, after };
+      }),
+    );
+
+    expect(outcome.result.exitCode).toBe(1);
+    expect(outcome.result.lines).toHaveLength(1);
+    expect(outcome.result.lines[0]).toContain(`${outcome.directory}:`);
+    expect(outcome.result.lines[0]).toMatch(/\[symbolic-link\]$/u);
+    expect(outcome.after).toEqual(outcome.before);
+  },
+);
 
 it('runCommand guides follows a link before resolving a parent part', async () => {
   const found = await runOnDisk(
