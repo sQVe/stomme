@@ -1,7 +1,6 @@
 {
   "name": "@sqve/stomme",
   "version": "0.0.0",
-  "private": true,
   "description": "The stomme CLI: shared project checks, guides, and sync.",
   "homepage": "https://github.com/sQVe/stomme/tree/main/packages/cli#readme",
   "bugs": "https://github.com/sQVe/stomme/issues",
@@ -20,6 +19,9 @@
     "release.json"
   ],
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json && cp -R ../../foundation dist/foundation && cp ../../packages.toml dist/packages.toml",
     "check": "pnpm typecheck && pnpm style:check && pnpm format:check && pnpm build && pnpm test",
