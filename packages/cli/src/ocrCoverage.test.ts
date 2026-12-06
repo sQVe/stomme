@@ -49,10 +49,8 @@ const result = (status: string, record: Partial<Record>, terminalState = status)
   },
 });
 
-const encode = (value: unknown) => Buffer.from(JSON.stringify(value));
-
 const coverageOf = (value: unknown): Coverage => {
-  const parsed = parseCoverage(encode(value), 'result.json');
+  const parsed = parseCoverage(JSON.stringify(value), 'result.json');
 
   if (parsed.kind !== 'coverage') {
     throw new Error(`expected a usable result: ${parsed.message}`);
@@ -62,7 +60,7 @@ const coverageOf = (value: unknown): Coverage => {
 };
 
 const unusable = (value: unknown, label = 'result.json') => {
-  const parsed = parseCoverage(encode(value), label);
+  const parsed = parseCoverage(JSON.stringify(value), label);
 
   return parsed.kind === 'unusable' ? parsed : undefined;
 };
@@ -318,26 +316,17 @@ it.each([
 });
 
 it('parseCoverage refuses text that is not JSON', () => {
-  const parsed = parseCoverage(Buffer.from('{'), 'result.json');
+  const parsed = parseCoverage('{', 'result.json');
 
   expect(parsed).toMatchObject({ kind: 'unusable', reason: 'invalid-json' });
 });
 
-it('parseCoverage refuses bytes that are not UTF-8', () => {
-  const bytes = Buffer.concat([Buffer.from('{"status":"'), Uint8Array.of(0xff), Buffer.from('"}')]);
-
-  expect(parseCoverage(bytes, 'result.json')).toMatchObject({
-    kind: 'unusable',
-    reason: 'invalid-json',
-  });
-});
-
 it.each([
-  { name: 'text that is not JSON', bytes: Buffer.from('{\n"status":\n') },
-  { name: 'a missing field', bytes: encode({ status: 'complete' }) },
-  { name: 'a status that differs', bytes: encode(result('complete', {}, 'partial')) },
-])('parseCoverage names the file with $name on one escaped line', ({ bytes }) => {
-  const parsed = parseCoverage(bytes, 'a\nb\\c.json');
+  { name: 'text that is not JSON', text: '{\n"status":\n' },
+  { name: 'a missing field', text: JSON.stringify({ status: 'complete' }) },
+  { name: 'a status that differs', text: JSON.stringify(result('complete', {}, 'partial')) },
+])('parseCoverage names the file with $name on one escaped line', ({ text }) => {
+  const parsed = parseCoverage(text, 'a\nb\\c.json');
 
   expect(parsed.kind).toBe('unusable');
   expect(parsed.kind === 'unusable' && parsed.message).toMatch(/^a\\nb\\\\c\.json [^\n\r]+$/u);

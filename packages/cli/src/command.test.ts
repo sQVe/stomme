@@ -303,6 +303,30 @@ it.effect('runCommand ocr-coverage exits 1 and prints no fragment for an unusabl
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect('runCommand ocr-coverage refuses invalid UTF-8 even in an unused field', () =>
+  Effect.gen(function* () {
+    const file = 'result.json';
+
+    const root = yield* writeProject({});
+    const fileSystem = yield* FileSystem.FileSystem;
+    const complete = yield* fileSystem.readFileString(join(resultFixtures, 'complete.json'));
+    const fields = complete.replace(/^\s*\{/u, '');
+
+    const bytes = Buffer.concat([
+      Buffer.from('{"ignored":"'),
+      Uint8Array.of(0xff),
+      Buffer.from(`",${fields}`),
+    ]);
+
+    yield* fileSystem.writeFile(join(root, file), bytes);
+
+    const result = yield* runCommand(['ocr-coverage', file], root);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.outputLines).toBeUndefined();
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect.each([
   { name: 'a missing result file', file: 'missing.json', label: 'missing.json' },
   {
