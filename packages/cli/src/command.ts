@@ -3,6 +3,7 @@ import type { Config, PlatformError, Schema } from 'effect';
 
 import { checkProject } from './checkProject.ts';
 import { decodeUtf8 } from './decodeUtf8.ts';
+import type { DirectoryEntries } from './init/directoryEntries.ts';
 import { initProject } from './init/init.ts';
 import { initRefusalMessage, initRefusalPath } from './init/initRefusal.ts';
 import type { InitRefusal, InitRefusalDetail } from './init/initRefusal.ts';
@@ -84,7 +85,7 @@ const check = (root: string) =>
     ),
   );
 
-const write = (
+const write = <Services>(
   action: string,
   effect: Effect.Effect<
     void,
@@ -95,7 +96,7 @@ const write = (
     | Config.ConfigError
     | PlatformError.PlatformError
     | Schema.SchemaError,
-    FileSystem.FileSystem
+    Services
   >,
 ) =>
   effect.pipe(
@@ -177,7 +178,7 @@ const ocrCoverage = Effect.fn('ocrCoverage')(
 export const runCommand = (
   commandArguments: readonly string[],
   root: string,
-): Effect.Effect<CommandResult, never, FileSystem.FileSystem> => {
+): Effect.Effect<CommandResult, never, FileSystem.FileSystem | DirectoryEntries> => {
   const [command, ...rest] = commandArguments;
   const [operand = ''] = rest;
 
