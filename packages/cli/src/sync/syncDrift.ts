@@ -38,6 +38,11 @@ type SyncedFileFinding =
   | { readonly key: string; readonly kind: 'drift'; readonly message: string }
   | (Refusal & { readonly kind: 'refusal' });
 
+interface BlockFinding {
+  readonly kind: 'edited' | 'drift' | 'refusal';
+  readonly message: string;
+}
+
 const drift = (key: string, message: string): SyncedFileFinding => ({
   key,
   kind: 'drift',
@@ -177,17 +182,19 @@ export const findBlockProblem = (
   text: string,
   block: string,
   record: SyncRecord | undefined,
-): string | undefined => {
+): BlockFinding | undefined => {
   const search = findBlock(text);
 
   if (search.kind === 'broken') {
     const { problem, marker } = search;
 
-    return refusalMessage({ reason: 'block-markers', path: agentsFile, problem, marker });
+    const message = refusalMessage({ reason: 'block-markers', path: agentsFile, problem, marker });
+
+    return { kind: 'refusal', message };
   }
 
   if (search.kind === 'none') {
-    return 'is missing the managed block; run `stomme sync`';
+    return { kind: 'drift', message: 'is missing the managed block; run `stomme sync`' };
   }
 
   const current = text.slice(search.start, search.end);
@@ -197,13 +204,18 @@ export const findBlockProblem = (
   if (state !== 'synced') {
     const isEdited = record !== undefined && state !== 'stale';
     const advice = isEdited ? 'undo the edit, then run `stomme sync`' : 'run `stomme sync`';
+    const kind = isEdited ? 'edited' : 'drift';
+    const message = `has a managed block that differs from the synced block; ${advice}`;
 
-    return `has a managed block that differs from the synced block; ${advice}`;
+    return { kind, message };
   }
 
   if (record === undefined || record.agents === expected) {
     return undefined;
   }
 
-  return 'has a managed block that does not match the sync record; run `stomme sync`';
+  return {
+    kind: 'drift',
+    message: 'has a managed block that does not match the sync record; run `stomme sync`',
+  };
 };

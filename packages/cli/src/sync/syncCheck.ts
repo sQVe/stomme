@@ -188,11 +188,11 @@ const blockProblems = (
       yield* checkBlockLinks(root, block, guides);
     }
 
-    const message = findBlockProblem(file.text, block, record);
+    const finding = findBlockProblem(file.text, block, record);
 
-    return message === undefined
+    return finding === undefined
       ? []
-      : [{ rule: 'agents-block', path: agentsFile, message } satisfies Problem];
+      : [{ rule: 'agents-block', path: agentsFile, message: finding.message } satisfies Problem];
   }).pipe(
     Effect.catchTag('SyncRefusal', (refusal) =>
       Effect.succeed(refusalProblems('agents-block', refusal)),
