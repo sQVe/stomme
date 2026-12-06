@@ -226,8 +226,10 @@ it('reports that OCR skipped the targeted range', async () => {
 
   const posted = await post({ contents: result, targeted: true });
   const [comment] = posted.observation.created;
+  const { message } = decodePosted(result);
 
   expect(comment?.body).toContain('Coverage: skipped.');
+  expect(comment?.body).toContain(message);
   expect(comment?.body).not.toContain('Coverage: complete');
 });
 
