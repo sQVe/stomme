@@ -218,6 +218,18 @@ it('readProjectRules refuses a generated guide with differently cased folders', 
   expect(found).toEqual({ reason: 'ocr-rules', path: ruleFile });
 });
 
+it.each(['AGENTS.md', 'agents.MD'])(
+  'readProjectRules refuses the managed instructions file spelled %s as rule text',
+  async (path) => {
+    const found = await refusal({
+      [ruleFile]: oneRule(`../${path}`),
+      [path]: '# Instructions\n',
+    });
+
+    expect(found).toEqual({ reason: 'ocr-rules', path: ruleFile });
+  },
+);
+
 it('readProjectRules refuses a backslash in a rule text path', async () => {
   const found = await refusal({ [ruleFile]: oneRule(String.raw`..\..\secret.md`) });
 
