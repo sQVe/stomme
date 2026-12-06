@@ -18,7 +18,7 @@ interface Entry {
 export const ocrRuleFile = 'ocr-rules.json';
 
 // OCR resolves a rule that names a file from the folder of the rule file.
-const ruleTextFolder = 'ocr-rules';
+export const ruleTextFolder = 'ocr-rules';
 
 const generalGuide = 'shared/coding.md';
 const roleAdr = 'shared/adr/0004-roles-languages-and-layers.md';

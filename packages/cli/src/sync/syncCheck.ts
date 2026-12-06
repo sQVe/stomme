@@ -12,7 +12,7 @@ import { agentsFile, findBlock, renderBlock } from './agentsBlock.ts';
 import { checkBlockLinks } from './agentsBlockLinks.ts';
 import { readFoundation, syncedSet } from './foundation.ts';
 import type { Foundation, Release } from './foundation.ts';
-import { renderOcrRules } from './ocrRules.ts';
+import { ocrRuleFile, renderOcrRules, ruleTextFolder } from './ocrRules.ts';
 import {
   checkParents,
   entriesBelow,
@@ -87,17 +87,16 @@ const fileState = (root: string, key: string): Files<FileState> =>
     return { kind: 'file', hash: contentHash(yield* fileSystem.readFile(join(root, path))) };
   });
 
-const ownedState = (root: string, { key, content }: SyncedFile): Files<OwnedState> =>
-  Effect.map(fileState(root, key), (state) => ({ key, expected: contentHash(content), state }));
-
 const droppedStates = (
   root: string,
   files: readonly SyncedFile[],
   record: SyncRecord | undefined,
+  canRenderProjectRules: boolean,
 ) => {
   const owned = new Set(files.map(({ key }) => key));
 
   const dropped = Object.entries(record?.files ?? {})
+    .filter(([key]) => canRenderProjectRules || !key.startsWith(`${ruleTextFolder}/`))
     .filter(([key]) => !owned.has(key))
     .toSorted(([left], [right]) => (left < right ? -1 : 1));
 
@@ -107,6 +106,28 @@ const droppedStates = (
 
   return Effect.all(states);
 };
+
+const readRulesForCheck = (root: string) =>
+  readProjectRules(root).pipe(
+    Effect.map((rules) => ({ rules, problems: [] })),
+    Effect.catchTag('SyncRefusal', (error) =>
+      Effect.succeed({ rules: undefined, problems: refusalProblems('synced-files', error) }),
+    ),
+  );
+
+const readPresentKeys = (root: string) =>
+  entriesBelow(root, syncedFolder).pipe(
+    Effect.map((entries) => {
+      const keys = entries
+        .filter(({ path, kind }) => kind !== 'file' || !isStagingName(basename(path)))
+        .map(({ path }) => path.slice(syncedFolder.length + 1));
+
+      return { keys, problems: [] };
+    }),
+    Effect.catchTag('SyncRefusal', (error) =>
+      Effect.succeed({ keys: [], problems: refusalProblems('synced-files', error) }),
+    ),
+  );
 
 const syncedFileProblems = (
   root: string,
@@ -123,26 +144,31 @@ const syncedFileProblems = (
   record: SyncRecord | undefined,
 ): Files<readonly Problem[]> =>
   Effect.gen(function* () {
-    const projectRules = yield* readProjectRules(root);
-    const ocrFiles = renderOcrRules(foundation, config, projectRules);
+    const project = yield* readRulesForCheck(root);
+    const canRenderProjectRules = project.problems.length === 0;
+    const ocrFiles = renderOcrRules(foundation, config, project.rules);
     const files = [...guides, ...ocrFiles];
 
-    const owned = yield* Effect.all(files.map((file) => ownedState(root, file)));
-    const dropped = yield* droppedStates(root, files, record);
-    const entries = yield* entriesBelow(root, syncedFolder);
+    const owned = yield* Effect.all(
+      files.map(({ key, content }) => {
+        const canRenderFile = canRenderProjectRules || key !== ocrRuleFile;
+        const expected = canRenderFile ? contentHash(content) : undefined;
 
-    const present = entries
-      .filter(({ path, kind }) => kind !== 'file' || !isStagingName(basename(path)))
-      .map(({ path }) => path.slice(syncedFolder.length + 1));
+        return Effect.map(fileState(root, key), (state): OwnedState => ({ key, expected, state }));
+      }),
+    );
 
-    const findings = findSyncedFileProblems(record, version, { owned, dropped, present });
+    const dropped = yield* droppedStates(root, files, record, canRenderProjectRules);
+    const present = yield* readPresentKeys(root);
 
-    return findings.map(reportSyncedFileFinding);
-  }).pipe(
-    Effect.catchTag('SyncRefusal', (refusal) =>
-      Effect.succeed(refusalProblems('synced-files', refusal)),
-    ),
-  );
+    const findings = findSyncedFileProblems(record, version, {
+      owned,
+      dropped,
+      present: present.keys,
+    });
+
+    return [...project.problems, ...findings.map(reportSyncedFileFinding), ...present.problems];
+  });
 
 const blockProblems = (
   root: string,

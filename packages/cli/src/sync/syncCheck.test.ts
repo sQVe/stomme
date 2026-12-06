@@ -128,6 +128,53 @@ it('checkSynced reports a project OCR rule file it cannot read', async () => {
   expect(problems).toEqual([[path, 'synced-files']]);
 });
 
+it('checkSynced reports guide problems alongside an invalid project OCR rule file', async () => {
+  const rulePath = '.opencodereview/rule.json';
+  const rules = '{"rules":[{"name":"source","path":"src/**","rule":"First rule."}]}';
+  const files = { ...projectFiles, [rulePath]: rules };
+  const edited = 'docs/stomme/shared/coding.md';
+  const retired = 'docs/stomme/shared/retired.md';
+  const extra = 'docs/stomme/notes.md';
+
+  const problems = await checked(files, (root) =>
+    Effect.gen(function* () {
+      yield* syncProject(root, fixtureRelease);
+      yield* writeText(root, rulePath, 'not JSON');
+      yield* writeText(root, edited, 'edited\n');
+      yield* writeText(root, extra, 'notes\n');
+
+      const record = yield* readText(root, recordPath);
+      const retiredEntry = '"shared/retired.md" = "' + '0'.repeat(64) + '"\n';
+
+      yield* writeText(root, recordPath, record + retiredEntry);
+    }),
+  );
+
+  expect(problems).toEqual([
+    [rulePath, 'synced-files'],
+    [edited, 'synced-files'],
+    [retired, 'synced-files'],
+    [extra, 'synced-files'],
+  ]);
+});
+
+it('checkSynced reports an edited generated OCR manifest alongside an invalid project rule file', async () => {
+  const rulePath = '.opencodereview/rule.json';
+  const manifest = 'docs/stomme/ocr-rules.json';
+
+  const problems = await checkedAfterSync((root) =>
+    Effect.gen(function* () {
+      yield* writeText(root, rulePath, 'not JSON');
+      yield* writeText(root, manifest, '{}\n');
+    }),
+  );
+
+  expect(problems).toEqual([
+    [rulePath, 'synced-files'],
+    [manifest, 'synced-files'],
+  ]);
+});
+
 it.each([
   { name: 'is not TOML', text: 'not toml\n' },
   { name: 'stomme 0.2 wrote', text: 'schema = 1\nversion = "0.2.14"\n' },
