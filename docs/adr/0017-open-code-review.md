@@ -71,8 +71,8 @@ so fixing a targeted finding cannot start another review on its own.
 ### The rule file
 
 - The workflow passes `docs/stomme/ocr-rules.json` as OCR's `rule` input. It is the project's
-  only rule file, so OCR never chooses between two. The released `stomme sync` writes it for
-  consumers. Maintain this repository's copy by hand during the TypeScript port.
+  only rule file, so OCR never chooses between two. `stomme sync` writes it for consumers and for
+  this repository.
 - Each entry's rule text is a Markdown file in `docs/stomme/ocr-rules/`: `typescript.md` for the
   language entry and `<name>.md` for a project entry. The entry's `rule` names that file relative
   to the rule file's folder, such as `ocr-rules/typescript.md`, because OCR resolves a file-valued rule
@@ -105,7 +105,7 @@ so fixing a targeted finding cannot start another review on its own.
   the role folder names, stays out of the clause text.
 - A project entry keeps its composition: its own text first, then the same guide text with the
   clauses.
-- The rule text for this repository measures 7,298 bytes, counted with
+- The rule text for this repository measures 14,767 bytes, counted with
   `cat docs/stomme/ocr-rules/*.md | wc -c`.
 
 ### Project rules
@@ -122,9 +122,10 @@ is the only language.
 - A `rule` names a file when OCR would read it as one: no space or line break, ending in `.md`,
   `.markdown`, or `.txt` in any case. Any other `rule` is the project text itself. The file
   resolves from `.opencodereview/`, as OCR resolves a file-valued rule, and its text becomes the
-  project text. A file that is missing, not a regular file, outside the project, or reached through
-  a symbolic link is refused, never read as the literal rule. The workflow's rule file check and
-  the fingerprint digest use the same test.
+  project text. Use forward slashes and keep the source outside `docs/stomme/` so sync cannot
+  read its own output. Sync refuses files that are missing, outside the project, reached through
+  a symbolic link, or are not regular files. The workflow's rule file check and the fingerprint
+  digest use the same test.
 
 - stomme sets `merge_system_rule: true` on every entry, so OCR keeps its built-in rule. Every entry
   takes the same value, so a project cannot set it.
