@@ -29,7 +29,7 @@ which import `effect`, follow shared ADR 0012 and the
 ### stomme's own choices
 
 - The entry point of the CLI and of the tasks provides the layers from `@effect/platform-node`.
-- The test helper that runs an `Effect` lives in each package's `tests/` folder.
+- The test helper that runs an `Effect` lives in `packages/cli/tests/`, and the tasks import it.
 - Path handling does no I/O, so code imports `node:path` directly.
 - A check succeeds with the list of problems it found, and it fails only when it cannot do its job.
 - Name a schema in camelCase, such as `manifestSchema`, as the shared style preset requires.

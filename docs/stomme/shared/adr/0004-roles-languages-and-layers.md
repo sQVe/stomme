@@ -55,8 +55,9 @@ to TypeScript projects.
 
 A framework layer adds rules for one framework. A project selects its layers as an unordered set.
 
-- Apart from a marked default mechanism, layers only add or narrow rules. Each rule has one owner
-  and one ID, so combining layers cannot create competing definitions of a rule.
+- Layers only add or narrow rules, with two exceptions: one selected layer may replace a marked
+  default mechanism, and a layer may replace another layer's rule where that rule allows it. Each
+  rule has one owner and one ID, so combining layers cannot create competing definitions of a rule.
 - A shared ADR may mark one section as its default mechanism. A selected layer may replace that
   section, and nothing else in a shared ADR. At most one selected layer replaces a given default,
   so two layers that replace the same one conflict.
@@ -87,7 +88,7 @@ one. Rejecting these choices keeps fallback behavior from hiding invalid shared 
   a part outside every role.
 - Project owners must list required layers themselves.
 - Layers cannot override shared rules to fit an incompatible choice, apart from a marked default
-  mechanism.
+  mechanism and a layer rule that allows its replacement.
 
 ## Alternatives considered
 

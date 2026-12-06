@@ -39,7 +39,7 @@ enforced. The Status column names what a partly enforced rule does not detect.
 | `extension-direction` | A shared module does not import an extension. | typescript | the project has extensions | none | none | none | project-local |
 | `literal-import` | A dynamic import names a literal path, not a computed one. | typescript | the project has a module table | `modules` | packages/imports/src/rules/moduleBoundaries.ts | packages/imports/src/rules/moduleBoundaries.test.ts | plugin-owned |
 | `pure-module-effects` | A registered pure module performs no reads or effects and imports only types and other pure modules. | typescript | the project registers pure modules | none | none | none | project-local |
-| `typescript-file-case` | A TypeScript file name is camelCase, or PascalCase for a file that exports one class. | typescript | always | none | not ported | packages/cli/tests/fixtures/rules/typescript-file-case | not enforced |
+| `typescript-file-case` | A TypeScript file name is camelCase, or PascalCase for a file that exports one class or one component that a selected layer names in PascalCase. | typescript | always | none | not ported | packages/cli/tests/fixtures/rules/typescript-file-case | not enforced |
 | `typescript-catch-all-name` | A TypeScript file or folder is not named after a catch-all. | typescript | always | none | not ported | packages/cli/tests/fixtures/rules/typescript-catch-all-name | not enforced |
 | `typescript-owner-folder` | A file that shares an owner's noun sits in the owner's folder. | typescript | always | none | not ported | packages/cli/tests/fixtures/rules/typescript-owner-folder | not enforced |
 | `no-index-file` | Source folders hold no index files. | typescript | always | none | not ported | packages/cli/tests/fixtures/rules/no-index-file | not enforced |
@@ -50,22 +50,22 @@ enforced. The Status column names what a partly enforced rule does not detect.
 | `versioned-record` | A versioned record format has a version literal and current, newer, and malformed fixtures. | typescript | the project writes versioned records | none | none | none | project-local |
 | `test-project` | Every test file belongs to exactly one test project. | typescript | the project splits tests into projects | none | none | none | project-local |
 | `test-environment` | The cached test tasks declare every environment variable that test code reads. | typescript | the project caches test tasks | none | none | none | project-local |
-| `effect-pin` | `effect` and every `@effect/*` package that releases with it pin one exact version. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
-| `effect-pure-code` | Domain calculations return plain values and run without an Effect runtime. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
-| `effect-signature` | An exported function that returns an `Effect` writes out its full type. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
-| `effect-run-edge` | Only an entry point or a test runs an `Effect`. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
-| `effect-tagged-error` | A failure a caller branches on is its own `Data.TaggedError` class. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
-| `effect-defect` | A bug is a defect, never in the error channel. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
-| `effect-schema-boundary` | Untrusted data is parsed once with Effect Schema where it enters. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
-| `effect-service` | A side effect reaches code as a service that the code yields. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
-| `effect-provide-entry` | The entry point provides the layers, once, unless a layer that requires `effect` replaces this rule in the `ui` and `app` roles. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
-| `effect-test-run` | Tests use plain Vitest and run an `Effect` through one shared helper. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
-| `effect-ui-role` | `effect/ui` modules are imported only in the `ui`, `kit`, and `app` roles. | layer `effect-ui` | a package that imports `effect/ui` | none | none | none | guidance only |
-| `effect-ui-component-file` | A file that mainly exports one component is named after it in PascalCase and uses `.ts`. | layer `effect-ui` | a package that imports `effect/ui` | none | none | none | guidance only |
-| `effect-ui-message-name` | Messages, events, commands, and mounts follow Effect UI's naming doc. | layer `effect-ui` | a package that imports `effect/ui` | none | none | none | guidance only |
-| `effect-ui-command-home` | A command lives in the file of the component that runs it. | layer `effect-ui` | a package that imports `effect/ui` | none | none | none | guidance only |
-| `effect-ui-provide` | In the `ui` and `app` roles, a component provides its domain layers in its own file. | layer `effect-ui` | a package that imports `effect/ui` | none | none | none | guidance only |
-| `effect-ui-test` | Component tests use Effect UI's `Story`, `Scene`, or `Play`. | layer `effect-ui` | a package that imports `effect/ui` | none | none | none | guidance only |
+| `effect-pin` | `effect` and every `@effect/*` package that releases with it pin one exact version. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
+| `effect-pure-code` | Domain calculations return plain values and run without an Effect runtime. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
+| `effect-signature` | An exported function that returns an `Effect` writes out its full type. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
+| `effect-run-edge` | Only an entry point or a test runs an `Effect`. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
+| `effect-tagged-error` | A failure a caller branches on is its own `Data.TaggedError` class. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
+| `effect-defect` | A bug is a defect, never in the error channel. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
+| `effect-schema-boundary` | Untrusted data is parsed once with Effect Schema where it enters. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
+| `effect-service` | A side effect reaches code as a service that the code yields. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
+| `effect-provide-entry` | The entry point provides the layers, once, unless a layer that requires `effect` replaces this rule in the `ui` and `app` roles. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
+| `effect-test-run` | Tests use plain Vitest and run an `Effect` through one shared helper. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
+| `effect-ui-role` | `effect/ui` modules are imported only in the `ui`, `kit`, and `app` roles. | layer `effect-ui` | a package that imports an `effect/ui` module | none | none | none | guidance only |
+| `effect-ui-component-file` | A file that mainly exports one component is named after it in PascalCase and uses `.ts`. | layer `effect-ui` | a package that imports an `effect/ui` module | none | none | none | guidance only |
+| `effect-ui-message-name` | Messages, events, commands, and mounts follow Effect UI's naming doc. | layer `effect-ui` | a package that imports an `effect/ui` module | none | none | none | guidance only |
+| `effect-ui-command-home` | A command lives in the file of the component that runs it. | layer `effect-ui` | a package that imports an `effect/ui` module | none | none | none | guidance only |
+| `effect-ui-provide` | In the `ui` and `app` roles, a component provides its domain layers in its own file. | layer `effect-ui` | a package that imports an `effect/ui` module | none | none | none | guidance only |
+| `effect-ui-test` | Component tests use Effect UI's `Story`, `Scene`, or `Play`. | layer `effect-ui` | a package that imports an `effect/ui` module | none | none | none | guidance only |
 | `react-jsx-extension` | Only a file that contains JSX uses `.tsx`. | layer `react` | always | none | none | none | guidance only |
 | `react-component-file` | A file that mainly exports one component is named after it in PascalCase. | layer `react` | always | none | not ported | packages/cli/tests/fixtures/rules/react-component-file | not enforced |
 | `react-test-placement` | A `.tsx` unit test sits beside its owner as `<owner>.test.tsx`. | layer `react` | always | none | not ported | packages/cli/tests/fixtures/rules/react-test-placement | not enforced |

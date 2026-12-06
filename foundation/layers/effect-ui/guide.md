@@ -1,7 +1,7 @@
 # Effect UI guide
 
-Apply these rules with the [Effect guide](../effect/guide.md) to every package that imports
-`effect/ui`. They add to that guide and never loosen it, except where a rule names the
+Apply these rules with the [Effect guide](../effect/guide.md) to every package that imports an
+`effect/ui` module. They add to that guide and never loosen it, except where a rule names the
 Effect rule it replaces. Each rule starts with its ID in the [rules table](../../shared/rules.md).
 
 Add the `effectUi` preset of `@sqve/stomme-ts-style` to the lint config, so Effect UI's PascalCase
@@ -14,7 +14,8 @@ Effect UI ships in the `effect` package, under `effect/ui`. Its docs ship there 
 
 ## Boundaries
 
-- `effect-ui-role`: Import `effect/ui` modules only in the `ui`, `kit`, and `app` roles.
+- `effect-ui-role`: Import `effect/ui` modules only in the `ui`, `kit`, and `app` roles. A server
+  entry that renders pages with `effect/ui/html` is an `app`, because it owns the rendered UI.
 
 ## Components
 
