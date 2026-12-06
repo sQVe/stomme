@@ -84,6 +84,20 @@ it('checkRoles accepts a role folder that is a link to a folder inside the proje
   expect(problems).toEqual([]);
 });
 
+it('checkRoles reports two roles that name one folder', async () => {
+  const problems = await check(
+    { 'src/domain/keep': '' },
+    { app: 'src/domain', core: './src/domain/' },
+  );
+
+  expect(problems.map(({ rule, message }) => [rule, message])).toEqual([
+    [
+      'role-path',
+      'gives roles `app` and `core` the same folder `src/domain`; give each role its own folder',
+    ],
+  ]);
+});
+
 it('checkRoles reports every broken role of one table', async () => {
   const problems = await check(
     { 'src/tool/keep': '' },

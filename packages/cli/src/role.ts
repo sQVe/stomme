@@ -74,6 +74,27 @@ const roleProblem = (root: string, name: string, path: string) =>
 const byRoleName = ([first]: readonly [string, string], [second]: readonly [string, string]) =>
   first < second ? -1 : 1;
 
+const sharedFolderProblems = (entries: readonly (readonly [string, string])[]): Problem[] => {
+  const namesByFolder = new Map<string, string[]>();
+
+  for (const [name, path] of entries) {
+    const folder = normalizePath(path);
+    const names = namesByFolder.get(folder) ?? [];
+
+    names.push(name);
+    namesByFolder.set(folder, names);
+  }
+
+  const shared = [...namesByFolder].filter(([folder, names]) => folder !== '' && names.length > 1);
+
+  return shared.map(([folder, names]) => {
+    const roleNamesText = new Intl.ListFormat('en').format(names.map((name) => `\`${name}\``));
+    const message = `gives roles ${roleNamesText} the same folder \`${folder}\`; give each role its own folder`;
+
+    return { rule: 'role-path', path: configFile, message } satisfies Problem;
+  });
+};
+
 export const checkRoles = (
   root: string,
   paths: Readonly<Record<string, string>>,
@@ -83,5 +104,7 @@ export const checkRoles = (
     const checks = entries.map(([name, path]) => roleProblem(root, name, path));
     const problems = yield* Effect.all(checks);
 
-    return problems.filter((problem) => problem !== undefined);
+    const pathProblems = problems.filter((problem) => problem !== undefined);
+
+    return [...pathProblems, ...sharedFolderProblems(entries)];
   });
