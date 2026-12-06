@@ -526,15 +526,19 @@ const initThen = (
     }),
   );
 
-it('runCommand init exits 0 and writes a project that the check accepts', async () => {
+it('runCommand init writes the selected pi layer and passes the project check', async () => {
   const withCommit = { STOMME_RELEASE_COMMIT: releaseCommit };
 
-  const { init, next } = await initThen(['--name', 'demo', '--layers', 'pi'], {}, withCommit, [
-    'check',
-  ]);
+  const { init, next, files } = await initThen(
+    ['--name', 'demo', '--layers', 'pi'],
+    {},
+    withCommit,
+    ['check'],
+  );
 
   expect(init).toEqual({ exitCode: 0, lines: [] });
   expect(next).toEqual({ exitCode: 0, lines: [] });
+  expect(files).toHaveProperty(['src/piExtension.ts']);
 });
 
 it('runCommand init exits 1 and names the entry of a folder that is not empty', async () => {
