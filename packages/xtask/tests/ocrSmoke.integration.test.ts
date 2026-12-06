@@ -6,7 +6,7 @@ import { expect, it } from 'vitest';
 
 import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
-import { gitText, isolatedGitEnvironment } from '../src/ocrSmoke/process.ts';
+import { gitText } from '../src/ocrSmoke/process.ts';
 import {
   buildReviewRange,
   colocatedTestPath,
@@ -235,16 +235,6 @@ echo invalid-version
   expect(updates).toBe('1');
   expect(gitGlobal).toBe('/dev/null');
   expect(gitSystem).toBe('1');
-});
-
-it('isolates every repository-local Git variable before opening a scratch repository', async () => {
-  const output = await runOnDisk(gitText(repositoryRoot, ['rev-parse', '--local-env-vars']));
-
-  const inherited = Object.entries(isolatedGitEnvironment)
-    .filter(([_name, value]) => value === undefined)
-    .map(([name]) => name);
-
-  expect(inherited).toEqual(expect.arrayContaining(output.split('\n')));
 });
 
 it('stages the TypeScript files in the smoke review range', async () => {

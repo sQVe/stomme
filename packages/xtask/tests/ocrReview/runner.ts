@@ -59,9 +59,6 @@ export const runShell = (
     const env = {
       ...isolatedGitEnvironment,
       PATH: path,
-      HOME: root,
-      XDG_CONFIG_HOME: root,
-      OCR_NO_UPDATE: '1',
       ...variables,
     };
 
