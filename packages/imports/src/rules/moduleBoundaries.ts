@@ -194,7 +194,7 @@ export const moduleBoundariesRule: Rule = {
         return;
       }
 
-      if (!containsPath(target, ownPath)) {
+      if (target !== ownModule) {
         context.report({
           node,
           messageId: 'private',

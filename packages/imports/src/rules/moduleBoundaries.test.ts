@@ -76,6 +76,17 @@ imports = ["core"]
 `,
 );
 
+const nestedRoot = projectRoot(
+  `${configHeader}
+[modules.jobs]
+path = "src/jobs"
+
+[modules.worker]
+path = "src/jobs/worker"
+imports = ["jobs"]
+`,
+);
+
 const roleRoot = projectRoot(
   `${configHeader}
 [roles]
@@ -239,7 +250,7 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       filename: tauFile('tests/probe.ts'),
     },
     {
-      code: "import { stopOwnedWorker } from './stop.js';\nimport { names } from '../names.js';\n\nexport const value = [stopOwnedWorker, names];",
+      code: "import { stopOwnedWorker } from './stop.js';\n\nexport const value = stopOwnedWorker;",
       filename: tauFile('src/extensions/subagents/controller/controller.ts'),
     },
     {
@@ -260,6 +271,17 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
     },
   ],
   invalid: [
+    {
+      code: "import { names } from '../names.js';\n\nexport const value = names;",
+      filename: tauFile('src/extensions/subagents/controller/controller.ts'),
+      errors: [{ messageId: 'private', data: { folder: 'extensions/subagents', file: 'names' } }],
+    },
+    {
+      name: 'reports a nested module importing a private file of the module around it',
+      code: "import { queue } from '../internal.js';\n\nexport const value = queue;",
+      filename: join(nestedRoot, 'src/jobs/worker/worker.ts'),
+      errors: [{ messageId: 'private', data: { folder: 'jobs', file: 'internal' } }],
+    },
     {
       name: 'reports an import that crosses the table, naming the edge',
       code: "import { beta } from './beta.js';\n\nexport const value = beta;",
