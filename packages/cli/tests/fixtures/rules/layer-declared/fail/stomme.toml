@@ -1,6 +1,2 @@
 schema = 1
 full_check = ["pnpm", "run", "check"]
-
-[roles]
-core = "crates/core"
-ui = "crates/ui"
