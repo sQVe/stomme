@@ -10,6 +10,7 @@ export type FileState =
   | { readonly kind: 'unreachable' }
   | { readonly kind: 'missing' }
   | { readonly kind: 'not-a-file' }
+  | { readonly kind: 'link' }
   | { readonly kind: 'file'; readonly hash: string };
 
 interface EntryState {
@@ -34,7 +35,12 @@ export interface SyncedFolder {
 
 type SyncedFileFinding =
   | { readonly key: string; readonly kind: 'edited' }
-  | { readonly key: string; readonly kind: 'drift'; readonly message: string };
+  | { readonly key: string; readonly kind: 'drift'; readonly message: string }
+  | {
+      readonly key: string;
+      readonly kind: 'refusal';
+      readonly reason: 'not-a-file' | 'symbolic-link';
+    };
 
 const drift = (key: string, message: string): SyncedFileFinding => ({
   key,
@@ -45,12 +51,24 @@ const drift = (key: string, message: string): SyncedFileFinding => ({
 export const reportSyncedFileFinding = (finding: SyncedFileFinding): Problem => {
   const path = syncedPath(finding.key);
 
+  if (finding.kind === 'refusal') {
+    const message = refusalMessage({ reason: finding.reason, path });
+
+    return { rule: 'synced-files', path, message };
+  }
+
   const message =
     finding.kind === 'edited'
       ? `${refusalMessage({ reason: 'edited', path })}, then run \`stomme sync\``
       : finding.message;
 
   return { rule: 'synced-files', path, message };
+};
+
+const nonFileFinding = (key: string, kind: 'not-a-file' | 'link'): SyncedFileFinding => {
+  const reason = kind === 'link' ? 'symbolic-link' : 'not-a-file';
+
+  return { key, kind: 'refusal', reason };
 };
 
 const ownedProblem = (
@@ -65,8 +83,8 @@ const ownedProblem = (
     return drift(key, 'is missing; run `stomme sync`');
   }
 
-  if (state.kind === 'not-a-file') {
-    return drift(key, 'is not a regular file; remove it and run `stomme sync`');
+  if (state.kind === 'not-a-file' || state.kind === 'link') {
+    return nonFileFinding(key, state.kind);
   }
 
   const recorded = recordedFiles?.[key];
@@ -86,6 +104,10 @@ const ownedProblem = (
 };
 
 const droppedProblem = ({ key, state, recorded }: DroppedState): SyncedFileFinding => {
+  if (state.kind === 'not-a-file' || state.kind === 'link') {
+    return nonFileFinding(key, state.kind);
+  }
+
   if (state.kind === 'file' && classifyContent(state.hash, undefined, recorded) === 'edited') {
     return { key, kind: 'edited' };
   }

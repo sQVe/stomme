@@ -76,8 +76,8 @@ const fileState = (root: string, key: string): Files<FileState> =>
 
     const kind = yield* entryKind(join(root, path));
 
-    if (kind === 'missing') {
-      return { kind: 'missing' };
+    if (kind === 'missing' || kind === 'link') {
+      return { kind };
     }
 
     if (kind !== 'file') {
