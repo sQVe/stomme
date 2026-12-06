@@ -86,6 +86,23 @@ it('initProject pins the sync and the OCR workflow to the release commit with th
   expect(files['.github/workflows/ocr.yml']).toContain(ocr);
 });
 
+it('initProject installs stomme as an exact devDependency and through no other tool', async () => {
+  const { files, version } = await inFolder({}, (root, release) =>
+    Effect.gen(function* () {
+      yield* initProject(root, { name: 'demo', layers }, release);
+
+      return { files: yield* textsIn(root), version: release.version };
+    }),
+  );
+
+  const manifest: unknown = JSON.parse(files['package.json'] ?? 'null');
+
+  expect(manifest).toMatchObject({ devDependencies: { '@sqve/stomme': version } });
+  expect(files['mise.toml']).toContain('node =');
+  expect(files['mise.toml']).not.toContain('sQVe/stomme');
+  expect(files['docs/development.md']).not.toContain('`stomme` binary');
+});
+
 it('initProject writes no .pi file and leaves no placeholder, for every layer', async () => {
   const files = await inFolder({}, (root, release) =>
     Effect.gen(function* () {
