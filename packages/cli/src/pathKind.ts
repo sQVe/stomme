@@ -22,10 +22,12 @@ const isNotALink = (error: PlatformError.PlatformError) =>
   isMissingPath(error) || hasErrorCode(error, ['EINVAL']);
 
 // Follows symbolic links, so a link to a file is a file.
-export const pathKind = (
+export const pathKind: (
   path: string,
-): Effect.Effect<PathKind, PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
+) => Effect.Effect<PathKind, PlatformError.PlatformError, FileSystem.FileSystem> = Effect.fn(
+  'pathKind',
+)(
+  function* (path: string) {
     const fileSystem = yield* FileSystem.FileSystem;
     const info = yield* fileSystem.stat(path);
 
@@ -34,28 +36,33 @@ export const pathKind = (
     }
 
     return info.type === 'Directory' ? ('directory' as const) : ('other' as const);
-  }).pipe(Effect.catchIf(isMissingPath, () => Effect.succeed('missing' as const)));
+  },
+  Effect.catchIf(isMissingPath, () => Effect.succeed('missing' as const)),
+);
 
-export const isSymbolicLink = (
+export const isSymbolicLink: (
   path: string,
-): Effect.Effect<boolean, PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
+) => Effect.Effect<boolean, PlatformError.PlatformError, FileSystem.FileSystem> = Effect.fn(
+  'isSymbolicLink',
+)(
+  function* (path: string) {
     const fileSystem = yield* FileSystem.FileSystem;
 
     yield* fileSystem.readLink(path);
 
     return true;
-  }).pipe(Effect.catchIf(isNotALink, () => Effect.succeed(false)));
+  },
+  Effect.catchIf(isNotALink, () => Effect.succeed(false)),
+);
 
 // Compares the paths after following every symbolic link in them.
-export const resolvesInside = (
+export const resolvesInside = Effect.fn('resolvesInside')(function* (
   path: string,
   folder: string,
-): Effect.Effect<boolean, PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const resolvedFolder = yield* fileSystem.realPath(folder);
-    const resolvedPath = yield* fileSystem.realPath(path);
+): Effect.fn.Return<boolean, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const resolvedFolder = yield* fileSystem.realPath(folder);
+  const resolvedPath = yield* fileSystem.realPath(path);
 
-    return resolvedPath === resolvedFolder || resolvedPath.startsWith(`${resolvedFolder}${sep}`);
-  });
+  return resolvedPath === resolvedFolder || resolvedPath.startsWith(`${resolvedFolder}${sep}`);
+});

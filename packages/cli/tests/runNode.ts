@@ -3,25 +3,24 @@ import type { PlatformError, Scope } from 'effect';
 import * as ChildProcess from 'effect/process/ChildProcess';
 import { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
-export const runNode = (
+export const runNode = Effect.fn('runNode')(function* (
   entryPoint: string,
   commandArguments: readonly string[],
   workingDirectory?: string,
-): Effect.Effect<
+): Effect.fn.Return<
   { exitCode: number; stderr: string },
   PlatformError.PlatformError,
   ChildProcessSpawner | Scope.Scope
-> =>
-  Effect.gen(function* () {
-    const spawner = yield* ChildProcessSpawner;
+> {
+  const spawner = yield* ChildProcessSpawner;
 
-    const command = ChildProcess.make(process.execPath, [entryPoint, ...commandArguments], {
-      cwd: workingDirectory,
-      stdout: 'ignore',
-    });
-
-    const child = yield* spawner.spawn(command);
-    const stderr = child.stderr.pipe(Stream.decodeText(), Stream.mkString);
-
-    return yield* Effect.all({ exitCode: child.exitCode, stderr }, { concurrency: 'unbounded' });
+  const command = ChildProcess.make(process.execPath, [entryPoint, ...commandArguments], {
+    cwd: workingDirectory,
+    stdout: 'ignore',
   });
+
+  const child = yield* spawner.spawn(command);
+  const stderr = child.stderr.pipe(Stream.decodeText(), Stream.mkString);
+
+  return yield* Effect.all({ exitCode: child.exitCode, stderr }, { concurrency: 'unbounded' });
+});

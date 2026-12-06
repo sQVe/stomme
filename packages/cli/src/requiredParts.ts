@@ -18,28 +18,27 @@ const requiredParts = [
 ];
 
 // A part that cannot be read fails the check, so it is never reported as missing.
-export const checkRequiredParts = (
+export const checkRequiredParts = Effect.fn('checkRequiredParts')(function* (
   root: string,
-): Effect.Effect<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const problems: Problem[] = [];
+): Effect.fn.Return<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const problems: Problem[] = [];
 
-    for (const part of requiredParts) {
-      const path = join(root, part);
+  for (const part of requiredParts) {
+    const path = join(root, part);
 
-      if ((yield* pathKind(path)) === 'file') {
-        yield* Effect.scoped(fileSystem.open(path, { flag: 'r' }));
+    if ((yield* pathKind(path)) === 'file') {
+      yield* Effect.scoped(fileSystem.open(path, { flag: 'r' }));
 
-        continue;
-      }
-
-      problems.push({
-        rule: 'required-part',
-        path: part,
-        message: 'is missing; every stomme project needs this file',
-      });
+      continue;
     }
 
-    return problems;
-  });
+    problems.push({
+      rule: 'required-part',
+      path: part,
+      message: 'is missing; every stomme project needs this file',
+    });
+  }
+
+  return problems;
+});

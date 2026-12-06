@@ -33,43 +33,41 @@ const pathShapeProblem = (name: string, path: string) => {
   return undefined;
 };
 
-const pathProblem = (root: string, name: string, path: string) =>
-  Effect.gen(function* () {
-    const shapeProblem = pathShapeProblem(name, path);
+const pathProblem = Effect.fn('pathProblem')(function* (root: string, name: string, path: string) {
+  const shapeProblem = pathShapeProblem(name, path);
 
-    if (shapeProblem !== undefined) {
-      return shapeProblem;
-    }
+  if (shapeProblem !== undefined) {
+    return shapeProblem;
+  }
 
-    const folder = join(root, path);
+  const folder = join(root, path);
 
-    if ((yield* pathKind(folder)) !== 'directory') {
-      return `gives role \`${name}\` the path \`${path}\`, which is not an existing folder`;
-    }
+  if ((yield* pathKind(folder)) !== 'directory') {
+    return `gives role \`${name}\` the path \`${path}\`, which is not an existing folder`;
+  }
 
-    if (!(yield* resolvesInside(folder, root))) {
-      return `gives role \`${name}\` the path \`${path}\`, which resolves outside the project`;
-    }
+  if (!(yield* resolvesInside(folder, root))) {
+    return `gives role \`${name}\` the path \`${path}\`, which resolves outside the project`;
+  }
 
+  return undefined;
+});
+
+const roleProblem = Effect.fn('roleProblem')(function* (root: string, name: string, path: string) {
+  if (!roleNames.has(name)) {
+    const message = `names the unknown role \`${name}\`; the roles are ${roleList}`;
+
+    return { rule: 'role-name', path: configFile, message } satisfies Problem;
+  }
+
+  const message = yield* pathProblem(root, name, path);
+
+  if (message === undefined) {
     return undefined;
-  });
+  }
 
-const roleProblem = (root: string, name: string, path: string) =>
-  Effect.gen(function* () {
-    if (!roleNames.has(name)) {
-      const message = `names the unknown role \`${name}\`; the roles are ${roleList}`;
-
-      return { rule: 'role-name', path: configFile, message } satisfies Problem;
-    }
-
-    const message = yield* pathProblem(root, name, path);
-
-    if (message === undefined) {
-      return undefined;
-    }
-
-    return { rule: 'role-path', path: configFile, message } satisfies Problem;
-  });
+  return { rule: 'role-path', path: configFile, message } satisfies Problem;
+});
 
 const byRoleName = ([first]: readonly [string, string], [second]: readonly [string, string]) =>
   first < second ? -1 : 1;
@@ -95,17 +93,16 @@ const sharedFolderProblems = (entries: readonly (readonly [string, string])[]): 
   });
 };
 
-export const checkRoles = (
+export const checkRoles = Effect.fn('checkRoles')(function* (
   root: string,
   paths: Readonly<Record<string, string>>,
-): Effect.Effect<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const entries = Object.entries(paths).toSorted(byRoleName);
-    const checks = entries.map(([name, path]) => roleProblem(root, name, path));
-    const problems = yield* Effect.all(checks);
+): Effect.fn.Return<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> {
+  const entries = Object.entries(paths).toSorted(byRoleName);
+  const checks = entries.map(([name, path]) => roleProblem(root, name, path));
+  const problems = yield* Effect.all(checks);
 
-    const pathProblems = problems.filter((problem) => problem !== undefined);
-    const validEntries = entries.filter((_entry, index) => problems[index] === undefined);
+  const pathProblems = problems.filter((problem) => problem !== undefined);
+  const validEntries = entries.filter((_entry, index) => problems[index] === undefined);
 
-    return [...pathProblems, ...sharedFolderProblems(validEntries)];
-  });
+  return [...pathProblems, ...sharedFolderProblems(validEntries)];
+});
