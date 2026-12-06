@@ -1,6 +1,8 @@
 import type { Definition, ESTree, Reference, Rule, SourceCode, Variable } from '@oxlint/plugins';
 
 import { forEachBinding, isUnusedMarker } from '../shared/bindings.ts';
+import { callRootOf } from '../shared/callRoot.ts';
+import { stringListOption } from '../shared/ruleOptions.ts';
 import { resolveVariable } from '../shared/variables.ts';
 import { unwrapExpression } from '../shared/wrappedExpression.ts';
 
@@ -162,21 +164,6 @@ const isCamelCase = (name: string): boolean => /^[a-z][a-zA-Z0-9]*$/.test(name);
 
 const isPascalCase = (name: string): boolean => /^[A-Z][a-zA-Z0-9]*$/.test(name);
 
-// The identifier a call chain starts from, such as `Html` in `Html.component({}).make({})`.
-const callRootOf = (node: ESTree.Node): Identifier | undefined => {
-  const value = unwrapExpression(node);
-
-  if (value.type === 'Identifier') {
-    return value;
-  }
-
-  if (value.type === 'CallExpression') {
-    return callRootOf(value.callee);
-  }
-
-  return value.type === 'MemberExpression' ? callRootOf(value.object) : undefined;
-};
-
 const isInModule = (source: string, module: string): boolean =>
   source === module || source.startsWith(`${module}/`);
 
@@ -191,18 +178,6 @@ const isPascalCasePipe = (node: ESTree.CallExpression): boolean => {
   const fromPascalCase = callee.object.type === 'Identifier' && isPascalCase(callee.object.name);
 
   return fromPascalCase && callee.property.name === 'pipe';
-};
-
-const pascalCaseCallModulesOf = (options: readonly unknown[]): readonly string[] => {
-  const [first] = options;
-
-  if (typeof first !== 'object' || first === null || !('pascalCaseCallModules' in first)) {
-    return [];
-  }
-
-  const modules = first.pascalCaseCallModules;
-
-  return Array.isArray(modules) ? modules.filter((module) => typeof module === 'string') : [];
 };
 
 // `<Icon />` reads the binding as a component; `<icons.Check />` and `{Icon}` do not.
@@ -232,7 +207,7 @@ export const namingConventionRule: Rule = {
   create(context) {
     // JSX treats lowercase tags as built-in elements, so components need PascalCase names.
     const components = new Set<ESTree.Node>();
-    const pascalCaseCallModules = pascalCaseCallModulesOf(context.options);
+    const pascalCaseCallModules = stringListOption(context.options, 'pascalCaseCallModules');
 
     // A call from a listed module, such as a schema or a UI component factory, may make a
     // PascalCase value.

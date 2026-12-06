@@ -233,12 +233,12 @@ export const loadingTests: PackageTests = (context) => {
     expect(result.status).toBe(0);
   });
 
-  it('allows PascalCase Effect UI values under the Effect UI preset only', async ({
+  it('allows Effect UI names and view chains under the Effect UI preset only', async ({
     expect,
     onTestFinished,
   }) => {
     // Type-aware rules need typed `effect` and `effect/ui/html` imports, and the consumer installs
-    // neither. Only `model.ts` and `constant.ts` are linted.
+    // neither. Only `model.ts`, `view.ts` and `constant.ts` are linted.
     const files = {
       'effect.d.ts': lines(
         "declare module 'effect' {",
@@ -247,7 +247,22 @@ export const loadingTests: PackageTests = (context) => {
         '',
         "declare module 'effect/ui/html' {",
         '  export const Html: { component: (definition: object) => object };',
+        '  export interface Element {',
+        '    class: (name: string) => Element;',
+        '    onMount: (mount: string) => Element;',
+        '  }',
+        '  export interface Builder {',
+        '    main: (...children: Element[]) => Element;',
+        '    h1: (text: string) => Element;',
+        '    div: Element;',
+        '  }',
         '}',
+      ),
+      'view.ts': lines(
+        "import type { Builder, Element } from 'effect/ui/html';",
+        '',
+        'export const render = (h: Builder): Element =>',
+        "  h.main(h.h1('Bench'), h.div.class('board').onMount('measure'));",
       ),
       'model.ts': lines(
         "import { Html } from 'effect/ui/html';",
@@ -262,17 +277,27 @@ export const loadingTests: PackageTests = (context) => {
 
     const { folder } = await context.caseFolder(files, onTestFinished, 'effect-ui');
     const project = join(context.consumer.directory, 'effect-ui');
-    const withPreset = await context.consumer.styleLint([join(folder, 'model.ts')], project);
+
+    const withPreset = await context.consumer.styleLint(
+      [join(folder, 'model.ts'), join(folder, 'view.ts')],
+      project,
+    );
+
     const constant = await context.consumer.styleLint([join(folder, 'constant.ts')], project);
 
     const { folder: baseFolder } = await context.caseFolder(files, onTestFinished);
-    const withoutPreset = await context.consumer.styleLint([join(baseFolder, 'model.ts')]);
+
+    const withoutPreset = await context.consumer.styleLint([
+      join(baseFolder, 'model.ts'),
+      join(baseFolder, 'view.ts'),
+    ]);
 
     expect(withPreset.error).toBeUndefined();
     expect(diagnosticOutput(withPreset.stdout)).toBe('');
     expect(withPreset.status).toBe(0);
     expect(constant.stdout).toContain('naming-convention');
     expect(withoutPreset.stdout).toContain('naming-convention');
+    expect(withoutPreset.stdout).toContain('no-unnamed-arguments');
   });
 };
 

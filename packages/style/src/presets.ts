@@ -30,11 +30,13 @@ export const vitest: OxlintConfig = {
   ],
 };
 
-// Effect UI names components, mounts, and schemas in PascalCase, and builds each from a call.
+// Effect UI names components, mounts, and schemas in PascalCase, and builds each from a call. A
+// view nests the chains of its builder `h` as the tree it renders.
 export const effectUi: OxlintConfig = {
   rules: styleEnabled
     ? {
         'stomme-style/naming-convention': ['error', { pascalCaseCallModules: ['effect'] }],
+        'stomme-style/no-unnamed-arguments': ['error', { chainRoots: ['h'] }],
       }
     : {},
 };

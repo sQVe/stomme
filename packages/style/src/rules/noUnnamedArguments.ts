@@ -1,5 +1,7 @@
 import type { ESTree, Rule } from '@oxlint/plugins';
 
+import { callRootOf } from '../shared/callRoot.ts';
+import { stringListOption } from '../shared/ruleOptions.ts';
 import { isWrappedExpression, unwrapExpressionAndChain } from '../shared/wrappedExpression.ts';
 
 const isArgument = (parent: ESTree.Node, child: ESTree.Node): boolean => {
@@ -152,13 +154,28 @@ const reachesArgument = (node: ESTree.Node): boolean => {
 export const noUnnamedArgumentsRule: Rule = {
   meta: {
     type: 'suggestion',
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: { chainRoots: { type: 'array', items: { type: 'string' } } },
+        additionalProperties: false,
+      },
+    ],
     messages: {
       ternary: 'Assign this ternary to a named variable before passing it as an argument.',
       callChain: 'Assign this call chain to a named variable before passing it as an argument.',
     },
   },
   create(context) {
+    const chainRoots = new Set(stringListOption(context.options, 'chainRoots'));
+
+    // A chain from a listed root, such as a view builder, reads as the tree it builds.
+    const startsAtChainRoot = (node: ESTree.Node): boolean => {
+      const root = callRootOf(node);
+
+      return root !== undefined && chainRoots.has(root.name);
+    };
+
     return {
       ConditionalExpression(node) {
         if (isOptionalPropertySpread(node)) {
@@ -177,7 +194,7 @@ export const noUnnamedArgumentsRule: Rule = {
 
         const top = chainTop(node);
 
-        if (callCount(top) < 2) {
+        if (callCount(top) < 2 || startsAtChainRoot(top)) {
           return;
         }
 
