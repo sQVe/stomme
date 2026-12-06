@@ -123,3 +123,20 @@ it('rebased Markdown links encode URL punctuation in the source folder', () => {
 
   expect(linkTargets(text)).toEqual(['../../.reviews/rules%23v1%28x%29/policy.md']);
 });
+
+it('rebased Markdown links keep every leading byte order mark', () => {
+  const byteOrderMark = String.fromCodePoint(0xfe_ff);
+  const marks = byteOrderMark.repeat(3);
+
+  const text = rebaseMarkdownLinks(`${marks}[Policy](./policy.md)\n`, 'rules', 'docs/rules');
+
+  expect(text).toBe(`${marks}[Policy](../../rules/policy.md)\n`);
+});
+
+it('rebased Markdown links encode a lone surrogate in the source folder as its replacement', () => {
+  const loneSurrogate = String.fromCharCode(0xd8_00);
+
+  const text = rebaseMarkdownLinks('[Policy](policy.md)', `rules-${loneSurrogate}`, 'docs/rules');
+
+  expect(linkTargets(text)).toEqual(['../../rules-%EF%BF%BD/policy.md']);
+});

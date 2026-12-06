@@ -104,11 +104,12 @@ export const relativeLink = (target: string): RelativeLink | undefined => {
 const leadingDirectorySteps = /^(?:\.{1,2}\/)+/u;
 const byteOrderMark = '\uFEFF';
 
-// encodeURIComponent leaves parentheses, which would close a Markdown destination.
+// encodeURIComponent leaves parentheses, which would close a Markdown destination. It throws on a
+// lone surrogate, which the file system already reads as U+FFFD.
 const urlSegment = (segment: string) =>
   segment === '..'
     ? segment
-    : encodeURIComponent(segment).replaceAll('(', '%28').replaceAll(')', '%29');
+    : encodeURIComponent(segment.toWellFormed()).replaceAll('(', '%28').replaceAll(')', '%29');
 
 // Move the URL's base while keeping the spelling of the rest of the destination.
 const rebaseTarget = (target: string, from: string, to: string) => {
@@ -154,13 +155,13 @@ const rebaseLinksInText = (source: string, from: string, to: string): string => 
   return chunks.join('');
 };
 
+const leadingByteOrderMarks = new RegExp(`^${byteOrderMark}+`, 'u');
+
 // The Markdown parser skips a byte order mark, so its token offsets start after it.
 export const rebaseMarkdownLinks = (source: string, from: string, to: string): string => {
-  if (source.startsWith(byteOrderMark)) {
-    return byteOrderMark + rebaseLinksInText(source.slice(byteOrderMark.length), from, to);
-  }
+  const marks = leadingByteOrderMarks.exec(source)?.[0] ?? '';
 
-  return rebaseLinksInText(source, from, to);
+  return marks + rebaseLinksInText(source.slice(marks.length), from, to);
 };
 
 // Returns undefined for a path that climbs above the folder it starts from.
