@@ -244,6 +244,7 @@ it('renderOcrRules puts the clauses of a project entry after the guides and befo
 it('renderOcrRules throws when the role ADR marks no block for a declared role', () => {
   const adr = { key: 'shared/adr/0004-roles-languages-and-layers.md', content: '# Roles\n' };
   const unmarked = { ...foundation, shared: [...foundation.shared.slice(1), adr] };
+
   const render = () =>
     renderOcrRules(unmarked, { layers: [], roles: { cli: 'src/cli' } }, undefined);
 
