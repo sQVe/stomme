@@ -2,7 +2,11 @@ import type { ESTree, Rule } from '@oxlint/plugins';
 
 import { callRootOf } from '../shared/callRoot.ts';
 import { stringListOption } from '../shared/ruleOptions.ts';
-import { isWrappedExpression, unwrapExpressionAndChain } from '../shared/wrappedExpression.ts';
+import {
+  isWrappedExpression,
+  unwrapExpression,
+  unwrapExpressionAndChain,
+} from '../shared/wrappedExpression.ts';
 
 const isArgument = (parent: ESTree.Node, child: ESTree.Node): boolean => {
   if (parent.type !== 'CallExpression' && parent.type !== 'NewExpression') {
@@ -54,14 +58,22 @@ const chainTop = (node: ESTree.Node): ESTree.Node => {
   return continuesChain(parent, node) ? chainTop(parent) : node;
 };
 
+// The calls of a chain, from the last call to the first.
 const chainCalls = (node: ESTree.Node): ESTree.CallExpression[] => {
-  const unwrapped = unwrapExpressionAndChain(node);
+  const calls: ESTree.CallExpression[] = [];
+  let current = unwrapExpressionAndChain(node);
 
-  if (unwrapped.type === 'CallExpression') {
-    return [unwrapped, ...chainCalls(unwrapped.callee)];
+  while (current.type === 'CallExpression' || current.type === 'MemberExpression') {
+    if (current.type === 'CallExpression') {
+      calls.push(current);
+    }
+
+    const next = current.type === 'CallExpression' ? current.callee : current.object;
+
+    current = unwrapExpressionAndChain(next);
   }
 
-  return unwrapped.type === 'MemberExpression' ? chainCalls(unwrapped.object) : [];
+  return calls;
 };
 
 const callCount = (node: ESTree.Node): number => chainCalls(node).length;
@@ -181,11 +193,13 @@ export const noUnnamedArgumentsRule: Rule = {
       property.type === 'Property' && startsAtChainRoot(property.value);
 
     const passesChainRootElement = (argument: ESTree.Node): boolean => {
-      if (argument.type === 'ObjectExpression') {
-        return argument.properties.some(isPropertyFromChainRoot);
+      const value = unwrapExpression(argument);
+
+      if (value.type === 'ObjectExpression') {
+        return value.properties.some(isPropertyFromChainRoot);
       }
 
-      return startsAtChainRoot(argument);
+      return startsAtChainRoot(value);
     };
 
     const wrapsChainRoot = (node: ESTree.Node): boolean => {

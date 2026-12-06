@@ -247,6 +247,10 @@ ruleTester.run('no-unnamed-arguments with chain roots', noUnnamedArgumentsRule, 
       code: "view(h.div.children(toastProvider.root({ element: h.div.class('toast'), toast }).children(body)));",
       options: viewBuilderOptions,
     },
+    {
+      code: 'view(toastProvider.root({ element: h.div, toast } satisfies ToastOptions).children(body));',
+      options: viewBuilderOptions,
+    },
   ],
   invalid: [
     {
