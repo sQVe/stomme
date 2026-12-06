@@ -96,3 +96,9 @@ it.each([
 ])('findPackagePinProblems accepts a manifest that $name', ({ manifest }) => {
   expect(problemCount(manifest)).toBe(0);
 });
+
+it('findPackagePinProblems reports a non-string pin as a broken manifest', () => {
+  const text = '{"dependencies":{"@sqve/stomme-ts-style":1,"@sqve/mutation":"0.1.0"}}';
+
+  expect(findPackagePinProblems(text, pins)).toMatchObject([{ kind: 'broken' }]);
+});

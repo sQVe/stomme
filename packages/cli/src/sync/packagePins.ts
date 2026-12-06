@@ -13,6 +13,26 @@ type ReadManifest =
   | { readonly kind: 'read'; readonly manifest: JsonObject; readonly fields: readonly JsonObject[] }
   | { readonly kind: 'broken'; readonly reason: string };
 
+interface PinChange {
+  readonly dependencies: JsonObject;
+  readonly name: string;
+  readonly version: string;
+  readonly pinned: string;
+}
+
+type PinPlan =
+  | {
+      readonly kind: 'planned';
+      readonly manifest: JsonObject;
+      readonly changes: readonly PinChange[];
+    }
+  | Extract<ReadManifest, { readonly kind: 'broken' }>;
+
+interface PackagePinProblem {
+  readonly kind: 'broken' | 'mismatch';
+  readonly message: string;
+}
+
 export const manifestFile = 'package.json';
 
 const dependencyFields = ['dependencies', 'devDependencies'] as const;
@@ -51,24 +71,35 @@ const readManifest = (text: string): ReadManifest => {
   return { kind: 'read', manifest: parsed.success, fields };
 };
 
-// Returns the reason the field cannot be pinned, or undefined after pinning it in place.
-const pinField = (
-  dependencies: JsonObject,
-  pins: Readonly<Record<string, string>>,
-): string | undefined => {
-  for (const [name, pinned] of Object.entries(pins)) {
-    if (!Object.hasOwn(dependencies, name)) {
-      continue;
-    }
+const planPins = (text: string, pins: Readonly<Record<string, string>>): PinPlan => {
+  const read = readManifest(text);
 
-    if (typeof dependencies[name] !== 'string') {
-      return `\`${name}\` has a version that is not a string`;
-    }
-
-    dependencies[name] = pinned;
+  if (read.kind === 'broken') {
+    return read;
   }
 
-  return undefined;
+  const changes: PinChange[] = [];
+  const pinnedPackages = Object.entries(pins);
+
+  for (const dependencies of read.fields) {
+    for (const [name, pinned] of pinnedPackages) {
+      if (!Object.hasOwn(dependencies, name)) {
+        continue;
+      }
+
+      const version = dependencies[name];
+
+      if (typeof version !== 'string') {
+        return { kind: 'broken', reason: `\`${name}\` has a version that is not a string` };
+      }
+
+      if (version !== pinned) {
+        changes.push({ dependencies, name, version, pinned });
+      }
+    }
+  }
+
+  return { kind: 'planned', manifest: read.manifest, changes };
 };
 
 // Sets each stomme package the project already declares to the release's pin, and adds none.
@@ -76,54 +107,36 @@ export const pinPackages = (
   text: string,
   pins: Readonly<Record<string, string>>,
 ): PinnedManifest => {
-  const read = readManifest(text);
+  const plan = planPins(text, pins);
 
-  if (read.kind === 'broken') {
-    return read;
+  if (plan.kind === 'broken') {
+    return plan;
   }
 
-  const before = JSON.stringify(read.manifest);
-
-  for (const dependencies of read.fields) {
-    const problem = pinField(dependencies, pins);
-
-    if (problem !== undefined) {
-      return { kind: 'broken', reason: problem };
-    }
-  }
-
-  if (JSON.stringify(read.manifest) === before) {
+  if (plan.changes.length === 0) {
     return { kind: 'unchanged' };
   }
 
-  return { kind: 'changed', text: `${JSON.stringify(read.manifest, undefined, 2)}\n` };
-};
+  for (const { dependencies, name, pinned } of plan.changes) {
+    dependencies[name] = pinned;
+  }
 
-const versionProblems = (
-  dependencies: JsonObject,
-  pins: Readonly<Record<string, string>>,
-): string[] => {
-  const declared = Object.entries(pins).filter(([name]) => Object.hasOwn(dependencies, name));
-  const unpinned = declared.filter(([name, pinned]) => dependencies[name] !== pinned);
-
-  return unpinned.map(([name, pinned]) => {
-    const version = dependencies[name];
-    const shown = typeof version === 'string' ? version : JSON.stringify(version);
-
-    return `uses \`${name}\` ${shown}; the pinned version is ${pinned}; run \`stomme sync\``;
-  });
+  return { kind: 'changed', text: `${JSON.stringify(plan.manifest, undefined, 2)}\n` };
 };
 
 // A project may leave a stomme package out, but one it declares must have the release's pin.
 export const findPackagePinProblems = (
   text: string,
   pins: Readonly<Record<string, string>>,
-): string[] => {
-  const read = readManifest(text);
+): PackagePinProblem[] => {
+  const plan = planPins(text, pins);
 
-  if (read.kind === 'broken') {
-    return [read.reason];
+  if (plan.kind === 'broken') {
+    return [{ kind: 'broken', message: plan.reason }];
   }
 
-  return read.fields.flatMap((dependencies) => versionProblems(dependencies, pins));
+  return plan.changes.map(({ name, version, pinned }) => ({
+    kind: 'mismatch',
+    message: `uses \`${name}\` ${version}; the pinned version is ${pinned}; run \`stomme sync\``,
+  }));
 };
