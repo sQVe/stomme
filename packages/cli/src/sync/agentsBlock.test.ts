@@ -21,6 +21,17 @@ it.each([
   { name: 'a space', fullCheck: ['run', 'a b'], shown: "`run 'a b'`" },
   { name: 'a single quote', fullCheck: ["it's"], shown: "`'it'\\''s'`" },
   { name: 'a backtick', fullCheck: ['echo', 'a`b'], shown: "``echo 'a`b'``" },
+  {
+    name: 'an assignment as the executable',
+    fullCheck: ['MODE=dev', 'check'],
+    shown: "`'MODE=dev' check`",
+  },
+  { name: 'a reserved word as the executable', fullCheck: ['if'], shown: "`'if'`" },
+  {
+    name: 'an equals sign in a later argument',
+    fullCheck: ['run', 'key=value'],
+    shown: '`run key=value`',
+  },
 ])(
   'renderBlock shows the full check with $name as a shell would read it',
   ({ fullCheck, shown }) => {

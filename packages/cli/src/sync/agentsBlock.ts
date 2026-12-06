@@ -17,18 +17,49 @@ export const agentsFile = 'AGENTS.md';
 const startMarker = '<!-- stomme:start -->';
 const endMarker = '<!-- stomme:end -->';
 
-// Characters a POSIX shell reads as part of a bare word, so the argument needs no quotes.
+// Characters a POSIX shell reads as part of a bare word.
 const bareArgument = /^[\w%+,./:=@-]+$/u;
 
-const quoteArgument = (argument: string): string =>
-  bareArgument.test(argument) ? argument : `'${argument.replaceAll("'", String.raw`'\''`)}'`;
+const shellReservedWords = new Set([
+  '!',
+  'case',
+  'coproc',
+  'do',
+  'done',
+  'elif',
+  'else',
+  'esac',
+  'fi',
+  'for',
+  'function',
+  'if',
+  'in',
+  'select',
+  'then',
+  'time',
+  'until',
+  'while',
+  '{',
+  '}',
+  '[[',
+  ']]',
+]);
+
+const quoteArgument = (argument: string, index: number): string => {
+  const readsAsSyntax = argument.includes('=') || shellReservedWords.has(argument);
+  const mayStayBare = index !== 0 || !readsAsSyntax;
+
+  return mayStayBare && bareArgument.test(argument)
+    ? argument
+    : `'${argument.replaceAll("'", String.raw`'\''`)}'`;
+};
 
 const longestBacktickRun = (text: string): number =>
   Math.max(0, ...(text.match(/`+/gu) ?? []).map((run) => run.length));
 
 // A code span needs a fence longer than any backtick run inside it.
 const codeSpan = (command: readonly string[]): string => {
-  const text = command.map((argument) => quoteArgument(argument)).join(' ');
+  const text = command.map(quoteArgument).join(' ');
   const fence = '`'.repeat(longestBacktickRun(text) + 1);
 
   return `${fence}${text}${fence}`;
