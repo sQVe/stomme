@@ -420,7 +420,7 @@ it('syncProject refuses a symbolic link where a synced file belongs', async () =
 });
 
 it('syncProject keeps the permissions of a synced file it replaces', async () => {
-  const kept = 0o600;
+  const kept = 0o664;
   const permissionBits = 0o777;
 
   const mode = await inProject(projectFiles, (setup) =>
