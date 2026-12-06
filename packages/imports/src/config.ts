@@ -57,12 +57,16 @@ const isStringList = (value: unknown): value is string[] =>
 
 const normalizeFolder = (path: string): string => posix.normalize(path).replace(/\/$/u, '');
 
+const hasParentPart = (path: string): boolean => path.split('/').includes('..');
+
+const isProjectRoot = (path: string): boolean => normalizeFolder(path) === '.';
+
 const pathProblem = (name: string, path: string): string | undefined => {
   if (isAbsolute(path)) {
     return `has a module \`${name}\` path \`${path}\` that is absolute; use a path relative to the project root`;
   }
 
-  if (path.split('/').some((part) => part === '..')) {
+  if (hasParentPart(path)) {
     return `has a module \`${name}\` path \`${path}\` with a \`..\` part; use a path inside the project`;
   }
 
@@ -84,7 +88,7 @@ const rowPathProblem = (
   rowPath: string,
   publicFiles: readonly string[],
 ): string | undefined => {
-  if (normalizeFolder(rowPath) === '.') {
+  if (isProjectRoot(rowPath)) {
     return `has a module \`${name}\` whose path \`${rowPath}\` is the project root; use a file or folder inside the project`;
   }
 
@@ -242,11 +246,8 @@ const parseModules = (value: TomlValue | undefined): ModulesResult => {
   return { ok: true, modules };
 };
 
-const isInsideProject = (path: string): boolean => {
-  const leavesProject = isAbsolute(path) || path.split('/').includes('..');
-
-  return !leavesProject && normalizeFolder(path) !== '.';
-};
+const isInsideProject = (path: string): boolean =>
+  !isAbsolute(path) && !hasParentPart(path) && !isProjectRoot(path);
 
 const isRoleName = (name: string): name is RoleName => roleNames.some((role) => role === name);
 
