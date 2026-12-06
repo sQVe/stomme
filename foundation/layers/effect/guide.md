@@ -11,8 +11,8 @@ These rules replace the default mechanism of
 
 The `effect` package ships its own docs for agents: `node_modules/effect/AGENTS.md` and the examples
 in `node_modules/effect/ai-docs/`. Read them at the version the project pins, not on the web. Where
-they differ from this guide, this guide wins. They test with `@effect/vitest`, `layer()`, and whole
-fake `layerTest` services, which `effect-test-run` replaces.
+they differ from this guide, this guide wins. They share a layer across a suite with `layer()` and
+fake whole services with `layerTest`, which `effect-test-run` replaces.
 
 ## Version
 
@@ -20,6 +20,11 @@ fake `layerTest` services, which `effect-test-run` replaces.
   version, and change them together. Treat every Effect upgrade, a minor one too, as a breaking
   upgrade: an API marked `@stability unstable`, such as `FileSystem`, may break in a minor
   release.
+- `effect-diagnostics`: Type-check each Effect package with `effect-tsgo tsc` from `@effect/tsgo`, in
+  the project's check. Turn on the plugin `@effect/language-service` in `tsconfig.json` with
+  `unstableApiUsage` off, because `effect-pin` already decides when an unstable API changes. Pin
+  `@effect/tsgo` exactly and update it with `typescript`. The layer's starter adds this check as
+  `check:layer:effect`.
 
 ## Where Effect applies
 
@@ -63,6 +68,10 @@ fake `layerTest` services, which `effect-test-run` replaces.
 
 ## Tests
 
-- `effect-test-run`: Use plain Vitest, and run an `Effect` through one shared helper. A test that
-  touches files uses a scoped temporary directory and the real platform layer. A test fakes only the
-  service operation the real boundary cannot produce, with `Effect.updateService`.
+- `effect-test-run`: Write a test that runs an `Effect` with `it.effect` from `@effect/vitest`, and
+  assert inside the Effect. Use `it.live` only when the test needs the real clock, and
+  `it.effect.prop` with schemas for a property test. Provide the layers in each test with
+  `Effect.provide`, never with `layer()`. A test that touches files uses a scoped temporary
+  directory and the real platform layer. A test fakes only the service operation the real boundary
+  cannot produce, with `Effect.updateService`. Add the `vitest` preset of `@sqve/stomme-ts-style`,
+  which treats `it.effect` as a test and bans its focused and skipped forms.

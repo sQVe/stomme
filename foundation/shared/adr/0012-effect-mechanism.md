@@ -53,9 +53,19 @@ that requires `effect` may replace this rule, because a UI component can own a s
 
 ### Tests
 
-Tests run an `Effect` with plain Vitest through one shared helper. Code that touches files runs
-against a scoped temporary directory and the real platform layer. A test fakes one service operation
-only for an outcome the real boundary cannot produce.
+A test runs an `Effect` with `it.effect` from `@effect/vitest`, which gives each test its own scope,
+a test clock, and schema-based property tests. Each test provides its own layers, so no service
+state carries from one test to the next. Code that touches files runs against a scoped temporary
+directory and the real platform layer. A test fakes one service operation only for an outcome the
+real boundary cannot produce. The shared `vitest` preset treats `it.effect` as a test and bans its
+focused and skipped forms.
+
+### Diagnostics
+
+The project's check type-checks each Effect package with `effect-tsgo` from `@effect/tsgo`. Its
+diagnostics catch mistakes the types accept, such as an `Effect` that is created but never run, or
+a signature that leaves out an error or a service. The layer's starter adds the check, so a project
+configures nothing.
 
 ## Consequences
 
@@ -70,6 +80,7 @@ only for an outcome the real boundary cannot produce.
 - A reader must know generators and Effect's three type parameters to follow I/O code.
 - Effect is a large dependency, and its major versions rename API.
 - A project with Effect and plain packages follows two mechanisms, one per package.
+- `@effect/tsgo` must support a TypeScript version before a project can upgrade to it.
 
 ## Alternatives considered
 
@@ -89,17 +100,21 @@ need a second class.
 Wrap each failed file or process operation in a project error class. Rejected because no caller
 tells these failures apart, and the platform error already names the operation and the path.
 
-### The Effect test runner for Vitest
+### Plain Vitest through one shared helper
 
-Write tests with `it.effect` and `layer` from `@effect/vitest`. Rejected for two reasons:
+Run each `Effect` with `Effect.runPromise` in a project helper, and assert on the result. Rejected
+because each project rebuilds what `@effect/vitest` gives: a scope per test, a test clock, and
+property tests from schemas.
 
-- The Vitest bans in the shared style preset do not see `it.effect.only` and `it.effect.skip`, so a
-  focused or skipped test would pass the check. `vitest/no-standalone-expect` can learn the
-  `it.effect` forms, but `vitest/no-focused-tests` and `vitest/no-disabled-tests` take no options.
-- A `layer` shared by a whole suite provides every service to every test, while a test may fake
-  only the one operation the real boundary cannot produce.
+### A layer shared by a suite
 
-Revisit this when a project needs `TestClock` and the preset can ban the focused and skipped forms.
+Provide a suite's services once with `layer()` from `@effect/vitest`. Rejected because the suite
+shares one instance of each service, so state that one test leaves behind reaches the next test.
+
+### Effect diagnostics in the editor only
+
+Add the language service plugin for editors, and keep plain `tsc` in the check. Rejected because a
+diagnostic that only an editor shows does not stop a change that breaks it.
 
 ### The layer for the whole project
 

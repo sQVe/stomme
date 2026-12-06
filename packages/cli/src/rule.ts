@@ -364,6 +364,14 @@ export const rules = {
     fields: [],
     enforcement: { kind: 'guidanceOnly' },
   },
+  'effect-diagnostics': {
+    summary:
+      'The check type-checks each Effect package with `effect-tsgo`, so Effect diagnostics fail it.',
+    owner: { layer: 'effect' },
+    applies: 'a package that imports `effect` or an `effect/*` module',
+    fields: [],
+    enforcement: { kind: 'guidanceOnly' },
+  },
   'effect-pure-code': {
     summary: 'Domain calculations return plain values and run without an Effect runtime.',
     owner: { layer: 'effect' },
@@ -423,7 +431,8 @@ export const rules = {
     enforcement: { kind: 'guidanceOnly' },
   },
   'effect-test-run': {
-    summary: 'Tests use plain Vitest and run an `Effect` through one shared helper.',
+    summary:
+      'A test that runs an `Effect` uses `it.effect` from `@effect/vitest` and provides its layers itself.',
     owner: { layer: 'effect' },
     applies: 'a package that imports `effect` or an `effect/*` module',
     fields: [],
