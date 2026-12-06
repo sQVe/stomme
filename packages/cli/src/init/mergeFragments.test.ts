@@ -1,0 +1,117 @@
+import { parse as parseToml } from 'smol-toml';
+import { expect, it } from 'vitest';
+
+import { mergeFragments } from './mergeFragments.ts';
+
+const json = (value: unknown) => JSON.stringify(value);
+
+const textOf = (target: string, texts: readonly string[]) => {
+  const fragments = texts.map((text, index) => ({ owner: `owner-${index}`, text }));
+  const merged = mergeFragments(target, fragments);
+
+  return merged.kind === 'merged' ? merged.text : undefined;
+};
+
+const refusalOf = (target: string, texts: readonly string[]) => {
+  const fragments = texts.map((text, index) => ({ owner: `owner-${index}`, text }));
+  const merged = mergeFragments(target, fragments);
+
+  return merged.kind === 'refused' ? merged.refusal : undefined;
+};
+
+it('mergeFragments merges JSON objects key by key and writes the keys sorted', () => {
+  const text = textOf('package.json', [
+    json({ scripts: { test: 'vp test' }, name: 'demo' }),
+    json({ scripts: { build: 'bun build' }, devDependencies: { react: '19.3.1' } }),
+  ]);
+
+  expect(text).toBe(
+    `${JSON.stringify(
+      {
+        devDependencies: { react: '19.3.1' },
+        name: 'demo',
+        scripts: { build: 'bun build', test: 'vp test' },
+      },
+      undefined,
+      2,
+    )}\n`,
+  );
+});
+
+it('mergeFragments keeps every distinct array item in first-seen order', () => {
+  const text = textOf('package.json', [
+    json({ files: ['b', { deep: [1] }] }),
+    json({ files: ['a', 'b', { deep: [1] }, 'a'] }),
+  ]);
+
+  expect(JSON.parse(text ?? '')).toEqual({ files: ['b', { deep: [1] }, 'a'] });
+});
+
+it('mergeFragments merges two equal values at one key', () => {
+  const text = textOf('package.json', [json({ type: 'module' }), json({ type: 'module' })]);
+
+  expect(JSON.parse(text ?? '')).toEqual({ type: 'module' });
+});
+
+it('mergeFragments merges TOML tables and writes the keys sorted', () => {
+  const text = textOf('mise.toml', [
+    '[tools]\nnode = "24"\n',
+    '[tools]\nbun = "1.4.2"\n\n[tools.herdr]\nos = ["linux"]\nsize = 3\n',
+  ]);
+
+  expect(parseToml(text ?? '')).toEqual({
+    tools: { bun: '1.4.2', herdr: { os: ['linux'], size: 3 }, node: '24' },
+  });
+
+  expect(text?.indexOf('bun =')).toBeLessThan(text?.indexOf('node =') ?? 0);
+});
+
+it('mergeFragments refuses two different values at one key and names both owners', () => {
+  const refusal = refusalOf('package.json', [
+    json({ name: 'demo' }),
+    json({ scripts: { check: 'one' } }),
+    json({ scripts: { check: 'two' } }),
+  ]);
+
+  expect(refusal).toEqual({
+    reason: 'merge-clash',
+    path: 'package.json',
+    key: 'scripts.check',
+    first: 'owner-1',
+    second: 'owner-2',
+  });
+});
+
+it('mergeFragments refuses a TOML value that differs from an earlier one', () => {
+  const refusal = refusalOf('mise.toml', ['[tools]\nnode = "24"\n', '[tools]\nnode = "22"\n']);
+
+  expect(refusal).toMatchObject({ reason: 'merge-clash', path: 'mise.toml', key: 'tools.node' });
+});
+
+it('mergeFragments refuses an array where an earlier fragment has an object', () => {
+  const refusal = refusalOf('package.json', [json({ name: 'demo' }), json(['demo'])]);
+
+  expect(refusal).toEqual({
+    reason: 'merge-clash',
+    path: 'package.json',
+    key: '',
+    first: 'owner-0',
+    second: 'owner-1',
+  });
+});
+
+it('mergeFragments refuses a target that is not JSON or TOML', () => {
+  const refusal = refusalOf('pnpm-workspace.yaml', ['a: 1\n', 'b: 2\n']);
+
+  expect(refusal).toEqual({ reason: 'merge-target', path: 'pnpm-workspace.yaml' });
+});
+
+it.each([
+  { target: 'package.json', broken: '{ "name": ' },
+  { target: 'mise.toml', broken: '[tools\n' },
+])('mergeFragments refuses a $target fragment that does not parse', ({ target, broken }) => {
+  const valid = target.endsWith('.json') ? '{}' : '';
+  const refusal = refusalOf(target, [valid, broken]);
+
+  expect(refusal).toMatchObject({ reason: 'invalid-fragment', path: target, owner: 'owner-1' });
+});
