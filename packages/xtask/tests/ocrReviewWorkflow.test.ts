@@ -22,13 +22,13 @@ ${step}
 `;
 
 it.each([
-  ['double quoted', '"bash -e {0}"'],
-  ['single quoted', "'bash -e {0}'"],
-  ['bare template', 'bash -e {0}'],
+  ['double quoted', '"bash -euo pipefail {0}"'],
+  ['single quoted', "'bash -euo pipefail {0}'"],
+  ['bare template', 'bash -euo pipefail {0}'],
 ])('reads a %s shell template', (_name, value) => {
   const definition = readWorkflow(workflow(`        shell : ${value}\n        run: echo hello`));
 
-  expect(stepShell(definition, 'review', 'Example')).toEqual(['bash', '-e', '{0}']);
+  expect(stepShell(definition, 'review', 'Example')).toEqual(['bash', '-euo', 'pipefail', '{0}']);
 });
 
 it('expands the built-in bash shell with pipefail', () => {
