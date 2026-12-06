@@ -105,7 +105,16 @@ it('renderOcrRules makes copied guide links relative to each rule file', () => {
     content: '- Read the [rules](../../shared/rules.md). <!-- role:app -->\n',
   };
 
-  const sources = { ...foundation, typescriptGuide, layerGuides: { pi } };
+  const adr = {
+    key: 'shared/adr/0004-roles-languages-and-layers.md',
+    content: roleAdr.replace(
+      'point. <!-- role:app -->',
+      'point, see [coding](../coding.md). <!-- role:app -->',
+    ),
+  };
+
+  const shared = [adr, ...foundation.shared.filter(({ key }) => key !== adr.key)];
+  const sources = { ...foundation, shared, typescriptGuide, layerGuides: { pi } };
   const selection = { layers: ['pi'], roles: { app: 'src/app' } };
 
   const project = projectRules({
@@ -119,6 +128,7 @@ it('renderOcrRules makes copied guide links relative to each rule file', () => {
     'https://example.com/guide',
     '#section',
     '../shared/file with spaces.md#section',
+    '../shared/coding.md',
     '../shared/rules.md',
   ];
 
