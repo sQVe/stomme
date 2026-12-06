@@ -4,6 +4,7 @@ import { Result, Schema } from 'effect';
 import { parse as parseToml, stringify as stringifyToml, TomlError } from 'smol-toml';
 import type { TomlTable } from 'smol-toml';
 
+import { syncedFolder } from '../config/configText.ts';
 import { tomlTable } from '../tomlTable.ts';
 
 export interface SyncRecord {
@@ -17,6 +18,10 @@ export type ParsedRecord =
   | { readonly kind: 'malformed'; readonly reason: string };
 
 export const recordFile = '.sync-record.toml';
+
+export const syncedPath = (key: string): string => `${syncedFolder}/${key}`;
+
+export const recordPath = syncedPath(recordFile);
 
 const recordSchemaVersion = 2n;
 

@@ -1,7 +1,6 @@
-import { syncedFolder } from '../config/configText.ts';
 import type { Problem } from '../problem.ts';
 import { agentsFile, findBlock } from './agentsBlock.ts';
-import { contentHash, recordFile } from './syncRecord.ts';
+import { contentHash, recordFile, syncedPath } from './syncRecord.ts';
 import type { SyncRecord } from './syncRecord.ts';
 import { refusalMessage } from './syncRefusal.ts';
 import { classifyContent } from './syncState.ts';
@@ -36,8 +35,6 @@ export interface SyncedFolder {
 type SyncedFileFinding =
   | { readonly key: string; readonly kind: 'edited' }
   | { readonly key: string; readonly kind: 'drift'; readonly message: string };
-
-export const syncedPath = (key: string): string => `${syncedFolder}/${key}`;
 
 const drift = (key: string, message: string): SyncedFileFinding => ({
   key,
