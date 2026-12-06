@@ -31,6 +31,33 @@ it.effect('runCommand check exits 0 and prints nothing for a project without pro
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect('runCommand check accepts a project even when release.json is malformed', () =>
+  Effect.gen(function* () {
+    const root = yield* writeProject(completeProject);
+    const releaseFolder = yield* writeProject({ 'release.json': '{' });
+    const malformedRelease = join(releaseFolder, 'release.json');
+
+    yield* runCommand(['sync'], root);
+
+    const releasePath = (path: string) =>
+      basename(path) === 'release.json' ? malformedRelease : path;
+
+    const withMalformedRelease = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+      ...fileSystem,
+      stat: (path) => fileSystem.stat(releasePath(path)),
+      readFileString: (path, encoding) => fileSystem.readFileString(releasePath(path), encoding),
+    });
+
+    const result = yield* Effect.updateService(
+      runCommand(['check'], root),
+      FileSystem.FileSystem,
+      withMalformedRelease,
+    );
+
+    expect(result.exitCode).toBe(0);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect('runCommand check exits 1 and prints one line for each problem', () =>
   Effect.gen(function* () {
     const { LICENSE: _license, 'renovate.json': _renovate, ...rest } = completeProject;

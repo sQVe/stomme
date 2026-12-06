@@ -1,18 +1,10 @@
-import { join } from 'node:path';
-
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Result } from 'effect';
+import { Effect } from 'effect';
 
 import { writeProject } from '../../tests/writeProject.ts';
 import { layerRequires, layers } from '../layer.ts';
-import {
-  bundleSet,
-  readFoundation,
-  readRelease,
-  readReleaseCommit,
-  syncedSet,
-} from './foundation.ts';
+import { bundleSet, readFoundation, readRelease, syncedSet } from './foundation.ts';
 import { brokenLink } from './syncedLinks.ts';
 
 const keys = (files: readonly { readonly key: string }[]) => files.map(({ key }) => key);
@@ -74,39 +66,4 @@ it.effect(
 
       expect(layerNames).toEqual([...layers]);
     }).pipe(Effect.provide(NodeServices.layer)),
-);
-
-const commit = '0123456789abcdef0123456789abcdef01234567';
-
-const readCommit = (files: Readonly<Record<string, string>>) =>
-  Effect.flatMap(writeProject(files), (folder) =>
-    Effect.result(readReleaseCommit(join(folder, 'release.json'))),
-  );
-
-it.effect('readReleaseCommit returns no commit when the release file is missing', () =>
-  Effect.gen(function* () {
-    const result = yield* readCommit({});
-
-    expect(result).toEqual(Result.succeed(undefined));
-  }).pipe(Effect.provide(NodeServices.layer)),
-);
-
-it.effect('readReleaseCommit returns the commit that the release file records', () =>
-  Effect.gen(function* () {
-    const result = yield* readCommit({ 'release.json': JSON.stringify({ commit }) });
-
-    expect(result).toEqual(Result.succeed(commit));
-  }).pipe(Effect.provide(NodeServices.layer)),
-);
-
-it.effect.each([
-  { name: 'a tag in place of the commit', text: JSON.stringify({ commit: 'v1.2.3' }) },
-  { name: 'no commit', text: '{}' },
-  { name: 'text that is not JSON', text: commit },
-])('readReleaseCommit fails for a release file with $name', ({ text }) =>
-  Effect.gen(function* () {
-    const result = yield* readCommit({ 'release.json': text });
-
-    expect(Result.isFailure(result)).toBe(true);
-  }).pipe(Effect.provide(NodeServices.layer)),
 );

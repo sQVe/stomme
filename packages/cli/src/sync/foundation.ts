@@ -5,17 +5,14 @@ import { Effect, FileSystem, Schema } from 'effect';
 import type { PlatformError } from 'effect';
 import { parse as parseToml, TomlError } from 'smol-toml';
 
-import { isCommit } from '../commit.ts';
 import { pathKind } from '../pathKind.ts';
 import type { SyncedFile } from './syncedLinks.ts';
 
-// What one stomme release writes: its guides, its version and the pins of its npm packages. Only
-// a release build knows the commit of its tag.
+// What one stomme release writes: its guides, its version and the pins of its npm packages.
 export interface Release {
   readonly foundation: string;
   readonly version: string;
   readonly packagePins: Readonly<Record<string, string>>;
-  readonly commit?: string;
 }
 
 export interface Foundation {
@@ -29,17 +26,8 @@ const foundationFolder = fileURLToPath(new URL('../../../../foundation', import.
 const packagePinsFile = fileURLToPath(new URL('../../../../packages.toml', import.meta.url));
 const packageFile = fileURLToPath(new URL('../../package.json', import.meta.url));
 
-// The release build writes this file with the commit of the release tag.
-const releaseFile = fileURLToPath(new URL('../../release.json', import.meta.url));
-
 const packageSchema = Schema.fromJsonString(Schema.Struct({ version: Schema.String }));
 const packagePinsSchema = Schema.Record(Schema.String, Schema.String);
-
-const commitSchema = Schema.String.check(
-  Schema.makeFilter(isCommit, { expected: 'a commit of 40 lowercase hex characters' }),
-);
-
-const releaseFileSchema = Schema.fromJsonString(Schema.Struct({ commit: commitSchema }));
 
 export class InvalidPackagePins extends Schema.TaggedError<InvalidPackagePins>()(
   'InvalidPackagePins',
@@ -60,26 +48,6 @@ const parsePackagePins = (text: string) =>
     },
   });
 
-// A checkout has no release file, so it knows no commit.
-export const readReleaseCommit = Effect.fn('readReleaseCommit')(function* (
-  file: string,
-): Effect.fn.Return<
-  string | undefined,
-  PlatformError.PlatformError | Schema.SchemaError,
-  FileSystem.FileSystem
-> {
-  const fileSystem = yield* FileSystem.FileSystem;
-
-  if ((yield* pathKind(file)) === 'missing') {
-    return undefined;
-  }
-
-  const text = yield* fileSystem.readFileString(file);
-  const { commit } = yield* Schema.decodeUnknownEffect(releaseFileSchema)(text);
-
-  return commit;
-});
-
 // The installed package is the release: its version, its foundation and its package pins.
 export const readRelease: Effect.Effect<
   Release,
@@ -92,13 +60,11 @@ export const readRelease: Effect.Effect<
   const pinsText = yield* fileSystem.readFileString(packagePinsFile);
   const pinsTable = yield* parsePackagePins(pinsText);
   const packagePins = yield* Schema.decodeUnknownEffect(packagePinsSchema)(pinsTable);
-  const commit = yield* readReleaseCommit(releaseFile);
 
   return {
     foundation: foundationFolder,
     version: manifest.version,
     packagePins: { ...packagePins },
-    ...(commit === undefined ? {} : { commit }),
   };
 });
 
