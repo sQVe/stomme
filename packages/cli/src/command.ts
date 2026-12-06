@@ -43,14 +43,14 @@ export const formatProblem = (problem: Problem): string => {
   const location = problem.line === undefined ? problem.path : `${problem.path}:${problem.line}`;
   const key = problem.key === undefined ? '' : ` (key \`${problem.key}\`)`;
 
-  return `${location}: ${problem.message}${key} [${problem.rule}]`;
+  return escapedText(`${location}: ${problem.message}${key} [${problem.rule}]`);
 };
 
 const formatProblems = (problems: readonly Problem[]): string[] =>
   problems.map((problem) => `stomme: ${formatProblem(problem)}`);
 
 const formatRefusal = ({ refusal }: SyncRefusal): string =>
-  `stomme: ${refusal.path}: ${refusalMessage(refusal)} [${refusal.reason}]`;
+  `stomme: ${escapedText(`${refusal.path}: ${refusalMessage(refusal)} [${refusal.reason}]`)}`;
 
 const failed = (lines: readonly string[]): CommandResult => ({ exitCode: 1, lines });
 
@@ -63,7 +63,9 @@ const check = (root: string) =>
       return { exitCode: problems.length === 0 ? 0 : 1, lines };
     }),
     Effect.catch((error) =>
-      Effect.succeed(failed([`stomme: could not check the project: ${error.message}`])),
+      Effect.succeed(
+        failed([`stomme: could not check the project: ${escapedText(error.message)}`]),
+      ),
     ),
   );
 
@@ -86,7 +88,7 @@ const write = (
       SyncRefusal: (refusal) => Effect.succeed(failed([formatRefusal(refusal)])),
     }),
     Effect.catch((error) =>
-      Effect.succeed(failed([`stomme: could not ${action}: ${error.message}`])),
+      Effect.succeed(failed([`stomme: could not ${action}: ${escapedText(error.message)}`])),
     ),
   );
 
