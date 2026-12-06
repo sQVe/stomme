@@ -143,6 +143,11 @@ const call = (kind: string, tag: string, digest?: string) => {
 const releaseVersion = (pattern: string | undefined, tag: string) =>
   pattern === undefined ? undefined : new RegExp(pattern, 'u').exec(tag)?.groups?.version;
 
+const bareReleaseVersions = [
+  { tag: originalTag, version: '0.2.0' },
+  { tag: 'v0.2.14', version: '0.2.14' },
+];
+
 it('extracts a bare release version for the mise GitHub dependency', async () => {
   const rules = await readPackageRules('mise');
 
@@ -154,7 +159,11 @@ it('extracts a bare release version for the mise GitHub dependency', async () =>
     }),
   ]);
 
-  expect(releaseVersion(rules[0]?.extractVersion, originalTag), presetPath).toBe('0.2.0');
+  for (const { tag, version } of bareReleaseVersions) {
+    expect(releaseVersion(rules[0]?.extractVersion, tag), `${presetPath}: mise ${tag}`).toBe(
+      version,
+    );
+  }
 });
 
 it('matches a root stomme.toml version to a bare GitHub release version', async () => {
@@ -170,7 +179,12 @@ it('matches a root stomme.toml version to a bare GitHub release version', async 
 
   expect(dependencies(manager, config), presetPath).toEqual([{ currentValue: '0.2.0' }]);
   expect(dependencies(manager, fallthrough), presetPath).toEqual([]);
-  expect(releaseVersion(manager.extractVersionTemplate, originalTag), presetPath).toBe('0.2.0');
+
+  for (const { tag, version } of bareReleaseVersions) {
+    expect(releaseVersion(manager.extractVersionTemplate, tag), `${presetPath}: ${tag}`).toBe(
+      version,
+    );
+  }
 });
 
 it('defines one regex manager that keeps release tags for both reusable workflows', async () => {
@@ -286,6 +300,8 @@ it('pins custom regex digests only for stomme workflows', async () => {
       pinDigests: true,
     }),
   ]);
+
+  expect(rules[0], presetPath).not.toHaveProperty('matchDepNames');
 });
 
 it('disables the GitHub Actions manager for the stomme package', async () => {
@@ -298,6 +314,8 @@ it('disables the GitHub Actions manager for the stomme package', async () => {
       enabled: false,
     }),
   ]);
+
+  expect(rules[0], presetPath).not.toHaveProperty('matchDepNames');
 });
 
 it('groups stomme updates together across managers, files and release types', async () => {
