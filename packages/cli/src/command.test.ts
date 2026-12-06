@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
@@ -474,4 +474,34 @@ it.effect('runCommand guides follows a link before resolving a parent part', () 
 
     expect(found).toEqual({ requested: true, normalized: false });
   }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+const withInvalidPins = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+  ...fileSystem,
+  readFileString: (path, encoding) =>
+    basename(path) === 'packages.toml'
+      ? Effect.succeed('invalid TOML')
+      : fileSystem.readFileString(path, encoding),
+});
+
+it.effect.each([
+  { command: 'check', arguments: ['check'] },
+  { command: 'sync', arguments: ['sync'] },
+  { command: 'guides', arguments: ['guides', 'out'] },
+])(
+  'runCommand $command reports invalid release pin TOML as a command failure',
+  ({ arguments: commandArguments }) =>
+    Effect.gen(function* () {
+      const result = yield* Effect.flatMap(writeProject({}), (root) =>
+        Effect.updateService(
+          runCommand(commandArguments, root),
+          FileSystem.FileSystem,
+          withInvalidPins,
+        ),
+      );
+
+      expect(result.exitCode).toBe(1);
+      expect(result.lines).toHaveLength(1);
+      expect(result.lines[0]).toContain('/packages.toml:');
+    }).pipe(Effect.provide(NodeServices.layer)),
 );
