@@ -44,7 +44,7 @@ it('mergeFragments merges JSON objects key by key and writes the keys sorted', (
 
 it('mergeFragments keeps every distinct array item in first-seen order', () => {
   const text = textOf('package.json', [
-    json({ files: ['b', { deep: [1] }] }),
+    json({ files: ['b', { deep: [1] }, 'b', { deep: [1] }] }),
     json({ files: ['a', 'b', { deep: [1] }, 'a'] }),
   ]);
 

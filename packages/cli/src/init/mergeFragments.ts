@@ -66,9 +66,9 @@ const isTable = (value: unknown): value is Table => {
 };
 
 const mergeArrays = (base: readonly unknown[], incoming: readonly unknown[]) => {
-  const items = [...base];
+  const items: unknown[] = [];
 
-  for (const item of incoming) {
+  for (const item of [...base, ...incoming]) {
     if (!items.some((existing) => isDeepStrictEqual(existing, item))) {
       items.push(item);
     }
