@@ -611,6 +611,36 @@ export const behaviorTests: PackageTests = (context) => {
     expect(result.status).toBe(0);
   });
 
+  it('accepts an error class built by a curried factory such as Schema.TaggedError', async ({
+    expect,
+    onTestFinished,
+  }) => {
+    const { folder } = await context.caseFolder(
+      {
+        'missingFile.ts': lines(
+          'type ErrorClass = new (fields: { readonly path: string }) => Error;',
+          '',
+          'const schema = {',
+          '  TaggedError: () => (tag: string): ErrorClass =>',
+          '    class extends Error {',
+          '      constructor(fields: { readonly path: string }) {',
+          "        super([tag, fields.path].join(': '));",
+          '      }',
+          '    },',
+          '};',
+          '',
+          "export class MissingFile extends schema.TaggedError()('MissingFile') {}",
+        ),
+      },
+      onTestFinished,
+    );
+
+    const result = await context.consumer.styleLint([folder]);
+
+    expect(diagnosticOutput(result.stdout)).toBe('');
+    expect(result.status).toBe(0);
+  });
+
   it('accepts a type assertion that a reasoned disable comment covers', async ({
     expect,
     onTestFinished,

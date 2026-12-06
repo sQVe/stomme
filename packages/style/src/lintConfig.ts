@@ -228,7 +228,9 @@ const ordinaryRules: Rules = {
     },
   ],
   'unicorn/error-message': 'error',
-  'unicorn/throw-new-error': 'error',
+  // It reports every call of a function named like an error, such as Effect's
+  // `Schema.TaggedError<Self>()` factory. `unicorn/new-for-builtins` already requires `new Error()`.
+  'unicorn/throw-new-error': 'off',
   'unicorn/prefer-structured-clone': 'error',
   'unicorn/prefer-type-error': 'error',
   'unicorn/no-new-buffer': 'error',
