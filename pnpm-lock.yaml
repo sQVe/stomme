@@ -124,6 +124,9 @@ importers:
       '@effect/tsgo':
         specifier: 0.74.1
         version: 0.74.1
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
 
   packages/cli:
     dependencies:

@@ -17,6 +17,7 @@
     "@alibaba-group/open-code-review": "1.14.2",
     "@changesets/changelog-github": "1.0.1",
     "@changesets/cli": "3.0.2",
-    "@effect/tsgo": "0.74.1"
+    "@effect/tsgo": "0.74.1",
+    "typescript": "7.0.2"
   }
 }
