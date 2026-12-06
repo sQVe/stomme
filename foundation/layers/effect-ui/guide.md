@@ -6,7 +6,7 @@ Effect rule it replaces. Each rule starts with its ID in the [rules table](../..
 
 Add the `effectUi` preset of `@sqve/stomme-ts-style` to the lint config, so Effect UI's PascalCase
 components, mounts, and schemas pass the naming rule. The view builder is `h`, so a view's `h`
-chains, and kit chains that wrap an `h` element, may stay inline as arguments, as the
+chains, and kit chains whose first call takes an `h` element, may stay inline as arguments, as the
 [coding guide](../../shared/coding.md) allows.
 
 Effect UI ships in the `effect` package, under `effect/ui`. Its docs ship there too, in
@@ -33,8 +33,9 @@ Effect UI ships in the `effect` package, under `effect/ui`. Its docs ship there 
 - `effect-ui-provide`: This replaces `effect-provide-entry` in the `ui` and `app` roles. A
   component provides the domain layers it needs in its own file, with `Component.provide`. A
   component with domain layers also exports itself without them as `<Name>NoDeps`, for tests. An
-  entry module provides only platform layers. Server and command line entries keep
-  `effect-provide-entry`.
+  entry module provides only platform layers, and the layers of any route that renders no
+  component, once, as `effect-provide-entry` says. Command line entries and servers that render no
+  pages keep `effect-provide-entry`.
 
 ## Tests
 
