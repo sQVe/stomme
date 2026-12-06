@@ -4,7 +4,7 @@ import { Effect, FileSystem, Predicate } from 'effect';
 import type { PlatformError } from 'effect';
 
 import { decodeUtf8 } from '../decodeUtf8.ts';
-import { isSymbolicLink, pathKind } from '../pathKind.ts';
+import { isSymbolicLink, pathFrom, pathKind } from '../pathKind.ts';
 import type { PathKind } from '../pathKind.ts';
 import type { SyncedFile } from './syncedLinks.ts';
 import { contentHash, parseRecord } from './syncRecord.ts';
@@ -49,7 +49,7 @@ export const checkParents = Effect.fn('checkParents')(function* (
 
   for (const [index] of parts.entries()) {
     const folder = parts.slice(0, index + 1).join('/');
-    const kind = yield* entryKind(join(base, folder));
+    const kind = yield* entryKind(pathFrom(base, folder));
 
     if (kind === 'link') {
       return yield* refuse({ reason: 'symbolic-link', path: folder });
@@ -72,7 +72,7 @@ const readExisting = Effect.fn('readExisting')(function* (
   FileSystem.FileSystem
 > {
   const fileSystem = yield* FileSystem.FileSystem;
-  const kind = yield* entryKind(join(base, relativePath));
+  const kind = yield* entryKind(pathFrom(base, relativePath));
 
   if (kind === 'missing') {
     return undefined;
@@ -86,7 +86,7 @@ const readExisting = Effect.fn('readExisting')(function* (
     return yield* refuse({ reason: 'not-a-file', path: relativePath });
   }
 
-  return yield* fileSystem.readFile(join(base, relativePath));
+  return yield* fileSystem.readFile(pathFrom(base, relativePath));
 });
 
 export const readExistingText = Effect.fn('readExistingText')(function* (
@@ -218,14 +218,14 @@ export const staleStagingIn = Effect.fn('staleStagingIn')(function* (
 ): Effect.fn.Return<string[], SyncRefusal | PlatformError.PlatformError, FileSystem.FileSystem> {
   const fileSystem = yield* FileSystem.FileSystem;
 
-  if ((yield* entryKind(join(base, folder))) !== 'directory') {
+  if ((yield* entryKind(pathFrom(base, folder))) !== 'directory') {
     return [];
   }
 
-  const names = yield* fileSystem.readDirectory(join(base, folder));
+  const names = yield* fileSystem.readDirectory(pathFrom(base, folder));
   const stagingNames = names.filter((name) => isStagingName(name));
   const candidates = stagingNames.map((name) => join(folder, name));
-  const kinds = yield* Effect.all(candidates.map((path) => entryKind(join(base, path))));
+  const kinds = yield* Effect.all(candidates.map((path) => entryKind(pathFrom(base, path))));
 
   return candidates.filter((_path, index) => kinds[index] === 'file');
 });
@@ -243,7 +243,7 @@ export const removeFile = (
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
 
-    yield* fileSystem.remove(join(base, relativePath));
+    yield* fileSystem.remove(pathFrom(base, relativePath));
   }).pipe(Effect.catchIf(isNotFound, () => Effect.void));
 
 const createStaging = Effect.fn('createStaging')(function* (
@@ -254,7 +254,7 @@ const createStaging = Effect.fn('createStaging')(function* (
   const fileSystem = yield* FileSystem.FileSystem;
 
   for (let attempt = 0; attempt < stagingAttempts; attempt += 1) {
-    const staging = join(
+    const staging = pathFrom(
       dirname(target),
       `${stagingPrefix}${process.pid}.${attempt}.${basename(target)}`,
     );
@@ -280,7 +280,7 @@ export const writeFile = Effect.fn('writeFile')(function* (
   content: string,
 ): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem> {
   const fileSystem = yield* FileSystem.FileSystem;
-  const target = join(base, relativePath);
+  const target = pathFrom(base, relativePath);
   const kind = yield* pathKind(target);
   const existing = kind === 'file' ? yield* fileSystem.readFile(target) : undefined;
 

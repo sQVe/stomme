@@ -392,3 +392,21 @@ it.effect('runCommand ocr-coverage follows a link before resolving a parent part
     expect(result.exitCode).toBe(0);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+it.effect('runCommand guides follows a link before resolving a parent part', () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const root = yield* writeProject({ 'actual/nested/keep': '' });
+
+    yield* fileSystem.symlink(join(root, 'actual/nested'), join(root, 'link'));
+    yield* runCommand(['guides', 'link/../out'], root);
+
+    const guide = 'out/layers/pi/guide.md';
+    const requested = yield* fileSystem.exists(join(root, 'actual', guide));
+    const normalized = yield* fileSystem.exists(join(root, guide));
+
+    const found = { requested, normalized };
+
+    expect(found).toEqual({ requested: true, normalized: false });
+  }).pipe(Effect.provide(NodeServices.layer)),
+);

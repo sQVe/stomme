@@ -1,4 +1,4 @@
-import { sep } from 'node:path';
+import { isAbsolute, sep } from 'node:path';
 
 import { Effect, FileSystem, Predicate } from 'effect';
 import type { PlatformError } from 'effect';
@@ -62,3 +62,14 @@ export const resolvesInside = Effect.fn('resolvesInside')(function* (
 
   return resolvedPath === resolvedFolder || resolvedPath.startsWith(`${resolvedFolder}${sep}`);
 });
+
+// Keep parent parts so the file system can follow links before it resolves them.
+export const pathFrom = (base: string, path: string): string => {
+  if (isAbsolute(path)) {
+    return path;
+  }
+
+  const separator = base.endsWith(sep) ? '' : sep;
+
+  return `${base}${separator}${path}`;
+};

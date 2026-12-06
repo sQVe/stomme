@@ -1,5 +1,3 @@
-import { isAbsolute, resolve, sep } from 'node:path';
-
 import { Effect, FileSystem } from 'effect';
 import type { PlatformError, Schema } from 'effect';
 
@@ -12,6 +10,7 @@ import {
   escapedText,
   parseCoverage,
 } from './ocrCoverage.ts';
+import { pathFrom } from './pathKind.ts';
 import type { Problem } from './problem.ts';
 import { readRelease } from './sync/foundation.ts';
 import { writeGuides } from './sync/guides.ts';
@@ -135,7 +134,7 @@ const guides = (directory: string) =>
 const ocrCoverage = (root: string, file: string) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
-    const path = isAbsolute(file) ? file : `${root}${sep}${file}`;
+    const path = pathFrom(root, file);
     const bytes = yield* fileSystem.readFile(path);
     const text = decodeUtf8(bytes);
     const label = escapedText(file);
@@ -184,7 +183,9 @@ export const runCommand = (
   const hasOneOperand = rest.length === 1 && operand !== '';
 
   if (command === 'guides' && hasOneOperand) {
-    return guides(resolve(root, operand));
+    const directory = pathFrom(root, operand);
+
+    return guides(directory);
   }
 
   if (command === 'ocr-coverage' && hasOneOperand) {
