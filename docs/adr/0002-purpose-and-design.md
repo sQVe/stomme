@@ -40,7 +40,9 @@ content and a crash leaves no half-written synced file. A later run removes file
 from the folders it writes to, after its checks pass and before it writes, and never removes a path
 the record names or a name outside that grammar. A run takes no lock. Two runs of one release write
 the same bytes, so the result is the same whichever finishes last. A run whose staging file another
-run removed fails, and running it again succeeds.
+run removed fails, and running it again succeeds. Two runs of different releases can leave files
+from both releases. If the older release writes the final record, it can refuse a retry because it
+sees newer files as edits. A retry with the newer release can repair that mix.
 `AGENTS.md` holds one managed block between `<!-- stomme:start -->` and
 `<!-- stomme:end -->` markers, and the record holds a hash of that block. Text outside the markers
 belongs to the project. `docs/adr/` holds only project ADRs, with independent numbering.
