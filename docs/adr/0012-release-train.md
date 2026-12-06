@@ -69,6 +69,8 @@ gets the bytes that the gate tested.
 - npm is published before the GitHub Release is created, so the Release never names a version
   that cannot be installed.
 - npm trusted publishing signs in the workflow. No long-lived npm token exists.
+- A tag runs the workflow file of the tagged commit with the right to publish. The `Release
+  tags` ruleset therefore lets only repository admins create, move or delete `v*` tags.
 
 ### Retrying and rolling back
 
