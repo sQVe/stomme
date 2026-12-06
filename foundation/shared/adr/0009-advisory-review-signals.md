@@ -17,10 +17,14 @@ then become the easy way to clear a survivor, and they hide real test gaps.
 Size limits have the same problem. A hard line limit does not show ownership. It forces splits of
 cohesive files, while a file under the limit can still hold every feature.
 
+Structure has the same problem. A check that matches file names cannot tell a family that needs a
+folder from two files that share a word.
+
 ## Decision
 
 Mutation testing checks the production lines a change touches, and each survivor is advice. Size
-limits are review signals. Neither fails a check, a merge, or a review step on its own.
+limits and structure signals are review signals. None of them fails a check, a merge, or a review
+step on its own.
 
 ### Mutation runs
 
@@ -51,6 +55,18 @@ limits are review signals. Neither fails a check, a merge, or a review step on i
 - Split by responsibility, not to meet a count. Do not split an exhaustive `switch` only to meet a
   limit.
 - No check fails on these limits.
+
+### Structure
+
+- When four or more production files in one folder share a noun, review asks whether they form an
+  owner that needs its own folder. Tests and fixtures do not count.
+- A pure decision file beside its owner, such as `verifyDecisions` beside `verify`, never forces a
+  folder.
+- For shared code, review traces each export to its production callers. Code with one production
+  caller moves back to that caller.
+- For running state, such as a timer, a queue, or an open handle, review names the owner that starts
+  and stops it.
+- No check fails on these signals.
 
 ## Consequences
 

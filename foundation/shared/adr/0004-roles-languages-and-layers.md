@@ -31,20 +31,21 @@ says whether it has an app, a command line tool, both, or neither.
 
 - `core` holds the domain: its types, rules, and the I/O that every entry point shares. It depends on
   no other role. <!-- role:core -->
-- `ui` holds the project's views and UI state. <!-- role:ui -->
-- `kit` holds reusable UI building blocks with no domain logic, such as wrapped
-  components. <!-- role:kit -->
-- `app` is the graphical entry point. It wires effects and owns the app's
-  lifetime. <!-- role:app -->
+- `ui` holds the project's views and UI state. It depends on `core` and
+  `kit`. <!-- role:ui -->
+- `kit` holds reusable UI building blocks with no domain logic, such as wrapped components. It
+  depends on no other role. <!-- role:kit -->
+- `app` is the graphical entry point. It wires effects and owns the app's lifetime. It may depend
+  on every other role. <!-- role:app -->
 - `cli` is the command line entry point. It depends on `core` and on no UI role. <!-- role:cli -->
 
 Code uses a role's name in the language's normal case. A project names the capability modules inside
 a role itself, as [ADR 0002](./0002-capability-modules.md) says. The role list is closed, so a shared
 rule can rely on it. Adding a role is a change to this ADR.
 
-A role's folder is named after the role or ends with `-<role>`, such as `packages/project-cli` or
-`src/core`. A `role-folder` problem is keyed by `<role>:<folder>`, so two roles that share the same
-wrong folder stay separate recorded breaks.
+The import check enforces these directions between role paths, with or without module rows. A
+file belongs to the role whose path holds it. Code outside every role path is not checked by them.
+A role's folder may have any name.
 
 ### Language
 
@@ -80,6 +81,7 @@ one. Rejecting these choices keeps fallback behavior from hiding invalid shared 
 
 - Projects can combine frameworks without a new category for every combination.
 - Shared rules can say which roles may depend on which, and every project reads them the same way.
+- A project with roles and no module rows still has its role directions checked.
 - Roles describe the shape of a project without a second declaration of the same choice.
 
 ### Negative
@@ -101,6 +103,12 @@ choices and needs a new kind for each new combination.
 
 Let each project name its own roles. Rejected because shared rules could then not name the parts
 they constrain, such as the rule that the command line uses no UI code.
+
+### Role folder names
+
+Require a role's folder to be named after the role or to end with `-<role>`. Rejected because
+projects that map a role to `src` had to record an exception, and the `[roles]` table already names
+each role's path.
 
 ### Shared capability names
 

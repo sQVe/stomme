@@ -30,8 +30,11 @@ files that share the owner's noun, and no module has a catch-all file.
   entry file is named after the folder. Count production files only; tests and fixtures do not
   count.
 - The entry file for `report/` is `report/report.ts`. Source folders hold no `index` files.
-- Other modules use a folder module through its entry file. A module may name extra public files that
-  other modules already depend on, in a bounded field in `stomme.toml`. Tests may use private files.
+- Other modules use a closed folder module through its entry file and the public files its row
+  lists in `stomme.toml`. An open module makes every file public, as
+  [ADR 0002](./0002-capability-modules.md) says. Tests may use private files.
+- An entry file may re-export the public API from the module's other files. It is still named after
+  its folder.
 - A folder that only groups modules is not a module and has no entry file.
 
 ### Owners and coordinators
@@ -41,14 +44,17 @@ files that share the owner's noun, and no module has a catch-all file.
 - Infrastructure that belongs to no feature has its own owner noun, such as `lock` or `clock`.
 - An owner may have several files, one per behavior that changes on its own, such as parsing,
   transitions, and effects. Keep a resource's lifetime or one state machine in one file.
+- An owner's files may stay flat beside other files. When a family grows large, review asks whether
+  it needs its own folder, as [ADR 0009](./0009-advisory-review-signals.md) says.
 - An entry file is the module's coordinator. It holds the public API, dispatch, lifecycle, and the
   order that must stay central, and no owner-specific behavior. A feature edits it only to register a
   command, an action, or a layout slot, or to change a public contract.
 
 ### No catch-all files
 
-Do not add `types`, `utils`, `helpers`, `common`, or barrel files. Do not split a module by kind of
-code, such as `types`, `handlers`, and `parsers`. Code lives with the owner it serves.
+Do not add `types`, `utils`, `helpers`, or `common` files. Do not add a file that only re-exports,
+except a module's entry file. Do not split a module by kind of code, such as `types`, `handlers`,
+and `parsers`. Code lives with the owner it serves.
 
 ### File names
 
@@ -105,6 +111,12 @@ UI code would share a folder, and the import table could no longer tell them apa
 Require `<owner><job>` for every private file. Rejected because it made established names worse, such
 as `incompleteReport` turning into `reportIncomplete`, while the local-family rule already keeps one
 concept's files together.
+
+### Check that each noun family sits in its owner's folder
+
+Report every file that shares an owner's noun and sits outside the owner's folder. Rejected because
+a name-prefix match flagged correct families, such as `verify` beside `verifyDecisions`, and
+projects recorded most reports as violations instead of moving files.
 
 ### Rename on touch
 

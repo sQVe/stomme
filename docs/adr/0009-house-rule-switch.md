@@ -25,6 +25,9 @@ This does not replace the repository-wide hook rules in
 [ADR 0003](./0003-toolchain-and-quality-gates.md). Consumers must also use `stomme-ts-style` in
 their checks and lint hooks to enforce the full style.
 
+The module import rules from `@sqve/stomme-ts-imports` are not house rules. The exported `lint`
+config loads them always, so editors show a wrong import while the code is written.
+
 ## Consequences
 
 ### Positive
