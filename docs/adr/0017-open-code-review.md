@@ -4,7 +4,8 @@
 **Status**: Accepted\
 **Related**:
 [ADR 0002 (One versioned foundation for every project)](./0002-purpose-and-design.md),
-[ADR 0005 (Separate languages, framework layers, and roles)](./0005-languages-and-layers.md)
+[ADR 0005 (Separate languages, framework layers, and roles)](./0005-languages-and-layers.md),
+[ADR 0020 (Distribute the CLI as an npm package)](./0020-npm-distribution.md)
 
 ## Context
 
@@ -34,12 +35,15 @@ required check whose findings are advice.
   settings with `ocr config set`, and runs
   `ocr review --from <base> --to <head> --rule docs/stomme/ocr-rules.json --format json`. It posts
   with the pinned helper's `runPostReviewComments`.
-- Renovate bumps that pin in its `stomme` group, with the `stomme.toml` version and the binary pin,
-  so the review settings move with the rules they enforce.
-- Every caller, stomme included, classifies the review with the released `stomme` binary that
-  its `mise.toml` pins. Renovate moves that pin with the release commit the workflow calls, so the
-  classification matches the workflow. No step in the job runs code built from the change; OCR
-  reads the change only as data.
+- Renovate bumps that pin in its `stomme` group, with the `@sqve/stomme` package, so the review
+  settings move with the rules they enforce.
+- A project classifies the review with the `@sqve/stomme` version that its `package.json` pins.
+  The workflow installs that package alone, as
+  [ADR 0020](./0020-npm-distribution.md) says. Renovate moves the package with the release commit
+  the workflow calls, so the classification matches the workflow. No step in a project's job runs
+  code from the change or from its dependencies; OCR reads the change only as data.
+- stomme's own callers set `workspace-cli`. The job then installs the workspace from the lockfile,
+  without install scripts, and classifies with the CLI of the checkout.
 - The checkout step passes no `ref`, so a pull request run checks out the merge commit. The rule
   file comes from the change, not from the base branch. The clone keeps its full history, because
   the workflow needs the merge base.
@@ -47,7 +51,8 @@ required check whose findings are advice.
   supported.
 - The workflow trusts whoever can push to the repository, because a branch pusher can edit the
   caller workflow in the change. It does not trust the code that a dependency update builds, so a
-  dependency update cannot run next to the model token and a write token.
+  dependency update in a project cannot run next to the model token and a write token. stomme's
+  own review is the exception, because it runs the CLI of the checkout.
 
 ### Review once
 
@@ -230,6 +235,8 @@ the token comes from the `MORPH_API_KEY` repository secret.
 - OCR skips changes pushed after a complete review unless someone requests another review.
 - Threads left by the first review may need manual resolution after a fix push.
 - The workflow uses the pinned action's internal posting helper API.
+- In stomme's own review, the CLI and the dependencies of the change run in the job that holds the
+  model token and the write token.
 
 - A model that stops early while OCR records the file as completed passes the check, because the
   check trusts OCR's coverage record.

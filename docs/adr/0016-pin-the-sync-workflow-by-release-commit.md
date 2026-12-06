@@ -59,6 +59,10 @@ preset resolves the commit through the `github-releases` datasource, which looks
 the exact tag name, so the version keeps its `v` prefix. A `packageRules` entry with `pinDigests`
 adds the commit to a tag call that has none, for workflow files only.
 
+The preset puts both calls and the `@sqve/stomme` npm package in one `stomme` group. One pull
+request then moves the package and both commits, so the calls never name another version than the
+installed package.
+
 ### Between two releases
 
 A project pins only a release commit, with a `# v<version>` comment whose version equals the
