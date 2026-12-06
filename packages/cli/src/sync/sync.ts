@@ -1,7 +1,7 @@
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
-import { Effect, FileSystem } from 'effect';
-import type { PlatformError } from 'effect';
+import { Effect } from 'effect';
+import type { FileSystem, PlatformError } from 'effect';
 
 import { configFile, installationProblems, readInstallation } from '../config/config.ts';
 import { syncedFolder } from '../config/configText.ts';
@@ -11,6 +11,7 @@ import { readFoundation, syncedSet } from './foundation.ts';
 import type { Release } from './foundation.ts';
 import { renderOcrRules } from './ocrRules.ts';
 import {
+  entriesBelow,
   entryKind,
   isStagingName,
   planOwned,
@@ -20,7 +21,7 @@ import {
   staleStagingIn,
   writeFile,
 } from './ownedFiles.ts';
-import { pinPackages } from './packagePins.ts';
+import { manifestFile, pinPackages } from './packagePins.ts';
 import { readProjectRules } from './projectRulesFile.ts';
 import { brokenLink, linkTargets, relativeLink, resolveLink } from './syncedLinks.ts';
 import type { SyncedFile } from './syncedLinks.ts';
@@ -41,7 +42,6 @@ interface BlockPlan {
 }
 
 const recordPath = `${syncedFolder}/${recordFile}`;
-const manifestFile = 'package.json';
 
 const readConfig = (root: string): Files<Config> =>
   Effect.gen(function* () {
@@ -61,46 +61,32 @@ const readConfig = (root: string): Files<Config> =>
 // file sync does not own is the project's mistake.
 const unownedFiles = (root: string, owned: ReadonlySet<string>): Files<string[]> =>
   Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
     const stale: string[] = [];
-    const folders = [syncedFolder];
 
     if ((yield* entryKind(join(root, syncedFolder))) === 'missing') {
       return stale;
     }
 
-    for (let folder = folders.pop(); folder !== undefined; folder = folders.pop()) {
-      const names = yield* fileSystem.readDirectory(join(root, folder));
+    for (const { path, kind } of yield* entriesBelow(root, syncedFolder)) {
+      const key = path.slice(syncedFolder.length + 1);
 
-      for (const name of names) {
-        const path = `${folder}/${name}`;
-        const kind = yield* entryKind(join(root, path));
-        const key = path.slice(syncedFolder.length + 1);
-
-        if (kind === 'directory') {
-          folders.push(path);
-
-          continue;
-        }
-
-        if (kind === 'link') {
-          return yield* refuse({ reason: 'symbolic-link', path });
-        }
-
-        if (kind !== 'file') {
-          return yield* refuse({ reason: 'not-a-file', path });
-        }
-
-        if (owned.has(key) || key === recordFile) {
-          continue;
-        }
-
-        if (!isStagingName(name)) {
-          return yield* refuse({ reason: 'extra-file', path });
-        }
-
-        stale.push(path);
+      if (kind === 'link') {
+        return yield* refuse({ reason: 'symbolic-link', path });
       }
+
+      if (kind !== 'file') {
+        return yield* refuse({ reason: 'not-a-file', path });
+      }
+
+      if (owned.has(key) || key === recordFile) {
+        continue;
+      }
+
+      if (!isStagingName(basename(path))) {
+        return yield* refuse({ reason: 'extra-file', path });
+      }
+
+      stale.push(path);
     }
 
     return stale;

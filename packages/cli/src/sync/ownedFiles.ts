@@ -18,6 +18,11 @@ export interface OwnedPlan {
   readonly hashes: Readonly<Record<string, string>>;
 }
 
+export interface FolderEntry {
+  readonly path: string;
+  readonly kind: 'file' | 'link' | 'other';
+}
+
 const stagingPrefix = '.stomme-staging.';
 const stagingAttempts = 16;
 
@@ -39,6 +44,35 @@ export const entryKind = (
     }
 
     return yield* pathKind(path);
+  });
+
+// Every entry below the folder that is not a folder, as paths relative to the base. A link is
+// listed and not followed.
+export const entriesBelow = (
+  base: string,
+  folder: string,
+): Effect.Effect<FolderEntry[], PlatformError.PlatformError, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const entries: FolderEntry[] = [];
+    const folders = [folder];
+
+    for (let next = folders.pop(); next !== undefined; next = folders.pop()) {
+      const names = yield* fileSystem.readDirectory(join(base, next));
+
+      for (const name of names) {
+        const path = `${next}/${name}`;
+        const kind = yield* entryKind(join(base, path));
+
+        if (kind === 'directory') {
+          folders.push(path);
+        } else if (kind !== 'missing') {
+          entries.push({ path, kind });
+        }
+      }
+    }
+
+    return entries;
   });
 
 // A link in the path could send a write outside the folder sync owns.

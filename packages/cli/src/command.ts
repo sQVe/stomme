@@ -15,7 +15,8 @@ import type { Problem } from './problem.ts';
 import { readRelease } from './sync/foundation.ts';
 import { writeGuides } from './sync/guides.ts';
 import { syncProject } from './sync/sync.ts';
-import type { Refusal, SyncRefusal } from './sync/syncRefusal.ts';
+import { refusalMessage } from './sync/syncRefusal.ts';
+import type { SyncRefusal } from './sync/syncRefusal.ts';
 
 export interface CommandResult {
   readonly exitCode: number;
@@ -42,40 +43,6 @@ export const formatProblem = (problem: Problem): string => {
   const key = problem.key === undefined ? '' : ` (key \`${problem.key}\`)`;
 
   return `${location}: ${problem.message}${key} [${problem.rule}]`;
-};
-
-const fixedRefusalMessages = {
-  edited: 'differs from the synced text; undo the edit or remove the file',
-  'extra-file': 'is not owned by stomme; remove it',
-  'not-a-directory': 'is not a directory',
-  'not-a-file': 'is not a regular file',
-  'not-a-folder': 'is not a folder',
-  'not-text': 'is not valid UTF-8 text',
-  'symbolic-link': 'is a symbolic link; use a regular file or folder',
-};
-
-const refusalMessage = (refusal: Exclude<Refusal, { readonly problems: unknown }>): string => {
-  if (refusal.reason === 'block-link') {
-    return `the managed block links to \`${refusal.target}\`, which does not exist`;
-  }
-
-  if (refusal.reason === 'block-markers') {
-    return `has a ${refusal.problem} ${refusal.marker} marker; keep one start and one end marker`;
-  }
-
-  if (refusal.reason === 'broken-link') {
-    return `links to \`${refusal.target}\`, which is not in the synced set`;
-  }
-
-  if (refusal.reason === 'malformed-record') {
-    return `is not a valid sync record: ${refusal.problem}`;
-  }
-
-  if (refusal.reason === 'package-manifest' || refusal.reason === 'ocr-rules') {
-    return refusal.problem;
-  }
-
-  return fixedRefusalMessages[refusal.reason];
 };
 
 // A refused installation prints what `check` prints for it.
