@@ -3,6 +3,8 @@ import { posix } from 'node:path';
 import { Effect } from 'effect';
 import type { FileSystem, PlatformError } from 'effect';
 
+import { syncedFolder } from '../config/configText.ts';
+import { isInsideFolder } from '../projectPath.ts';
 import { checkParents, readExistingText } from './ownedFiles.ts';
 import { namesRuleTextFile, parseProjectRules, projectRuleFile } from './projectRules.ts';
 import type { ProjectRule, ProjectRules } from './projectRules.ts';
@@ -39,6 +41,12 @@ const withRuleText = (root: string, rule: ProjectRule, index: number): Files<Pro
 
     if (path === undefined) {
       const problem = `${position} names \`${rule.rule}\`, which is not a relative path inside the project`;
+
+      return yield* refuse({ reason: 'ocr-rules', path: projectRuleFile, problem });
+    }
+
+    if (isInsideFolder(path, syncedFolder)) {
+      const problem = `${position} names \`${rule.rule}\` inside the synced folder \`${syncedFolder}/\``;
 
       return yield* refuse({ reason: 'ocr-rules', path: projectRuleFile, problem });
     }
