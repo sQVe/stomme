@@ -20,6 +20,11 @@ const workflowName = /\.ya?ml$/u;
 const workflowsPrefix = 'sqve/stomme/.github/workflows/';
 const renovateOwner = 'sQVe/stomme';
 
+const leadingSpaces = /^ */u;
+
+const blockScalarHeader =
+  /^(?<indent> *(?:- +)?)(?:(?:[^:#\s'"][^:#]*|"[^"]*"|'[^']*'): +|- +)(?:(?:[!&][^\s#]+) +)*[|>](?:[1-9][+-]?|[+-][1-9]?)?(?: +#.*| *)$/u;
+
 const usesKey = /^\s*(?:-\s+)?uses:(?<value>.*)$/u;
 const callValue = /^(?<quote>["']?)(?<called>[^\s@]*)(?:@(?<reference>\S*))?(?<comment>.*)$/u;
 const releaseCommit = /^[\da-f]{40}$/u;
@@ -92,8 +97,27 @@ const callProblem = (call: Call, version: string): string | undefined => {
 
 export const findWorkflowPinProblems = (path: string, text: string, version: string): Problem[] => {
   const problems: Problem[] = [];
+  let scalarIndent: number | undefined;
 
   for (const [index, line] of text.split(/\r?\n/u).entries()) {
+    if (scalarIndent !== undefined) {
+      const indent = leadingSpaces.exec(line)?.[0].length ?? 0;
+
+      if (line.trim() === '' || indent > scalarIndent) {
+        continue;
+      }
+
+      scalarIndent = undefined;
+    }
+
+    const header = blockScalarHeader.exec(line)?.groups?.indent;
+
+    if (header !== undefined) {
+      scalarIndent = header.length;
+
+      continue;
+    }
+
     const call = stommeCall(line);
     const message = call === undefined ? undefined : callProblem(call, version);
 
