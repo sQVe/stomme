@@ -135,7 +135,7 @@ that trails the version in the repository, and refuses a pin that is ahead of it
 2. Push the tag `v<version>` on the merged commit, where the version is the one in
    `packages/cli/package.json`.
 
-The [Package release workflow](../.github/workflows/package-release.yml) then runs three jobs:
+The [Package release workflow](../.github/workflows/package-release.yml) then runs four jobs:
 
 - `Pack` packs the CLI and the other public packages whose versions npm lacks. It marks the
   tarballs to publish and writes the tag's commit into the CLI package as `release.json`.
@@ -143,8 +143,9 @@ The [Package release workflow](../.github/workflows/package-release.yml) then ru
   init` in an empty folder. Then `release-gate` installs the packed CLI and style in that project,
   syncs it, and runs its full check. It installs and runs the packed imports plugin in a separate
   lint check.
-- `Publish` publishes the tarballs whose versions npm lacks, the CLI last. It then creates the
-  GitHub Release.
+- `Check tagged commit` runs `pnpm run check` on the tagged commit.
+- `Publish` waits for the gate and the repository check to pass. It publishes the tarballs whose
+  versions npm lacks, the CLI last, then creates the GitHub Release.
 
 A release that failed partway is run again from the same tag. It skips each version that npm has.
 On a pull request, the workflow runs `Pack` and `Gate` for every public package and publishes

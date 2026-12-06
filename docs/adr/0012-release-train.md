@@ -62,6 +62,7 @@ gets the bytes that the gate tested.
 
 ### Publishing
 
+- The repository's full check must pass on the tag's commit before publishing.
 - The other packages are published before the CLI, because the CLI names their versions.
 - npm is published before the GitHub Release is created, so the Release never names a version
   that cannot be installed.

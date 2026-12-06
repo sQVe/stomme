@@ -52,6 +52,20 @@ it('the pack job refuses a tag outside main before it packs', async () => {
   expect(packed).toBe(false);
 });
 
+it('the publish job waits for the full check of the tagged repository', async () => {
+  const workflow = await runOnDisk(readText(repositoryRoot, workflowFile));
+  const [, publish] = workflow.split('\n  publish:\n');
+
+  expect(publish).toContain('needs: [pack, gate, check]');
+
+  const [, check] = workflow.split('\n  check:\n');
+  const [checkJob] = check?.split('\n  publish:\n') ?? [];
+
+  expect(checkJob).toContain("if: github.ref_type == 'tag'");
+  expect(checkJob).toContain('run: pnpm run check\n');
+  expect(checkJob).toContain('bun-version: 1.4.2');
+});
+
 const publish = (view: string, publishes = true) =>
   runOnDisk(
     Effect.gen(function* () {
