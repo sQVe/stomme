@@ -78,6 +78,15 @@ esac`);
   expect(outputs).toBe('commit=release-commit\n');
 });
 
+it('the pack job replaces the tarballs artifact on a rerun', async () => {
+  const workflow = await runOnDisk(readText(repositoryRoot, workflowFile));
+  const [, upload] = workflow.split('      - uses: actions/upload-artifact@');
+  const [step] = upload?.split('\n\n') ?? [];
+
+  expect(step).toContain('name: tarballs');
+  expect(step).toMatch(/^          overwrite: true$/mu);
+});
+
 it('the gate job checks the workflow pins against the commit from Pack', async () => {
   const workflow = await runOnDisk(readText(repositoryRoot, workflowFile));
   const [, pin] = workflow.split('      - name: Check the workflow pins of a new project\n');

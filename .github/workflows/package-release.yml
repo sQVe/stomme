@@ -58,6 +58,7 @@ jobs:
           name: tarballs
           path: ${{ runner.temp }}/tarballs
           if-no-files-found: error
+          overwrite: true
 
   gate:
     name: Gate
