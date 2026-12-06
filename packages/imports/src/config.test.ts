@@ -248,6 +248,18 @@ it('skips a role path that is the project root or leaves the project', () => {
   expect(result.ok && [...result.config.roles]).toEqual([['core', 'src/core']]);
 });
 
+it('reads a public path with a trailing slash as the file', () => {
+  const text = validConfig(
+    '[modules.config]\npath = "src/config"\npublic = ["src/config/models.ts/"]',
+  );
+
+  const result = parseConfig(text, '/project');
+
+  expect(result.ok && result.config.modules.get('config')).toMatchObject({
+    public: ['src/config/models.ts'],
+  });
+});
+
 it('reads file, closed, and open rows', () => {
   const text = validConfig(
     [
