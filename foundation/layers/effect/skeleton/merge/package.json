@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "check:layer:effect": "effect-tsgo tsc --noEmit"
+    "typecheck": "effect-tsgo tsc --noEmit"
   },
   "dependencies": {
     "effect": "4.2.0"
