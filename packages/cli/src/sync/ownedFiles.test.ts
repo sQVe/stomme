@@ -9,36 +9,39 @@ import { writeFile } from './ownedFiles.ts';
 
 it('writeFile creates the staging file with the permissions of the file it replaces', async () => {
   const permissions = 0o600;
-  const permissionBits = 0o777;
+  const groupAndOtherBits = 0o077;
 
-  const mode = await runOnDisk(
+  const observed = await runOnDisk(
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const root = yield* writeProject({ 'guide.md': 'old' });
       const target = join(root, 'guide.md');
-      let stagingMode: number | undefined;
+      let stagingPermissions: { requested: number | undefined; groupAndOther: number } | undefined;
 
       yield* fileSystem.chmod(target, permissions);
 
       yield* Effect.updateService(
         writeFile(root, 'guide.md', 'new'),
         FileSystem.FileSystem,
-        (real) => ({
-          ...real,
+        (actualFileSystem) => ({
+          ...actualFileSystem,
           writeFileString: (path, content, options) =>
             Effect.gen(function* () {
-              yield* real.writeFileString(path, content, options);
+              yield* actualFileSystem.writeFileString(path, content, options);
 
-              const info = yield* real.stat(path);
+              const info = yield* actualFileSystem.stat(path);
 
-              stagingMode = info.mode & permissionBits;
+              stagingPermissions = {
+                requested: options?.mode,
+                groupAndOther: info.mode & groupAndOtherBits,
+              };
             }),
         }),
       );
 
-      return stagingMode;
+      return stagingPermissions;
     }),
   );
 
-  expect(mode).toBe(permissions & ~process.umask());
+  expect(observed).toEqual({ requested: permissions, groupAndOther: 0 });
 });

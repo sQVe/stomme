@@ -77,6 +77,7 @@ const unownedFiles = (root: string, owned: ReadonlySet<string>): Files<string[]>
 
         if (kind === 'directory') {
           folders.push(path);
+
           continue;
         }
 

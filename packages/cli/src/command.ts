@@ -30,6 +30,16 @@ export const formatProblem = (problem: Problem): string => {
   return `${location}: ${problem.message}${key} [${problem.rule}]`;
 };
 
+const fixedRefusalMessages = {
+  edited: 'differs from the synced text; undo the edit or remove the file',
+  'extra-file': 'is not owned by stomme; remove it',
+  'not-a-directory': 'is not a directory',
+  'not-a-file': 'is not a regular file',
+  'not-a-folder': 'is not a folder',
+  'not-text': 'is not valid UTF-8 text',
+  'symbolic-link': 'is a symbolic link; synced files must stay inside the folder',
+};
+
 const refusalMessage = (refusal: Exclude<Refusal, { readonly problems: unknown }>): string => {
   switch (refusal.reason) {
     case 'block-link': {
@@ -44,44 +54,16 @@ const refusalMessage = (refusal: Exclude<Refusal, { readonly problems: unknown }
       return `links to \`${refusal.target}\`, which is not in the synced set`;
     }
 
-    case 'edited': {
-      return 'differs from the synced text; undo the edit or remove the file';
-    }
-
-    case 'extra-file': {
-      return 'is not owned by stomme; remove it';
-    }
-
     case 'malformed-record': {
       return `is not a valid sync record: ${refusal.problem}`;
-    }
-
-    case 'not-a-directory': {
-      return 'is not a directory';
-    }
-
-    case 'not-a-file': {
-      return 'is not a regular file';
-    }
-
-    case 'not-a-folder': {
-      return 'is not a folder';
-    }
-
-    case 'not-text': {
-      return 'is not valid UTF-8 text';
     }
 
     case 'package-manifest': {
       return refusal.problem;
     }
 
-    case 'symbolic-link': {
-      return 'is a symbolic link; synced files must stay inside the folder';
-    }
-
     default: {
-      return refusal satisfies never;
+      return fixedRefusalMessages[refusal.reason];
     }
   }
 };
