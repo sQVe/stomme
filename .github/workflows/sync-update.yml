@@ -12,6 +12,11 @@ on:
       app-private-key:
         required: true
 
+concurrency:
+  # A push from the sync app must also leave pending Renovate runs in their group.
+  group: sync-update-${{ github.repository }}-${{ github.ref }}-${{ github.event_name }}-${{ github.actor_id }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
