@@ -2,6 +2,9 @@ import { createHash } from 'node:crypto';
 
 import { Result, Schema } from 'effect';
 import { parse as parseToml, stringify as stringifyToml, TomlError } from 'smol-toml';
+import type { TomlTable } from 'smol-toml';
+
+import { tomlTable } from '../tomlTable.ts';
 
 export interface SyncRecord {
   readonly version: string;
@@ -15,17 +18,19 @@ export type ParsedRecord =
 
 export const recordFile = '.sync-record.toml';
 
-const recordSchemaVersion = 1n;
+const recordSchemaVersion = 2n;
 
 const sha256Hex = Schema.String.check(
   Schema.makeFilter((text) => /^[0-9a-f]{64}$/u.test(text), { expected: 'a SHA-256 hex digest' }),
 );
 
+const filesSchema = tomlTable.pipe(Schema.decodeTo(Schema.Record(Schema.String, sha256Hex)));
+
 const recordSchema = Schema.Struct({
   schema: Schema.Literal(recordSchemaVersion),
   version: Schema.String,
   agents: Schema.optionalKey(sha256Hex),
-  files: Schema.optionalKey(Schema.Record(Schema.String, sha256Hex)),
+  files: Schema.optionalKey(filesSchema),
 });
 
 const decode = Schema.decodeUnknownResult(recordSchema, { onExcessProperty: 'error' });
@@ -53,7 +58,7 @@ export const renderRecord = ({ version, agents, files }: SyncRecord): string => 
   })}\n`;
 };
 
-const readTable = (text: string): Result.Result<unknown, string> => {
+const readTable = (text: string): Result.Result<TomlTable, string> => {
   try {
     return Result.succeed(parseToml(text, { integersAsBigInt: true }));
   } catch (error) {
@@ -72,6 +77,13 @@ export const parseRecord = (text: string): ParsedRecord => {
 
   if (Result.isFailure(table)) {
     return { kind: 'malformed', reason: table.failure };
+  }
+
+  if (table.success.schema === 1n) {
+    return {
+      kind: 'malformed',
+      reason: 'uses schema 1. Delete the guides directory and run the command again.',
+    };
   }
 
   const decoded = decode(table.success);

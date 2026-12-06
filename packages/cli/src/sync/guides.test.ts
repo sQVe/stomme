@@ -143,7 +143,7 @@ it('writeGuides refuses an unrecorded file in the place of a guide', async () =>
 });
 
 it('writeGuides refuses a malformed record and changes nothing', async () => {
-  const files = { 'out/.sync-record.toml': 'schema = 1\nversion = 2\n' };
+  const files = { 'out/.sync-record.toml': 'schema = 2\nversion = 2\n' };
   const run = await refusedRun(files, () => Effect.void);
 
   expect(run.found).toEqual({ reason: 'malformed-record', path: '.sync-record.toml' });

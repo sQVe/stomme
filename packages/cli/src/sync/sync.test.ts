@@ -272,6 +272,21 @@ it.each([
     path: 'stomme.toml',
   },
   {
+    name: 'a schema 1 record',
+    files: { ...projectFiles, 'docs/stomme/.sync-record.toml': 'schema = 1\nversion = "0.2.14"\n' },
+    reason: 'malformed-record',
+    path: 'docs/stomme/.sync-record.toml',
+  },
+  {
+    name: 'a record with a TOML date for files',
+    files: {
+      ...projectFiles,
+      'docs/stomme/.sync-record.toml': 'schema = 2\nversion = "0.3.0"\nfiles = 1979-05-27\n',
+    },
+    reason: 'malformed-record',
+    path: 'docs/stomme/.sync-record.toml',
+  },
+  {
     name: 'a malformed record',
     files: { ...projectFiles, 'docs/stomme/.sync-record.toml': 'schema = 9\n' },
     reason: 'malformed-record',

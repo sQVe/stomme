@@ -44,10 +44,11 @@ a project's language and layer selection. The links inside the text then resolve
 ### Record
 
 `.sync-record.toml` is public API, and a consumer may read it. It holds `schema`, the record
-format's version, whose current value is `1`; `version`, the stomme release; an optional `agents`
+format's version, whose current value is `2`; `version`, the stomme release; an optional `agents`
 hash for the managed block; and `[files]`, a SHA-256 for each bundled file. A file's key is its path
 from the synced root, so a project and a bundle use one shape. A consumer record holds only the
-files it bundles, so it may omit `agents`.
+files it bundles, so it may omit `agents`. The 0.3 CLI refuses schema `1` records. Delete
+`docs/stomme/` or the guides directory and run the command again to write a schema `2` record.
 
 ### Fallback
 
