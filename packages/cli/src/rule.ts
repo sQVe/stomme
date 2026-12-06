@@ -1,3 +1,4 @@
+import type { ConfigFile } from './config/configSchema.ts';
 import type { LayerName } from './layer.ts';
 
 export type RuleOwner = 'common' | 'typescript' | { readonly layer: LayerName };
@@ -14,7 +15,7 @@ export interface RuleMetadata {
   readonly summary: string;
   readonly owner: RuleOwner;
   readonly applies: string;
-  readonly fields: readonly string[];
+  readonly fields: readonly (keyof ConfigFile)[];
   readonly enforcement: Enforcement;
 }
 
