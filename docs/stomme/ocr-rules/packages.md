@@ -171,7 +171,10 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
   ships, because `effect-tsgo tsc` otherwise checks with an older compiler without saying so.
   Diagnostics at the suggestion severity, such as `allOfMapToForEach`, are advice and do not fail
   the check. The layer's starter sets the `typecheck` script to `effect-tsgo tsc --noEmit`, so the
-  check type-checks once.
+  check type-checks once. In a workspace with several packages, also install `@effect/tsgo` at the
+  workspace root, so an editor can start the Effect-patched language server, `effect-tsgo tsc
+  --lsp`, from there. A single package needs nothing more, because the starter adds `@effect/tsgo`
+  to its root `package.json`.
 
 ## Where Effect applies
 
