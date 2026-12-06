@@ -7,6 +7,7 @@ export const runNode = Effect.fn('runNode')(function* (
   entryPoint: string,
   commandArguments: readonly string[],
   workingDirectory?: string,
+  environment: Readonly<Record<string, string>> = {},
 ): Effect.fn.Return<
   { exitCode: number; stderr: string; stdout: string },
   PlatformError.PlatformError,
@@ -16,6 +17,8 @@ export const runNode = Effect.fn('runNode')(function* (
 
   const command = ChildProcess.make(process.execPath, [entryPoint, ...commandArguments], {
     cwd: workingDirectory,
+    env: environment,
+    extendEnv: true,
   });
 
   const child = yield* spawner.spawn(command);

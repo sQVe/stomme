@@ -111,13 +111,16 @@ const readFile = Effect.fn('readFile')(function* (folder: string, key: string) {
   return { key, content };
 });
 
-const sharedKeys = Effect.fn('sharedKeys')(function* (folder: string) {
+// Every file below the folder, as paths from the folder.
+export const filePathsBelow = Effect.fn('filePathsBelow')(function* (
+  folder: string,
+): Effect.fn.Return<string[], PlatformError.PlatformError, FileSystem.FileSystem> {
   const fileSystem = yield* FileSystem.FileSystem;
-  const entries = yield* fileSystem.readDirectory(join(folder, 'shared'), { recursive: true });
-  const keys = entries.map((entry) => `shared/${entry.split('\\').join('/')}`);
-  const kinds = yield* Effect.all(keys.map((key) => pathKind(join(folder, key))));
+  const entries = yield* fileSystem.readDirectory(folder, { recursive: true });
+  const paths = entries.map((entry) => entry.split('\\').join('/'));
+  const kinds = yield* Effect.all(paths.map((path) => pathKind(join(folder, path))));
 
-  return keys.filter((_key, index) => kinds[index] === 'file');
+  return paths.filter((_path, index) => kinds[index] === 'file');
 });
 
 const layerGuideKeys = Effect.fn('layerGuideKeys')(function* (folder: string) {
@@ -132,7 +135,8 @@ const layerGuideKeys = Effect.fn('layerGuideKeys')(function* (folder: string) {
 export const readFoundation = Effect.fn('readFoundation')(function* (
   folder: string,
 ): Effect.fn.Return<Foundation, PlatformError.PlatformError, FileSystem.FileSystem> {
-  const keys = yield* sharedKeys(folder);
+  const sharedPaths = yield* filePathsBelow(join(folder, 'shared'));
+  const keys = sharedPaths.map((path) => `shared/${path}`);
   const shared = yield* Effect.all(keys.map((key) => readFile(folder, key)));
   const typescriptGuide = yield* readFile(folder, typescriptGuideKey);
   const layerNames = yield* layerGuideKeys(folder);
