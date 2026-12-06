@@ -26,7 +26,7 @@
       "groupName": "Effect"
     },
     {
-      "description": "Update the Effect compiler wrapper with the TypeScript version it wraps",
+      "description": "Offer TypeScript and the Effect compiler wrapper in one update when both have a release",
       "matchManagers": ["npm"],
       "matchPackageNames": ["typescript", "@effect/tsgo"],
       "groupName": "TypeScript compiler"

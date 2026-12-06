@@ -36,8 +36,8 @@ which import `effect`, follow shared ADR 0012 and the
 ### Effect diagnostics
 
 The `typecheck` script of `packages/cli` and `packages/xtask` runs `effect-tsgo tsc` in place of
-`tsc`, so the check type-checks once and still reports the Effect diagnostics that
-`effect-diagnostics` asks for.
+`tsc`, so the type-check step reports the Effect diagnostics that `effect-diagnostics` asks for.
+The CLI's build still runs plain `tsc` over its sources.
 
 ## Consequences
 

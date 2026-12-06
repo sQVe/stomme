@@ -64,7 +64,8 @@ focused and skipped forms.
 
 The project's check type-checks each Effect package with `effect-tsgo` from `@effect/tsgo`. Its
 diagnostics catch mistakes the types accept, such as an `Effect` that is created but never run, or
-a signature that leaves out an error or a service. The layer's starter runs `effect-tsgo` in place of
+a signature that leaves out an error or a service. Its errors and warnings fail the check, and its
+suggestions stay advice. The layer's starter runs `effect-tsgo` in place of
 `tsc`, so a project configures nothing and type-checks once.
 
 ## Consequences

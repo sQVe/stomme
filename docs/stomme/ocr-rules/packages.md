@@ -167,7 +167,10 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
 - `effect-diagnostics`: Type-check each Effect package with `effect-tsgo tsc` from `@effect/tsgo`, in
   the project's check. Turn on the plugin `@effect/language-service` in `tsconfig.json` with
   `unstableApiUsage` off, because `effect-pin` already decides when an unstable API changes. Pin
-  `@effect/tsgo` exactly and update it with `typescript`. The layer's starter sets the `typecheck`
+  `@effect/tsgo` exactly. Upgrade `typescript` only to a version that the pinned `@effect/tsgo`
+  ships, because `effect-tsgo tsc` otherwise checks with an older compiler without saying so.
+  Diagnostics at the suggestion severity, such as `allOfMapToForEach`, are advice and do not fail
+  the check. The layer's starter sets the `typecheck`
   script to `effect-tsgo tsc --noEmit`, so the check type-checks once.
 
 ## Where Effect applies
