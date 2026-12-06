@@ -1,3 +1,5 @@
+import { posix } from 'node:path';
+
 import { syncedFolder } from '../config/configText.ts';
 import type { Config } from '../config/configText.ts';
 import { normalizePath } from '../projectPath.ts';
@@ -7,6 +9,7 @@ import type { Foundation } from './foundation.ts';
 import { languageRuleName } from './projectRules.ts';
 import type { ProjectRules } from './projectRules.ts';
 import { markedBlocks, withoutMarkedBlocks } from './roleBlocks.ts';
+import { rebaseMarkdownLinks } from './syncedLinks.ts';
 import type { SyncedFile } from './syncedLinks.ts';
 
 interface Entry {
@@ -19,12 +22,13 @@ export const ocrRuleFile = 'ocr-rules.json';
 
 // OCR resolves a rule that names a file from the folder of the rule file.
 export const ruleTextFolder = 'ocr-rules';
+export const ruleTextPath = `${syncedFolder}/${ruleTextFolder}`;
 
 const generalGuide = 'shared/coding.md';
 const roleAdr = 'shared/adr/0004-roles-languages-and-layers.md';
 
 const guideIntro =
-  "Apply stomme's coding guides below. Each guide starts with its repository path. Resolve its relative links from that path, and read linked files with file_read.";
+  "Apply stomme's coding guides below. Each guide starts with its repository path. Resolve relative links from docs/stomme/ocr-rules/, and read linked files with file_read.";
 
 const guideOutro =
   "Also apply the rules in the project's AGENTS.md and the decisions in docs/adr/ that cover the change. Read them with file_read.";
@@ -49,6 +53,13 @@ const sharedFile = (foundation: Foundation, key: string): SyncedFile => {
   return file;
 };
 
+const rebaseGuide = (file: SyncedFile): SyncedFile => {
+  const sourceFolder = posix.dirname(`${syncedFolder}/${file.key}`);
+  const content = rebaseMarkdownLinks(file.content, sourceFolder, ruleTextPath);
+
+  return { ...file, content };
+};
+
 // One clause for each declared role, in the closed role order. The trailing slash keeps `src/ui/`
 // from matching `src/uikit`. A role path that normalizes to nothing gets no clause.
 const roleClauses = (
@@ -65,7 +76,8 @@ const roleClauses = (
       continue;
     }
 
-    const adrBlocks = markedBlocks(sharedFile(foundation, roleAdr).content, role);
+    const adr = rebaseGuide(sharedFile(foundation, roleAdr));
+    const adrBlocks = markedBlocks(adr.content, role);
 
     if (adrBlocks.length === 0) {
       throw new Error(`\`${roleAdr}\` marks no block for the role \`${role}\``);
@@ -116,7 +128,7 @@ export const renderOcrRules = (
     sharedFile(foundation, generalGuide),
     foundation.typescriptGuide,
     ...layerGuidesOf(foundation, config.layers),
-  ];
+  ].map(rebaseGuide);
 
   const text = guideText(guides, roleClauses(foundation, guides, config.roles));
 

@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 
 import type { Nodes } from 'mdast';
+import type { Extension } from 'mdast-util-from-markdown';
 
 import { parseMarkdown, plainText } from '../markdown.ts';
 
@@ -98,6 +99,51 @@ export const relativeLink = (target: string): RelativeLink | undefined => {
   const anchor = anchorParts.join('#');
 
   return { path, anchor: anchor === '' ? undefined : anchor };
+};
+
+const leadingDirectorySteps = /^(?:\.{1,2}\/)+/u;
+
+// Move the URL's base while keeping the spelling of the rest of the destination.
+const rebaseTarget = (target: string, from: string, to: string) => {
+  const steps = leadingDirectorySteps.exec(target)?.[0] ?? '';
+  const base = posix.join(from, steps);
+  const folder = posix.relative(to, base) || '.';
+
+  return `${folder}/${target.slice(steps.length)}`;
+};
+
+export const rebaseMarkdownLinks = (source: string, from: string, to: string): string => {
+  const chunks: string[] = [];
+  let copied = 0;
+
+  const extension: Extension = {
+    afterExit(token) {
+      const isDestination =
+        token.type === 'resourceDestinationString' || token.type === 'definitionDestinationString';
+
+      if (!isDestination) {
+        return;
+      }
+
+      const node = this.stack.at(-1);
+
+      if (node === undefined || !('url' in node) || relativeLink(node.url) === undefined) {
+        return;
+      }
+
+      const start = token.start.offset;
+      const end = token.end.offset;
+      const target = source.slice(start, end);
+
+      chunks.push(source.slice(copied, start), rebaseTarget(target, from, to));
+      copied = end;
+    },
+  };
+
+  parseMarkdown(source, extension);
+  chunks.push(source.slice(copied));
+
+  return chunks.join('');
 };
 
 // Returns undefined for a path that climbs above the folder it starts from.

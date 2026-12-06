@@ -6,10 +6,11 @@ import type { FileSystem, PlatformError } from 'effect';
 import { syncedFolder } from '../config/configText.ts';
 import { isInsideFolder } from '../projectPath.ts';
 import { agentsFile } from './agentsBlock.ts';
+import { ruleTextPath } from './ocrRules.ts';
 import { checkParents, isStagingName, readExistingText } from './ownedFiles.ts';
 import { namesRuleTextFile, parseProjectRules, projectRuleFile } from './projectRules.ts';
 import type { ProjectRule, ProjectRules } from './projectRules.ts';
-import { resolveLink } from './syncedLinks.ts';
+import { rebaseMarkdownLinks, resolveLink } from './syncedLinks.ts';
 import { refuse } from './syncRefusal.ts';
 import type { SyncRefusal } from './syncRefusal.ts';
 
@@ -81,7 +82,9 @@ const withRuleText = (root: string, rule: ProjectRule, index: number): Files<Pro
       return yield* refuse({ reason: 'ocr-rules', path, problem: `does not exist${note}` });
     }
 
-    return { ...rule, rule: text.trimEnd() };
+    const content = rebaseMarkdownLinks(text, posix.dirname(path), ruleTextPath);
+
+    return { ...rule, rule: content.trimEnd() };
   });
 
 // The project's own review rules, with each rule that names a file replaced by that file's text.

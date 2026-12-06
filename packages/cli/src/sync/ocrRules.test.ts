@@ -3,10 +3,11 @@ import { expect, it } from 'vitest';
 import type { Foundation } from './foundation.ts';
 import { renderOcrRules } from './ocrRules.ts';
 import type { ProjectRules } from './projectRules.ts';
+import { linkTargets } from './syncedLinks.ts';
 import type { SyncedFile } from './syncedLinks.ts';
 
 const intro =
-  "Apply stomme's coding guides below. Each guide starts with its repository path. Resolve its relative links from that path, and read linked files with file_read.";
+  "Apply stomme's coding guides below. Each guide starts with its repository path. Resolve relative links from docs/stomme/ocr-rules/, and read linked files with file_read.";
 
 const outro =
   "Also apply the rules in the project's AGENTS.md and the decisions in docs/adr/ that cover the change. Read them with file_read.";
@@ -84,6 +85,48 @@ const clauseOf = (text: string, root: string) => {
 
   return clause.split('\n\nAlso apply the rules').at(0) ?? '';
 };
+
+it('renderOcrRules makes copied guide links relative to each rule file', () => {
+  const typescriptGuide = {
+    ...foundation.typescriptGuide,
+    content: [
+      '[Coding](../../shared/coding.md#tests "Guide title")',
+      '[Site](https://example.com/guide) and [Section](#section)',
+      '[Details][details]',
+      '',
+      '[details]: <../../shared/file with spaces.md#section>',
+      '',
+      '`[Example](../../example.md)`',
+    ].join('\n'),
+  };
+
+  const pi = {
+    key: 'layers/pi/guide.md',
+    content: '- Read the [rules](../../shared/rules.md). <!-- role:app -->\n',
+  };
+
+  const sources = { ...foundation, typescriptGuide, layerGuides: { pi } };
+  const selection = { layers: ['pi'], roles: { app: 'src/app' } };
+
+  const project = projectRules({
+    rules: [{ name: 'packages', path: 'packages/**', rule: 'Rule.' }],
+  });
+
+  const files = renderOcrRules(sources, selection, project);
+
+  const expected = [
+    '../shared/coding.md#tests',
+    'https://example.com/guide',
+    '#section',
+    '../shared/file with spaces.md#section',
+    '../shared/rules.md',
+  ];
+
+  const texts = ['ocr-rules/typescript.md', 'ocr-rules/packages.md'];
+  const targets = texts.map((path) => linkTargets(contentOf(files, path)));
+
+  expect(targets).toEqual([expected, expected]);
+});
 
 it('renderOcrRules writes one TypeScript entry with the guides for a project without rules', () => {
   const files = renderOcrRules(foundation, noSelection, undefined);

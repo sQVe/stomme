@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { brokenLink, linkTargets } from './syncedLinks.ts';
+import { brokenLink, linkTargets, rebaseMarkdownLinks } from './syncedLinks.ts';
 
 const files = (entries: Readonly<Record<string, string>>) =>
   Object.entries(entries).map(([key, content]) => ({ key, content }));
@@ -82,4 +82,26 @@ it('linkTargets returns the targets of inline links, images and definitions', ()
   const text = '[a](a.md "title") ![b](b.png)\n\n[c]: c.md\n';
 
   expect(linkTargets(text)).toEqual(['a.md', 'b.png', 'c.md']);
+});
+
+it('rebased Markdown links resolve to the original URLs', () => {
+  const originalFolder = 'docs/stomme/layers/react';
+  const ruleFolder = 'docs/stomme/ocr-rules';
+  const originalBase = `https://example.com/${originalFolder}/`;
+  const ruleBase = `https://example.com/${ruleFolder}/`;
+  const steps = ['', './', '../', '../../', '../../../'];
+
+  const targets = steps.flatMap((step) => [
+    `${step}guide.md`,
+    `${step}shared/coding.md?view=source#test-placement`,
+    `${step}shared/icon.svg`,
+  ]);
+
+  const markdown = targets.map((target) => `![Label](${target})`).join('\n');
+
+  const text = rebaseMarkdownLinks(markdown, originalFolder, ruleFolder);
+  const actual = linkTargets(text).map((target) => new URL(target, ruleBase).href);
+  const expected = targets.map((target) => new URL(target, originalBase).href);
+
+  expect(actual).toEqual(expected);
 });
