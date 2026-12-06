@@ -7,6 +7,7 @@
     "check:tools": "typos && RUST_LOG=warn taplo fmt --check && actionlint=$(mise which actionlint) && \"$actionlint\"",
     "check:packages": "pnpm -r run check",
     "check:stomme": "node packages/cli/src/main.ts check",
+    "format": "RUST_LOG=warn taplo fmt && pnpm -r run format",
     "changeset": "changeset",
     "changeset:check": "changeset status --since=origin/main",
     "changeset:version": "changeset version && pnpm --filter @sqve/stomme-ts-style format",
