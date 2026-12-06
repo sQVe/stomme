@@ -89,10 +89,11 @@ const checkedAfterSync = (change: Step, compared = {}) =>
   );
 
 it('checkSynced reports a project that was never synced at its missing record', async () => {
-  expect(await checked(projectFiles, () => Effect.void)).toEqual([
-    [recordPath, 'synced-files'],
-    ['AGENTS.md', 'agents-block'],
-  ]);
+  const problems = await checked(projectFiles, () => Effect.void);
+
+  expect(problems[0]).toEqual([recordPath, 'synced-files']);
+  expect(problems).toContainEqual(['docs/stomme/shared/coding.md', 'synced-files']);
+  expect(problems).toContainEqual(['AGENTS.md', 'agents-block']);
 });
 
 it('checkSynced reports nothing for a project that was just synced', async () => {
@@ -382,4 +383,20 @@ it('sync and check report an entry with a non-UTF-8 name', async () => {
 
 it('checkSynced reports a managed block that would link to a symbolic link', async () => {
   expect(await checkedAfterSync(linkAway('docs/adr/README.md'))).toEqual(blockReported);
+});
+
+it.each([
+  { name: 'missing', change: (root: string) => removeFolder(root, recordPath) },
+  { name: 'malformed', change: (root: string) => writeText(root, recordPath, '{') },
+])('checkSynced reports an edited file with a $name record', async ({ change }) => {
+  const path = 'docs/stomme/shared/coding.md';
+
+  const problems = await checkedAfterSync((root) =>
+    Effect.andThen(change(root), () => writeText(root, path, 'edited\n')),
+  );
+
+  expect(problems).toEqual([
+    [recordPath, 'synced-files'],
+    [path, 'synced-files'],
+  ]);
 });

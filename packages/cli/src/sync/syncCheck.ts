@@ -34,7 +34,7 @@ type Files<Value> = Effect.Effect<Value, PlatformError.PlatformError, FileSystem
 
 type ReadRecord =
   | { readonly kind: 'read'; readonly record: SyncRecord }
-  | { readonly kind: 'unreadable'; readonly problems: readonly Problem[] };
+  | { readonly kind: 'unreadable' | 'unreachable'; readonly problems: readonly Problem[] };
 
 // What sync refuses to read or write is what the check reports, at the path sync names.
 const refusalProblems = (rule: Rule, { refusal }: SyncRefusal): Problem[] => [
@@ -50,12 +50,14 @@ const readRecord = (root: string): Files<ReadRecord> =>
         ? { kind: 'unreadable', problems: [{ rule: 'synced-files', path: recordPath, message }] }
         : { kind: 'read', record };
     }),
-    Effect.catchTag('SyncRefusal', (refusal) =>
-      Effect.succeed<ReadRecord>({
-        kind: 'unreadable',
+    Effect.catchTag('SyncRefusal', (refusal) => {
+      const kind = refusal.refusal.path === recordPath ? 'unreadable' : 'unreachable';
+
+      return Effect.succeed<ReadRecord>({
+        kind,
         problems: refusalProblems('synced-files', refusal),
-      }),
-    ),
+      });
+    }),
   );
 
 const fileState = (root: string, key: string): Files<FileState> =>
@@ -88,10 +90,14 @@ const fileState = (root: string, key: string): Files<FileState> =>
 const ownedState = (root: string, { key, content }: SyncedFile): Files<OwnedState> =>
   Effect.map(fileState(root, key), (state) => ({ key, expected: contentHash(content), state }));
 
-const droppedStates = (root: string, files: readonly SyncedFile[], record: SyncRecord) => {
+const droppedStates = (
+  root: string,
+  files: readonly SyncedFile[],
+  record: SyncRecord | undefined,
+) => {
   const owned = new Set(files.map(({ key }) => key));
 
-  const dropped = Object.entries(record.files)
+  const dropped = Object.entries(record?.files ?? {})
     .filter(([key]) => !owned.has(key))
     .toSorted(([left], [right]) => (left < right ? -1 : 1));
 
@@ -105,12 +111,19 @@ const droppedStates = (root: string, files: readonly SyncedFile[], record: SyncR
 const syncedFileProblems = (
   root: string,
   config: Config,
-  { foundation, version }: { readonly foundation: Foundation; readonly version: string },
-  record: SyncRecord,
+  {
+    foundation,
+    guides,
+    version,
+  }: {
+    readonly foundation: Foundation;
+    readonly guides: readonly SyncedFile[];
+    readonly version: string;
+  },
+  record: SyncRecord | undefined,
 ): Files<readonly Problem[]> =>
   Effect.gen(function* () {
     const projectRules = yield* readProjectRules(root);
-    const guides = syncedSet(foundation, config.layers);
     const ocrFiles = renderOcrRules(foundation, config, projectRules);
     const files = [...guides, ...ocrFiles];
 
@@ -162,8 +175,6 @@ const blockProblems = (
   );
 
 // Reports what `stomme sync` would change or refuse in the synced folder and the managed block.
-// Without a readable record, the synced files are not compared: `stomme sync` writes the record
-// and names each file it refuses.
 export const checkSynced = (
   root: string,
   config: Config,
@@ -174,15 +185,16 @@ export const checkSynced = (
     const foundation = yield* readFoundation(release.foundation);
     const guides = syncedSet(foundation, config.layers);
 
-    if (read.kind === 'unreadable') {
-      return [...read.problems, ...(yield* blockProblems(root, config, undefined, guides))];
-    }
+    const source = { foundation, guides, version: release.version };
+    const record = read.kind === 'read' ? read.record : undefined;
+    const recordProblems = read.kind === 'read' ? [] : read.problems;
 
-    const source = { foundation, version: release.version };
-    const syncedProblems = yield* syncedFileProblems(root, config, source, read.record);
-    const agentsProblems = yield* blockProblems(root, config, read.record, guides);
+    const syncedProblems =
+      read.kind === 'unreachable' ? [] : yield* syncedFileProblems(root, config, source, record);
 
-    return [...syncedProblems, ...agentsProblems];
+    const agentsProblems = yield* blockProblems(root, config, record, guides);
+
+    return [...recordProblems, ...syncedProblems, ...agentsProblems];
   });
 
 export const checkPackagePins = (

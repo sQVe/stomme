@@ -55,7 +55,7 @@ export const reportSyncedFileFinding = (finding: SyncedFileFinding): Problem => 
 
 const ownedProblem = (
   { expected, key, state }: OwnedState,
-  recorded: string | undefined,
+  recordedFiles: SyncRecord['files'] | undefined,
 ): SyncedFileFinding | undefined => {
   if (state.kind === 'unreachable') {
     return undefined;
@@ -69,6 +69,7 @@ const ownedProblem = (
     return drift(key, 'is not a regular file; remove it and run `stomme sync`');
   }
 
+  const recorded = recordedFiles?.[key];
   const content = classifyContent(state.hash, expected, recorded);
 
   if (content === 'stale') {
@@ -79,7 +80,7 @@ const ownedProblem = (
     return { key, kind: 'edited' };
   }
 
-  return recorded === expected
+  return recordedFiles === undefined || recorded === expected
     ? undefined
     : drift(key, 'does not match the sync record; run `stomme sync`');
 };
@@ -94,21 +95,22 @@ const droppedProblem = ({ key, state, recorded }: DroppedState): SyncedFileFindi
 
 // The folder must hold the owned set and nothing else, and the record must describe that set.
 export const findSyncedFileProblems = (
-  record: SyncRecord,
+  record: SyncRecord | undefined,
   version: string,
   { owned, dropped, present }: SyncedFolder,
 ): SyncedFileFinding[] => {
   const problems: SyncedFileFinding[] = [];
-  const known = new Set([...owned.map(({ key }) => key), ...Object.keys(record.files), recordFile]);
+  const recordedKeys = Object.keys(record?.files ?? {});
+  const known = new Set([...owned.map(({ key }) => key), ...recordedKeys, recordFile]);
 
-  if (record.version !== version) {
+  if (record !== undefined && record.version !== version) {
     const message = `records stomme ${record.version}; this stomme is version ${version}; run \`stomme sync\``;
 
     problems.push(drift(recordFile, message));
   }
 
   for (const file of owned) {
-    const problem = ownedProblem(file, record.files[file.key]);
+    const problem = ownedProblem(file, record?.files);
 
     if (problem !== undefined) {
       problems.push(problem);

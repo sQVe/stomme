@@ -1,4 +1,4 @@
-import { basename, join } from 'node:path';
+import { basename } from 'node:path';
 
 import { Effect } from 'effect';
 import type { FileSystem, PlatformError } from 'effect';
@@ -6,7 +6,6 @@ import type { FileSystem, PlatformError } from 'effect';
 import { installationProblems, readInstallation } from '../config/config.ts';
 import { syncedFolder } from '../config/configText.ts';
 import type { Config } from '../config/configText.ts';
-import { entryKind } from '../pathKind.ts';
 import { agentsFile, findBlock, renderBlock, replaceBlock } from './agentsBlock.ts';
 import { checkBlockLinks } from './agentsBlockLinks.ts';
 import { readFoundation, syncedSet } from './foundation.ts';
@@ -60,10 +59,6 @@ const readConfig = Effect.fn('readConfig')(function* (root: string) {
 const unownedFiles = (root: string, owned: ReadonlySet<string>): Files<string[]> =>
   Effect.gen(function* () {
     const stale: string[] = [];
-
-    if ((yield* entryKind(join(root, syncedFolder))) === 'missing') {
-      return stale;
-    }
 
     for (const { path, kind } of yield* entriesBelow(root, syncedFolder)) {
       const key = path.slice(syncedFolder.length + 1);
