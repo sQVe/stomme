@@ -21,6 +21,7 @@ type Step<Value> = (
 ) => Effect.Effect<Value, unknown, FileSystem.FileSystem | Scope.Scope>;
 
 const commit = '0123456789abcdef0123456789abcdef01234567';
+const withCommit = ConfigProvider.fromEnvRecord({ STOMME_RELEASE_COMMIT: commit });
 
 // Runs the step in a folder with the given files, against the package's own starters.
 const inFolder = <Value>(files: Readonly<Record<string, string>>, step: Step<Value>) =>
@@ -29,7 +30,11 @@ const inFolder = <Value>(files: Readonly<Record<string, string>>, step: Step<Val
       const root = yield* writeProject(files);
       const release = yield* readRelease;
 
-      return yield* step(root, { ...release, commit });
+      return yield* Effect.provideService(
+        step(root, release),
+        ConfigProvider.ConfigProvider,
+        withCommit,
+      );
     }),
   );
 
@@ -221,7 +226,7 @@ it('initProject fails with the error of a starter write that fails, and does not
 it('initProject refuses without a release commit and writes nothing', async () => {
   const noVariables = ConfigProvider.fromEnvRecord({});
 
-  const { refusal, files } = await inFolder({}, (root, { commit: _commit, ...release }) =>
+  const { refusal, files } = await inFolder({}, (root, release) =>
     Effect.gen(function* () {
       const run = initProject(root, { name: 'demo', layers: [] }, release);
 

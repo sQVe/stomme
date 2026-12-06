@@ -1,18 +1,10 @@
-import { join } from 'node:path';
-
-import { Effect, Result } from 'effect';
+import { Effect } from 'effect';
 import { expect, it } from 'vitest';
 
 import { runOnDisk } from '../../tests/runOnDisk.ts';
 import { writeProject } from '../../tests/writeProject.ts';
 import { layers } from '../layer.ts';
-import {
-  bundleSet,
-  readFoundation,
-  readRelease,
-  readReleaseCommit,
-  syncedSet,
-} from './foundation.ts';
+import { bundleSet, readFoundation, readRelease, syncedSet } from './foundation.ts';
 import { brokenLink } from './syncedLinks.ts';
 
 const keys = (files: readonly { readonly key: string }[]) => files.map(({ key }) => key);
@@ -63,33 +55,4 @@ it('every layer synced alone has no broken link in the package foundation', asyn
   const layerNames = Object.keys(foundation.layerGuides).toSorted();
 
   expect(layerNames).toEqual([...layers]);
-});
-
-const commit = '0123456789abcdef0123456789abcdef01234567';
-
-const readCommit = (files: Readonly<Record<string, string>>) =>
-  runOnDisk(
-    Effect.flatMap(writeProject(files), (folder) =>
-      Effect.result(readReleaseCommit(join(folder, 'release.json'))),
-    ),
-  );
-
-it('readReleaseCommit returns no commit when the release file is missing', async () => {
-  expect(await readCommit({})).toEqual(Result.succeed(undefined));
-});
-
-it('readReleaseCommit returns the commit that the release file records', async () => {
-  const result = await readCommit({ 'release.json': JSON.stringify({ commit }) });
-
-  expect(result).toEqual(Result.succeed(commit));
-});
-
-it.each([
-  { name: 'a tag in place of the commit', text: JSON.stringify({ commit: 'v1.2.3' }) },
-  { name: 'no commit', text: '{}' },
-  { name: 'text that is not JSON', text: commit },
-])('readReleaseCommit fails for a release file with $name', async ({ text }) => {
-  const result = await readCommit({ 'release.json': text });
-
-  expect(Result.isFailure(result)).toBe(true);
 });

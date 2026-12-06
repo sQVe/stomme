@@ -1,5 +1,5 @@
 import { Effect, FileSystem } from 'effect';
-import type { Config, PlatformError } from 'effect';
+import type { Config, PlatformError, Schema } from 'effect';
 
 import type { Release } from '../sync/foundation.ts';
 import { writeFile } from '../sync/ownedFiles.ts';
@@ -38,14 +38,15 @@ export const initProject = (
   | InstallationRefusal
   | SyncRefusal
   | Config.ConfigError
-  | PlatformError.PlatformError,
+  | PlatformError.PlatformError
+  | Schema.SchemaError,
   FileSystem.FileSystem
 > =>
   Effect.gen(function* () {
     yield* checkEmpty(root);
 
     const starters = yield* readStarters(release.foundation, request.layers);
-    const commit = yield* resolveReleaseCommit(release);
+    const commit = yield* resolveReleaseCommit(release.version);
     const plan = planInit(request, starters, { version: release.version, commit });
 
     if (plan.kind === 'refused') {

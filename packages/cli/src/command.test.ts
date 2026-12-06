@@ -30,6 +30,35 @@ it('runCommand check exits 0 and prints nothing for a project without problems',
   expect(await checkSynced(completeProject)).toEqual({ exitCode: 0, lines: [] });
 });
 
+it('runCommand check accepts a project even when release.json is malformed', async () => {
+  const result = await runOnDisk(
+    Effect.gen(function* () {
+      const root = yield* writeProject(completeProject);
+      const releaseFolder = yield* writeProject({ 'release.json': '{' });
+      const malformedRelease = join(releaseFolder, 'release.json');
+
+      yield* runCommand(['sync'], root);
+
+      const releasePath = (path: string) =>
+        basename(path) === 'release.json' ? malformedRelease : path;
+
+      const withMalformedRelease = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+        ...fileSystem,
+        stat: (path) => fileSystem.stat(releasePath(path)),
+        readFileString: (path, encoding) => fileSystem.readFileString(releasePath(path), encoding),
+      });
+
+      return yield* Effect.updateService(
+        runCommand(['check'], root),
+        FileSystem.FileSystem,
+        withMalformedRelease,
+      );
+    }),
+  );
+
+  expect(result.exitCode).toBe(0);
+});
+
 it('runCommand check exits 1 and prints one line for each problem', async () => {
   const { LICENSE: _license, 'renovate.json': _renovate, ...rest } = completeProject;
   const result = await checkSynced(rest);
