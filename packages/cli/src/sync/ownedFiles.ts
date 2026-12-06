@@ -45,6 +45,10 @@ export const entriesBelow = (
     const entries: FolderEntry[] = [];
     const folders = [folder];
 
+    if ((yield* entryKind(join(base, folder))) === 'missing') {
+      return entries;
+    }
+
     for (let next = folders.pop(); next !== undefined; next = folders.pop()) {
       const names = yield* fileSystem.readDirectory(join(base, next));
 
