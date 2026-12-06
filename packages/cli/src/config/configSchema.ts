@@ -41,8 +41,23 @@ const exceptionsSchema = tomlTable.pipe(
   Schema.decodeTo(Schema.Struct({ extra_docs: Schema.optionalKey(Schema.Array(fileSystemPath)) })),
 );
 
+const commandArgument = Schema.String.check(
+  Schema.makeFilter((argument) => !/[\r\n]/u.test(argument), {
+    expected: 'an argument without line breaks',
+  }),
+  Schema.makeFilter((argument) => !argument.includes('\0'), {
+    expected: 'an argument without NUL bytes',
+  }),
+);
+
+const fullCheckSchema = Schema.TupleWithRest(
+  Schema.Tuple([commandArgument.check(Schema.isNonEmpty({ expected: 'a non-empty executable' }))]),
+  [commandArgument],
+);
+
 const configSchema = Schema.Struct({
   schema: Schema.Literal(schemaVersion),
+  full_check: fullCheckSchema,
   layers: Schema.optionalKey(Schema.Array(Schema.String)),
   roles: Schema.optionalKey(rolesSchema),
   violations: Schema.optionalKey(Schema.Array(violationSchema)),

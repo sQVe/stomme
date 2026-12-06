@@ -1,1 +1,2 @@
 schema = 1
+full_check = ["stomme", "check"]

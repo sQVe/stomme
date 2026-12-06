@@ -1,1 +1,3 @@
+full_check = ["pnpm", "run", "check"]
+
 layers = []

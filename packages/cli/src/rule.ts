@@ -31,7 +31,7 @@ export const rules = {
       '`stomme.toml` is a regular file of valid TOML that matches the schema, selects a valid layer set, and has a closed module table.',
     owner: 'common',
     applies: '`stomme.toml` exists',
-    fields: ['schema', 'layers', 'roles', 'violations', 'exceptions', 'modules'],
+    fields: ['schema', 'full_check', 'layers', 'roles', 'violations', 'exceptions', 'modules'],
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/config/config.ts' },
   },
   'role-name': {
@@ -102,7 +102,7 @@ export const rules = {
       '`AGENTS.md` holds the managed block between its markers, and its record matches the block.',
     owner: 'common',
     applies: '`AGENTS.md` exists',
-    fields: ['layers'],
+    fields: ['full_check', 'layers'],
     enforcement: { kind: 'notPorted' },
   },
   'package-pin': {
@@ -126,13 +126,6 @@ export const rules = {
     owner: 'common',
     applies: 'the project uses a framework that has a layer',
     fields: ['layers'],
-    enforcement: { kind: 'notPorted' },
-  },
-  'tau-full-check': {
-    summary: '`.pi/tau.json` names the full check as a non-empty `fullCheck.argv` of strings.',
-    owner: 'common',
-    applies: '`.pi/tau.json` exists',
-    fields: [],
     enforcement: { kind: 'notPorted' },
   },
   'adr-file-name': {

@@ -14,7 +14,6 @@ const parts = [
   'docs/adr/README.md',
   'docs/adr/TEMPLATE.md',
   'AGENTS.md',
-  '.pi/tau.json',
   'renovate.json',
   'LICENSE',
 ];

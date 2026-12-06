@@ -4,12 +4,14 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem, PlatformError } from 'effect';
 
+import { minimalConfigText } from '../../tests/completeProject.ts';
 import { pathsAndRules } from '../../tests/pathsAndRules.ts';
 import { writeProject } from '../../tests/writeProject.ts';
 import { installationProblems, readInstallation } from './config.ts';
 import type { Installation } from './config.ts';
+import type { Config } from './configText.ts';
 
-const extraDocs = (path: string) => `schema = 1\n[exceptions]\nextra_docs = ["${path}"]\n`;
+const extraDocs = (path: string) => `${minimalConfigText}[exceptions]\nextra_docs = ["${path}"]\n`;
 
 const read = (files: Readonly<Record<string, string>>) =>
   Effect.flatMap(writeProject(files), (root) => readInstallation(root));
@@ -41,7 +43,7 @@ it.effect('readInstallation reads a project without a stomme.toml as missing', (
 
 it.effect('readInstallation reads a valid stomme.toml', () =>
   Effect.gen(function* () {
-    const installation = yield* read({ 'stomme.toml': 'schema = 1\nlayers = ["pi"]\n' });
+    const installation = yield* read({ 'stomme.toml': `${minimalConfigText}layers = ["pi"]\n` });
 
     expect(installation).toMatchObject({ kind: 'valid', config: { layers: ['pi'] } });
   }).pipe(Effect.provide(NodeServices.layer)),
@@ -51,7 +53,7 @@ it.effect('readInstallation rejects invalid UTF-8 in a stomme.toml comment', () 
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const root = yield* writeProject({});
-    const prefix = new TextEncoder().encode('schema = 1\n# ');
+    const prefix = new TextEncoder().encode(`${minimalConfigText}# `);
     const contents = Uint8Array.of(...prefix, 0xff, 0x0a);
 
     yield* fileSystem.writeFile(join(root, 'stomme.toml'), contents);
@@ -66,7 +68,7 @@ it.effect('readInstallation rejects invalid UTF-8 in a stomme.toml comment', () 
 
 it.effect('readInstallation reports a stomme.toml that does not match the schema', () =>
   Effect.gen(function* () {
-    const installation = yield* read({ 'stomme.toml': 'schema = 1\nversion = "0.3.0"\n' });
+    const installation = yield* read({ 'stomme.toml': `${minimalConfigText}version = "0.3.0"\n` });
 
     expect(reasonCount(installation)).toBe(1);
   }).pipe(Effect.provide(NodeServices.layer)),
@@ -79,7 +81,7 @@ it.effect.each([
   'roles = 2026-12-05T10:00:00Z',
 ])('readInstallation rejects a TOML date in a table field: %s', (assignment) =>
   Effect.gen(function* () {
-    const installation = yield* read({ 'stomme.toml': `schema = 1\n${assignment}\n` });
+    const installation = yield* read({ 'stomme.toml': `${minimalConfigText}${assignment}\n` });
 
     expect(pathsAndRules(installationProblems(installation))).toEqual([
       ['stomme.toml', 'broken-installation'],
@@ -90,7 +92,7 @@ it.effect.each([
 it.effect('readInstallation reports a stomme.toml that is a link to a valid file', () =>
   Effect.gen(function* () {
     const installation = yield* readWithLink(
-      { 'real.toml': 'schema = 1\n' },
+      { 'real.toml': minimalConfigText },
       'stomme.toml',
       'real.toml',
     );
@@ -122,7 +124,7 @@ it.effect.each(['readLink', 'stat', 'readFile'] as const)(
         [method]: () => Effect.fail(denied),
       });
 
-      const root = yield* writeProject({ 'stomme.toml': 'schema = 1\n' });
+      const root = yield* writeProject({ 'stomme.toml': minimalConfigText });
 
       const failure = yield* Effect.flip(
         Effect.updateService(readInstallation(root), FileSystem.FileSystem, denying),
@@ -204,7 +206,14 @@ it('installationProblems reports each reason of a broken stomme.toml with its li
 });
 
 it('installationProblems reports nothing for a valid stomme.toml', () => {
-  const config = { layers: [], roles: {}, violations: [], extraDocs: [], modules: [] };
+  const config = {
+    fullCheck: ['pnpm', 'run', 'check'],
+    layers: [],
+    roles: {},
+    violations: [],
+    extraDocs: [],
+    modules: [],
+  } satisfies Config;
 
   expect(installationProblems({ kind: 'valid', config })).toEqual([]);
 });
