@@ -103,6 +103,10 @@ export const initRefusalMessage = (refusal: InitRefusalDetail): string => {
   }
 
   if (refusal.reason === 'invalid-release-commit') {
+    if (refusal.value === '') {
+      return 'STOMME_RELEASE_COMMIT is empty';
+    }
+
     return `STOMME_RELEASE_COMMIT \`${refusal.value}\` is not a commit of 40 lowercase hex characters`;
   }
 

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { Effect } from 'effect';
+import { Effect, FileSystem } from 'effect';
 import { expect, it } from 'vitest';
 
 import { completeProject } from './completeProject.ts';
@@ -80,4 +80,25 @@ it('stomme init pins the commit from STOMME_RELEASE_COMMIT in a project that sto
   expect(init).toEqual({ exitCode: 0, stderr: '', stdout: '' });
   expect(check).toEqual({ exitCode: 0, stderr: '', stdout: '' });
   expect(workflow).toContain(`sync-update.yml@${commit} # v`);
+});
+
+it('stomme init refuses an empty STOMME_RELEASE_COMMIT and writes nothing', async () => {
+  const { result, entries } = await runOnDisk(
+    Effect.gen(function* () {
+      const root = yield* writeProject({});
+      const fileSystem = yield* FileSystem.FileSystem;
+      const environment = { STOMME_RELEASE_COMMIT: '' };
+      const initRun = yield* runNode(entryPoint, ['init', '--name', 'demo'], root, environment);
+
+      return { result: initRun, entries: yield* fileSystem.readDirectory(root) };
+    }),
+  );
+
+  expect(result).toEqual({
+    exitCode: 1,
+    stderr: 'stomme: STOMME_RELEASE_COMMIT is empty [invalid-release-commit]\n',
+    stdout: '',
+  });
+
+  expect(entries).toEqual([]);
 });
