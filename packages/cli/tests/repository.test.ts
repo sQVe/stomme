@@ -11,7 +11,6 @@ import { roles } from '../src/role.ts';
 import { readFoundation } from '../src/sync/foundation.ts';
 import { renderOcrRules } from '../src/sync/ocrRules.ts';
 import { readProjectRules } from '../src/sync/projectRulesFile.ts';
-import { refusalOf } from './fileTree.ts';
 import { repositoryRoot } from './repositoryRoot.ts';
 
 it.effect('stomme passes its own check', () =>
@@ -37,9 +36,9 @@ it.effect('the shared ADRs keep the ADR rules', () =>
 
 it.effect('stomme sync can read the OCR rules of stomme itself', () =>
   Effect.gen(function* () {
-    const result = yield* Effect.result(readProjectRules(repositoryRoot));
+    const rules = yield* readProjectRules(repositoryRoot);
 
-    expect(refusalOf(result)).toBeUndefined();
+    expect(rules?.rules.length ?? 0).toBeGreaterThan(0);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
