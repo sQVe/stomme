@@ -168,7 +168,10 @@ it('findSyncedFileProblems reports a broken folder once and not the synced files
     owned: folder.owned.map(({ key, expected }) => ({
       key,
       expected,
-      state: { kind: 'unreachable' },
+      state: {
+        kind: 'unreachable',
+        refusal: { reason: 'not-a-folder', path: 'docs/stomme/shared' },
+      },
     })),
     present: ['.sync-record.toml', 'shared'],
   };
@@ -187,5 +190,25 @@ it.each([
 
   expect(
     findSyncedFileProblems({ ...record, files }, '1.2.3', { ...folder, dropped }),
-  ).toMatchObject([{ key, kind: 'refusal', reason }]);
+  ).toMatchObject([{ path: 'docs/stomme/layers/pi/guide.md', kind: 'refusal', reason }]);
 });
+
+it.each(['symbolic-link', 'not-a-folder'] as const)(
+  'findSyncedFileProblems reports a dropped file blocked by a parent as %s',
+  (reason) => {
+    const key = 'layers/pi/guide.md';
+    const path = 'docs/stomme/layers/pi';
+    const recorded = hashOf('3');
+    const changedRecord = { ...record, files: { ...record.files, [key]: recorded } };
+
+    const changedFolder = {
+      ...folder,
+      dropped: [{ key, recorded, state: { kind: 'unreachable', refusal: { reason, path } } }],
+      present: [...folder.present, 'layers/pi'],
+    } satisfies SyncedFolder;
+
+    expect(findSyncedFileProblems(changedRecord, '1.2.3', changedFolder)).toEqual([
+      { kind: 'refusal', reason, path },
+    ]);
+  },
+);

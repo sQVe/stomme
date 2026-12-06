@@ -447,3 +447,50 @@ it.each([
     [path, 'synced-files'],
   ]);
 });
+
+it.each([
+  {
+    name: 'a symbolic link',
+    path: 'docs/stomme/layers/pi',
+    reason: 'symbolic-link',
+    dropped: 'docs/stomme/layers/pi/guide.md',
+    config: minimalConfigText,
+    change: linkAway('docs/stomme/layers/pi'),
+  },
+  {
+    name: 'a regular file',
+    path: 'docs/stomme/shared/coding.md',
+    reason: 'not-a-folder',
+    dropped: 'docs/stomme/shared/coding.md/x.md',
+    config: configText,
+    change: (root: string) =>
+      Effect.gen(function* () {
+        const record = yield* readText(root, recordPath);
+        const child = '"shared/coding.md/x.md" = "' + '0'.repeat(64) + '"\n';
+
+        yield* writeText(root, recordPath, record + child);
+      }),
+  },
+])(
+  'checkSynced reports $name blocking access to a dropped file at its parent path',
+  async ({ path, reason, dropped, config, change }) => {
+    const [problems, refusal] = await runOnDisk(
+      Effect.gen(function* () {
+        const root = yield* writeProject(projectFiles);
+
+        yield* syncProject(root, fixtureRelease);
+        yield* writeText(root, 'stomme.toml', config);
+        yield* change(root);
+
+        const synced = yield* Effect.result(syncProject(root, fixtureRelease));
+        const findings = yield* checkSynced(root, configOf(config), fixtureRelease);
+
+        return [pathsAndRules(findings), refusalOf(synced)] as const;
+      }),
+    );
+
+    expect(refusal).toEqual({ path, reason });
+    expect(problems).toContainEqual([path, 'synced-files']);
+    expect(problems).not.toContainEqual([dropped, 'synced-files']);
+  },
+);

@@ -3,11 +3,11 @@ import { agentsFile, findBlock } from './agentsBlock.ts';
 import { contentHash, recordFile, syncedPath } from './syncRecord.ts';
 import type { SyncRecord } from './syncRecord.ts';
 import { refusalMessage } from './syncRefusal.ts';
+import type { Refusal } from './syncRefusal.ts';
 import { classifyContent } from './syncState.ts';
 
-// An unreachable file sits below a link or a file, which the folder lists as an entry of its own.
 export type FileState =
-  | { readonly kind: 'unreachable' }
+  | { readonly kind: 'unreachable'; readonly refusal: Refusal }
   | { readonly kind: 'missing' }
   | { readonly kind: 'not-a-file' }
   | { readonly kind: 'link' }
@@ -36,11 +36,7 @@ export interface SyncedFolder {
 type SyncedFileFinding =
   | { readonly key: string; readonly kind: 'edited' }
   | { readonly key: string; readonly kind: 'drift'; readonly message: string }
-  | {
-      readonly key: string;
-      readonly kind: 'refusal';
-      readonly reason: 'not-a-file' | 'symbolic-link';
-    };
+  | (Refusal & { readonly kind: 'refusal' });
 
 const drift = (key: string, message: string): SyncedFileFinding => ({
   key,
@@ -49,13 +45,13 @@ const drift = (key: string, message: string): SyncedFileFinding => ({
 });
 
 export const reportSyncedFileFinding = (finding: SyncedFileFinding): Problem => {
-  const path = syncedPath(finding.key);
-
   if (finding.kind === 'refusal') {
-    const message = refusalMessage({ reason: finding.reason, path });
+    const message = refusalMessage(finding);
 
-    return { rule: 'synced-files', path, message };
+    return { rule: 'synced-files', path: finding.path, message };
   }
+
+  const path = syncedPath(finding.key);
 
   const message =
     finding.kind === 'edited'
@@ -68,7 +64,7 @@ export const reportSyncedFileFinding = (finding: SyncedFileFinding): Problem => 
 const nonFileFinding = (key: string, kind: 'not-a-file' | 'link'): SyncedFileFinding => {
   const reason = kind === 'link' ? 'symbolic-link' : 'not-a-file';
 
-  return { key, kind: 'refusal', reason };
+  return { kind: 'refusal', path: syncedPath(key), reason };
 };
 
 const ownedProblem = (
@@ -76,7 +72,7 @@ const ownedProblem = (
   recordedFiles: SyncRecord['files'] | undefined,
 ): SyncedFileFinding | undefined => {
   if (state.kind === 'unreachable') {
-    return undefined;
+    return { kind: 'refusal', ...state.refusal };
   }
 
   if (state.kind === 'missing') {
@@ -108,6 +104,10 @@ const ownedProblem = (
 };
 
 const droppedProblem = ({ key, state, recorded }: DroppedState): SyncedFileFinding => {
+  if (state.kind === 'unreachable') {
+    return { kind: 'refusal', ...state.refusal };
+  }
+
   if (state.kind === 'not-a-file' || state.kind === 'link') {
     return nonFileFinding(key, state.kind);
   }
@@ -129,6 +129,24 @@ export const findSyncedFileProblems = (
   const recordedKeys = Object.keys(record?.files ?? {});
   const known = new Set([...owned.map(({ key }) => key), ...recordedKeys, recordFile]);
 
+  const refusedPaths = new Set<string>();
+
+  const add = (finding: SyncedFileFinding | undefined) => {
+    if (finding === undefined) {
+      return;
+    }
+
+    if (finding.kind === 'refusal') {
+      if (refusedPaths.has(finding.path)) {
+        return;
+      }
+
+      refusedPaths.add(finding.path);
+    }
+
+    problems.push(finding);
+  };
+
   if (record !== undefined && record.version !== version) {
     const message = `records stomme ${record.version}; this stomme is version ${version}; run \`stomme sync\``;
 
@@ -136,18 +154,16 @@ export const findSyncedFileProblems = (
   }
 
   for (const file of owned) {
-    const problem = ownedProblem(file, record?.files);
-
-    if (problem !== undefined) {
-      problems.push(problem);
-    }
+    add(ownedProblem(file, record?.files));
   }
 
   for (const file of dropped) {
-    problems.push(droppedProblem(file));
+    add(droppedProblem(file));
   }
 
-  for (const key of present.filter((entry) => !known.has(entry)).toSorted()) {
+  const extra = present.filter((key) => !known.has(key) && !refusedPaths.has(syncedPath(key)));
+
+  for (const key of extra.toSorted()) {
     const message = refusalMessage({ reason: 'extra-file', path: syncedPath(key) });
 
     problems.push(drift(key, message));

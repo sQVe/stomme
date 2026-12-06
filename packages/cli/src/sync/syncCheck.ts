@@ -65,13 +65,12 @@ const fileState = (root: string, key: string): Files<FileState> =>
     const fileSystem = yield* FileSystem.FileSystem;
     const path = syncedPath(key);
 
-    const isReachable = yield* checkParents(root, path).pipe(
-      Effect.as(true),
-      Effect.catchTag('SyncRefusal', () => Effect.succeed(false)),
+    const parentRefusal = yield* checkParents(root, path).pipe(
+      Effect.catchTag('SyncRefusal', ({ refusal }) => Effect.succeed(refusal)),
     );
 
-    if (!isReachable) {
-      return { kind: 'unreachable' };
+    if (parentRefusal !== undefined) {
+      return { kind: 'unreachable', refusal: parentRefusal };
     }
 
     const kind = yield* entryKind(join(root, path));
