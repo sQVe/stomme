@@ -45,7 +45,9 @@ const isSafeKey = (key: string): boolean => {
   const parts = key.split('/');
   const hasUnsafePart = parts.some((part) => part === '' || part === '.' || part === '..');
 
-  return !hasUnsafePart && !key.includes('\\') && key !== recordFile;
+  const hasUnsafeCharacter = /[\\\p{Cc}]/u.test(key);
+
+  return !hasUnsafePart && !hasUnsafeCharacter && key !== recordFile;
 };
 
 export const contentHash = (content: string | Uint8Array): string =>
