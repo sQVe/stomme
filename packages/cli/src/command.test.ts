@@ -335,3 +335,19 @@ it.effect.each([
     expect(result.lines[0]).toContain('stomme ocr-coverage <result-file>');
   }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+it.effect('runCommand sync exits 1 and says what is wrong with a project OCR rule file', () =>
+  Effect.gen(function* () {
+    const files = {
+      ...syncProjectFiles,
+      '.opencodereview/rule.json': '{"rules":[{"path":"src/**"}]}',
+    };
+
+    const result = yield* run(['sync'], files);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.lines).toHaveLength(1);
+    expect(result.lines[0]).toMatch(/^stomme: \.opencodereview\/rule\.json: .+ \[ocr-rules\]$/u);
+    expect(result.lines[0]).not.toContain('undefined');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
