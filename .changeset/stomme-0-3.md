@@ -6,4 +6,14 @@
 Release stomme as a TypeScript CLI on npm. Add `@sqve/stomme` as an exact development dependency
 and run `stomme check`. The mise pin is gone. `stomme.toml` no longer takes `language` or
 `version`, and it names the project's full check in `full_check`. The imports plugin reads the new
-`stomme.toml`. A project moves to 0.3 by deleting `docs/stomme/` and running `stomme sync`.
+`stomme.toml`.
+
+To move a project to 0.3:
+
+1. Remove the stomme mise pin, and `language` and `version` from `stomme.toml`.
+2. Add `@sqve/stomme` as an exact development dependency and replace `mise exec -- stomme check`
+   with `stomme check`.
+3. Pin the `sync-update.yml` and `ocr-review.yml` calls to the 0.3.0 release commit with a
+   `# v0.3.0` comment.
+4. Delete `docs/stomme/`, run `stomme sync`, then install again, because `sync` moves the pins of
+   the other stomme packages.
