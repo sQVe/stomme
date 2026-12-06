@@ -1,18 +1,12 @@
 import { Result, Schema, SchemaIssue } from 'effect';
 
+import { tomlTable } from '../tomlTable.ts';
+
 export type DecodedConfigFile =
   | { readonly kind: 'decoded'; readonly file: ConfigFile }
   | { readonly kind: 'mismatch'; readonly reasons: readonly string[] };
 
 export const schemaVersion = 1n;
-
-// smol-toml gives tables a null prototype and represents dates as class instances.
-const tomlTable = Schema.Unknown.check(
-  Schema.makeFilter(
-    (value) => typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === null,
-    { expected: 'a TOML table' },
-  ),
-);
 
 const fileSystemPath = Schema.String.check(
   Schema.makeFilter((path) => !path.includes('\0'), { expected: 'a path without NUL bytes' }),

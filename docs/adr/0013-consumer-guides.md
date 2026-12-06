@@ -40,16 +40,15 @@ The bundle holds the full synced set, minus the managed `AGENTS.md` block and th
 and every layer guide, in the `docs/stomme/` layout. A consumer without a project has no language or
 layer selection, so the bundle holds every guide. It omits the OCR rule files, whose text depends on
 a project's language and layer selection. The links inside the text then resolve without a rewrite.
-The run also leaves the `.sync-lock` file it locks, as [ADR 0002](./0002-purpose-and-design.md)
-records, so a consumer that commits the bundle commits an empty file beside the record.
 
 ### Record
 
 `.sync-record.toml` is public API, and a consumer may read it. It holds `schema`, the record
-format's version, whose current value is `1`; `version`, the stomme release; an optional `agents`
+format's version, whose current value is `2`; `version`, the stomme release; an optional `agents`
 hash for the managed block; and `[files]`, a SHA-256 for each bundled file. A file's key is its path
 from the synced root, so a project and a bundle use one shape. A consumer record holds only the
-files it bundles, so it may omit `agents`.
+files it bundles, so it may omit `agents`. The 0.3 CLI refuses schema `1` records. Stomme 0.2 wrote
+these records. Delete the record and the files it lists, then run the command again.
 
 ### Fallback
 
