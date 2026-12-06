@@ -1,5 +1,18 @@
 # @sqve/seam
 
+## 2.1.0
+
+### Minor Changes
+
+- [#156](https://github.com/sQVe/stomme/pull/156)
+  [`7cf2f61`](https://github.com/sQVe/stomme/commit/7cf2f619abd09ad364c928098710fa35d4f8be36) Thanks
+  [@sQVe](https://github.com/sQVe)! - Add the `effectUi` preset. It lets a `const` made by a call on
+  an `effect` or `effect/*` import, or by `.pipe` on a PascalCase value, use a PascalCase name, as
+  Effect UI components, mounts, and schemas do. The `naming-convention` rule takes this list as its
+  `pascalCaseCallModules` option. The preset also lets a call chain that starts at the view builder
+  `h`, or that wraps an `h` element, stay inline as an argument, through the new `chainRoots` option
+  of `no-unnamed-arguments`.
+
 ## 2.0.0
 
 ### Major Changes
