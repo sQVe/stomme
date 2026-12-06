@@ -250,6 +250,10 @@ ruleTester.run('naming-convention with PascalCase call modules', namingConventio
       options: effectUiOptions,
     },
     {
+      code: "import { Component } from 'effect/ui/html';\nimport * as pages from './pages.ts';\n\nexport const NotePage = pages['NotePageNoDeps'].pipe(Component.provide({}));",
+      options: effectUiOptions,
+    },
+    {
       code: 'class Base {}\n\nexport const Extended = Base.annotate();',
       options: [{ pascalCaseMethods: ['annotate'] }],
     },

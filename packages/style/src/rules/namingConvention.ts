@@ -2,6 +2,7 @@ import type { Definition, ESTree, Reference, Rule, SourceCode, Variable } from '
 
 import { forEachBinding, isUnusedMarker } from '../shared/bindings.ts';
 import { callRootOf } from '../shared/callRoot.ts';
+import { staticPropertyName } from '../shared/memberExpressions.ts';
 import { stringListOption } from '../shared/ruleOptions.ts';
 import { resolveVariable } from '../shared/variables.ts';
 import { unwrapExpression, unwrapExpressionAndChain } from '../shared/wrappedExpression.ts';
@@ -167,8 +168,13 @@ const isPascalCase = (name: string): boolean => /^[A-Z][a-zA-Z0-9]*$/.test(name)
 const isInModule = (source: string, module: string): boolean =>
   source === module || source.startsWith(`${module}/`);
 
-const memberNameOf = (node: ESTree.Node): string | undefined =>
-  node.type === 'MemberExpression' && !node.computed ? node.property.name : undefined;
+const receiverNameOf = (node: ESTree.Node): string | undefined => {
+  if (node.type === 'Identifier') {
+    return node.name;
+  }
+
+  return node.type === 'MemberExpression' ? staticPropertyName(node) : undefined;
+};
 
 // A listed method, such as `Base.pipe(...)` or `pages.Base.pipe(...)`, keeps the PascalCase of the
 // value it extends.
@@ -182,8 +188,7 @@ const isPascalCaseMethodCall = (
     return false;
   }
 
-  const receiver = callee.object;
-  const receiverName = receiver.type === 'Identifier' ? receiver.name : memberNameOf(receiver);
+  const receiverName = receiverNameOf(callee.object);
   const fromPascalCase = receiverName !== undefined && isPascalCase(receiverName);
 
   return fromPascalCase && methods.includes(callee.property.name);
