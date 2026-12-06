@@ -228,25 +228,24 @@ it('marks a full review complete only after complete coverage and a successful p
   );
 });
 
-it('skips the posting helper checkout and post when the full review is skipped', async () => {
+it('checks out the posting helper only for a full review that runs', async () => {
   const job = await loadReview();
 
   expect(workflowStep(job, postingHelperStep).if).toBe(
     `${decisionGuard} && inputs.pull-request == ''`,
   );
-
-  const postGuard = workflowStep(job, postingStep).if;
-
-  expect(postGuard).toMatch(/^steps\.decision\.outputs\.review == 'true' && \(/);
 });
 
-it('posts a classified targeted partial result even if the review command failed', async () => {
+it('posts a successful review, a resumed result, or a targeted partial result when reviewing', async () => {
   const job = await loadReview();
   const post = workflowStep(job, postingStep);
+  const eligibleResults = [
+    "steps.review.outputs.exit_code == '0'",
+    "steps.outcome.outputs.post_resumed == 'true'",
+    "(inputs.pull-request != '' && steps.outcome.outputs.coverage_verdict == 'partial')",
+  ].join(' || ');
 
-  expect(post.if).toContain(
-    "|| (inputs.pull-request != '' && steps.outcome.outputs.coverage_verdict == 'partial')",
-  );
+  expect(post.if).toBe(`${decisionGuard} && (${eligibleResults})`);
 });
 
 it('groups targeted requests by run while grouping full reviews by pull request', async () => {
