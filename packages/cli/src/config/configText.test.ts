@@ -168,6 +168,16 @@ it.each([
     field: '`full_check[1]`',
   },
   {
+    name: 'an argument with a line separator',
+    text: 'full_check = ["pnpm", "run\\u2028check"]',
+    field: '`full_check[1]`',
+  },
+  {
+    name: 'an executable with a next-line character',
+    text: 'full_check = ["make\\u0085all"]',
+    field: '`full_check[0]`',
+  },
+  {
     name: 'an argument with a NUL byte',
     text: 'full_check = ["pnpm", "run\\u0000check"]',
     field: '`full_check[1]`',
