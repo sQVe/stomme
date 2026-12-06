@@ -62,7 +62,7 @@ export const checkParents = (
     }
   });
 
-export const readExisting = (
+const readExisting = (
   base: string,
   relativePath: string,
 ): Effect.Effect<
@@ -89,6 +89,38 @@ export const readExisting = (
     return yield* fileSystem.readFile(join(base, relativePath));
   });
 
+export const readExistingText = (
+  base: string,
+  path: string,
+): Effect.Effect<
+  { prefix: string; text: string } | undefined,
+  SyncRefusal | PlatformError.PlatformError,
+  FileSystem.FileSystem
+> =>
+  Effect.gen(function* () {
+    const bytes = yield* readExisting(base, path);
+
+    if (bytes === undefined) {
+      return undefined;
+    }
+
+    let text: string;
+
+    try {
+      text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    } catch (error) {
+      if (!(error instanceof TypeError)) {
+        throw error;
+      }
+
+      return yield* refuse({ reason: 'not-text', path });
+    }
+
+    const prefix = text.startsWith('\uFEFF') ? '\uFEFF' : '';
+
+    return { prefix, text: text.slice(prefix.length) };
+  });
+
 export const readRecordAt = (
   base: string,
   relativePath: string,
@@ -100,15 +132,22 @@ export const readRecordAt = (
   Effect.gen(function* () {
     yield* checkParents(base, relativePath);
 
-    const bytes = yield* Effect.catchTag(readExisting(base, relativePath), 'SyncRefusal', () =>
-      refuse({ reason: 'malformed-record', path: relativePath, problem: 'is not a regular file' }),
+    const file = yield* Effect.catchTag(
+      readExistingText(base, relativePath),
+      'SyncRefusal',
+      ({ refusal }) => {
+        const problem =
+          refusal.reason === 'not-text' ? 'is not valid UTF-8' : 'is not a regular file';
+
+        return refuse({ reason: 'malformed-record', path: relativePath, problem });
+      },
     );
 
-    if (bytes === undefined) {
+    if (file === undefined) {
       return undefined;
     }
 
-    const parsed = parseRecord(new TextDecoder().decode(bytes));
+    const parsed = parseRecord(file.text);
 
     if (parsed.kind === 'malformed') {
       return yield* refuse({

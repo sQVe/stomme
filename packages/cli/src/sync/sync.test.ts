@@ -366,6 +366,27 @@ it.each([
   expect(run.after).toEqual(run.before);
 });
 
+it('syncProject refuses invalid UTF-8 in the record and changes nothing', async () => {
+  const path = 'docs/stomme/.sync-record.toml';
+  const files = { ...projectFiles, [path]: 'schema = 2\nversion = "0.3.0"\n' };
+  const bytes = Buffer.concat([
+    Buffer.from('schema = 2\nversion = "0.3.0'),
+    Uint8Array.of(0xff),
+    Buffer.from('"\n'),
+  ]);
+
+  const run = await refusedRun(files, ({ root }) =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+
+      yield* fileSystem.writeFile(join(root, path), bytes);
+    }),
+  );
+
+  expect(run.found).toEqual({ reason: 'malformed-record', path });
+  expect(run.after).toEqual(run.before);
+});
+
 it('syncProject refuses a broken link in the synced set before it writes', async () => {
   const run = await refusedRun(projectFiles, (setup) =>
     writeText(setup.foundation, 'shared/rules.md', '[gone](gone.md)\n'),
