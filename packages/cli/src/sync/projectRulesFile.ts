@@ -34,10 +34,17 @@ const withRuleText = (root: string, rule: ProjectRule, index: number): Files<Pro
       return rule;
     }
 
+    const position = `rule ${index + 1}`;
+
+    if (rule.rule.includes('\\')) {
+      const problem = `${position} names \`${rule.rule}\`; use forward slashes in rule text paths`;
+
+      return yield* refuse({ reason: 'ocr-rules', path: projectRuleFile, problem });
+    }
+
     const folder = posix.dirname(projectRuleFile);
     const isAbsolute = posix.isAbsolute(rule.rule);
     const path = isAbsolute ? undefined : resolveLink(folder, rule.rule);
-    const position = `rule ${index + 1}`;
 
     if (path === undefined) {
       const problem = `${position} names \`${rule.rule}\`, which is not a relative path inside the project`;

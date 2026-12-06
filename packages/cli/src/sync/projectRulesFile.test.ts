@@ -206,3 +206,9 @@ it('readProjectRules refuses a generated guide as a rule text file', async () =>
 
   expect(found).toEqual({ reason: 'ocr-rules', path: ruleFile });
 });
+
+it('readProjectRules refuses a backslash in a rule text path', async () => {
+  const found = await refusal({ [ruleFile]: oneRule(String.raw`..\..\secret.md`) });
+
+  expect(found).toEqual({ reason: 'ocr-rules', path: ruleFile });
+});
