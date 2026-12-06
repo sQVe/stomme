@@ -562,16 +562,20 @@ const initThen = Effect.fn('initThen')(function* (
   return { init, next: yield* runCommand(nextCommand, root), files: yield* snapshot(root) };
 });
 
-it.effect('runCommand init exits 0 and writes a project that the check accepts', () =>
+it.effect('runCommand init writes the selected pi layer and passes the project check', () =>
   Effect.gen(function* () {
     const withCommit = { STOMME_RELEASE_COMMIT: releaseCommit };
 
-    const { init, next } = yield* initThen(['--name', 'demo', '--layers', 'pi'], {}, withCommit, [
-      'check',
-    ]);
+    const { init, next, files } = yield* initThen(
+      ['--name', 'demo', '--layers', 'pi'],
+      {},
+      withCommit,
+      ['check'],
+    );
 
     expect(init).toEqual({ exitCode: 0, lines: [] });
     expect(next).toEqual({ exitCode: 0, lines: [] });
+    expect(files).toHaveProperty(['src/piExtension.ts']);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
