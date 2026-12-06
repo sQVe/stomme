@@ -15,6 +15,22 @@ import { writeProject } from './writeProject.ts';
 const entryPoint = fileURLToPath(new URL('../src/main.ts', import.meta.url));
 
 it.effect(
+  'stomme sync starts without the Redis peer',
+  () =>
+    Effect.gen(function* () {
+      const loader = new URL('./fixtures/rejectRedis.mjs', import.meta.url);
+      const environment = { NODE_OPTIONS: `--import=${loader.href}` };
+
+      const result = yield* Effect.flatMap(writeProject(completeProject), (root) =>
+        runNode(entryPoint, ['sync'], root, environment),
+      );
+
+      expect(result).toEqual({ exitCode: 0, stderr: '', stdout: '' });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
   'stomme check exits 1 when a required file is missing',
   () =>
     Effect.gen(function* () {

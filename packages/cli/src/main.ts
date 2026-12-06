@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { NodeFileSystem, NodeRuntime } from '@effect/platform-node';
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem';
+import * as NodeRuntime from '@effect/platform-node/NodeRuntime';
 import { ConfigProvider, Console, Effect, Layer } from 'effect';
 
 import { runCommand } from './command.ts';
