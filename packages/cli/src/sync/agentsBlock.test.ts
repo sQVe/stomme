@@ -82,3 +82,9 @@ it('replaceBlock keeps the text outside the block byte for byte', () => {
 it('replaceBlock appends a block on a new line after text without a final newline', () => {
   expect(replaceBlock('# Project', { kind: 'none' }, block)).toBe(`# Project\n${block}`);
 });
+
+it('renderBlock handles many separate backtick runs', () => {
+  const argument = '`a'.repeat(150_000) + '``';
+
+  expect(() => renderBlock({ layers: [], fullCheck: ['echo', argument] })).not.toThrow();
+});

@@ -445,3 +445,9 @@ it('coverageFragment writes an empty exclude reason as plain text', () => {
 
   expect(bullet(coverage)).toBe('- `vendor/x.js`: (empty)');
 });
+
+it('coverageFragment handles many separate backtick runs', () => {
+  const coverage = failedWith({ reason: '`a'.repeat(150_000) + '``' });
+
+  expect(() => coverageFragment(coverage)).not.toThrow();
+});
