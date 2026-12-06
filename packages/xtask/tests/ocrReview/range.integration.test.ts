@@ -42,10 +42,10 @@ const select = (request: string) =>
         request,
         'export TARGET_FROM TARGET_TO',
         'printf "%s\\n" "$expected_from" "$TARGET_TO" > expected',
-        script,
+        script.body,
       ].join('\n');
 
-      const result = yield* runShell(root, body, { GITHUB_ENV: 'environment' });
+      const result = yield* runShell(root, { ...script, body }, { GITHUB_ENV: 'environment' });
       const expected = yield* readOutput(root, 'expected');
       const environment = yield* readOutput(root, 'environment');
 

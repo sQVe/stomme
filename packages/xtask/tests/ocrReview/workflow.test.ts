@@ -1,8 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { runOnDisk } from '../../../cli/tests/runOnDisk.ts';
-import { runnerShell } from './runner.ts';
-import { loadWorkflow, readWorkflow, stepShell } from './workflow.ts';
+import { readWorkflow, stepShell } from './workflow.ts';
 
 const workflow = (step: string, jobDefaults = '', workflowDefaults = '') =>
   `on: workflow_call
@@ -69,10 +67,4 @@ it.each([
   );
 
   expect(() => stepShell(definition, 'review', 'Example')).toThrow('defaults.run.shell');
-});
-
-it('runs the classifier under the same shell and flags as the workflow', async () => {
-  const definition = await runOnDisk(loadWorkflow());
-
-  expect(stepShell(definition, 'review', 'Classify and resume the review')).toEqual(runnerShell);
 });

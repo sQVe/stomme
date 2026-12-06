@@ -9,7 +9,7 @@ import { writeProject } from '../../../cli/tests/writeProject.ts';
 import { isolatedGitEnvironment, searchPath } from '../../src/ocrSmoke/process.ts';
 import { runProcess } from '../../src/runProcess.ts';
 import type { ProcessOutput } from '../../src/runProcess.ts';
-import { loadWorkflow, workflowJob, workflowStep } from './workflow.ts';
+import { loadWorkflow, stepShell, workflowJob, workflowStep } from './workflow.ts';
 
 type TestServices = FileSystem.FileSystem | ChildProcessSpawner | Scope.Scope;
 type Environment = Readonly<Record<string, string>>;
@@ -17,6 +17,11 @@ type Environment = Readonly<Record<string, string>>;
 interface GithubRun {
   readonly variables?: Environment;
   readonly files?: Readonly<Record<string, string>>;
+}
+
+interface ShellScript {
+  readonly body: string;
+  readonly shell: ReturnType<typeof stepShell>;
 }
 
 export const reviewJob = loadWorkflow().pipe(
@@ -35,22 +40,20 @@ export const readOutput = (
     return exists ? yield* fileSystem.readFileString(path) : undefined;
   });
 
-export const runnerShell: readonly [string, ...string[]] = ['bash', '-e', '{0}'];
-
 export const executableMode = 0o700;
 
 export const runShell = (
   root: string,
-  script: string,
+  script: ShellScript,
   variables: Environment,
 ): Effect.Effect<ProcessOutput, PlatformError.PlatformError, TestServices> =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const scriptPath = join(root, 'step.sh');
 
-    yield* fileSystem.writeFileString(scriptPath, script.replaceAll('/tmp/ocr-', './ocr-'));
+    yield* fileSystem.writeFileString(scriptPath, script.body.replaceAll('/tmp/ocr-', './ocr-'));
 
-    const [executable, ...shellArguments] = runnerShell;
+    const [executable, ...shellArguments] = script.shell;
     const commandArguments = shellArguments.map((token) => token.replace('{0}', scriptPath));
     const inheritedPath = yield* searchPath;
 
@@ -67,16 +70,17 @@ export const runShell = (
 
 export const shellScript = (
   name: string,
-): Effect.Effect<string, PlatformError.PlatformError, FileSystem.FileSystem> =>
-  reviewJob.pipe(
-    Effect.map((job) => {
+): Effect.Effect<ShellScript, PlatformError.PlatformError, FileSystem.FileSystem> =>
+  loadWorkflow().pipe(
+    Effect.map((workflow) => {
+      const job = workflowJob(workflow, 'review');
       const step = workflowStep(job, name);
 
       if (step.run === undefined) {
         throw new Error(`The ${name} step has no shell script`);
       }
 
-      return step.run;
+      return { body: step.run, shell: stepShell(workflow, 'review', name) };
     }),
   );
 

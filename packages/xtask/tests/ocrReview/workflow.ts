@@ -74,10 +74,12 @@ export const workflowStep = (job: typeof jobSchema.Type, name: string): typeof s
   return step;
 };
 
-const implicitShell = ['bash', '-e', '{0}'];
-const explicitBash = ['bash', '--noprofile', '--norc', '-eo', 'pipefail', '{0}'];
+type BashShell = readonly ['bash', ...string[]];
 
-export const stepShell = (workflow: Workflow, jobName: string, name: string): readonly string[] => {
+const implicitShell: BashShell = ['bash', '-e', '{0}'];
+const explicitBash: BashShell = ['bash', '--noprofile', '--norc', '-eo', 'pipefail', '{0}'];
+
+export const stepShell = (workflow: Workflow, jobName: string, name: string): BashShell => {
   const job = workflowJob(workflow, jobName);
 
   if (workflow.defaults?.run?.shell !== undefined || job.defaults?.run?.shell !== undefined) {
@@ -98,5 +100,7 @@ export const stepShell = (workflow: Workflow, jobName: string, name: string): re
     throw new Error(`The harness needs a Bash shell template ending in {0}: ${shell}`);
   }
 
-  return shell.trim().split(/\s+/);
+  const [, ...shellArguments] = shell.trim().split(/\s+/);
+
+  return ['bash', ...shellArguments];
 };
