@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 
+import { isCommit } from './commit.ts';
 import { entryKind } from './pathKind.ts';
 import type { Problem } from './problem.ts';
 
@@ -27,7 +28,6 @@ const blockScalarHeader =
 
 const usesKey = /^\s*(?:-\s+)?uses:(?<value>.*)$/u;
 const callValue = /^(?<quote>["']?)(?<called>[^\s@]*)(?:@(?<reference>\S*))?(?<comment>.*)$/u;
-const releaseCommit = /^[\da-f]{40}$/u;
 const versionComment = /^#\s*v(?<version>.*)$/u;
 const releaseVersion = /^[\d.]+(?:-[\d.A-Za-z-]+)?$/u;
 
@@ -74,7 +74,7 @@ const callProblem = (call: Call, version: string): string | undefined => {
     return `calls \`${workflow}\` through \`${owner}\`; write \`${renovateOwner}\` so Renovate can move it`;
   }
 
-  if (!releaseCommit.test(reference)) {
+  if (!isCommit(reference)) {
     return `calls \`${workflow}\` by the moving name \`${reference}\`; pin the release commit of v${version} with \`# v${version}\``;
   }
 
