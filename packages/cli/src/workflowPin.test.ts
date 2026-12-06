@@ -134,3 +134,14 @@ it.each([
 
   expect(problems).toEqual([]);
 });
+
+it.each(['|', '>2-', '|+ # script'])(
+  'findWorkflowPinProblems skips a uses line inside a %s block scalar',
+  (scalar) => {
+    const text = `jobs:\n  job:\n    steps:\n      - run: ${scalar}\n          uses: ${workflow}@ignored\n\n        uses: ${workflow}@main\n`;
+
+    expect(found(findWorkflowPinProblems(path, text, '1.2.3'))).toEqual([
+      [path, 'workflow-pin', 7],
+    ]);
+  },
+);
