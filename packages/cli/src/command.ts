@@ -71,7 +71,7 @@ const refusalMessage = (refusal: Exclude<Refusal, { readonly problems: unknown }
     return `is not a valid sync record: ${refusal.problem}`;
   }
 
-  if (refusal.reason === 'package-manifest') {
+  if (refusal.reason === 'package-manifest' || refusal.reason === 'ocr-rules') {
     return refusal.problem;
   }
 

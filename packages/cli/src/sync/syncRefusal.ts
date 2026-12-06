@@ -23,7 +23,7 @@ export type Refusal =
       readonly marker: BrokenBlock['marker'];
     }
   | {
-      readonly reason: 'malformed-record' | 'package-manifest';
+      readonly reason: 'malformed-record' | 'ocr-rules' | 'package-manifest';
       readonly path: string;
       readonly problem: string;
     }
