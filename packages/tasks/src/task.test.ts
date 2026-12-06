@@ -45,6 +45,21 @@ it.effect('runTask rules writes the rules table, exits 0, and prints nothing', (
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect('the usage runs every task through pnpm task', () =>
+  Effect.gen(function* () {
+    const { result } = yield* run(['unknown'], staleRepository);
+
+    const commandLines = (result.lines[0] ?? '')
+      .split('\n')
+      .filter((line) => line.startsWith('  pnpm '));
+
+    const staleLines = commandLines.filter((line) => !line.startsWith('  pnpm task '));
+
+    expect(commandLines).toHaveLength(6);
+    expect(staleLines).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect(
   'runTask rules exits 1 and names the sync record when it has no entry for the table',
   () =>
