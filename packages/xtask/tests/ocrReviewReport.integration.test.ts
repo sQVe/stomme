@@ -38,6 +38,13 @@ it('includes the failure reason only for a failed review', async () => {
   expect(partial.stdout).not.toContain(reason);
 });
 
+it('distinguishes partial coverage from a failure without a reason', async () => {
+  const partial = await report('2', '');
+  const failed = await report('1', '');
+
+  expect(partial.stdout).not.toBe(failed.stdout);
+});
+
 it.each([
   { reason: 'provider 50%0A', encoded: 'provider 50%250A' },
   {
