@@ -54,16 +54,6 @@ const chainTop = (node: ESTree.Node): ESTree.Node => {
   return continuesChain(parent, node) ? chainTop(parent) : node;
 };
 
-const callCount = (node: ESTree.Node): number => {
-  const unwrapped = unwrapExpressionAndChain(node);
-
-  if (unwrapped.type === 'CallExpression') {
-    return 1 + callCount(unwrapped.callee);
-  }
-
-  return unwrapped.type === 'MemberExpression' ? callCount(unwrapped.object) : 0;
-};
-
 const chainCalls = (node: ESTree.Node): ESTree.CallExpression[] => {
   const unwrapped = unwrapExpressionAndChain(node);
 
@@ -73,6 +63,8 @@ const chainCalls = (node: ESTree.Node): ESTree.CallExpression[] => {
 
   return unwrapped.type === 'MemberExpression' ? chainCalls(unwrapped.object) : [];
 };
+
+const callCount = (node: ESTree.Node): number => chainCalls(node).length;
 
 const isSideExpression = (
   node: ESTree.Node,
@@ -185,11 +177,26 @@ export const noUnnamedArgumentsRule: Rule = {
       return root !== undefined && chainRoots.has(root.name);
     };
 
-    const wrapsChainRoot = (node: ESTree.Node): boolean =>
-      chainCalls(node).some((call) => call.arguments.some(startsAtChainRoot));
+    const isPropertyFromChainRoot = (property: ESTree.Node): boolean =>
+      property.type === 'Property' && startsAtChainRoot(property.value);
+
+    const passesChainRootElement = (argument: ESTree.Node): boolean => {
+      if (argument.type === 'ObjectExpression') {
+        return argument.properties.some(isPropertyFromChainRoot);
+      }
+
+      return startsAtChainRoot(argument);
+    };
+
+    const wrapsChainRoot = (node: ESTree.Node): boolean => {
+      const firstCall = chainCalls(node).at(-1);
+
+      return firstCall?.arguments.some(passesChainRootElement) ?? false;
+    };
 
     // A chain from a listed root, such as a view builder, reads as the tree it builds. So does a
-    // chain that wraps an element of that root, such as `listbox.trigger(h.button).children(label)`.
+    // chain whose first call takes an element of that root, directly or as an option, such as
+    // `listbox.trigger(h.button).children(label)`.
     const buildsFromChainRoot = (node: ESTree.Node): boolean =>
       startsAtChainRoot(node) || wrapsChainRoot(node);
 
