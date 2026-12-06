@@ -4,6 +4,7 @@ import { Data, Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
+import { releaseFileName, releaseFileText } from '../../../cli/src/init/releaseCommit.ts';
 import { readManifests } from './packageVersions.ts';
 import type { InvalidManifest, PackageManifest } from './packageVersions.ts';
 import { cliPackage, writePackedPackages } from './packedPackages.ts';
@@ -63,8 +64,6 @@ const isPublished = (npm: string, { name, version }: PackageManifest) =>
 
     return publication === 'published';
   });
-
-const releaseFile = 'release.json';
 
 const refuse = (refusal: PackRefusal) => new PackRefused({ refusal });
 
@@ -127,10 +126,10 @@ const withReleaseFile = <Value, Failure, Services>(
 ) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
-    const path = join(folder, releaseFile);
+    const path = join(folder, releaseFileName);
     const remove = Effect.ignore(fileSystem.remove(path, { force: true }));
 
-    yield* fileSystem.writeFileString(path, `{ "commit": "${commit}" }\n`);
+    yield* fileSystem.writeFileString(path, releaseFileText(commit));
 
     return yield* Effect.ensuring(packing, remove);
   });
