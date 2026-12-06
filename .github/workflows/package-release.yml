@@ -120,9 +120,14 @@ jobs:
         run: |
           jq --raw-output '.[] | [.name, .version, .file] | @tsv' packages.json |
             while IFS=$'\t' read -r name version file; do
-              if npm view "$name@$version" version > /dev/null 2>&1; then
+              if view_output=$(npm view "$name@$version" version --json 2>&1); then
                 echo "$name $version is on npm already."
                 continue
+              fi
+
+              if ! LC_ALL=C grep -qw E404 <<< "$view_output"; then
+                printf '%s\n' "$view_output" >&2
+                exit 1
               fi
 
               npm publish "$file" --access public
