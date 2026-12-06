@@ -8,9 +8,10 @@ import type { Config } from '../config/configText.ts';
 import { entryKind } from '../pathKind.ts';
 import type { Problem } from '../problem.ts';
 import type { Rule } from '../rule.ts';
-import { agentsFile, renderBlock } from './agentsBlock.ts';
+import { agentsFile, findBlock, renderBlock } from './agentsBlock.ts';
+import { checkBlockLinks } from './agentsBlockLinks.ts';
 import { readFoundation, syncedSet } from './foundation.ts';
-import type { Release } from './foundation.ts';
+import type { Foundation, Release } from './foundation.ts';
 import { renderOcrRules } from './ocrRules.ts';
 import {
   checkParents,
@@ -104,11 +105,10 @@ const droppedStates = (root: string, files: readonly SyncedFile[], record: SyncR
 const syncedFileProblems = (
   root: string,
   config: Config,
-  { foundation: foundationFolder, version }: Release,
+  { foundation, version }: { readonly foundation: Foundation; readonly version: string },
   record: SyncRecord,
 ): Files<readonly Problem[]> =>
   Effect.gen(function* () {
-    const foundation = yield* readFoundation(foundationFolder);
     const projectRules = yield* readProjectRules(root);
     const guides = syncedSet(foundation, config.layers);
     const ocrFiles = renderOcrRules(foundation, config, projectRules);
@@ -135,6 +135,7 @@ const blockProblems = (
   root: string,
   { layers, fullCheck }: Config,
   record: SyncRecord | undefined,
+  guides: readonly SyncedFile[],
 ): Files<readonly Problem[]> =>
   Effect.gen(function* () {
     const file = yield* readExistingText(root, agentsFile);
@@ -143,7 +144,13 @@ const blockProblems = (
       return [];
     }
 
-    const message = findBlockProblem(file.text, renderBlock({ layers, fullCheck }), record);
+    const block = renderBlock({ layers, fullCheck });
+
+    if (findBlock(file.text).kind !== 'broken') {
+      yield* checkBlockLinks(root, block, guides);
+    }
+
+    const message = findBlockProblem(file.text, block, record);
 
     return message === undefined
       ? []
@@ -164,13 +171,16 @@ export const checkSynced = (
 ): Effect.Effect<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const read = yield* readRecord(root);
+    const foundation = yield* readFoundation(release.foundation);
+    const guides = syncedSet(foundation, config.layers);
 
     if (read.kind === 'unreadable') {
-      return [...read.problems, ...(yield* blockProblems(root, config, undefined))];
+      return [...read.problems, ...(yield* blockProblems(root, config, undefined, guides))];
     }
 
-    const syncedProblems = yield* syncedFileProblems(root, config, release, read.record);
-    const agentsProblems = yield* blockProblems(root, config, read.record);
+    const source = { foundation, version: release.version };
+    const syncedProblems = yield* syncedFileProblems(root, config, source, read.record);
+    const agentsProblems = yield* blockProblems(root, config, read.record, guides);
 
     return [...syncedProblems, ...agentsProblems];
   });

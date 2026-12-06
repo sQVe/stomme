@@ -8,6 +8,7 @@ import { syncedFolder } from '../config/configText.ts';
 import type { Config } from '../config/configText.ts';
 import { entryKind } from '../pathKind.ts';
 import { agentsFile, findBlock, renderBlock, replaceBlock } from './agentsBlock.ts';
+import { checkBlockLinks } from './agentsBlockLinks.ts';
 import { readFoundation, syncedSet } from './foundation.ts';
 import type { Release } from './foundation.ts';
 import { renderOcrRules } from './ocrRules.ts';
@@ -23,7 +24,7 @@ import {
 } from './ownedFiles.ts';
 import { manifestFile, pinPackages } from './packagePins.ts';
 import { readProjectRules } from './projectRulesFile.ts';
-import { brokenLink, linkTargets, relativeLink, resolveLink } from './syncedLinks.ts';
+import { brokenLink } from './syncedLinks.ts';
 import type { SyncedFile } from './syncedLinks.ts';
 import { contentHash, recordFile, recordPath, renderRecord, syncedPath } from './syncRecord.ts';
 import type { SyncRecord } from './syncRecord.ts';
@@ -90,29 +91,6 @@ const unownedFiles = (root: string, owned: ReadonlySet<string>): Files<string[]>
     return stale;
   });
 
-const blockLinkProblem = (root: string, block: string, files: readonly SyncedFile[]) =>
-  Effect.gen(function* () {
-    const synced = new Set(files.map(({ key }) => syncedPath(key)));
-
-    for (const target of linkTargets(block)) {
-      const link = relativeLink(target);
-      const resolved = link === undefined ? undefined : resolveLink('', link.path);
-      const isSynced = resolved !== undefined && synced.has(resolved);
-
-      if (link === undefined || isSynced) {
-        continue;
-      }
-
-      const exists = resolved !== undefined && (yield* entryKind(join(root, resolved))) === 'file';
-
-      if (!exists) {
-        return target;
-      }
-    }
-
-    return undefined;
-  });
-
 // The markers claim the block for stomme. With no record, as on a project's first sync, the
 // block is replaced; with a record, only a block that still matches its hash is.
 const planBlock = (
@@ -138,11 +116,8 @@ const planBlock = (
     }
 
     const block = renderBlock({ layers: config.layers, fullCheck: config.fullCheck });
-    const missingTarget = yield* blockLinkProblem(root, block, files);
 
-    if (missingTarget !== undefined) {
-      return yield* refuse({ reason: 'block-link', path: agentsFile, target: missingTarget });
-    }
+    yield* checkBlockLinks(root, block, files);
 
     const digest = contentHash(block);
 
