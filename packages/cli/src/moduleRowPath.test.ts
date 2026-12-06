@@ -52,6 +52,11 @@ it.each([
     key: 'gone:src/gone',
   },
   {
+    name: 'a closed folder row whose folder does not exist',
+    row: { kind: 'closed', name: 'gone', path: 'src/gone', public: [] },
+    key: 'gone:src/gone',
+  },
+  {
     name: 'a closed row with a public file that does not exist',
     row: { kind: 'closed', name: 'report', path: 'src/report', public: ['src/report/gone.ts'] },
     key: 'report:src/report/gone.ts',
