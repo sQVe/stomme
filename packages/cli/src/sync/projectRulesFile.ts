@@ -5,6 +5,7 @@ import type { FileSystem, PlatformError } from 'effect';
 
 import { syncedFolder } from '../config/configText.ts';
 import { isInsideFolder } from '../projectPath.ts';
+import { agentsFile } from './agentsBlock.ts';
 import { checkParents, readExistingText } from './ownedFiles.ts';
 import { namesRuleTextFile, parseProjectRules, projectRuleFile } from './projectRules.ts';
 import type { ProjectRule, ProjectRules } from './projectRules.ts';
@@ -52,7 +53,15 @@ const withRuleText = (root: string, rule: ProjectRule, index: number): Files<Pro
       return yield* refuse({ reason: 'ocr-rules', path: projectRuleFile, problem });
     }
 
-    if (isInsideFolder(path.toLowerCase(), syncedFolder)) {
+    const foldedPath = path.toLowerCase();
+
+    if (foldedPath === agentsFile.toLowerCase()) {
+      const problem = `${position} names \`${rule.rule}\`, which is written by sync`;
+
+      return yield* refuse({ reason: 'ocr-rules', path: projectRuleFile, problem });
+    }
+
+    if (isInsideFolder(foldedPath, syncedFolder)) {
       const problem = `${position} names \`${rule.rule}\` inside the synced folder \`${syncedFolder}/\``;
 
       return yield* refuse({ reason: 'ocr-rules', path: projectRuleFile, problem });
