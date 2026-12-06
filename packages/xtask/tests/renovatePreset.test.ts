@@ -289,6 +289,11 @@ it('rewrites two calls in the same file independently', async () => {
   ]);
 });
 
+const matchKeys = (rule: PackageRule) =>
+  Object.keys(rule)
+    .filter((key) => key.startsWith('match'))
+    .toSorted();
+
 it('pins custom regex digests only for stomme workflows', async () => {
   const rules = await readPackageRules('custom.regex');
 
@@ -301,7 +306,9 @@ it('pins custom regex digests only for stomme workflows', async () => {
     }),
   ]);
 
-  expect(rules[0], presetPath).not.toHaveProperty('matchDepNames');
+  expect(rules.map(matchKeys), presetPath).toEqual([
+    ['matchFileNames', 'matchManagers', 'matchPackageNames'],
+  ]);
 });
 
 it('disables the GitHub Actions manager for the stomme package', async () => {
@@ -315,7 +322,7 @@ it('disables the GitHub Actions manager for the stomme package', async () => {
     }),
   ]);
 
-  expect(rules[0], presetPath).not.toHaveProperty('matchDepNames');
+  expect(rules.map(matchKeys), presetPath).toEqual([['matchManagers', 'matchPackageNames']]);
 });
 
 it('groups stomme updates together across managers, files and release types', async () => {
@@ -327,10 +334,6 @@ it('groups stomme updates together across managers, files and release types', as
   );
 
   const groups = packageRules.filter((rule) => rule.groupSlug === 'stomme');
-
-  const selectors = groups.map((group) =>
-    Object.keys(group).filter((key) => key.startsWith('match')),
-  );
 
   expect(packageNames, presetPath).toEqual([stomme]);
 
@@ -344,5 +347,5 @@ it('groups stomme updates together across managers, files and release types', as
     }),
   ]);
 
-  expect(selectors, presetPath).toEqual([['matchPackageNames']]);
+  expect(groups.map(matchKeys), presetPath).toEqual([['matchPackageNames']]);
 });
