@@ -238,7 +238,7 @@ export const loadingTests: PackageTests = (context) => {
     onTestFinished,
   }) => {
     // Type-aware rules need typed `effect` and `effect/ui/html` imports, and the consumer installs
-    // neither. Only `model.ts`, `view.ts` and `constant.ts` are linted.
+    // neither. Only `model.ts`, `view.ts`, `constant.ts` and `chain.ts` are linted.
     const files = {
       'effect.d.ts': lines(
         "declare module 'effect' {",
@@ -273,6 +273,10 @@ export const loadingTests: PackageTests = (context) => {
         'export const Counter = Html.component({ model: Model });',
       ),
       'constant.ts': lines('export const MaxItems = 3;'),
+      'chain.ts': lines(
+        'export const joined = (names: string[]): string =>',
+        "  String(names.filter((name) => name !== '').map((name) => name.trim()));",
+      ),
     };
 
     const { folder } = await context.caseFolder(files, onTestFinished, 'effect-ui');
@@ -284,6 +288,7 @@ export const loadingTests: PackageTests = (context) => {
     );
 
     const constant = await context.consumer.styleLint([join(folder, 'constant.ts')], project);
+    const chain = await context.consumer.styleLint([join(folder, 'chain.ts')], project);
 
     const { folder: baseFolder } = await context.caseFolder(files, onTestFinished);
 
@@ -296,6 +301,7 @@ export const loadingTests: PackageTests = (context) => {
     expect(diagnosticOutput(withPreset.stdout)).toBe('');
     expect(withPreset.status).toBe(0);
     expect(constant.stdout).toContain('naming-convention');
+    expect(chain.stdout).toContain('no-unnamed-arguments');
     expect(withoutPreset.stdout).toContain('naming-convention');
     expect(withoutPreset.stdout).toContain('no-unnamed-arguments');
   });
