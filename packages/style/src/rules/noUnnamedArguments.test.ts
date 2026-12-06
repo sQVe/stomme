@@ -223,6 +223,18 @@ ruleTester.run('no-unnamed-arguments with chain roots', noUnnamedArgumentsRule, 
       code: "view(h.main(h.h1('Bench'), h.div.class('board').onMount(measure)));",
       options: viewBuilderOptions,
     },
+    {
+      code: "view(h?.div.class('board').onMount(measure));",
+      options: viewBuilderOptions,
+    },
+    {
+      code: "view(h.div.class('board').onMount?.(measure));",
+      options: viewBuilderOptions,
+    },
+    {
+      code: "view(builder.div.class('board').onMount(measure));",
+      options: [{ chainRoots: ['builder'] }],
+    },
   ],
   invalid: [
     {

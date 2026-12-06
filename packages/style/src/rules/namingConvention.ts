@@ -4,7 +4,7 @@ import { forEachBinding, isUnusedMarker } from '../shared/bindings.ts';
 import { callRootOf } from '../shared/callRoot.ts';
 import { stringListOption } from '../shared/ruleOptions.ts';
 import { resolveVariable } from '../shared/variables.ts';
-import { unwrapExpression } from '../shared/wrappedExpression.ts';
+import { unwrapExpression, unwrapExpressionAndChain } from '../shared/wrappedExpression.ts';
 
 type Identifier = Extract<ESTree.Node, { type: 'Identifier' }>;
 
@@ -212,7 +212,8 @@ export const namingConventionRule: Rule = {
     // A call from a listed module, such as a schema or a UI component factory, may make a
     // PascalCase value.
     const isPascalCaseCall = (definition: Definition): boolean => {
-      const initializer = constantInitializerOf(definition);
+      const constant = constantInitializerOf(definition);
+      const initializer = constant === undefined ? undefined : unwrapExpressionAndChain(constant);
 
       if (pascalCaseCallModules.length === 0 || initializer?.type !== 'CallExpression') {
         return false;

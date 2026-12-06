@@ -238,6 +238,10 @@ ruleTester.run('naming-convention with PascalCase call modules', namingConventio
       options: effectUiOptions,
     },
     {
+      code: "import { make } from 'effect';\n\nexport const Model = make?.();",
+      options: effectUiOptions,
+    },
+    {
       code: "import { Component, Html } from 'effect/ui/html';\n\nconst NotePageNoDeps = Html.component({});\n\nexport const NotePage = NotePageNoDeps.pipe(Component.provide({}));",
       options: effectUiOptions,
     },
