@@ -292,6 +292,7 @@ export const loadingTests: PackageTests = (context) => {
         '    runIf: (condition: boolean) => Test;',
         '    skipIf: (condition: boolean) => Test;',
         '    prop: (name: string, values: unknown[], body: Body) => void;',
+        '    each: (cases: unknown[]) => Test;',
         '  };',
         '  export const it: { effect: Tester; live: Tester };',
         '  export const expect: (value: unknown) => { toBe: (expected: unknown) => void };',
@@ -322,6 +323,10 @@ export const loadingTests: PackageTests = (context) => {
         '',
         "it.effect.prop('holds', [], () => {",
         '  expect(5).toBe(5);',
+        '});',
+        '',
+        "it.live.each([6])('runs %s', (value) => {",
+        '  expect(value).toBe(6);',
         '});',
       ),
       'focused.test.ts': lines(
