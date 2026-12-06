@@ -51,11 +51,14 @@ adds the commit to a tag call that has none, for workflow files only.
 ### Between two releases
 
 A project pins only a release commit, with a `# v<version>` comment whose version equals the
-`version` in its `stomme.toml`. It never pins a `main` commit, even for a fix it needs: a `main`
-commit skipped the release gate, and the workflow would run with a binary of another version. A
-project can keep its release pin during the TypeScript port. The released `stomme check` refuses
-every other form of a call to a reusable stomme workflow, including a call that names another version than `stomme.toml` (rule
-`workflow-pin`).
+version of the stomme it has installed. In 0.2.x that is the `version` in its `stomme.toml`. In the
+TypeScript CLI it is the version of the installed `@sqve/stomme` package. A project never pins a
+`main` commit, even for a fix it needs: a `main` commit skipped the release gate, and the workflow
+would run with a binary of another version. A project can keep its release pin during the
+TypeScript port. `stomme check` refuses every other form of a call to a reusable stomme workflow,
+including a call that names another version (rule `workflow-pin`). The TypeScript CLI checks the
+calls of every project, also one without a valid `stomme.toml`, because the check reads no
+configuration.
 
 ### The release gate
 

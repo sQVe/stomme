@@ -1,0 +1,13 @@
+schema = 2
+version = "1.2.3"
+agents = "722cf0ac1629fdbfc39cebb2031e2224a038061f7713f8878ff19b250b6d9c60"
+
+[files]
+"languages/typescript/guide.md" = "5323b9db9d9b8f78c14e9d1e634f59f3c7255c20dd0043e2603d96d384b029cd"
+"ocr-rules.json" = "8e1d02b6790f6288a4f0e138da17885668e5879d5bdd722052845dd6e663d5fd"
+"ocr-rules/typescript.md" = "e61abc3a6de55f6a9be71615d23998c44ee59588e46cc999fef762b604809817"
+"shared/adr/0001-documentation-scope.md" = "912583266791a0a44500346c745ed85c17369abf53bb1094f895f0940e26a1f7"
+"shared/adr/0004-roles-languages-and-layers.md" = "983a57b68415987d314adbd3f326d357d604dfca7eebf26939c6807aa9662ee5"
+"shared/adr/README.md" = "f6cbae8743ea0caa3f32e398fc31a1bdf1832a40d9de982f98c4ccfa30732225"
+"shared/coding.md" = "f65582b002a9acb7a5010a98a2584c8facfa640976fe63db3dd5a73cd6e9886b"
+"shared/rules.md" = "a3af2177809b3c009bfec4d1c507c6ee32757385e856bce9ae5ac3aec41a791b"

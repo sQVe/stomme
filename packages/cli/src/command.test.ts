@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { Effect, FileSystem, PlatformError } from 'effect';
 import { expect, it } from 'vitest';
@@ -9,17 +9,30 @@ import { repositoryRoot } from '../tests/repositoryRoot.ts';
 import { runOnDisk } from '../tests/runOnDisk.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import { formatProblem, runCommand } from './command.ts';
+import { readRelease } from './sync/foundation.ts';
 
 const run = (commandArguments: readonly string[], files: Readonly<Record<string, string>>) =>
   runOnDisk(Effect.flatMap(writeProject(files), (root) => runCommand(commandArguments, root)));
 
+// Checks a project that the same package synced, so its synced files add no problem.
+const checkSynced = (files: Readonly<Record<string, string>>) =>
+  runOnDisk(
+    Effect.gen(function* () {
+      const root = yield* writeProject(files);
+
+      yield* runCommand(['sync'], root);
+
+      return yield* runCommand(['check'], root);
+    }),
+  );
+
 it('runCommand check exits 0 and prints nothing for a project without problems', async () => {
-  expect(await run(['check'], completeProject)).toEqual({ exitCode: 0, lines: [] });
+  expect(await checkSynced(completeProject)).toEqual({ exitCode: 0, lines: [] });
 });
 
 it('runCommand check exits 1 and prints one line for each problem', async () => {
   const { LICENSE: _license, 'renovate.json': _renovate, ...rest } = completeProject;
-  const result = await run(['check'], rest);
+  const result = await checkSynced(rest);
 
   expect(result.exitCode).toBe(1);
   expect(result.lines).toHaveLength(2);
@@ -49,6 +62,22 @@ it('runCommand check exits 1 and names the path when the project cannot be read'
   expect(result.exitCode).toBe(1);
   expect(result.lines).toHaveLength(1);
   expect(result.lines[0]).toContain('/project/LICENSE');
+});
+
+const pinPaths = (lines: readonly string[]) =>
+  lines.filter((line) => line.endsWith(' [package-pin]')).map((line) => line.split(': ', 3)[1]);
+
+it('runCommand check compares package.json with the pins that the installed package records', async () => {
+  const { packagePins } = await runOnDisk(readRelease);
+  const [[name, pinned] = ['', '']] = Object.entries(packagePins);
+  const manifest = (version: string) => JSON.stringify({ dependencies: { [name]: version } });
+
+  const pinnedRun = await run(['check'], { 'package.json': manifest(pinned) });
+  const otherRun = await run(['check'], { 'package.json': manifest(`${pinned}-other`) });
+
+  expect(name).not.toBe('');
+  expect(pinPaths(pinnedRun.lines)).toEqual([]);
+  expect(pinPaths(otherRun.lines)).toEqual(['package.json']);
 });
 
 it.each([
@@ -404,4 +433,46 @@ it('runCommand guides follows a link before resolving a parent part', async () =
   );
 
   expect(found).toEqual({ requested: true, normalized: false });
+});
+
+const withInvalidPins = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+  ...fileSystem,
+  readFileString: (path, encoding) =>
+    basename(path) === 'packages.toml'
+      ? Effect.succeed('invalid TOML')
+      : fileSystem.readFileString(path, encoding),
+});
+
+it.each([
+  { command: 'check', arguments: ['check'] },
+  { command: 'sync', arguments: ['sync'] },
+  { command: 'guides', arguments: ['guides', 'out'] },
+])(
+  'runCommand $command reports invalid release pin TOML as a command failure',
+  async ({ arguments: commandArguments }) => {
+    const result = await runOnDisk(
+      Effect.flatMap(writeProject({}), (root) =>
+        Effect.updateService(
+          runCommand(commandArguments, root),
+          FileSystem.FileSystem,
+          withInvalidPins,
+        ),
+      ),
+    );
+
+    expect(result.exitCode).toBe(1);
+    expect(result.lines).toHaveLength(1);
+    expect(result.lines[0]).toContain('/packages.toml:');
+  },
+);
+
+it('formatProblem keeps a problem with line breaks on a single line', () => {
+  const line = formatProblem({
+    rule: 'package-pin',
+    path: 'package.json',
+    message: 'uses a version with\nstomme: fake line\r\n',
+  });
+
+  expect(line).not.toMatch(/[\r\n]/u);
+  expect(line).toMatch(/^package\.json: .* \[package-pin\]$/u);
 });

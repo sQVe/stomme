@@ -69,6 +69,18 @@ export const isSymbolicLink = (
     return true;
   }).pipe(Effect.catchIf(isNotALink, () => Effect.succeed(false)));
 
+// Names a symbolic link without following it.
+export const entryKind = (
+  path: string,
+): Effect.Effect<PathKind | 'link', PlatformError.PlatformError, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    if (yield* isSymbolicLink(path)) {
+      return 'link' as const;
+    }
+
+    return yield* pathKind(path);
+  });
+
 // Compares the paths after following every symbolic link in them.
 export const resolvesInside = (
   path: string,

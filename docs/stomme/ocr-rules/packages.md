@@ -109,7 +109,7 @@ A property test generates inputs or call orders and checks one rule against each
 - When a trigger holds and you write no property test, state in one PR line why examples are enough.
 - When no trigger holds, the PR needs no such line.
 
-File: foundation/languages/typescript/guide.md
+File: docs/stomme/languages/typescript/guide.md
 
 # TypeScript coding guide
 
@@ -138,5 +138,7 @@ A unit test sits beside its owner as `<owner>.test.ts` or `<owner><Behavior>.tes
 [ADR 0007](../../shared/adr/0007-test-placement-and-fakes.md).
 
 A layer guide may narrow this rule.
+
+If the file path starts with packages/cli/, apply: `cli` is the command line entry point. It depends on `core` and on no UI role.
 
 Also apply the rules in the project's AGENTS.md and the decisions in docs/adr/ that cover the change. Read them with file_read.

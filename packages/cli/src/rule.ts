@@ -91,30 +91,31 @@ export const rules = {
     owner: 'common',
     applies: '`stomme.toml` is valid',
     fields: ['layers'],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/sync/syncDrift.ts' },
   },
   'agents-block': {
     summary:
       '`AGENTS.md` holds the managed block between its markers, and its record matches the block.',
     owner: 'common',
-    applies: '`AGENTS.md` exists',
+    applies: '`stomme.toml` is valid and `AGENTS.md` exists',
     fields: ['full_check', 'layers'],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/sync/syncDrift.ts' },
   },
   'package-pin': {
-    summary: 'A shared package in the root `package.json` matches the pinned version.',
+    summary:
+      'A shared package in the root `package.json` has the version that the installed stomme pins.',
     owner: 'common',
     applies: 'the root `package.json` exists',
     fields: [],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/sync/packagePins.ts' },
   },
   'workflow-pin': {
     summary:
-      'A call to a reusable stomme workflow pins a release commit with the stomme version as a `# v<version>` comment.',
+      'A call to a reusable stomme workflow pins a release commit with the installed stomme version as a `# v<version>` comment.',
     owner: 'common',
-    applies: '`stomme.toml` is valid',
+    applies: 'always',
     fields: [],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/workflowPin.ts' },
   },
   'layer-declared': {
     summary:

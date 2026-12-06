@@ -9,36 +9,39 @@ export type PinnedManifest =
 
 type JsonObject = Record<string, unknown>;
 
+type ReadManifest =
+  | { readonly kind: 'read'; readonly manifest: JsonObject; readonly fields: readonly JsonObject[] }
+  | { readonly kind: 'broken'; readonly reason: string };
+
+interface PinChange {
+  readonly dependencies: JsonObject;
+  readonly name: string;
+  readonly version: string;
+  readonly pinned: string;
+}
+
+type PinPlan =
+  | {
+      readonly kind: 'planned';
+      readonly manifest: JsonObject;
+      readonly changes: readonly PinChange[];
+    }
+  | Extract<ReadManifest, { readonly kind: 'broken' }>;
+
+interface PackagePinProblem {
+  readonly kind: 'broken' | 'mismatch';
+  readonly message: string;
+}
+
+export const manifestFile = 'package.json';
+
 const dependencyFields = ['dependencies', 'devDependencies'] as const;
 
 const isJsonObject = (value: unknown): value is JsonObject =>
   Predicate.isObject(value) && !Array.isArray(value);
 
-// Returns the reason the field cannot be pinned, or undefined after pinning it in place.
-const pinField = (
-  dependencies: JsonObject,
-  pins: Readonly<Record<string, string>>,
-): string | undefined => {
-  for (const [name, pinned] of Object.entries(pins)) {
-    if (!Object.hasOwn(dependencies, name)) {
-      continue;
-    }
-
-    if (typeof dependencies[name] !== 'string') {
-      return `\`${name}\` has a version that is not a string`;
-    }
-
-    dependencies[name] = pinned;
-  }
-
-  return undefined;
-};
-
-// Sets each stomme package the project already declares to the release's pin, and adds none.
-export const pinPackages = (
-  text: string,
-  pins: Readonly<Record<string, string>>,
-): PinnedManifest => {
+// The manifest with the dependency fields it declares, which are the fields that hold pins.
+const readManifest = (text: string): ReadManifest => {
   const parsed = readJson(text);
 
   if (Result.isFailure(parsed)) {
@@ -49,11 +52,10 @@ export const pinPackages = (
     return { kind: 'broken', reason: 'is not a JSON object' };
   }
 
-  const manifest = parsed.success;
-  const before = JSON.stringify(manifest);
+  const fields: JsonObject[] = [];
 
   for (const field of dependencyFields) {
-    const dependencies = manifest[field];
+    const dependencies = parsed.success[field];
 
     if (dependencies === undefined) {
       continue;
@@ -63,16 +65,78 @@ export const pinPackages = (
       return { kind: 'broken', reason: `\`${field}\` is not an object` };
     }
 
-    const problem = pinField(dependencies, pins);
+    fields.push(dependencies);
+  }
 
-    if (problem !== undefined) {
-      return { kind: 'broken', reason: problem };
+  return { kind: 'read', manifest: parsed.success, fields };
+};
+
+const planPins = (text: string, pins: Readonly<Record<string, string>>): PinPlan => {
+  const read = readManifest(text);
+
+  if (read.kind === 'broken') {
+    return read;
+  }
+
+  const changes: PinChange[] = [];
+  const pinnedPackages = Object.entries(pins);
+
+  for (const dependencies of read.fields) {
+    for (const [name, pinned] of pinnedPackages) {
+      if (!Object.hasOwn(dependencies, name)) {
+        continue;
+      }
+
+      const version = dependencies[name];
+
+      if (typeof version !== 'string') {
+        return { kind: 'broken', reason: `\`${name}\` has a version that is not a string` };
+      }
+
+      if (version !== pinned) {
+        changes.push({ dependencies, name, version, pinned });
+      }
     }
   }
 
-  if (JSON.stringify(manifest) === before) {
+  return { kind: 'planned', manifest: read.manifest, changes };
+};
+
+// Sets each stomme package the project already declares to the release's pin, and adds none.
+export const pinPackages = (
+  text: string,
+  pins: Readonly<Record<string, string>>,
+): PinnedManifest => {
+  const plan = planPins(text, pins);
+
+  if (plan.kind === 'broken') {
+    return plan;
+  }
+
+  if (plan.changes.length === 0) {
     return { kind: 'unchanged' };
   }
 
-  return { kind: 'changed', text: `${JSON.stringify(manifest, undefined, 2)}\n` };
+  for (const { dependencies, name, pinned } of plan.changes) {
+    dependencies[name] = pinned;
+  }
+
+  return { kind: 'changed', text: `${JSON.stringify(plan.manifest, undefined, 2)}\n` };
+};
+
+// A project may leave a stomme package out, but one it declares must have the release's pin.
+export const findPackagePinProblems = (
+  text: string,
+  pins: Readonly<Record<string, string>>,
+): PackagePinProblem[] => {
+  const plan = planPins(text, pins);
+
+  if (plan.kind === 'broken') {
+    return [{ kind: 'broken', message: plan.reason }];
+  }
+
+  return plan.changes.map(({ name, version, pinned }) => ({
+    kind: 'mismatch',
+    message: `uses \`${name}\` ${version}; the pinned version is ${pinned}; run \`stomme sync\``,
+  }));
 };

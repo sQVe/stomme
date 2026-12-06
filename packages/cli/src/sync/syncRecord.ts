@@ -4,6 +4,7 @@ import { Result, Schema } from 'effect';
 import { parse as parseToml, stringify as stringifyToml, TomlError } from 'smol-toml';
 import type { TomlTable } from 'smol-toml';
 
+import { syncedFolder } from '../config/configText.ts';
 import { tomlTable } from '../tomlTable.ts';
 
 export interface SyncRecord {
@@ -17,6 +18,10 @@ export type ParsedRecord =
   | { readonly kind: 'malformed'; readonly reason: string };
 
 export const recordFile = '.sync-record.toml';
+
+export const syncedPath = (key: string): string => `${syncedFolder}/${key}`;
+
+export const recordPath = syncedPath(recordFile);
 
 const recordSchemaVersion = 2n;
 
@@ -40,7 +45,9 @@ const isSafeKey = (key: string): boolean => {
   const parts = key.split('/');
   const hasUnsafePart = parts.some((part) => part === '' || part === '.' || part === '..');
 
-  return !hasUnsafePart && !key.includes('\\') && key !== recordFile;
+  const hasUnsafeCharacter = /[\\\p{Cc}]/u.test(key);
+
+  return !hasUnsafePart && !hasUnsafeCharacter && key !== recordFile;
 };
 
 export const contentHash = (content: string | Uint8Array): string =>
@@ -50,12 +57,12 @@ export const renderRecord = ({ version, agents, files }: SyncRecord): string => 
   const entries = Object.entries(files).toSorted(([left], [right]) => (left < right ? -1 : 1));
   const sortedFiles = Object.fromEntries(entries);
 
-  return `${stringifyToml({
+  return stringifyToml({
     schema: Number(recordSchemaVersion),
     version,
     ...(agents === undefined ? {} : { agents }),
     files: sortedFiles,
-  })}\n`;
+  });
 };
 
 const readTable = (text: string): Result.Result<TomlTable, string> => {

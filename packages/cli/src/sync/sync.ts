@@ -1,17 +1,18 @@
-import { join } from 'node:path';
+import { basename } from 'node:path';
 
-import { Effect, FileSystem } from 'effect';
-import type { PlatformError } from 'effect';
+import { Effect } from 'effect';
+import type { FileSystem, PlatformError } from 'effect';
 
-import { configFile, installationProblems, readInstallation } from '../config/config.ts';
+import { installationProblems, readInstallation } from '../config/config.ts';
 import { syncedFolder } from '../config/configText.ts';
 import type { Config } from '../config/configText.ts';
 import { agentsFile, findBlock, renderBlock, replaceBlock } from './agentsBlock.ts';
+import { checkBlockLinks } from './agentsBlockLinks.ts';
 import { readFoundation, syncedSet } from './foundation.ts';
 import type { Release } from './foundation.ts';
 import { renderOcrRules } from './ocrRules.ts';
 import {
-  entryKind,
+  entriesBelow,
   isStagingName,
   planOwned,
   readExistingText,
@@ -20,14 +21,15 @@ import {
   staleStagingIn,
   writeFile,
 } from './ownedFiles.ts';
-import { pinPackages } from './packagePins.ts';
+import { manifestFile, pinPackages } from './packagePins.ts';
 import { readProjectRules } from './projectRulesFile.ts';
-import { brokenLink, linkTargets, relativeLink, resolveLink } from './syncedLinks.ts';
+import { brokenLink } from './syncedLinks.ts';
 import type { SyncedFile } from './syncedLinks.ts';
-import { contentHash, recordFile, renderRecord } from './syncRecord.ts';
+import { contentHash, recordFile, recordPath, renderRecord, syncedPath } from './syncRecord.ts';
 import type { SyncRecord } from './syncRecord.ts';
-import { refuse } from './syncRefusal.ts';
+import { InstallationRefusal, refuse } from './syncRefusal.ts';
 import type { SyncRefusal } from './syncRefusal.ts';
+import { classifyContent } from './syncState.ts';
 
 type Files<Value> = Effect.Effect<
   Value,
@@ -40,10 +42,7 @@ interface BlockPlan {
   readonly digest: string | undefined;
 }
 
-const recordPath = `${syncedFolder}/${recordFile}`;
-const manifestFile = 'package.json';
-
-const readConfig = (root: string): Files<Config> =>
+const readConfig = (root: string) =>
   Effect.gen(function* () {
     const installation = yield* readInstallation(root);
 
@@ -51,82 +50,40 @@ const readConfig = (root: string): Files<Config> =>
       return installation.config;
     }
 
-    const reason = installation.kind === 'missing' ? 'no-stomme' : 'broken-installation';
     const problems = installationProblems(installation);
 
-    return yield* refuse({ reason, path: configFile, problems });
+    return yield* new InstallationRefusal({ problems });
   });
 
 // Every file under the synced folder. A staging file left by a crashed run is stale; any other
 // file sync does not own is the project's mistake.
 const unownedFiles = (root: string, owned: ReadonlySet<string>): Files<string[]> =>
   Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
     const stale: string[] = [];
-    const folders = [syncedFolder];
 
-    if ((yield* entryKind(join(root, syncedFolder))) === 'missing') {
-      return stale;
-    }
+    for (const { path, kind } of yield* entriesBelow(root, syncedFolder)) {
+      const key = path.slice(syncedFolder.length + 1);
 
-    for (let folder = folders.pop(); folder !== undefined; folder = folders.pop()) {
-      const names = yield* fileSystem.readDirectory(join(root, folder));
-
-      for (const name of names) {
-        const path = `${folder}/${name}`;
-        const kind = yield* entryKind(join(root, path));
-        const key = path.slice(syncedFolder.length + 1);
-
-        if (kind === 'directory') {
-          folders.push(path);
-
-          continue;
-        }
-
-        if (kind === 'link') {
-          return yield* refuse({ reason: 'symbolic-link', path });
-        }
-
-        if (kind !== 'file') {
-          return yield* refuse({ reason: 'not-a-file', path });
-        }
-
-        if (owned.has(key) || key === recordFile) {
-          continue;
-        }
-
-        if (!isStagingName(name)) {
-          return yield* refuse({ reason: 'extra-file', path });
-        }
-
-        stale.push(path);
+      if (kind === 'link') {
+        return yield* refuse({ reason: 'symbolic-link', path });
       }
-    }
 
-    return stale;
-  });
+      if (kind !== 'file') {
+        return yield* refuse({ reason: 'not-a-file', path });
+      }
 
-const blockLinkProblem = (root: string, block: string, files: readonly SyncedFile[]) =>
-  Effect.gen(function* () {
-    const synced = new Set(files.map(({ key }) => `${syncedFolder}/${key}`));
-
-    for (const target of linkTargets(block)) {
-      const link = relativeLink(target);
-      const resolved = link === undefined ? undefined : resolveLink('', link.path);
-      const isSynced = resolved !== undefined && synced.has(resolved);
-
-      if (link === undefined || isSynced) {
+      if (owned.has(key) || key === recordFile) {
         continue;
       }
 
-      const exists = resolved !== undefined && (yield* entryKind(join(root, resolved))) === 'file';
-
-      if (!exists) {
-        return target;
+      if (!isStagingName(basename(path))) {
+        return yield* refuse({ reason: 'extra-file', path });
       }
+
+      stale.push(path);
     }
 
-    return undefined;
+    return stale;
   });
 
 // The markers claim the block for stomme. With no record, as on a project's first sync, the
@@ -154,24 +111,22 @@ const planBlock = (
     }
 
     const block = renderBlock({ layers: config.layers, fullCheck: config.fullCheck });
-    const missingTarget = yield* blockLinkProblem(root, block, files);
 
-    if (missingTarget !== undefined) {
-      return yield* refuse({ reason: 'block-link', path: agentsFile, target: missingTarget });
-    }
+    yield* checkBlockLinks(root, block, files);
 
     const digest = contentHash(block);
-    const current = search.kind === 'found' ? existing.slice(search.start, search.end) : undefined;
 
-    if (current === block) {
-      return { text: undefined, digest };
-    }
+    if (search.kind === 'found') {
+      const current = existing.slice(search.start, search.end);
+      const state = classifyContent(contentHash(current), digest, record?.agents);
 
-    const isEdited =
-      current !== undefined && record !== undefined && record.agents !== contentHash(current);
+      if (state === 'synced') {
+        return { text: undefined, digest };
+      }
 
-    if (isEdited) {
-      return yield* refuse({ reason: 'edited', path: agentsFile });
+      if (record !== undefined && state !== 'stale') {
+        return yield* refuse({ reason: 'edited', path: agentsFile });
+      }
     }
 
     const updated = replaceBlock(existing, search, block);
@@ -208,7 +163,11 @@ const planManifest = (
 export const syncProject = (
   root: string,
   { foundation: foundationFolder, version, packagePins }: Release,
-): Effect.Effect<void, SyncRefusal | PlatformError.PlatformError, FileSystem.FileSystem> =>
+): Effect.Effect<
+  void,
+  InstallationRefusal | SyncRefusal | PlatformError.PlatformError,
+  FileSystem.FileSystem
+> =>
   Effect.gen(function* () {
     const config = yield* readConfig(root);
     const foundation = yield* readFoundation(foundationFolder);
@@ -216,7 +175,7 @@ export const syncProject = (
     const broken = brokenLink(files);
 
     if (broken !== undefined) {
-      const path = `${syncedFolder}/${broken.path}`;
+      const path = syncedPath(broken.path);
 
       yield* refuse({ reason: 'broken-link', path, target: broken.target });
     }
@@ -236,7 +195,7 @@ export const syncProject = (
     }
 
     for (const file of plan.writes) {
-      yield* writeFile(root, `${syncedFolder}/${file.key}`, file.content);
+      yield* writeFile(root, syncedPath(file.key), file.content);
     }
 
     if (block.text !== undefined) {
@@ -248,7 +207,7 @@ export const syncProject = (
     }
 
     for (const key of plan.deletes) {
-      yield* removeFile(root, `${syncedFolder}/${key}`);
+      yield* removeFile(root, syncedPath(key));
     }
 
     const nextRecord = { version, agents: block.digest, files: plan.hashes };

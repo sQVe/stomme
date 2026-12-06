@@ -1,10 +1,12 @@
-schema = 1
-version = "0.2.14"
-agents = "9d019ade339880219665ae726ca0995aad5bed8d6537b146973f6dfbc6a6ad0c"
+schema = 2
+version = "0.0.0"
+agents = "722cf0ac1629fdbfc39cebb2031e2224a038061f7713f8878ff19b250b6d9c60"
 
 [files]
-"ocr-rules.json" = "4661ea3460a10d30f186dfb4596b5bef612653f75b1ede2c60b7da03397ef565"
-"ocr-rules/packages.md" = "7404aef6c9bf136f6b2dbba0657cfb35dc3002e01464cfa5b5926337afd70a36"
+"languages/typescript/guide.md" = "2a6b4b5bcd82bce63d82534201aa5995b5cba6eee79178955a3324b535453552"
+"ocr-rules.json" = "ee9ae9c19473888dd547a4a9ae011b67d80575db2394a60c6e12be8655ea7fa5"
+"ocr-rules/packages.md" = "acd6c30d17687059c7ea370d3589495b76d6cbbec25b4af5f771d9bfd66f9b93"
+"ocr-rules/typescript.md" = "20310b2a7d591ff68a5c59d14027dd7a72435f632e56eced3b61f20fba74b710"
 "shared/adr/0001-documentation-scope.md" = "a6c1bc1d9624da688b9cf2ec5354617ded0a07faf93044e85c85bba959077f65"
 "shared/adr/0002-capability-modules.md" = "668bfe2b43fa543ee9437fe14daa82775989cff08c18071263ceece81e180962"
 "shared/adr/0003-owner-folders-and-file-names.md" = "e36085702edbfc2187cecf0ef56ab0d5d404c59faa1b158686225e3a2062006c"
@@ -20,4 +22,4 @@ agents = "9d019ade339880219665ae726ca0995aad5bed8d6537b146973f6dfbc6a6ad0c"
 "shared/adr/TEMPLATE.md" = "7a7cfaaff820de36b149faa94638b0374102c5bf3c7fbb10932619418c825cf5"
 "shared/coding.md" = "1d240a3ce87c85967fda3c2649ca275991fbca6c0db53db4791868cb2185c9c9"
 "shared/ratchet.md" = "9a409d94038bb3a292a784de6c1a2afc4b942c45500a988758ffc1618d2cc14f"
-"shared/rules.md" = "1f143fb368e056826ec3f2895cf64fc88354afe8471820014599310c874c4c4f"
+"shared/rules.md" = "10b29f218f7122366cedd252e4adc209922dc6d02bf8b4b6cba96ff82c60e98f"

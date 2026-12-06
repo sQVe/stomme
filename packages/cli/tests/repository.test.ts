@@ -7,14 +7,18 @@ import { checkAdrs, hasAdrIndex } from '../src/adr/adr.ts';
 import { checkProject } from '../src/checkProject.ts';
 import { layers } from '../src/layer.ts';
 import { roles } from '../src/role.ts';
-import { readFoundation } from '../src/sync/foundation.ts';
+import { readFoundation, readRelease } from '../src/sync/foundation.ts';
 import { renderOcrRules } from '../src/sync/ocrRules.ts';
 import { readProjectRules } from '../src/sync/projectRulesFile.ts';
 import { repositoryRoot } from './repositoryRoot.ts';
 import { runOnDisk } from './runOnDisk.ts';
 
 it('stomme passes its own check', async () => {
-  expect(await runOnDisk(checkProject(repositoryRoot))).toEqual([]);
+  const ownCheck = readRelease.pipe(
+    Effect.flatMap((release) => checkProject(repositoryRoot, release)),
+  );
+
+  expect(await runOnDisk(ownCheck)).toEqual([]);
 });
 
 it('the shared ADRs keep the ADR rules', async () => {

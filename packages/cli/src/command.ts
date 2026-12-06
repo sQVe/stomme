@@ -13,9 +13,11 @@ import {
 import { pathFrom } from './pathKind.ts';
 import type { Problem } from './problem.ts';
 import { readRelease } from './sync/foundation.ts';
+import type { InvalidPackagePins } from './sync/foundation.ts';
 import { writeGuides } from './sync/guides.ts';
 import { syncProject } from './sync/sync.ts';
-import type { Refusal, SyncRefusal } from './sync/syncRefusal.ts';
+import { refusalMessage } from './sync/syncRefusal.ts';
+import type { InstallationRefusal, SyncRefusal } from './sync/syncRefusal.ts';
 
 export interface CommandResult {
   readonly exitCode: number;
@@ -41,63 +43,29 @@ export const formatProblem = (problem: Problem): string => {
   const location = problem.line === undefined ? problem.path : `${problem.path}:${problem.line}`;
   const key = problem.key === undefined ? '' : ` (key \`${problem.key}\`)`;
 
-  return `${location}: ${problem.message}${key} [${problem.rule}]`;
+  return escapedText(`${location}: ${problem.message}${key} [${problem.rule}]`);
 };
 
-const fixedRefusalMessages = {
-  edited: 'differs from the synced text; undo the edit or remove the file',
-  'extra-file': 'is not owned by stomme; remove it',
-  'not-a-directory': 'is not a directory',
-  'not-a-file': 'is not a regular file',
-  'not-a-folder': 'is not a folder',
-  'not-text': 'is not valid UTF-8 text',
-  'symbolic-link': 'is a symbolic link; use a regular file or folder',
-};
+const formatProblems = (problems: readonly Problem[]): string[] =>
+  problems.map((problem) => `stomme: ${formatProblem(problem)}`);
 
-const refusalMessage = (refusal: Exclude<Refusal, { readonly problems: unknown }>): string => {
-  if (refusal.reason === 'block-link') {
-    return `the managed block links to \`${refusal.target}\`, which does not exist`;
-  }
-
-  if (refusal.reason === 'block-markers') {
-    return `has a ${refusal.problem} ${refusal.marker} marker; keep one start and one end marker`;
-  }
-
-  if (refusal.reason === 'broken-link') {
-    return `links to \`${refusal.target}\`, which is not in the synced set`;
-  }
-
-  if (refusal.reason === 'malformed-record') {
-    return `is not a valid sync record: ${refusal.problem}`;
-  }
-
-  if (refusal.reason === 'package-manifest' || refusal.reason === 'ocr-rules') {
-    return refusal.problem;
-  }
-
-  return fixedRefusalMessages[refusal.reason];
-};
-
-// A refused installation prints what `check` prints for it.
-const formatRefusal = ({ refusal }: SyncRefusal): string[] => {
-  if ('problems' in refusal) {
-    return refusal.problems.map((problem) => `stomme: ${formatProblem(problem)}`);
-  }
-
-  return [`stomme: ${refusal.path}: ${refusalMessage(refusal)} [${refusal.reason}]`];
-};
+const formatRefusal = ({ refusal }: SyncRefusal): string =>
+  `stomme: ${escapedText(`${refusal.path}: ${refusalMessage(refusal)} [${refusal.reason}]`)}`;
 
 const failed = (lines: readonly string[]): CommandResult => ({ exitCode: 1, lines });
 
 const check = (root: string) =>
-  checkProject(root).pipe(
+  readRelease.pipe(
+    Effect.flatMap((release) => checkProject(root, release)),
     Effect.map((problems): CommandResult => {
-      const lines = problems.map((problem) => `stomme: ${formatProblem(problem)}`);
+      const lines = formatProblems(problems);
 
       return { exitCode: problems.length === 0 ? 0 : 1, lines };
     }),
-    Effect.catchTag('PlatformError', (error) =>
-      Effect.succeed(failed([`stomme: could not check the project: ${error.message}`])),
+    Effect.catch((error) =>
+      Effect.succeed(
+        failed([`stomme: could not check the project: ${escapedText(error.message)}`]),
+      ),
     ),
   );
 
@@ -105,15 +73,22 @@ const write = (
   action: string,
   effect: Effect.Effect<
     void,
-    SyncRefusal | PlatformError.PlatformError | Schema.SchemaError,
+    | InstallationRefusal
+    | InvalidPackagePins
+    | SyncRefusal
+    | PlatformError.PlatformError
+    | Schema.SchemaError,
     FileSystem.FileSystem
   >,
 ) =>
   effect.pipe(
     Effect.as<CommandResult>({ exitCode: 0, lines: [] }),
-    Effect.catchTag('SyncRefusal', (refusal) => Effect.succeed(failed(formatRefusal(refusal)))),
+    Effect.catchTags({
+      InstallationRefusal: ({ problems }) => Effect.succeed(failed(formatProblems(problems))),
+      SyncRefusal: (refusal) => Effect.succeed(failed([formatRefusal(refusal)])),
+    }),
     Effect.catch((error) =>
-      Effect.succeed(failed([`stomme: could not ${action}: ${error.message}`])),
+      Effect.succeed(failed([`stomme: could not ${action}: ${escapedText(error.message)}`])),
     ),
   );
 

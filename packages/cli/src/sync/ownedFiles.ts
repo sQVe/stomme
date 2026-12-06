@@ -4,18 +4,23 @@ import { Effect, FileSystem, Predicate } from 'effect';
 import type { PlatformError } from 'effect';
 
 import { decodeUtf8 } from '../decodeUtf8.ts';
-import { isSymbolicLink, pathFrom, pathKind } from '../pathKind.ts';
-import type { PathKind } from '../pathKind.ts';
+import { entryKind, pathFrom, pathKind } from '../pathKind.ts';
 import type { SyncedFile } from './syncedLinks.ts';
 import { contentHash, parseRecord } from './syncRecord.ts';
 import type { SyncRecord } from './syncRecord.ts';
 import { refuse } from './syncRefusal.ts';
 import type { SyncRefusal } from './syncRefusal.ts';
+import { classifyContent } from './syncState.ts';
 
 export interface OwnedPlan {
   readonly writes: readonly SyncedFile[];
   readonly deletes: readonly string[];
   readonly hashes: Readonly<Record<string, string>>;
+}
+
+export interface FolderEntry {
+  readonly path: string;
+  readonly kind: 'file' | 'link' | 'other';
 }
 
 const stagingPrefix = '.stomme-staging.';
@@ -29,16 +34,41 @@ const stagingName = /^\.stomme-staging\.\d+\.\d+\..+$/u;
 
 export const isStagingName = (name: string): boolean => stagingName.test(name);
 
-// Unlike `pathKind`, names a symbolic link as a link instead of following it.
-export const entryKind = (
-  path: string,
-): Effect.Effect<PathKind | 'link', PlatformError.PlatformError, FileSystem.FileSystem> =>
+// Every entry below the folder that is not a folder, as paths relative to the base. A link is
+// listed and not followed.
+export const entriesBelow = (
+  base: string,
+  folder: string,
+): Effect.Effect<FolderEntry[], SyncRefusal | PlatformError.PlatformError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
-    if (yield* isSymbolicLink(path)) {
-      return 'link' as const;
+    const fileSystem = yield* FileSystem.FileSystem;
+    const entries: FolderEntry[] = [];
+    const folders = [folder];
+
+    if ((yield* entryKind(join(base, folder))) === 'missing') {
+      return entries;
     }
 
-    return yield* pathKind(path);
+    for (let next = folders.pop(); next !== undefined; next = folders.pop()) {
+      const names = yield* fileSystem.readDirectory(join(base, next));
+
+      for (const name of names) {
+        const path = `${next}/${name}`;
+        const kind = yield* entryKind(join(base, path));
+
+        if (kind === 'missing') {
+          return yield* refuse({ reason: 'not-a-file', path });
+        }
+
+        if (kind === 'directory') {
+          folders.push(path);
+        } else {
+          entries.push({ path, kind });
+        }
+      }
+    }
+
+    return entries;
   });
 
 // A link in the path could send a write outside the folder sync owns.
@@ -179,13 +209,23 @@ export const planOwned = (
 
       const existing = yield* readExisting(base, path);
 
-      hashes[file.key] = contentHash(file.content);
+      const expected = contentHash(file.content);
 
-      if (existing !== undefined && sameBytes(existing, file.content)) {
+      hashes[file.key] = expected;
+
+      if (existing === undefined) {
+        writes.push(file);
+
         continue;
       }
 
-      if (existing !== undefined && recorded[file.key] !== contentHash(existing)) {
+      const state = classifyContent(contentHash(existing), expected, recorded[file.key]);
+
+      if (state === 'synced') {
+        continue;
+      }
+
+      if (state !== 'stale') {
         return yield* refuse({ reason: 'edited', path });
       }
 
@@ -205,7 +245,9 @@ export const planOwned = (
         continue;
       }
 
-      if (recorded[key] !== contentHash(existing)) {
+      const state = classifyContent(contentHash(existing), undefined, recorded[key]);
+
+      if (state !== 'stale') {
         return yield* refuse({ reason: 'edited', path });
       }
 
