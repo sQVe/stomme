@@ -42,7 +42,7 @@ export const rules = {
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/role.ts' },
   },
   'role-path': {
-    summary: 'Every role path is a relative folder inside the project.',
+    summary: 'Every role path is a relative folder inside the project, and no two roles share one.',
     owner: 'common',
     applies: '`stomme.toml` is valid',
     fields: ['roles'],

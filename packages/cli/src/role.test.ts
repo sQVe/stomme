@@ -90,12 +90,27 @@ it('checkRoles reports two roles that name one folder', async () => {
     { app: 'src/domain', core: './src/domain/' },
   );
 
-  expect(problems.map(({ rule, message }) => [rule, message])).toEqual([
-    [
-      'role-path',
-      'gives roles `app` and `core` the same folder `src/domain`; give each role its own folder',
+  expect(found(problems)).toEqual([['stomme.toml', 'role-path', 'src/domain']]);
+});
+
+it.each([
+  {
+    name: 'an unknown role',
+    paths: { app: 'src/domain', server: 'src/domain' },
+    expected: [['stomme.toml', 'role-name', undefined]],
+  },
+  {
+    name: 'a missing folder',
+    paths: { app: 'src/gone', core: './src/gone/' },
+    expected: [
+      ['stomme.toml', 'role-path', undefined],
+      ['stomme.toml', 'role-path', undefined],
     ],
-  ]);
+  },
+])('checkRoles reports $name that two roles share once per role', async ({ paths, expected }) => {
+  const problems = await check({ 'src/domain/keep': '' }, paths);
+
+  expect(found(problems)).toEqual(expected);
 });
 
 it('checkRoles reports every broken role of one table', async () => {

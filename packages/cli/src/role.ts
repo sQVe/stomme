@@ -91,7 +91,7 @@ const sharedFolderProblems = (entries: readonly (readonly [string, string])[]): 
     const roleNamesText = new Intl.ListFormat('en').format(names.map((name) => `\`${name}\``));
     const message = `gives roles ${roleNamesText} the same folder \`${folder}\`; give each role its own folder`;
 
-    return { rule: 'role-path', path: configFile, message } satisfies Problem;
+    return { rule: 'role-path', path: configFile, message, key: folder } satisfies Problem;
   });
 };
 
@@ -105,6 +105,7 @@ export const checkRoles = (
     const problems = yield* Effect.all(checks);
 
     const pathProblems = problems.filter((problem) => problem !== undefined);
+    const validEntries = entries.filter((_entry, index) => problems[index] === undefined);
 
-    return [...pathProblems, ...sharedFolderProblems(entries)];
+    return [...pathProblems, ...sharedFolderProblems(validEntries)];
   });
