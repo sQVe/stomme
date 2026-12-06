@@ -161,3 +161,9 @@ it.each(['clii', 'server', ' app', ''])(
     expect(() => withoutMarkedBlocks(text)).toThrow('unknown role');
   },
 );
+
+it('markedBlocks refuses a marker inside a block quote', () => {
+  const text = '> - quoted rule <!-- role:core -->\n';
+
+  expect(() => markedBlocks(text, 'core')).toThrow(Error);
+});
