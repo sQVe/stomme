@@ -4,7 +4,7 @@
 **Status**: Accepted\
 **Related**:
 [Shared ADR 0005 (Typed results, throws for bugs, and parsing once)](../stomme/shared/adr/0005-results-and-parse-once.md),
-[Shared ADR 0006 (Side effects as records of functions)](../stomme/shared/adr/0006-side-effect-records.md),
+[Shared ADR 0006 (Narrow side effects, as records of functions by default)](../stomme/shared/adr/0006-side-effect-records.md),
 [Shared ADR 0007 (Test placement, names, and fakes)](../stomme/shared/adr/0007-test-placement-and-fakes.md)
 
 ## Context

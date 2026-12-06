@@ -3,7 +3,7 @@
 **Date**: 2026-11-15\
 **Status**: Accepted\
 **Related**: [ADR 0003 (Owner folders, entry files, and file names)](./0003-owner-folders-and-file-names.md),
-[ADR 0006 (Side effects as records of functions)](./0006-side-effect-records.md)
+[ADR 0006 (Narrow side effects, as records of functions by default)](./0006-side-effect-records.md)
 
 ## Context
 
@@ -40,8 +40,8 @@ that".
 
 - Modules that hold pure rules use no I/O module and do no I/O of their own. The caller reads the
   clock, randomness, and the environment and passes them in as facts.
-- I/O modules use pure modules, not each other. They reach each other through records of functions,
-  as [ADR 0006](./0006-side-effect-records.md) describes.
+- I/O modules use pure modules, not each other. They reach each other through the effect mechanism
+  of [ADR 0006](./0006-side-effect-records.md).
 - A module imports another module through its entry file and uses no barrel file.
 - Module boundaries need no interfaces.
 

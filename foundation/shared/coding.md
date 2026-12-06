@@ -80,7 +80,7 @@ Follow [ADR 0009](./adr/0009-advisory-review-signals.md) for size review signals
 ## Write tests that can fail
 
 Follow [ADR 0007](./adr/0007-test-placement-and-fakes.md) for test placement and fakes, and
-[ADR 0006](./adr/0006-side-effect-records.md) for side-effect records.
+[ADR 0006](./adr/0006-side-effect-records.md) for side effects.
 
 - Make each test defend one observable behavior: an output, a state change, or an error. If you
   cannot say what breaks for the caller, do not write it.

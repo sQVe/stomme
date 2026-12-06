@@ -55,8 +55,11 @@ to TypeScript projects.
 
 A framework layer adds rules for one framework. A project selects its layers as an unordered set.
 
-- Layers only add or narrow rules. Each rule has one owner and one ID, so combining layers cannot
-  create competing definitions of a rule.
+- Apart from a marked default mechanism, layers only add or narrow rules. Each rule has one owner
+  and one ID, so combining layers cannot create competing definitions of a rule.
+- A shared ADR may mark one section as its default mechanism. A selected layer may replace that
+  section, and nothing else in a shared ADR. At most one selected layer replaces a given default,
+  so two layers that replace the same one conflict.
 - A layer belongs to one language. Selecting a layer of another language is an error.
 - Conflicts count in both directions, even when only one layer declares the conflict.
 - A layer that requires another layer does not add it. A missing required layer is an error, so the
@@ -81,7 +84,8 @@ one. Rejecting these choices keeps fallback behavior from hiding invalid shared 
 - A project whose parts do not fit the five roles must map its paths onto the closest ones, or leave
   a part outside every role.
 - Project owners must list required layers themselves.
-- Layers cannot override shared rules to fit an incompatible choice.
+- Layers cannot override shared rules to fit an incompatible choice, apart from a marked default
+  mechanism.
 
 ## Alternatives considered
 
@@ -99,6 +103,12 @@ they constrain, such as the rule that the command line uses no UI code.
 
 Add shared names for common capabilities, such as a store or a sync module. Rejected because
 capabilities differ across projects, and a shared name would fit some projects and mislead others.
+
+### Layers that replace any shared rule
+
+Let a layer replace any shared rule it does not fit. Rejected because every layer could then weaken
+a shared rule. A marked default mechanism limits a replacement to how a rule is met, not what it
+requires.
 
 ### Ordered layers where the last one wins
 
