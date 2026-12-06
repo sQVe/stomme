@@ -10,7 +10,7 @@
     "format": "RUST_LOG=warn taplo fmt && pnpm -r run format",
     "changeset": "changeset",
     "changeset:check": "changeset status --since=origin/main",
-    "changeset:version": "changeset version && pnpm --filter @sqve/stomme-ts-style format",
+    "changeset:version": "changeset version && pnpm -r --if-present run format",
     "xtask": "node packages/xtask/src/main.ts"
   },
   "devDependencies": {

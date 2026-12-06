@@ -1,6 +1,6 @@
 import { delimiter, dirname } from 'node:path';
 
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import { expect, it } from 'vitest';
 
 import { fileExists, readText } from '../../../cli/tests/fileTree.ts';
@@ -178,4 +178,52 @@ it.each([
 
   expect(result.exitCode).toBe(0);
   expect(published).toBe(publishes);
+});
+
+it('the version script formats changelogs across the workspace', async () => {
+  const versioned = await runOnDisk(
+    Effect.gen(function* () {
+      const manifest = yield* readText(repositoryRoot, 'package.json');
+
+      const scriptsSchema = Schema.fromJsonString(
+        Schema.Struct({ scripts: Schema.Record(Schema.String, Schema.String) }),
+      );
+
+      const scripts = yield* Schema.decodeUnknownEffect(scriptsSchema)(manifest);
+      const packages = ['@sqve/stomme', '@sqve/stomme-ts-imports', '@sqve/stomme-ts-style'];
+
+      const files: Record<string, string> = {
+        'package.json': JSON.stringify(scripts),
+        'pnpm-workspace.yaml': 'packages: [packages/*]\n',
+      };
+
+      for (const name of packages) {
+        const path = `packages/${name.replace('@sqve/', '')}`;
+
+        files[`${path}/package.json`] = JSON.stringify({
+          name,
+          scripts: { format: 'echo formatted > CHANGELOG.md' },
+        });
+
+        files[`${path}/CHANGELOG.md`] = 'unformatted\n';
+      }
+
+      const folder = yield* writeProject(files);
+      const changeset = yield* fakeTool('exit 0', 'changeset');
+      const toolPath = [dirname(changeset), process.env.PATH ?? ''].join(delimiter);
+
+      const result = yield* runProcess('pnpm', ['run', 'changeset:version'], {
+        cwd: folder,
+        env: { PATH: toolPath },
+      });
+
+      const paths = Object.keys(files).filter((path) => path.endsWith('/CHANGELOG.md'));
+      const changelogs = yield* Effect.all(paths.map((path) => readText(folder, path)));
+
+      return { result, changelogs };
+    }),
+  );
+
+  expect(versioned.result.exitCode, versioned.result.output).toBe(0);
+  expect(versioned.changelogs).toEqual(['formatted\n', 'formatted\n', 'formatted\n']);
 });
