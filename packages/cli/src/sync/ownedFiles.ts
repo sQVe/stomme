@@ -39,7 +39,7 @@ export const isStagingName = (name: string): boolean => stagingName.test(name);
 export const entriesBelow = (
   base: string,
   folder: string,
-): Effect.Effect<FolderEntry[], PlatformError.PlatformError, FileSystem.FileSystem> =>
+): Effect.Effect<FolderEntry[], SyncRefusal | PlatformError.PlatformError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const entries: FolderEntry[] = [];
@@ -52,9 +52,13 @@ export const entriesBelow = (
         const path = `${next}/${name}`;
         const kind = yield* entryKind(join(base, path));
 
+        if (kind === 'missing') {
+          return yield* refuse({ reason: 'not-a-file', path });
+        }
+
         if (kind === 'directory') {
           folders.push(path);
-        } else if (kind !== 'missing') {
+        } else {
           entries.push({ path, kind });
         }
       }

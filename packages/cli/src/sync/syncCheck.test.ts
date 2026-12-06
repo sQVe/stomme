@@ -1,10 +1,11 @@
+import { unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { Effect, FileSystem } from 'effect';
 import { expect, it } from 'vitest';
 
 import { minimalConfigText } from '../../tests/completeProject.ts';
-import { linkTo, readText, removeFolder, writeText } from '../../tests/fileTree.ts';
+import { linkTo, readText, refusalOf, removeFolder, writeText } from '../../tests/fileTree.ts';
 import { fixtureRelease } from '../../tests/fixtureRelease.ts';
 import { pathsAndRules } from '../../tests/pathsAndRules.ts';
 import { runOnDisk } from '../../tests/runOnDisk.ts';
@@ -351,4 +352,30 @@ it('checkPackagePins accepts the pins of the release and a byte order mark', asy
 
 it('checkPackagePins reports nothing for a project without a package.json', async () => {
   expect(await pinsChecked({ 'stomme.toml': configText })).toEqual([]);
+});
+
+it('sync and check report an entry with a non-UTF-8 name', async () => {
+  const [problems, synced] = await runOnDisk(
+    Effect.gen(function* () {
+      const root = yield* writeProject(projectFiles);
+
+      yield* syncProject(root, fixtureRelease);
+
+      const rawPath = Buffer.concat([Buffer.from(`${root}/docs/stomme/x`), Uint8Array.of(0xff)]);
+
+      yield* Effect.promise(() => writeFile(rawPath, ''));
+
+      return yield* Effect.gen(function* () {
+        const result = yield* Effect.result(syncProject(root, fixtureRelease));
+        const found = yield* checkSynced(root, configOf(configText), fixtureRelease);
+
+        return [pathsAndRules(found), refusalOf(result)] as const;
+      }).pipe(Effect.ensuring(Effect.promise(() => unlink(rawPath))));
+    }),
+  );
+
+  const path = 'docs/stomme/x\uFFFD';
+
+  expect(problems).toEqual([[path, 'synced-files']]);
+  expect(synced).toEqual({ reason: 'not-a-file', path });
 });
