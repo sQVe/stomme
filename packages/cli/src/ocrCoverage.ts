@@ -145,6 +145,10 @@ const unreviewedItem = (record: CoverageRecord, { item_id: id, path }: CoverageI
 const coverageOf = (status: string, record: CoverageRecord): Coverage => {
   const reviewedIds = new Set([...record.completed, ...record.reused].map(({ item_id: id }) => id));
 
+  for (const { item_id: id } of record.failed) {
+    reviewedIds.delete(id);
+  }
+
   const unreviewed = record.selected
     .filter(({ item_id: id }) => !reviewedIds.has(id))
     .map((item) => unreviewedItem(record, item))
