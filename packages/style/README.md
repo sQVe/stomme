@@ -84,7 +84,8 @@ export default defineConfig({
   rules.
 - `effectUi`: lets a `const` made by a call on an `effect` or `effect/*` import, or by `.pipe` on a
   PascalCase value, use a PascalCase name, as Effect UI components, mounts, and schemas do. It also
-  lets a call chain that starts at the view builder `h` stay inline as an argument.
+  lets a call chain that starts at the view builder `h`, or that wraps an `h` element, stay inline
+  as an argument.
 - `vitest`: Oxlint's native Vitest rules for test files, plus `vitest/prefer-import-in-mock`.
 
 There is no Bun test preset. Oxlint's test rules do not recognize imports from `bun:test`.

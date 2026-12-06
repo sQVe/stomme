@@ -64,6 +64,16 @@ const callCount = (node: ESTree.Node): number => {
   return unwrapped.type === 'MemberExpression' ? callCount(unwrapped.object) : 0;
 };
 
+const chainCalls = (node: ESTree.Node): ESTree.CallExpression[] => {
+  const unwrapped = unwrapExpressionAndChain(node);
+
+  if (unwrapped.type === 'CallExpression') {
+    return [unwrapped, ...chainCalls(unwrapped.callee)];
+  }
+
+  return unwrapped.type === 'MemberExpression' ? chainCalls(unwrapped.object) : [];
+};
+
 const isSideExpression = (
   node: ESTree.Node,
 ): node is ESTree.LogicalExpression | ESTree.BinaryExpression =>
@@ -169,12 +179,19 @@ export const noUnnamedArgumentsRule: Rule = {
   create(context) {
     const chainRoots = new Set(stringListOption(context.options, 'chainRoots'));
 
-    // A chain from a listed root, such as a view builder, reads as the tree it builds.
     const startsAtChainRoot = (node: ESTree.Node): boolean => {
       const root = callRootOf(node);
 
       return root !== undefined && chainRoots.has(root.name);
     };
+
+    const wrapsChainRoot = (node: ESTree.Node): boolean =>
+      chainCalls(node).some((call) => call.arguments.some(startsAtChainRoot));
+
+    // A chain from a listed root, such as a view builder, reads as the tree it builds. So does a
+    // chain that wraps an element of that root, such as `listbox.trigger(h.button).children(label)`.
+    const buildsFromChainRoot = (node: ESTree.Node): boolean =>
+      startsAtChainRoot(node) || wrapsChainRoot(node);
 
     return {
       ConditionalExpression(node) {
@@ -194,7 +211,7 @@ export const noUnnamedArgumentsRule: Rule = {
 
         const top = chainTop(node);
 
-        if (callCount(top) < 2 || startsAtChainRoot(top)) {
+        if (callCount(top) < 2 || buildsFromChainRoot(top)) {
           return;
         }
 

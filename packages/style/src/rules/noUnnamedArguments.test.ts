@@ -235,8 +235,21 @@ ruleTester.run('no-unnamed-arguments with chain roots', noUnnamedArgumentsRule, 
       code: "view(builder.div.class('board').onMount(measure));",
       options: [{ chainRoots: ['builder'] }],
     },
+    {
+      code: "view(h.div.children(listbox.trigger(h.button).children('Link')));",
+      options: viewBuilderOptions,
+    },
+    {
+      code: "view(h.div.children(listbox.list(h.ul.attr('aria-label', 'Notes')).children(rows)));",
+      options: viewBuilderOptions,
+    },
   ],
   invalid: [
+    {
+      code: "view(h.div.children(listbox.trigger(button).children('Link')));",
+      options: viewBuilderOptions,
+      errors: [callChain],
+    },
     {
       code: "view(h.main(h.div.class('board').onMount(measure)));",
       errors: [callChain],
