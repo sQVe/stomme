@@ -1,9 +1,9 @@
 import { join } from 'node:path';
 
+import { NodeServices } from '@effect/platform-node';
+import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem } from 'effect';
-import { expect, it } from 'vitest';
 
-import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
 import { renderRuleTable } from './ruleTable.ts';
 import { runTask } from './task.ts';
@@ -18,52 +18,65 @@ const staleRepository = {
 };
 
 // Runs the task in a repository with the files, then reads the rules table.
-const run = (taskArguments: readonly string[], files: Readonly<Record<string, string>>) =>
-  runOnDisk(
+const run = Effect.fn('run')(function* (
+  taskArguments: readonly string[],
+  files: Readonly<Record<string, string>>,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const root = yield* writeProject(files);
+  const result = yield* runTask(taskArguments, root);
+  const table = yield* fileSystem.readFileString(join(root, foundationTable));
+
+  return { result, table };
+});
+
+it.effect('runTask rules writes the rules table, exits 0, and prints nothing', () =>
+  Effect.gen(function* () {
+    const { result, table } = yield* run(['rules'], staleRepository);
+
+    expect(result).toEqual({ exitCode: 0, lines: [] });
+    expect(table).toBe(renderRuleTable());
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  'runTask rules exits 1 and names the sync record when it has no entry for the table',
+  () =>
     Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const root = yield* writeProject(files);
-      const result = yield* runTask(taskArguments, root);
-      const table = yield* fileSystem.readFileString(join(root, foundationTable));
+      const { result, table } = yield* run(['rules'], {
+        ...staleRepository,
+        [syncRecord]: '[files]\n',
+      });
 
-      return { result, table };
-    }),
-  );
+      expect(result.exitCode).toBe(1);
+      expect(result.lines).toHaveLength(1);
+      expect(result.lines[0]).toContain(syncRecord);
+      expect(table).toBe('stale\n');
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('runTask rules writes the rules table, exits 0, and prints nothing', async () => {
-  const { result, table } = await run(['rules'], staleRepository);
+it.effect('runTask rules exits 1 and names the sync record when it cannot be read', () =>
+  Effect.gen(function* () {
+    const { [syncRecord]: _removed, ...rest } = staleRepository;
+    const { result } = yield* run(['rules'], rest);
 
-  expect(result).toEqual({ exitCode: 0, lines: [] });
-  expect(table).toBe(renderRuleTable());
-});
+    expect(result.exitCode).toBe(1);
+    expect(result.lines).toHaveLength(1);
+    expect(result.lines[0]).toContain(syncRecord);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('runTask rules exits 1 and names the sync record when it has no entry for the table', async () => {
-  const { result, table } = await run(['rules'], { ...staleRepository, [syncRecord]: '[files]\n' });
-
-  expect(result.exitCode).toBe(1);
-  expect(result.lines).toHaveLength(1);
-  expect(result.lines[0]).toContain(syncRecord);
-  expect(table).toBe('stale\n');
-});
-
-it('runTask rules exits 1 and names the sync record when it cannot be read', async () => {
-  const { [syncRecord]: _removed, ...rest } = staleRepository;
-  const { result } = await run(['rules'], rest);
-
-  expect(result.exitCode).toBe(1);
-  expect(result.lines).toHaveLength(1);
-  expect(result.lines[0]).toContain(syncRecord);
-});
-
-it.each([
+it.effect.each([
   { name: 'no task', taskArguments: [] },
   { name: 'an unknown task', taskArguments: ['mutation'] },
   { name: 'an argument after rules', taskArguments: ['rules', '--check'] },
-])('runTask exits 1 with the usage and writes nothing for $name', async ({ taskArguments }) => {
-  const { result, table } = await run(taskArguments, staleRepository);
+])('runTask exits 1 with the usage and writes nothing for $name', ({ taskArguments }) =>
+  Effect.gen(function* () {
+    const { result, table } = yield* run(taskArguments, staleRepository);
 
-  expect(result.exitCode).toBe(1);
-  expect(result.lines).toHaveLength(1);
-  expect(result.lines[0]).toContain('xtask rules');
-  expect(table).toBe('stale\n');
-});
+    expect(result.exitCode).toBe(1);
+    expect(result.lines).toHaveLength(1);
+    expect(result.lines[0]).toContain('xtask rules');
+    expect(table).toBe('stale\n');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);

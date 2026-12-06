@@ -27,5 +27,6 @@ The TypeScript CLI, named `@sqve/stomme`. The package is private and not publish
 - Assert the rule and the path of a problem, never its message text.
 - Test a rule's decisions on the pure function that makes them. Test file access through the
   function that returns the Effect.
-- Run an Effect that reads files with `runOnDisk` from `tests/runOnDisk.ts`. Build its files in a
-  temporary directory, or read a checked-in fixture folder in place without writing to it.
+- Run an Effect that reads files with `it.effect` from `@effect/vitest`, and provide
+  `NodeServices.layer` in the test. Build its files in a temporary directory with `writeProject`, or
+  read a checked-in fixture folder in place without writing to it.

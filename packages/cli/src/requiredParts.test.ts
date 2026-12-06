@@ -1,10 +1,10 @@
 import { join } from 'node:path';
 
-import { Effect, FileSystem, PlatformError, Result } from 'effect';
-import { expect, it } from 'vitest';
+import { NodeServices } from '@effect/platform-node';
+import { expect, it } from '@effect/vitest';
+import { Effect, FileSystem, PlatformError } from 'effect';
 
 import { pathsAndRules } from '../tests/pathsAndRules.ts';
-import { runOnDisk } from '../tests/runOnDisk.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import { checkRequiredParts } from './requiredParts.ts';
 
@@ -22,60 +22,70 @@ const parts = [
 const completeProject = Object.fromEntries(parts.map((part) => [part, '']));
 
 const check = (files: Readonly<Record<string, string>>) =>
-  runOnDisk(Effect.flatMap(writeProject(files), (root) => checkRequiredParts(root)));
+  Effect.flatMap(writeProject(files), (root) => checkRequiredParts(root));
 
-it('checkRequiredParts reports nothing for a complete project', async () => {
-  expect(await check(completeProject)).toEqual([]);
-});
+it.effect('checkRequiredParts reports nothing for a complete project', () =>
+  Effect.gen(function* () {
+    const problems = yield* check(completeProject);
 
-it.each(parts)('checkRequiredParts reports only %s when it is missing', async (part) => {
-  const { [part]: _removed, ...rest } = completeProject;
+    expect(problems).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(pathsAndRules(await check(rest))).toEqual([[part, 'required-part']]);
-});
+it.effect.each(parts)('checkRequiredParts reports only %s when it is missing', (part) =>
+  Effect.gen(function* () {
+    const { [part]: _removed, ...rest } = completeProject;
+    const problems = yield* check(rest);
 
-it('checkRequiredParts reports every missing part in the listed order', async () => {
-  const problems = await check({ 'AGENTS.md': '' });
+    expect(pathsAndRules(problems)).toEqual([[part, 'required-part']]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(problems.map((problem) => problem.path)).toEqual(
-    parts.filter((part) => part !== 'AGENTS.md'),
-  );
-});
+it.effect('checkRequiredParts reports every missing part in the listed order', () =>
+  Effect.gen(function* () {
+    const problems = yield* check({ 'AGENTS.md': '' });
 
-it('checkRequiredParts reports a directory in place of a required part', async () => {
-  const { LICENSE: _removed, ...rest } = completeProject;
-  const problems = await check({ ...rest, 'LICENSE/keep': '' });
+    expect(problems.map((problem) => problem.path)).toEqual(
+      parts.filter((part) => part !== 'AGENTS.md'),
+    );
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(pathsAndRules(problems)).toEqual([['LICENSE', 'required-part']]);
-});
+it.effect('checkRequiredParts reports a directory in place of a required part', () =>
+  Effect.gen(function* () {
+    const { LICENSE: _removed, ...rest } = completeProject;
+    const problems = yield* check({ ...rest, 'LICENSE/keep': '' });
 
-it('checkRequiredParts accepts a required part that is a link to a file', async () => {
-  const { LICENSE: _removed, ...rest } = completeProject;
+    expect(pathsAndRules(problems)).toEqual([['LICENSE', 'required-part']]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  const problems = await runOnDisk(
+it.effect('checkRequiredParts accepts a required part that is a link to a file', () =>
+  Effect.gen(function* () {
+    const { LICENSE: _removed, ...rest } = completeProject;
+
+    const fileSystem = yield* FileSystem.FileSystem;
+    const root = yield* writeProject({ ...rest, 'LICENSE.txt': '' });
+
+    yield* fileSystem.symlink(join(root, 'LICENSE.txt'), join(root, 'LICENSE'));
+
+    const problems = yield* checkRequiredParts(root);
+
+    expect(problems).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  'checkRequiredParts fails with the platform error when stat on a required part is denied',
+  () =>
     Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const root = yield* writeProject({ ...rest, 'LICENSE.txt': '' });
+      const denied = PlatformError.systemError({
+        _tag: 'PermissionDenied',
+        module: 'FileSystem',
+        method: 'stat',
+        pathOrDescriptor: 'LICENSE',
+      });
 
-      yield* fileSystem.symlink(join(root, 'LICENSE.txt'), join(root, 'LICENSE'));
-
-      return yield* checkRequiredParts(root);
-    }),
-  );
-
-  expect(problems).toEqual([]);
-});
-
-it('checkRequiredParts fails with the platform error when stat on a required part is denied', async () => {
-  const denied = PlatformError.systemError({
-    _tag: 'PermissionDenied',
-    module: 'FileSystem',
-    method: 'stat',
-    pathOrDescriptor: 'LICENSE',
-  });
-
-  const failure = await runOnDisk(
-    Effect.gen(function* () {
       const root = yield* writeProject(completeProject);
       const deniedPath = join(root, 'LICENSE');
 
@@ -84,74 +94,65 @@ it('checkRequiredParts fails with the platform error when stat on a required par
         stat: (path) => (path === deniedPath ? Effect.fail(denied) : fileSystem.stat(path)),
       });
 
-      return yield* Effect.flip(
+      const failure = yield* Effect.flip(
         Effect.updateService(checkRequiredParts(root), FileSystem.FileSystem, denyingStat),
       );
-    }),
-  );
 
-  expect(failure).toBe(denied);
-});
+      expect(failure).toBe(denied);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('checkRequiredParts fails with the path when stat hits an I/O error', async () => {
-  const result = await runOnDisk(
-    Effect.gen(function* () {
-      const root = yield* writeProject(completeProject);
-      const failingPath = join(root, 'LICENSE');
+it.effect('checkRequiredParts fails with the path when stat hits an I/O error', () =>
+  Effect.gen(function* () {
+    const root = yield* writeProject(completeProject);
+    const failingPath = join(root, 'LICENSE');
 
-      const statError = PlatformError.systemError({
-        _tag: 'Unknown',
-        module: 'FileSystem',
-        method: 'stat',
-        pathOrDescriptor: failingPath,
-        syscall: 'stat',
-        cause: Object.assign(new Error('I/O error'), { code: 'EIO' }),
-      });
+    const statError = PlatformError.systemError({
+      _tag: 'Unknown',
+      module: 'FileSystem',
+      method: 'stat',
+      pathOrDescriptor: failingPath,
+      syscall: 'stat',
+      cause: Object.assign(new Error('I/O error'), { code: 'EIO' }),
+    });
 
-      const failingStat = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
-        ...fileSystem,
-        stat: (path) => (path === failingPath ? Effect.fail(statError) : fileSystem.stat(path)),
-      });
+    const failingStat = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+      ...fileSystem,
+      stat: (path) => (path === failingPath ? Effect.fail(statError) : fileSystem.stat(path)),
+    });
 
-      const outcome = yield* Effect.result(
-        Effect.updateService(checkRequiredParts(root), FileSystem.FileSystem, failingStat),
-      );
+    const failure = yield* Effect.flip(
+      Effect.updateService(checkRequiredParts(root), FileSystem.FileSystem, failingStat),
+    );
 
-      return { statError, outcome };
-    }),
-  );
+    expect(failure).toEqual(statError);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(result.outcome).toEqual(Result.fail(result.statError));
-});
+it.effect('checkRequiredParts fails when an existing required file cannot be read', () =>
+  Effect.gen(function* () {
+    const root = yield* writeProject(completeProject);
+    const deniedPath = join(root, 'LICENSE');
 
-it('checkRequiredParts fails when an existing required file cannot be read', async () => {
-  const result = await runOnDisk(
-    Effect.gen(function* () {
-      const root = yield* writeProject(completeProject);
-      const deniedPath = join(root, 'LICENSE');
+    const denied = PlatformError.systemError({
+      _tag: 'PermissionDenied',
+      module: 'FileSystem',
+      method: 'open',
+      pathOrDescriptor: deniedPath,
+    });
 
-      const denied = PlatformError.systemError({
-        _tag: 'PermissionDenied',
-        module: 'FileSystem',
-        method: 'open',
-        pathOrDescriptor: deniedPath,
-      });
+    const denyingRead = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+      ...fileSystem,
+      open: (path, options) =>
+        path === deniedPath && options?.flag === 'r'
+          ? Effect.fail(denied)
+          : fileSystem.open(path, options),
+    });
 
-      const denyingRead = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
-        ...fileSystem,
-        open: (path, options) =>
-          path === deniedPath && options?.flag === 'r'
-            ? Effect.fail(denied)
-            : fileSystem.open(path, options),
-      });
+    const failure = yield* Effect.flip(
+      Effect.updateService(checkRequiredParts(root), FileSystem.FileSystem, denyingRead),
+    );
 
-      const outcome = yield* Effect.result(
-        Effect.updateService(checkRequiredParts(root), FileSystem.FileSystem, denyingRead),
-      );
-
-      return { denied, outcome };
-    }),
-  );
-
-  expect(result.outcome).toEqual(Result.fail(result.denied));
-});
+    expect(failure).toEqual(denied);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);

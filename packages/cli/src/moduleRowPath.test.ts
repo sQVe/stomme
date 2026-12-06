@@ -1,7 +1,7 @@
+import { NodeServices } from '@effect/platform-node';
+import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
-import { expect, it } from 'vitest';
 
-import { runOnDisk } from '../tests/runOnDisk.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import type { ModuleRow } from './config/configText.ts';
 import { checkModuleRowPaths } from './moduleRowPath.ts';
@@ -11,31 +11,33 @@ const found = (problems: readonly Problem[]) =>
   problems.map(({ path, rule, key }) => [path, rule, key]);
 
 const check = (files: Readonly<Record<string, string>>, modules: readonly ModuleRow[]) =>
-  runOnDisk(Effect.flatMap(writeProject(files), (root) => checkModuleRowPaths(root, modules)));
+  Effect.flatMap(writeProject(files), (root) => checkModuleRowPaths(root, modules));
 
-it('checkModuleRowPaths accepts file, closed, and open rows whose paths exist', async () => {
-  const problems = await check(
-    {
-      'src/errors.ts': '',
-      'src/config/config.ts': '',
-      'src/config/models.ts': '',
-      'src/view/view.tsx': '',
-      'src/tool/tool.mts': '',
-      'src/core/lesson.ts': '',
-    },
-    [
-      { kind: 'file', name: 'errors', path: 'src/errors.ts' },
-      { kind: 'closed', name: 'config', path: 'src/config', public: ['src/config/models.ts'] },
-      { kind: 'closed', name: 'view', path: 'src/view', public: [] },
-      { kind: 'closed', name: 'tool', path: 'src/tool', public: [] },
-      { kind: 'open', name: 'core', path: 'src/core' },
-    ],
-  );
+it.effect('checkModuleRowPaths accepts file, closed, and open rows whose paths exist', () =>
+  Effect.gen(function* () {
+    const problems = yield* check(
+      {
+        'src/errors.ts': '',
+        'src/config/config.ts': '',
+        'src/config/models.ts': '',
+        'src/view/view.tsx': '',
+        'src/tool/tool.mts': '',
+        'src/core/lesson.ts': '',
+      },
+      [
+        { kind: 'file', name: 'errors', path: 'src/errors.ts' },
+        { kind: 'closed', name: 'config', path: 'src/config', public: ['src/config/models.ts'] },
+        { kind: 'closed', name: 'view', path: 'src/view', public: [] },
+        { kind: 'closed', name: 'tool', path: 'src/tool', public: [] },
+        { kind: 'open', name: 'core', path: 'src/core' },
+      ],
+    );
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it.each([
+it.effect.each([
   {
     name: 'a file row whose file does not exist',
     row: { kind: 'file', name: 'gone', path: 'src/gone.ts' },
@@ -63,24 +65,29 @@ it.each([
   },
 ] satisfies { name: string; row: ModuleRow; key: string }[])(
   'checkModuleRowPaths reports $name in stomme.toml',
-  async ({ row, key }) => {
-    const problems = await check(
-      {
-        'src/folder.ts/keep': '',
-        'src/config/models.ts': '',
-        'src/report/report.ts': '',
-      },
-      [row],
-    );
+  ({ row, key }) =>
+    Effect.gen(function* () {
+      const problems = yield* check(
+        {
+          'src/folder.ts/keep': '',
+          'src/config/models.ts': '',
+          'src/report/report.ts': '',
+        },
+        [row],
+      );
 
-    expect(found(problems)).toEqual([['stomme.toml', 'module-row-path', key]]);
-  },
+      expect(found(problems)).toEqual([['stomme.toml', 'module-row-path', key]]);
+    }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it('checkModuleRowPaths reports a closed folder row without its entry file as folder-module-entry', async () => {
-  const problems = await check({ 'src/config/models.ts': '' }, [
-    { kind: 'closed', name: 'config', path: 'src/config', public: ['src/config/models.ts'] },
-  ]);
+it.effect(
+  'checkModuleRowPaths reports a closed folder row without its entry file as folder-module-entry',
+  () =>
+    Effect.gen(function* () {
+      const problems = yield* check({ 'src/config/models.ts': '' }, [
+        { kind: 'closed', name: 'config', path: 'src/config', public: ['src/config/models.ts'] },
+      ]);
 
-  expect(found(problems)).toEqual([['stomme.toml', 'folder-module-entry', 'config']]);
-});
+      expect(found(problems)).toEqual([['stomme.toml', 'folder-module-entry', 'config']]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);

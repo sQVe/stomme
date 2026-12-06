@@ -1,19 +1,30 @@
 import { join } from 'node:path';
 
-import { expect, it } from 'vitest';
+import { NodeServices } from '@effect/platform-node';
+import { expect, it } from '@effect/vitest';
+import { Effect } from 'effect';
 
 import { checkAdrs, hasAdrIndex } from '../src/adr/adr.ts';
 import { checkProject } from '../src/checkProject.ts';
 import { repositoryRoot } from './repositoryRoot.ts';
-import { runOnDisk } from './runOnDisk.ts';
 
-it('stomme passes its own check', async () => {
-  expect(await runOnDisk(checkProject(repositoryRoot))).toEqual([]);
-});
+it.effect('stomme passes its own check', () =>
+  Effect.gen(function* () {
+    const problems = yield* checkProject(repositoryRoot);
 
-it('the shared ADRs keep the ADR rules', async () => {
-  const foundation = join(repositoryRoot, 'foundation');
+    expect(problems).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(await runOnDisk(hasAdrIndex(foundation, 'shared/adr'))).toBe(true);
-  expect(await runOnDisk(checkAdrs(foundation, 'shared/adr'))).toEqual([]);
-});
+it.effect('the shared ADRs keep the ADR rules', () =>
+  Effect.gen(function* () {
+    const foundation = join(repositoryRoot, 'foundation');
+    const indexed = yield* hasAdrIndex(foundation, 'shared/adr');
+
+    expect(indexed).toBe(true);
+
+    const problems = yield* checkAdrs(foundation, 'shared/adr');
+
+    expect(problems).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
