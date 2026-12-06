@@ -1,6 +1,6 @@
 schema = 1
 
 [[violations]]
-path = "src/domain"
-rule = "role-folder"
-key = "cli:domain"
+path = "stomme.toml"
+rule = "module-row-path"
+key = "domain:src/domain"

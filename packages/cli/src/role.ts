@@ -54,22 +54,6 @@ const pathProblem = (root: string, name: string, path: string) =>
     return undefined;
   });
 
-const folderProblem = (name: string, path: string): Problem | undefined => {
-  const normalized = normalizePath(path);
-  const folder = normalized.split('/').at(-1) ?? '';
-
-  if (folder === name || folder.endsWith(`-${name}`)) {
-    return undefined;
-  }
-
-  return {
-    rule: 'role-folder',
-    path: normalized,
-    message: `gives role \`${name}\` the folder \`${normalized}\`; name the folder \`${name}\` or end it with \`-${name}\``,
-    key: `${name}:${folder}`,
-  };
-};
-
 const roleProblem = (root: string, name: string, path: string) =>
   Effect.gen(function* () {
     if (!roleNames.has(name)) {
@@ -80,11 +64,11 @@ const roleProblem = (root: string, name: string, path: string) =>
 
     const message = yield* pathProblem(root, name, path);
 
-    if (message !== undefined) {
-      return { rule: 'role-path', path: configFile, message } satisfies Problem;
+    if (message === undefined) {
+      return undefined;
     }
 
-    return folderProblem(name, path);
+    return { rule: 'role-path', path: configFile, message } satisfies Problem;
   });
 
 const byRoleName = ([first]: readonly [string, string], [second]: readonly [string, string]) =>

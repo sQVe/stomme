@@ -21,7 +21,8 @@ it('checkProject reports the problems of every check in one run', async () => {
 
   const problems = await check({
     ...rest,
-    'stomme.toml': 'schema = 1\n\n[roles]\ncli = "src/tool"\nserver = "src/cli"\n',
+    'stomme.toml':
+      'schema = 1\n\n[roles]\ncli = "src/tool"\nserver = "src/cli"\n\n[modules.gone]\npath = "src/gone.ts"\n',
     'src/tool/tool.ts': '',
     'docs/adr/0001-one.md': '# One\n',
     'LICENSE/keep': '',
@@ -30,8 +31,8 @@ it('checkProject reports the problems of every check in one run', async () => {
   expect(problems).toEqual([
     ['LICENSE', 'required-part'],
     ['docs/adr/0001-one.md', 'adr-heading'],
-    ['src/tool', 'role-folder'],
     ['stomme.toml', 'role-name'],
+    ['stomme.toml', 'module-row-path'],
   ]);
 });
 
