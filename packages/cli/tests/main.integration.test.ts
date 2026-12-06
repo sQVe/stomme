@@ -1,16 +1,19 @@
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { Effect } from 'effect';
 import { expect, it } from 'vitest';
 
 import { completeProject } from './completeProject.ts';
+import { repositoryRoot } from './repositoryRoot.ts';
 import { runNode } from './runNode.ts';
 import { runOnDisk } from './runOnDisk.ts';
 import { writeProject } from './writeProject.ts';
 
+const entryPoint = fileURLToPath(new URL('../src/main.ts', import.meta.url));
+
 it('stomme check exits 1 when a required file is missing', async () => {
   const { LICENSE: _removed, ...files } = completeProject;
-  const entryPoint = fileURLToPath(new URL('../src/main.ts', import.meta.url));
 
   const result = await runOnDisk(
     Effect.flatMap(writeProject(files), (root) => runNode(entryPoint, ['check'], root)),
@@ -19,4 +22,39 @@ it('stomme check exits 1 when a required file is missing', async () => {
   expect(result.stderr).toContain('LICENSE');
   expect(result.stderr).toContain('[required-part]');
   expect(result.exitCode).toBe(1);
+});
+
+it('stomme ocr-coverage prints the section on standard output and the status on standard error', async () => {
+  const fixture = join(repositoryRoot, 'packages/cli/tests/fixtures/ocr-results/failed.json');
+  const result = await runOnDisk(runNode(entryPoint, ['ocr-coverage', fixture]));
+
+  expect(result.stdout).toBe(
+    [
+      '### Review coverage',
+      '',
+      'The OCR review failed. OCR reviewed 0 of 1 selected file.',
+      '',
+      'Not reviewed:',
+      '',
+      '- `main.rs`: `provider`, `provider or subtask request failed`',
+      '',
+    ].join('\n'),
+  );
+
+  expect(result.stderr).toBe(
+    [
+      'stomme: OCR review failed: reviewed 0 of 1 selected file',
+      'stomme: main.rs: not reviewed (provider: provider or subtask request failed)',
+      '',
+    ].join('\n'),
+  );
+
+  expect(result.exitCode).toBe(1);
+});
+
+it('stomme ocr-coverage exits 2 for a partial review', async () => {
+  const fixture = join(repositoryRoot, 'packages/cli/tests/fixtures/ocr-results/partial.json');
+  const result = await runOnDisk(runNode(entryPoint, ['ocr-coverage', fixture]));
+
+  expect(result.exitCode).toBe(2);
 });

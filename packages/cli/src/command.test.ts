@@ -1,7 +1,10 @@
+import { join } from 'node:path';
+
 import { Effect, FileSystem, PlatformError } from 'effect';
 import { expect, it } from 'vitest';
 
 import { completeProject } from '../tests/completeProject.ts';
+import { repositoryRoot } from '../tests/repositoryRoot.ts';
 import { runOnDisk } from '../tests/runOnDisk.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import { formatProblem, runCommand } from './command.ts';
@@ -151,4 +154,142 @@ it.each([
 
   expect(result.exitCode).toBe(1);
   expect(result.lines[0]).toContain('stomme guides <dir>');
+});
+
+const resultFixtures = join(repositoryRoot, 'packages/cli/tests/fixtures/ocr-results');
+const coverage = (file: string) => run(['ocr-coverage', file], {});
+
+it('runCommand ocr-coverage exits 0 for the complete result', async () => {
+  expect(await coverage(join(resultFixtures, 'complete.json'))).toEqual({
+    exitCode: 0,
+    outputLines: ['### Review coverage', '', 'OCR reviewed 1 of 1 selected file.'],
+    lines: ['stomme: OCR review complete: reviewed 1 of 1 selected file'],
+  });
+});
+
+it('runCommand ocr-coverage exits 2 for the partial result and names only the unreviewed file', async () => {
+  expect(await coverage(join(resultFixtures, 'partial.json'))).toEqual({
+    exitCode: 2,
+    outputLines: [
+      '### Review coverage',
+      '',
+      'OCR reviewed 5 of 6 selected files. The check fails until every selected file is reviewed.',
+      '',
+      'Not reviewed:',
+      '',
+      '- `crates/stomme-cli/src/sync.rs`: `budget`, `reached the maximum tool-request rounds without finishing`',
+      '',
+      '<details>',
+      '<summary>12 files excluded by the review rules</summary>',
+      '',
+      '- `crates/stomme-cli/src/check/synced_files/tests.rs`: `default_path`',
+      '- `crates/stomme-cli/src/guides/tests.rs`: `default_path`',
+      '- `crates/stomme-cli/src/ocr_rules/tests.rs`: `default_path`',
+      '- `crates/stomme-cli/src/owned/tests.rs`: `default_path`',
+      '- `crates/stomme-cli/src/sync/tests.rs`: `default_path`',
+      '- `docs/adr/0002-purpose-and-design.md`: `unsupported_ext`',
+      '- `docs/adr/0013-consumer-guides.md`: `unsupported_ext`',
+      '- `docs/adr/0016-open-code-review.md`: `unsupported_ext`',
+      '- `docs/adr/README.md`: `unsupported_ext`',
+      '- `docs/development.md`: `unsupported_ext`',
+      '- `docs/stomme/.sync-record.toml`: `user_exclude`',
+      '- `docs/stomme/ocr-rules.json`: `user_exclude`',
+      '</details>',
+    ],
+    lines: [
+      'stomme: OCR review partial: reviewed 5 of 6 selected files',
+      'stomme: crates/stomme-cli/src/sync.rs: not reviewed (budget: reached the maximum tool-request rounds without finishing)',
+    ],
+  });
+});
+
+it('runCommand ocr-coverage exits 1 for the failed result and names every file', async () => {
+  expect(await coverage(join(resultFixtures, 'failed.json'))).toEqual({
+    exitCode: 1,
+    outputLines: [
+      '### Review coverage',
+      '',
+      'The OCR review failed. OCR reviewed 0 of 1 selected file.',
+      '',
+      'Not reviewed:',
+      '',
+      '- `main.rs`: `provider`, `provider or subtask request failed`',
+    ],
+    lines: [
+      'stomme: OCR review failed: reviewed 0 of 1 selected file',
+      'stomme: main.rs: not reviewed (provider: provider or subtask request failed)',
+    ],
+  });
+});
+
+it('runCommand ocr-coverage exits 0 for the skipped result', async () => {
+  expect(await coverage(join(resultFixtures, 'skipped.json'))).toEqual({
+    exitCode: 0,
+    outputLines: [
+      '### Review coverage',
+      '',
+      'OCR selected no files to review.',
+      '',
+      '<details>',
+      '<summary>1 file excluded by the review rules</summary>',
+      '',
+      '- `main.rs`: `user_exclude`',
+      '</details>',
+    ],
+    lines: ['stomme: OCR review skipped: no files selected'],
+  });
+});
+
+it('runCommand ocr-coverage reads a result file relative to the working directory', async () => {
+  const result = await run(['ocr-coverage', 'out/result.json'], {
+    'out/result.json': JSON.stringify({
+      status: 'skipped',
+      manifest: {
+        schema_version: 'ocr.run-manifest/v1',
+        terminal_state: 'skipped',
+        coverage: { selected: [], completed: [], reused: [], failed: [], waived: [], excluded: [] },
+      },
+    }),
+  });
+
+  expect(result.exitCode).toBe(0);
+  expect(result.outputLines).toContain('OCR selected no files to review.');
+});
+
+it('runCommand ocr-coverage exits 1 and prints no fragment for an unusable result', async () => {
+  const result = await run(['ocr-coverage', 'result.json'], { 'result.json': '{"status":1}' });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.outputLines).toBeUndefined();
+  expect(result.lines).toHaveLength(1);
+  expect(result.lines[0]).toMatch(/^stomme: result\.json /u);
+});
+
+it.each([
+  { name: 'a missing result file', file: 'missing.json', label: 'missing.json' },
+  {
+    name: 'a missing result file with a line break in its name',
+    file: 'missing\n.json',
+    label: String.raw`missing\n.json`,
+  },
+])('runCommand ocr-coverage exits 1 with one line for $name', async ({ file, label }) => {
+  const result = await coverage(file);
+
+  expect(result.exitCode).toBe(1);
+  expect(result.outputLines).toBeUndefined();
+  expect(result.lines).toHaveLength(1);
+  expect(result.lines[0]?.startsWith(`stomme: could not read ${label}: `)).toBe(true);
+  expect(result.lines[0]).not.toContain('\n');
+});
+
+it.each([
+  { name: 'ocr-coverage without a result file', commandArguments: ['ocr-coverage'] },
+  { name: 'ocr-coverage with an empty result file', commandArguments: ['ocr-coverage', ''] },
+  { name: 'ocr-coverage with two result files', commandArguments: ['ocr-coverage', 'a', 'b'] },
+])('runCommand exits 1 with the usage for $name', async ({ commandArguments }) => {
+  const result = await run(commandArguments, { a: '', b: '' });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.outputLines).toBeUndefined();
+  expect(result.lines[0]).toContain('stomme ocr-coverage <result-file>');
 });
