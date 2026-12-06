@@ -237,24 +237,33 @@ export const loadingTests: PackageTests = (context) => {
     expect,
     onTestFinished,
   }) => {
-    // Type-aware rules need a typed `effect` import, and the consumer does not install Effect. Only
-    // `model.ts` is linted.
+    // Type-aware rules need typed `effect` and `@effect/ui` imports, and the consumer installs
+    // neither. Only `model.ts` and `constant.ts` are linted.
     const files = {
       'effect.d.ts': lines(
         "declare module 'effect' {",
         '  export const Schema: { Struct: (fields: object) => object; Number: object };',
         '}',
+        '',
+        "declare module '@effect/ui/html' {",
+        '  export const Html: { component: (definition: object) => object };',
+        '}',
       ),
       'model.ts': lines(
+        "import { Html } from '@effect/ui/html';",
         "import { Schema } from 'effect';",
         '',
         'export const Model = Schema.Struct({ count: Schema.Number });',
+        '',
+        'export const Counter = Html.component({ model: Model });',
       ),
+      'constant.ts': lines('export const MaxItems = 3;'),
     };
 
     const { folder } = await context.caseFolder(files, onTestFinished, 'effect-ui');
     const project = join(context.consumer.directory, 'effect-ui');
     const withPreset = await context.consumer.styleLint([join(folder, 'model.ts')], project);
+    const constant = await context.consumer.styleLint([join(folder, 'constant.ts')], project);
 
     const { folder: baseFolder } = await context.caseFolder(files, onTestFinished);
     const withoutPreset = await context.consumer.styleLint([join(baseFolder, 'model.ts')]);
@@ -262,6 +271,7 @@ export const loadingTests: PackageTests = (context) => {
     expect(withPreset.error).toBeUndefined();
     expect(diagnosticOutput(withPreset.stdout)).toBe('');
     expect(withPreset.status).toBe(0);
+    expect(constant.stdout).toContain('naming-convention');
     expect(withoutPreset.stdout).toContain('naming-convention');
   });
 };
