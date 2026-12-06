@@ -5,8 +5,9 @@ Apply these rules with the [Effect guide](../effect/guide.md) to every package t
 Effect rule it replaces. Each rule starts with its ID in the [rules table](../../shared/rules.md).
 
 Add the `effectUi` preset of `@sqve/stomme-ts-style` to the lint config, so Effect UI's PascalCase
-components, mounts, and schemas pass the naming rule. A view's `h` chains, and kit chains that wrap
-an `h` element, can nest.
+components, mounts, and schemas pass the naming rule. The view builder is `h`, so a view's `h`
+chains, and kit chains that wrap an `h` element, may stay inline as arguments, as the
+[coding guide](../../shared/coding.md) allows.
 
 Effect UI ships in the `effect` package, under `effect/ui`. Its docs ship there too, in
 `node_modules/effect/ai-docs/src/90_ui/`. Read them at the `effect` version the project pins.
