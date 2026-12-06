@@ -208,7 +208,7 @@ export const checkPackagePins = (
       return [];
     }
 
-    return findPackagePinProblems(file.text, packagePins).map((message): Problem => ({
+    return findPackagePinProblems(file.text, packagePins).map(({ message }): Problem => ({
       rule: 'package-pin',
       path: manifestFile,
       message,
