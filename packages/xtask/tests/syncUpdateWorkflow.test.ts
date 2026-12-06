@@ -179,7 +179,13 @@ it('fetches and validates the bundle before creating the App token', async () =>
     ARTIFACT_ID: expression('needs.sync.outputs.artifact'),
   });
 
-  expect(workflowStep(steps, 'bundle').env, syncWorkflowPath).toMatchObject({
+  const bundle = workflowStep(steps, 'bundle');
+  const bundlePath = `${syncWorkflowPath}: jobs.push.steps.bundle`;
+
+  expect(bundle, bundlePath).not.toHaveProperty('if');
+  expect(bundle, bundlePath).not.toHaveProperty('continue-on-error');
+
+  expect(bundle.env, bundlePath).toMatchObject({
     WORK: expression('steps.artifact.outputs.directory'),
     GITHUB_TOKEN: expression('github.token'),
     REPOSITORY: expression('github.repository'),
