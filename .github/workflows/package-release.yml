@@ -22,6 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -37,6 +38,11 @@ jobs:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: |
           if [ -n "$TAG" ]; then
+            if ! git merge-base --is-ancestor "$COMMIT" refs/remotes/origin/main; then
+              echo "The commit of $TAG is not an ancestor of origin/main." >&2
+              exit 1
+            fi
+
             pnpm xtask release-pack --tag "$TAG" --commit "$COMMIT" "$RUNNER_TEMP/tarballs"
           else
             pnpm xtask release-pack --all --commit "$COMMIT" "$RUNNER_TEMP/tarballs"

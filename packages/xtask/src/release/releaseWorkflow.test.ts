@@ -10,22 +10,52 @@ import { fakeTool } from '../../tests/fakeTool.ts';
 import { repositoryRoot } from '../repositoryRoot.ts';
 import { runProcess } from './runProcess.ts';
 
-const publishScript = (workflow: string) => {
-  const [, publishStep] = workflow.split('      - name: Publish the gated tarballs\n');
-  const [step] = publishStep?.split('\n      - name: ') ?? [];
+const workflowFile = '.github/workflows/package-release.yml';
+
+const stepScript = (workflow: string, name: string) => {
+  const [, namedStep] = workflow.split(`      - name: ${name}\n`);
+  const [step] = namedStep?.split(/\n      - (?:name|uses): /u) ?? [];
   const [, script] = step?.split('        run: |\n') ?? [];
 
   if (script === undefined) {
-    throw new Error('The publish step has no shell script.');
+    throw new Error(`The step ${name} has no shell script.`);
   }
 
   return script;
 };
 
+const runStep = (script: string, cwd: string, env: Record<string, string>) =>
+  runProcess('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], { cwd, env });
+
+it('the pack job refuses a tag outside main before it packs', async () => {
+  const { result, packed } = await runOnDisk(
+    Effect.gen(function* () {
+      const workflow = yield* readText(repositoryRoot, workflowFile);
+      const folder = yield* writeProject({});
+      const git = yield* fakeTool('exit 1', 'git');
+      const pnpm = yield* fakeTool('touch packed', 'pnpm');
+      const toolPath = [dirname(git), dirname(pnpm), process.env.PATH ?? ''].join(delimiter);
+      const script = stepScript(workflow, 'Pack the release');
+      const result = yield* runStep(script, folder, {
+        PATH: toolPath,
+        TAG: 'v1.2.3',
+        COMMIT: 'off-main-commit',
+        RUNNER_TEMP: folder,
+      });
+
+      return { result, packed: yield* fileExists(folder, 'packed') };
+    }),
+  );
+
+  expect(result.exitCode).toBe(1);
+  expect(result.output).toContain('is not an ancestor of origin/main');
+  expect(packed).toBe(false);
+});
+
 const publish = (view: string, publishes = true) =>
   runOnDisk(
     Effect.gen(function* () {
-      const workflow = yield* readText(repositoryRoot, '.github/workflows/package-release.yml');
+      const workflow = yield* readText(repositoryRoot, workflowFile);
       const tarballs = yield* writeProject({});
       const row = `@sqve/stomme\\t1.2.3\\tsqve-stomme-1.2.3.tgz\\t${String(publishes)}`;
       const jq = yield* fakeTool(`printf '${row}\\n'`, 'jq');
@@ -40,19 +70,8 @@ esac`,
 
       const toolPath = [dirname(jq), dirname(npm), process.env.PATH ?? ''].join(delimiter);
 
-      const shellArguments = [
-        '--noprofile',
-        '--norc',
-        '-eo',
-        'pipefail',
-        '-c',
-        publishScript(workflow),
-      ];
-
-      const result = yield* runProcess('bash', shellArguments, {
-        cwd: tarballs,
-        env: { PATH: toolPath },
-      });
+      const script = stepScript(workflow, 'Publish the gated tarballs');
+      const result = yield* runStep(script, tarballs, { PATH: toolPath });
 
       return { result, published: yield* fileExists(tarballs, 'published') };
     }),
