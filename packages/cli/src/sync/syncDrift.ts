@@ -19,7 +19,7 @@ interface EntryState {
 }
 
 export interface OwnedState extends EntryState {
-  readonly expected: string;
+  readonly expected: string | undefined;
 }
 
 interface DroppedState extends EntryState {
@@ -89,6 +89,10 @@ const ownedProblem = (
 
   const recorded = recordedFiles?.[key];
   const content = classifyContent(state.hash, expected, recorded);
+
+  if (expected === undefined) {
+    return content === 'edited' ? { key, kind: 'edited' } : undefined;
+  }
 
   if (content === 'stale') {
     return drift(key, 'holds the text of another stomme release; run `stomme sync`');
