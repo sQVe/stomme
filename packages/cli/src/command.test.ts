@@ -264,16 +264,11 @@ it.effect(
           '',
           'Not reviewed:',
           '',
-          '- `crates/stomme-cli/src/sync.rs`: `budget`, `reached the maximum tool-request rounds without finishing`',
+          '- `packages/cli/src/sync.ts`: `budget`, `reached the maximum tool-request rounds without finishing`',
           '',
           '<details>',
           '<summary>12 files excluded by the review rules</summary>',
           '',
-          '- `crates/stomme-cli/src/check/synced_files/tests.rs`: `default_path`',
-          '- `crates/stomme-cli/src/guides/tests.rs`: `default_path`',
-          '- `crates/stomme-cli/src/ocr_rules/tests.rs`: `default_path`',
-          '- `crates/stomme-cli/src/owned/tests.rs`: `default_path`',
-          '- `crates/stomme-cli/src/sync/tests.rs`: `default_path`',
           '- `docs/adr/0002-purpose-and-design.md`: `unsupported_ext`',
           '- `docs/adr/0013-consumer-guides.md`: `unsupported_ext`',
           '- `docs/adr/0016-open-code-review.md`: `unsupported_ext`',
@@ -281,11 +276,16 @@ it.effect(
           '- `docs/development.md`: `unsupported_ext`',
           '- `docs/stomme/.sync-record.toml`: `user_exclude`',
           '- `docs/stomme/ocr-rules.json`: `user_exclude`',
+          '- `packages/cli/src/check/syncedFiles.test.ts`: `default_path`',
+          '- `packages/cli/src/guides.test.ts`: `default_path`',
+          '- `packages/cli/src/ocrRules.test.ts`: `default_path`',
+          '- `packages/cli/src/owned.test.ts`: `default_path`',
+          '- `packages/cli/src/sync.test.ts`: `default_path`',
           '</details>',
         ],
         lines: [
           'stomme: OCR review partial: reviewed 5 of 6 selected files',
-          'stomme: crates/stomme-cli/src/sync.rs: not reviewed (budget: reached the maximum tool-request rounds without finishing)',
+          'stomme: packages/cli/src/sync.ts: not reviewed (budget: reached the maximum tool-request rounds without finishing)',
         ],
       });
     }).pipe(Effect.provide(services)),
@@ -304,11 +304,11 @@ it.effect('runCommand ocr-coverage exits 1 for the failed result and names every
         '',
         'Not reviewed:',
         '',
-        '- `main.rs`: `provider`, `provider or subtask request failed`',
+        '- `main.ts`: `provider`, `provider or subtask request failed`',
       ],
       lines: [
         'stomme: OCR review failed: reviewed 0 of 1 selected file',
-        'stomme: main.rs: not reviewed (provider: provider or subtask request failed)',
+        'stomme: main.ts: not reviewed (provider: provider or subtask request failed)',
       ],
     });
   }).pipe(Effect.provide(services)),
@@ -328,7 +328,7 @@ it.effect('runCommand ocr-coverage exits 0 for the skipped result', () =>
         '<details>',
         '<summary>1 file excluded by the review rules</summary>',
         '',
-        '- `main.rs`: `user_exclude`',
+        '- `main.ts`: `user_exclude`',
         '</details>',
       ],
       lines: ['stomme: OCR review skipped: no files selected'],
@@ -613,11 +613,11 @@ it.effect('runCommand init exits 1 without a release commit and writes nothing',
 
 it.effect('runCommand init reports an invalid request before it looks for the release commit', () =>
   Effect.gen(function* () {
-    const { init, files } = yield* initThen(['--name', 'demo', '--layers', 'gpui'], {}, {});
+    const { init, files } = yield* initThen(['--name', 'demo', '--layers', 'vue'], {}, {});
 
     expect(init.exitCode).toBe(1);
     expect(init.lines).toHaveLength(1);
-    expect(init.lines[0]).toContain('gpui');
+    expect(init.lines[0]).toContain('vue');
     expect(init.lines[0]).toContain('[invalid-layers]');
     expect(files).toEqual({});
   }).pipe(Effect.provide(services)),

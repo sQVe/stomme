@@ -23,9 +23,9 @@
   "comments": null,
   "groups": [
     {
-      "label": "main.rs",
+      "label": "main.ts",
       "files": [
-        "main.rs"
+        "main.ts"
       ]
     }
   ],
@@ -53,7 +53,7 @@
       "selected": [
         {
           "item_id": "439872b08f81f32fe6cb7e1c15d60edb1a85de1567b1936d4832c64fc6703ee6",
-          "path": "main.rs",
+          "path": "main.ts",
           "fingerprint": "ec4797a876211a6707cc81e9137e0759d472d950bae9723b18eda6479e2d9332"
         }
       ],
@@ -62,7 +62,7 @@
       "failed": [
         {
           "item_id": "439872b08f81f32fe6cb7e1c15d60edb1a85de1567b1936d4832c64fc6703ee6",
-          "path": "main.rs",
+          "path": "main.ts",
           "fingerprint": "ec4797a876211a6707cc81e9137e0759d472d950bae9723b18eda6479e2d9332",
           "classification": "provider",
           "reason": "provider or subtask request failed"
@@ -86,7 +86,7 @@
         "logical_request_id": "971edbdaf58b378d62367fe3d0c8a2a98737c5e1eefeeafa788e65fa7f12023a",
         "provider": "chatgpt",
         "model": "does-not-exist-model",
-        "file_path": "main.rs",
+        "file_path": "main.ts",
         "task_type": "main_task",
         "request_no": 1,
         "outcome": "failed",

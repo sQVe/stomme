@@ -70,7 +70,7 @@ it('parseInitArguments accepts a name of 214 characters and refuses a longer one
 });
 
 it.each([
-  { name: 'an unknown layer', layers: 'pi,gpui' },
+  { name: 'an unknown layer', layers: 'pi,vue' },
   { name: 'a layer that is listed twice', layers: 'pi,pi' },
   { name: 'an empty layer name', layers: 'pi,' },
 ])('parseInitArguments refuses $name', ({ layers }) => {

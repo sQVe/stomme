@@ -66,7 +66,7 @@ it('accepts a config that holds only the schema', () => {
 });
 
 it('reads no version and no language', () => {
-  const result = parseConfig('schema = 1\nversion = 9\nlanguage = "rust"\n', '/project');
+  const result = parseConfig('schema = 1\nversion = 9\nlanguage = "typescript"\n', '/project');
 
   expect(result.ok).toBe(true);
 });
