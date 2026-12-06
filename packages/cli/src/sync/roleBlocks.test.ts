@@ -188,3 +188,11 @@ it('markedBlocks refuses a marked item without rule text', () => {
     expect.objectContaining({ reason: 'empty-block' }),
   );
 });
+
+it('markedBlocks refuses a standalone quoted marker as nested', () => {
+  const text = '> <!-- role:core -->\n';
+
+  expect(() => markedBlocks(text, 'core')).toThrow(
+    expect.objectContaining({ reason: 'nested-marker' }),
+  );
+});
