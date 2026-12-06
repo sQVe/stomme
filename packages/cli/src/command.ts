@@ -51,7 +51,7 @@ const fixedRefusalMessages = {
   'not-a-file': 'is not a regular file',
   'not-a-folder': 'is not a folder',
   'not-text': 'is not valid UTF-8 text',
-  'symbolic-link': 'is a symbolic link; synced files must stay inside the folder',
+  'symbolic-link': 'is a symbolic link; use a regular file or folder',
 };
 
 const refusalMessage = (refusal: Exclude<Refusal, { readonly problems: unknown }>): string => {

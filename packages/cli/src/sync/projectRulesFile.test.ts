@@ -105,49 +105,64 @@ it.each(['review.MD', 'review.markdown', 'review.txt', 'review.TxT'])(
 );
 
 it.each([
-  { name: 'a rule file that is not JSON', files: { [ruleFile]: '{' }, path: ruleFile },
+  {
+    name: 'a rule file that is not JSON',
+    files: { [ruleFile]: '{' },
+    path: ruleFile,
+    reason: 'ocr-rules',
+  },
   {
     name: 'a rule file with a key it does not know',
     files: { [ruleFile]: '{"model":"x"}' },
     path: ruleFile,
+    reason: 'ocr-rules',
   },
-  { name: 'a folder as the rule file', files: { [`${ruleFile}/keep`]: '' }, path: ruleFile },
+  {
+    name: 'a folder as the rule file',
+    files: { [`${ruleFile}/keep`]: '' },
+    path: ruleFile,
+    reason: 'not-a-file',
+  },
   {
     name: 'a file as the .opencodereview folder',
     files: { '.opencodereview': '' },
     path: '.opencodereview',
+    reason: 'not-a-folder',
   },
   {
     name: 'a rule text file that does not exist',
     files: { [ruleFile]: oneRule('review.md') },
     path: '.opencodereview/review.md',
+    reason: 'ocr-rules',
   },
   {
     name: 'a rule text file that is a folder',
     files: { [ruleFile]: oneRule('review.md'), '.opencodereview/review.md/keep': '' },
     path: '.opencodereview/review.md',
+    reason: 'not-a-file',
   },
   ...['../../review.md', '/review.md', 'docs/../../../review.md'].map((file) => ({
     name: `the rule text file ${file} outside the project`,
     files: { [ruleFile]: oneRule(file) },
     path: ruleFile,
+    reason: 'ocr-rules',
   })),
-])('readProjectRules refuses $name', async ({ files, path }) => {
-  expect(await refusal(files)).toEqual({ reason: 'ocr-rules', path });
+])('readProjectRules refuses $name', async ({ files, path, reason }) => {
+  expect(await refusal(files)).toEqual({ reason, path });
 });
 
 it('readProjectRules refuses a rule file that is a symbolic link', async () => {
   const files = { 'outside/rule.json': '{"rules":[]}', '.opencodereview/keep': '' };
   const found = await refusal(files, (root) => linkTo(root, 'outside/rule.json', ruleFile));
 
-  expect(found).toEqual({ reason: 'ocr-rules', path: ruleFile });
+  expect(found).toEqual({ reason: 'symbolic-link', path: ruleFile });
 });
 
 it('readProjectRules refuses a .opencodereview folder that is a symbolic link', async () => {
   const files = { [`outside/rule.json`]: oneRule('Outside marker') };
   const found = await refusal(files, (root) => linkTo(root, 'outside', '.opencodereview'));
 
-  expect(found).toEqual({ reason: 'ocr-rules', path: '.opencodereview' });
+  expect(found).toEqual({ reason: 'symbolic-link', path: '.opencodereview' });
 });
 
 it('readProjectRules refuses a rule text file reached through a symbolic link', async () => {
@@ -155,7 +170,7 @@ it('readProjectRules refuses a rule text file reached through a symbolic link', 
 
   const found = await refusal(files, (root) => linkTo(root, 'outside', '.opencodereview/shared'));
 
-  expect(found).toEqual({ reason: 'ocr-rules', path: '.opencodereview/shared' });
+  expect(found).toEqual({ reason: 'symbolic-link', path: '.opencodereview/shared' });
 });
 
 it('readProjectRules refuses a rule text file that is a symbolic link', async () => {
@@ -165,7 +180,7 @@ it('readProjectRules refuses a rule text file that is a symbolic link', async ()
     linkTo(root, 'outside/team.md', '.opencodereview/team.md'),
   );
 
-  expect(found).toEqual({ reason: 'ocr-rules', path: '.opencodereview/team.md' });
+  expect(found).toEqual({ reason: 'symbolic-link', path: '.opencodereview/team.md' });
 });
 
 it.each([
@@ -180,5 +195,5 @@ it.each([
     writeBytes(root, path, invalidText),
   );
 
-  expect(found).toEqual({ reason: 'ocr-rules', path });
+  expect(found).toEqual({ reason: 'not-text', path });
 });
