@@ -1,6 +1,6 @@
 import type { ESTree, Rule } from '@oxlint/plugins';
 
-import { isWrappedExpression } from '../shared/wrappedExpression.ts';
+import { isWrappedExpression } from '../syntax/wrappedExpression.ts';
 
 const maximumChecks = 3;
 

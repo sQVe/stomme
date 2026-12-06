@@ -1,6 +1,6 @@
 import type { Rule } from '@oxlint/plugins';
 
-import { hasDisableReason, isDisableDirective } from '../shared/comments.ts';
+import { hasDisableReason, isDisableDirective } from '../syntax/comments.ts';
 
 export const requireDisableReasonRule: Rule = {
   meta: {

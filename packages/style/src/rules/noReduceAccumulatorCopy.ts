@@ -1,8 +1,8 @@
 import type { ESTree, Rule, SourceCode, Variable } from '@oxlint/plugins';
 
-import { staticPropertyName } from '../shared/memberExpressions.ts';
-import { constBinding, isGlobalName, isReassigned, resolveVariable } from '../shared/variables.ts';
-import { unwrapExpressionAndChain } from '../shared/wrappedExpression.ts';
+import { staticPropertyName } from '../syntax/memberExpressions.ts';
+import { constBinding, isGlobalName, isReassigned, resolveVariable } from '../syntax/variables.ts';
+import { unwrapExpressionAndChain } from '../syntax/wrappedExpression.ts';
 
 type Callback = ESTree.ArrowFunctionExpression | ESTree.Function;
 

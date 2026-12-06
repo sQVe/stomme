@@ -1,7 +1,7 @@
 import type { ESTree, Rule, SourceCode } from '@oxlint/plugins';
 
-import { createTypeAliasEnvironment, resolvedTypeMatches } from '../shared/typeAliasResolution.ts';
-import type { TypeAliasEnvironment } from '../shared/typeAliasResolution.ts';
+import { createTypeAliasEnvironment, resolvedTypeMatches } from '../syntax/typeAliasResolution.ts';
+import type { TypeAliasEnvironment } from '../syntax/typeAliasResolution.ts';
 
 type ParameterOwner =
   | ESTree.ArrowFunctionExpression

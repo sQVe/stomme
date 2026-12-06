@@ -1,6 +1,6 @@
 import type { Rule } from '@oxlint/plugins';
 
-import { isLicenseHeader, isToolDirective } from '../shared/comments.ts';
+import { isLicenseHeader, isToolDirective } from '../syntax/comments.ts';
 
 // Standards, advisories, and model names look like ticket keys but name a stable source.
 const standardPrefixes = new Set([

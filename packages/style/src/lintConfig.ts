@@ -3,8 +3,8 @@ import { fileURLToPath } from 'node:url';
 
 import type { OxlintConfig } from 'vite-plus/lint';
 
-import { styleEnabled } from './shared/styleEnabled.ts';
-import { testFiles } from './shared/testFiles.ts';
+import { styleEnabled } from './styleEnabled.ts';
+import { testFiles } from './syntax/testFiles.ts';
 
 type Rules = NonNullable<OxlintConfig['rules']>;
 

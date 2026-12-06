@@ -1,12 +1,12 @@
 import type { ESTree, Rule } from '@oxlint/plugins';
 
-import { callRootOf } from '../shared/callRoot.ts';
-import { stringListOption } from '../shared/ruleOptions.ts';
+import { stringListOption } from '../ruleOptions.ts';
+import { callRootOf } from '../syntax/callRoot.ts';
 import {
   isWrappedExpression,
   unwrapExpression,
   unwrapExpressionAndChain,
-} from '../shared/wrappedExpression.ts';
+} from '../syntax/wrappedExpression.ts';
 
 const isArgument = (parent: ESTree.Node, child: ESTree.Node): boolean => {
   if (parent.type !== 'CallExpression' && parent.type !== 'NewExpression') {
