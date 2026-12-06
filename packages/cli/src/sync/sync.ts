@@ -115,6 +115,31 @@ const blockLinkProblem = (root: string, block: string, files: readonly SyncedFil
     return undefined;
   });
 
+const readExistingText = (root: string, path: string) =>
+  Effect.gen(function* () {
+    const bytes = yield* readExisting(root, path);
+
+    if (bytes === undefined) {
+      return undefined;
+    }
+
+    let text: string;
+
+    try {
+      text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    } catch (error) {
+      if (!(error instanceof TypeError)) {
+        throw error;
+      }
+
+      return yield* refuse({ reason: 'not-text', path });
+    }
+
+    const prefix = text.startsWith('\uFEFF') ? '\uFEFF' : '';
+
+    return { prefix, text: text.slice(prefix.length) };
+  });
+
 // The markers claim the block for stomme. With no record, as on a project's first sync, the
 // block is replaced; with a record, only a block that still matches its hash is.
 const planBlock = (
@@ -124,13 +149,13 @@ const planBlock = (
   record: SyncRecord | undefined,
 ): Files<BlockPlan> =>
   Effect.gen(function* () {
-    const bytes = yield* readExisting(root, agentsFile);
+    const file = yield* readExistingText(root, agentsFile);
 
-    if (bytes === undefined) {
+    if (file === undefined) {
       return { text: undefined, digest: undefined };
     }
 
-    const existing = new TextDecoder().decode(bytes);
+    const { prefix, text: existing } = file;
     const search = findBlock(existing);
 
     if (search.kind === 'broken') {
@@ -160,7 +185,9 @@ const planBlock = (
       return yield* refuse({ reason: 'edited', path: agentsFile });
     }
 
-    return { text: replaceBlock(existing, search, block), digest };
+    const updated = replaceBlock(existing, search, block);
+
+    return { text: prefix + updated, digest };
   });
 
 const planManifest = (
@@ -168,13 +195,13 @@ const planManifest = (
   packagePins: Readonly<Record<string, string>>,
 ): Files<string | undefined> =>
   Effect.gen(function* () {
-    const bytes = yield* readExisting(root, manifestFile);
+    const file = yield* readExistingText(root, manifestFile);
 
-    if (bytes === undefined) {
+    if (file === undefined) {
       return undefined;
     }
 
-    const pinned = pinPackages(new TextDecoder().decode(bytes), packagePins);
+    const pinned = pinPackages(file.text, packagePins);
 
     if (pinned.kind === 'broken') {
       return yield* refuse({
@@ -184,7 +211,7 @@ const planManifest = (
       });
     }
 
-    return pinned.kind === 'changed' ? pinned.text : undefined;
+    return pinned.kind === 'changed' ? file.prefix + pinned.text : undefined;
   });
 
 // Checks everything before the first write, so a refusal leaves the project as it was. The
