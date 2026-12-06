@@ -325,6 +325,19 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       errors: [{ messageId: 'private', data: { folder: 'config', file: 'allowed' } }],
     },
     {
+      name: 'reports a refused stomme.toml for a file outside src',
+      code: 'export const value = 1;',
+      filename: join(brokenRoot, 'lib/example.ts'),
+      errors: [
+        {
+          messageId: 'brokenConfig',
+          data: {
+            reason: 'has `schema = 2`; this package reads `schema = 1`',
+          },
+        },
+      ],
+    },
+    {
       name: 'reports a refused stomme.toml once',
       code: 'export const value = 1;',
       filename: join(brokenRoot, 'src/example.ts'),

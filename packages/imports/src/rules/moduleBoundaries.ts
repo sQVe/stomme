@@ -156,12 +156,6 @@ export const moduleBoundariesRule: Rule = {
   },
   create(context) {
     const filename = context.filename.replaceAll('\\', '/');
-    const sourceRoot = sourceRootOf(filename);
-
-    if (sourceRoot === undefined) {
-      return {};
-    }
-
     const result = findConfig(posix.dirname(filename));
 
     if (result === undefined) {
@@ -174,6 +168,12 @@ export const moduleBoundariesRule: Rule = {
           context.report({ node, messageId: 'brokenConfig', data: { reason: result.reason } });
         },
       };
+    }
+
+    const sourceRoot = sourceRootOf(filename);
+
+    if (sourceRoot === undefined) {
+      return {};
     }
 
     const { config } = result;
