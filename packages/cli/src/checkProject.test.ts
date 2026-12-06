@@ -70,6 +70,11 @@ it.each([
     field: 'an extra document path',
     config: '[exceptions]\nextra_docs = ["docs/\\u0000vision.md"]\n',
   },
+  { field: 'a module path', config: '[modules.core]\npath = "src/\\u0000core"\n' },
+  {
+    field: 'a public path',
+    config: '[modules.core]\npath = "src/core"\npublic = ["src/core/\\u0000models.ts"]\n',
+  },
 ])('checkProject reports $field with a NUL byte alongside other findings', async ({ config }) => {
   const { LICENSE: _removed, ...rest } = completeProject;
   const files = { ...rest, 'stomme.toml': `schema = 1\n${config}` };

@@ -21,8 +21,8 @@ const fileSystemPath = Schema.String.check(
 const rolesSchema = tomlTable.pipe(Schema.decodeTo(Schema.Record(Schema.String, fileSystemPath)));
 
 const moduleRowSchema = Schema.Struct({
-  path: Schema.String,
-  public: Schema.optionalKey(Schema.Array(Schema.String)),
+  path: fileSystemPath,
+  public: Schema.optionalKey(Schema.Array(fileSystemPath)),
   imports: Schema.optionalKey(Schema.Array(Schema.String)),
   open: Schema.optionalKey(Schema.Boolean),
 });
