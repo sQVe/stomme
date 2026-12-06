@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
 import { expect, it } from 'vitest';
 
-import { adrIndex, completeProject } from '../tests/completeProject.ts';
+import { adrIndex, completeProject, minimalConfigText } from '../tests/completeProject.ts';
 import { pathsAndRules } from '../tests/pathsAndRules.ts';
 import { runOnDisk } from '../tests/runOnDisk.ts';
 import { writeProject } from '../tests/writeProject.ts';
@@ -21,7 +21,7 @@ it('checkProject reports the problems of every check in one run', async () => {
 
   const problems = await check({
     ...rest,
-    'stomme.toml': 'schema = 1\n\n[roles]\ncli = "src/tool"\nserver = "src/cli"\n',
+    'stomme.toml': `${minimalConfigText}\n[roles]\ncli = "src/tool"\nserver = "src/cli"\n`,
     'src/tool/tool.ts': '',
     'docs/adr/0001-one.md': '# One\n',
     'LICENSE/keep': '',
@@ -57,7 +57,7 @@ it('checkProject reports a project without a stomme.toml and still runs the othe
 it('checkProject checks no role of a broken stomme.toml', async () => {
   const problems = await check({
     ...completeProject,
-    'stomme.toml': 'schema = 1\nversion = "0.3.0"\n\n[roles]\nserver = "src/gone"\n',
+    'stomme.toml': `${minimalConfigText}version = "0.3.0"\n\n[roles]\nserver = "src/gone"\n`,
   });
 
   expect(problems).toEqual([['stomme.toml', 'broken-installation']]);
@@ -71,7 +71,7 @@ it.each([
   },
 ])('checkProject reports $field with a NUL byte alongside other findings', async ({ config }) => {
   const { LICENSE: _removed, ...rest } = completeProject;
-  const files = { ...rest, 'stomme.toml': `schema = 1\n${config}` };
+  const files = { ...rest, 'stomme.toml': `${minimalConfigText}${config}` };
 
   await expect(check(files)).resolves.toEqual([
     ['stomme.toml', 'broken-installation'],

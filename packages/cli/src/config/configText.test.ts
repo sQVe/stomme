@@ -1,9 +1,16 @@
 import { expect, it } from 'vitest';
 
+import { minimalConfigText } from '../../tests/completeProject.ts';
 import { parseConfig } from './configText.ts';
 import type { Config } from './configText.ts';
 
-const emptyConfig: Config = { layers: [], roles: {}, violations: [], extraDocs: [] };
+const minimalConfig: Config = {
+  fullCheck: ['pnpm', 'run', 'check'],
+  layers: [],
+  roles: {},
+  violations: [],
+  extraDocs: [],
+};
 
 const validConfig = (text: string) => {
   const parsed = parseConfig(text);
@@ -21,13 +28,23 @@ const reasons = (text: string) => {
   return parsed.kind === 'broken' ? parsed.reasons : undefined;
 };
 
-it('parseConfig reads a file with only the schema as a config with nothing selected', () => {
-  expect(validConfig('schema = 1\n')).toEqual(emptyConfig);
+it('parseConfig reads a file with only the required fields as a config with nothing selected', () => {
+  expect(validConfig(minimalConfigText)).toEqual(minimalConfig);
+});
+
+it('parseConfig preserves the full-check command and each argument', () => {
+  const parsed = parseConfig(
+    'schema = 1\nfull_check = ["pnpm", "test", "", "src/*.ts", "two words"]\n',
+  );
+
+  expect(parsed).toMatchObject({
+    kind: 'valid',
+    config: { fullCheck: ['pnpm', 'test', '', 'src/*.ts', 'two words'] },
+  });
 });
 
 it('parseConfig reads the layers, roles, violations, and extra documents', () => {
-  const config = validConfig(`schema = 1
-layers = ["react", "pi"]
+  const config = validConfig(`${minimalConfigText}layers = ["react", "pi"]
 
 [roles]
 core = "src/core"
@@ -51,6 +68,7 @@ imports = ["errors"]
 `);
 
   expect(config).toEqual({
+    fullCheck: ['pnpm', 'run', 'check'],
     layers: ['pi', 'react'],
     roles: { core: 'src/core', cli: 'src/cli' },
     violations: [{ path: 'src', rule: 'role-folder', key: 'cli:src' }],
@@ -63,7 +81,7 @@ it.each([
   { name: 'a language', line: 'language = "typescript"', field: '`language`' },
   { name: 'a kind', line: 'kind = "rust-cli"', field: '`kind`' },
 ])('parseConfig reports $name as a field it does not read', ({ line, field }) => {
-  const found = reasons(`schema = 1\n${line}\n`);
+  const found = reasons(`${minimalConfigText}${line}\n`);
 
   expect(found).toHaveLength(1);
   expect(found?.[0]).toContain(field);
@@ -76,17 +94,17 @@ it.each([
   { name: 'an exponent schema', text: 'schema = 1e0\n' },
   { name: 'a string schema', text: 'schema = "1"\n' },
 ])('parseConfig reports $name, naming the field', ({ text }) => {
-  const found = reasons(text);
+  const found = reasons(`${text}full_check = ["pnpm", "run", "check"]\n`);
 
   expect(found).toHaveLength(1);
   expect(found?.[0]).toContain('`schema`');
 });
 
 it('parseConfig reports a TOML syntax error with its line', () => {
-  const parsed = parseConfig('schema = 1\nlayers = [\n');
+  const parsed = parseConfig(`${minimalConfigText}layers = [\n`);
 
-  expect(parsed).toMatchObject({ kind: 'broken', line: 3 });
-  expect(reasons('schema = 1\nlayers = [\n')).toHaveLength(1);
+  expect(parsed).toMatchObject({ kind: 'broken', line: 4 });
+  expect(reasons(`${minimalConfigText}layers = [\n`)).toHaveLength(1);
 });
 
 it.each([
@@ -127,6 +145,59 @@ it.each([
     field: '`violations[0].reason`',
   },
 ])('parseConfig reports $name, naming the field', ({ text, field }) => {
+  const found = reasons(`${minimalConfigText}${text}\n`);
+
+  expect(found).toHaveLength(1);
+  expect(found?.[0]).toContain(field);
+});
+
+it.each([
+  { name: 'a missing command', text: '', field: '`full_check`' },
+  { name: 'a shell string', text: 'full_check = "pnpm run check"', field: '`full_check`' },
+  { name: 'an empty list', text: 'full_check = []', field: '`full_check[0]`' },
+  { name: 'an empty executable', text: 'full_check = ["", "check"]', field: '`full_check[0]`' },
+  { name: 'a numeric argument', text: 'full_check = ["pnpm", 1]', field: '`full_check[1]`' },
+  {
+    name: 'an argument with a line feed',
+    text: 'full_check = ["pnpm", "run\\ncheck"]',
+    field: '`full_check[1]`',
+  },
+  {
+    name: 'an argument with a carriage return',
+    text: 'full_check = ["pnpm", "run\\rcheck"]',
+    field: '`full_check[1]`',
+  },
+  {
+    name: 'an argument with a line separator',
+    text: 'full_check = ["pnpm", "run\\u2028check"]',
+    field: '`full_check[1]`',
+  },
+  {
+    name: 'an executable with a next-line character',
+    text: 'full_check = ["make\\u0085all"]',
+    field: '`full_check[0]`',
+  },
+  {
+    name: 'an argument with a vertical tab',
+    text: 'full_check = ["pnpm", "run\\u000Bcheck"]',
+    field: '`full_check[1]`',
+  },
+  {
+    name: 'an argument with a form feed',
+    text: 'full_check = ["pnpm", "run\\u000Ccheck"]',
+    field: '`full_check[1]`',
+  },
+  {
+    name: 'an argument with a paragraph separator',
+    text: 'full_check = ["pnpm", "run\\u2029check"]',
+    field: '`full_check[1]`',
+  },
+  {
+    name: 'an argument with a NUL byte',
+    text: 'full_check = ["pnpm", "run\\u0000check"]',
+    field: '`full_check[1]`',
+  },
+])('parseConfig reports $name as the full check, naming the field', ({ text, field }) => {
   const found = reasons(`schema = 1\n${text}\n`);
 
   expect(found).toHaveLength(1);
@@ -134,12 +205,14 @@ it.each([
 });
 
 it('parseConfig reports every field that does not match the schema', () => {
-  expect(reasons('schema = 2\nversion = "1"\nlayers = [1]\n')).toHaveLength(3);
+  expect(
+    reasons('schema = 2\nfull_check = ["pnpm", "run", "check"]\nversion = "1"\nlayers = [1]\n'),
+  ).toHaveLength(3);
 });
 
 it('parseConfig reports a violation of an unknown rule, naming the rule', () => {
   const found = reasons(
-    'schema = 1\n[[violations]]\npath = "src"\nrule = "rust-file-case"\nkey = "k"\n',
+    `${minimalConfigText}[[violations]]\npath = "src"\nrule = "rust-file-case"\nkey = "k"\n`,
   );
 
   expect(found).toHaveLength(1);
@@ -150,15 +223,15 @@ it('parseConfig reports a violation that is recorded twice', () => {
   const entry = '[[violations]]\npath = "src"\nrule = "role-folder"\nkey = "cli:src"\n';
   const other = '[[violations]]\npath = "src"\nrule = "role-folder"\nkey = "ui:src"\n';
 
-  expect(reasons(`schema = 1\n${entry}${other}${entry}`)).toHaveLength(1);
-  expect(reasons(`schema = 1\n${entry}${other}`)).toBeUndefined();
+  expect(reasons(`${minimalConfigText}${entry}${other}${entry}`)).toHaveLength(1);
+  expect(reasons(`${minimalConfigText}${entry}${other}`)).toBeUndefined();
 });
 
 it.each([
   { name: 'an unknown layer', layers: '["react", "vue"]', named: '`vue`' },
   { name: 'a layer listed twice', layers: '["pi", "pi"]', named: '`pi`' },
 ])('parseConfig reports $name, naming the layer', ({ layers, named }) => {
-  const found = reasons(`schema = 1\nlayers = ${layers}\n`);
+  const found = reasons(`${minimalConfigText}layers = ${layers}\n`);
 
   expect(found).toHaveLength(1);
   expect(found?.[0]).toContain(named);
@@ -178,7 +251,7 @@ it.each([
     named: '`errors`',
   },
 ])('parseConfig reports a module with $name', ({ row, named }) => {
-  const found = reasons(`schema = 1\n[modules.a]\n${row}\n`);
+  const found = reasons(`${minimalConfigText}[modules.a]\n${row}\n`);
 
   expect(found).toHaveLength(1);
   expect(found?.[0]).toContain(named);
@@ -192,7 +265,7 @@ it.each([
   { name: 'a path inside docs/stomme', path: 'docs/stomme/extra.md' },
   { name: 'a path that reaches docs/stomme through a dot', path: 'docs/./stomme/extra.md' },
 ])('parseConfig reports an extra document with $name', ({ path }) => {
-  const found = reasons(`schema = 1\n[exceptions]\nextra_docs = ["${path}"]\n`);
+  const found = reasons(`${minimalConfigText}[exceptions]\nextra_docs = ["${path}"]\n`);
 
   expect(found).toHaveLength(1);
   expect(found?.[0]).toContain(`\`${path}\``);

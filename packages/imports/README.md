@@ -12,6 +12,7 @@ The package is public. The release publishes it to npm.
 
 ```toml
 schema = 1
+full_check = ["pnpm", "run", "check"]
 
 [modules.errors]
 entry = "src/errors.ts"
