@@ -95,11 +95,11 @@ const isChosenImportName = (definition: Definition): boolean => {
   );
 };
 
-// The import specifier that declares this name, when the module it imports from is `react`.
-const reactImportOf = (
+// The import specifier that declares this name, and the module it imports from.
+const importOf = (
   sourceCode: SourceCode,
   identifier: Identifier,
-): ESTree.ImportDeclarationSpecifier | undefined => {
+): { specifier: ESTree.ImportDeclarationSpecifier; source: string } | undefined => {
   const definition = resolveVariable(sourceCode, identifier)?.defs[0];
 
   if (definition?.type !== 'ImportBinding') {
@@ -108,16 +108,21 @@ const reactImportOf = (
 
   const specifier = definition.node;
 
-  if (!isImportSpecifier(specifier)) {
+  if (!isImportSpecifier(specifier) || specifier.parent.type !== 'ImportDeclaration') {
     return undefined;
   }
 
-  const declaration = specifier.parent;
+  return { specifier, source: specifier.parent.source.value };
+};
 
-  const fromReact =
-    declaration.type === 'ImportDeclaration' && declaration.source.value === 'react';
+// The import specifier that declares this name, when the module it imports from is `react`.
+const reactImportOf = (
+  sourceCode: SourceCode,
+  identifier: Identifier,
+): ESTree.ImportDeclarationSpecifier | undefined => {
+  const found = importOf(sourceCode, identifier);
 
-  return fromReact ? specifier : undefined;
+  return found?.source === 'react' ? found.specifier : undefined;
 };
 
 // `memo` and `memo as alias` from a named import, or `React.memo` on the default or namespace
@@ -153,6 +158,53 @@ const isComponentWrapper = (sourceCode: SourceCode, node: ESTree.Node): boolean 
   return wrapperName !== undefined && componentWrappers.has(wrapperName);
 };
 
+const isCamelCase = (name: string): boolean => /^[a-z][a-zA-Z0-9]*$/.test(name);
+
+const isPascalCase = (name: string): boolean => /^[A-Z][a-zA-Z0-9]*$/.test(name);
+
+// The identifier a call chain starts from, such as `Html` in `Html.component({}).make({})`.
+const callRootOf = (node: ESTree.Node): Identifier | undefined => {
+  const value = unwrapExpression(node);
+
+  if (value.type === 'Identifier') {
+    return value;
+  }
+
+  if (value.type === 'CallExpression') {
+    return callRootOf(value.callee);
+  }
+
+  return value.type === 'MemberExpression' ? callRootOf(value.object) : undefined;
+};
+
+const isInModule = (source: string, module: string): boolean =>
+  source === module || source.startsWith(`${module}/`);
+
+// `Base.pipe(...)` keeps the PascalCase of the value it extends.
+const isPascalCasePipe = (node: ESTree.CallExpression): boolean => {
+  const { callee } = node;
+
+  if (callee.type !== 'MemberExpression' || callee.computed) {
+    return false;
+  }
+
+  const fromPascalCase = callee.object.type === 'Identifier' && isPascalCase(callee.object.name);
+
+  return fromPascalCase && callee.property.name === 'pipe';
+};
+
+const pascalCaseCallModulesOf = (options: readonly unknown[]): readonly string[] => {
+  const [first] = options;
+
+  if (typeof first !== 'object' || first === null || !('pascalCaseCallModules' in first)) {
+    return [];
+  }
+
+  const modules = first.pascalCaseCallModules;
+
+  return Array.isArray(modules) ? modules.filter((module) => typeof module === 'string') : [];
+};
+
 // `<Icon />` reads the binding as a component; `<icons.Check />` and `{Icon}` do not.
 const isPlainTag = (node: ESTree.Node): boolean =>
   node.type === 'JSXIdentifier' && node.parent.type === 'JSXOpeningElement';
@@ -163,19 +215,45 @@ const isTagReference = (reference: Reference): boolean => isPlainTag(reference.i
 // JSX needs an uppercase name to render a binding as a component, whatever kind of binding it is.
 const isRenderedAsTag = (variable: Variable): boolean => variable.references.some(isTagReference);
 
-const isCamelCase = (name: string): boolean => /^[a-z][a-zA-Z0-9]*$/.test(name);
-
-const isPascalCase = (name: string): boolean => /^[A-Z][a-zA-Z0-9]*$/.test(name);
-
 export const namingConventionRule: Rule = {
   meta: {
     type: 'suggestion',
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: {
+          pascalCaseCallModules: { type: 'array', items: { type: 'string' } },
+        },
+        additionalProperties: false,
+      },
+    ],
     messages: { name: 'Use {{format}} for "{{name}}".' },
   },
   create(context) {
     // JSX treats lowercase tags as built-in elements, so components need PascalCase names.
     const components = new Set<ESTree.Node>();
+    const pascalCaseCallModules = pascalCaseCallModulesOf(context.options);
+
+    // A call from a listed module, such as a schema or a UI component factory, may make a
+    // PascalCase value.
+    const isPascalCaseCall = (definition: Definition): boolean => {
+      const initializer = constantInitializerOf(definition);
+
+      if (pascalCaseCallModules.length === 0 || initializer?.type !== 'CallExpression') {
+        return false;
+      }
+
+      if (isPascalCasePipe(initializer)) {
+        return true;
+      }
+
+      const root = callRootOf(initializer);
+      const source = root === undefined ? undefined : importOf(context.sourceCode, root)?.source;
+
+      return (
+        source !== undefined && pascalCaseCallModules.some((module) => isInModule(source, module))
+      );
+    };
 
     const checkName = (
       node: ESTree.BindingIdentifier,
@@ -213,9 +291,11 @@ export const namingConventionRule: Rule = {
         return;
       }
 
-      const componentName = /^[A-Z]/.test(name) && isComponent(definition, variable);
+      const startsUppercase = /^[A-Z]/.test(name);
+      const componentName = startsUppercase && isComponent(definition, variable);
+      const pascalCaseValue = startsUppercase && isPascalCaseCall(definition);
 
-      const pascalCase = definition.type === 'ClassName' || componentName;
+      const pascalCase = definition.type === 'ClassName' || componentName || pascalCaseValue;
       const casing = pascalCase ? 'PascalCase' : 'camelCase';
 
       checkName(definition.name, casing, name);

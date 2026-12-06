@@ -220,3 +220,51 @@ jsxRuleTester.run('naming-convention with JSX components', namingConventionRule,
     },
   ],
 });
+
+const effectUiOptions = [{ pascalCaseCallModules: ['effect', '@effect/ui'] }];
+
+ruleTester.run('naming-convention with PascalCase call modules', namingConventionRule, {
+  valid: [
+    {
+      code: "import { Html } from '@effect/ui/html';\n\nexport const NoteEditor = Html.component({}).make({});",
+      options: effectUiOptions,
+    },
+    {
+      code: "import { Schema } from 'effect';\n\nexport const Model = Schema.Struct({});",
+      options: effectUiOptions,
+    },
+    {
+      code: "import { Schema } from 'effect';\n\nexport const model = Schema.Struct({});",
+      options: effectUiOptions,
+    },
+    {
+      code: "import { Component, Html } from '@effect/ui/html';\n\nconst NotePageNoDeps = Html.component({});\n\nexport const NotePage = NotePageNoDeps.pipe(Component.provide({}));",
+      options: effectUiOptions,
+    },
+  ],
+  invalid: [
+    {
+      code: "import { Schema } from 'effect';\n\nexport const Model = Schema.Struct({});",
+      errors: [camelCase('Model')],
+    },
+    {
+      code: 'class Base {}\n\nexport const Extended = Base.pipe();',
+      errors: [camelCase('Extended')],
+    },
+    {
+      code: "import { Schema } from 'effects';\n\nexport const Model = Schema.Struct({});",
+      options: effectUiOptions,
+      errors: [camelCase('Model')],
+    },
+    {
+      code: 'const Html = { component: () => 1 };\n\nexport const NoteEditor = Html.component();',
+      options: effectUiOptions,
+      errors: [camelCase('Html'), camelCase('NoteEditor')],
+    },
+    {
+      code: "import { Schema } from 'effect';\n\nconst base = Schema.Struct({});\n\nexport const Model = base.pipe();",
+      options: effectUiOptions,
+      errors: [camelCase('Model')],
+    },
+  ],
+});

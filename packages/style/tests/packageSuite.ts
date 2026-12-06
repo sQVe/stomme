@@ -232,6 +232,38 @@ export const loadingTests: PackageTests = (context) => {
     expect(diagnosticOutput(result.stdout)).toBe('');
     expect(result.status).toBe(0);
   });
+
+  it('allows PascalCase Effect UI values under the Effect UI preset only', async ({
+    expect,
+    onTestFinished,
+  }) => {
+    // Type-aware rules need a typed `effect` import, and the consumer does not install Effect. Only
+    // `model.ts` is linted.
+    const files = {
+      'effect.d.ts': lines(
+        "declare module 'effect' {",
+        '  export const Schema: { Struct: (fields: object) => object; Number: object };',
+        '}',
+      ),
+      'model.ts': lines(
+        "import { Schema } from 'effect';",
+        '',
+        'export const Model = Schema.Struct({ count: Schema.Number });',
+      ),
+    };
+
+    const { folder } = await context.caseFolder(files, onTestFinished, 'effect-ui');
+    const project = join(context.consumer.directory, 'effect-ui');
+    const withPreset = await context.consumer.styleLint([join(folder, 'model.ts')], project);
+
+    const { folder: baseFolder } = await context.caseFolder(files, onTestFinished);
+    const withoutPreset = await context.consumer.styleLint([join(baseFolder, 'model.ts')]);
+
+    expect(withPreset.error).toBeUndefined();
+    expect(diagnosticOutput(withPreset.stdout)).toBe('');
+    expect(withPreset.status).toBe(0);
+    expect(withoutPreset.stdout).toContain('naming-convention');
+  });
 };
 
 // These tests check lint and fix results, which do not depend on the runtime that loads the package.

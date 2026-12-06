@@ -1,5 +1,6 @@
 import type { OxlintConfig } from 'vite-plus/lint';
 
+import { styleEnabled } from './shared/styleEnabled.ts';
 import { testFiles } from './shared/testFiles.ts';
 
 export const react: OxlintConfig = {
@@ -27,4 +28,16 @@ export const vitest: OxlintConfig = {
       },
     },
   ],
+};
+
+// Effect UI names components, mounts, and schemas in PascalCase, and builds each from a call.
+export const effectUi: OxlintConfig = {
+  rules: styleEnabled
+    ? {
+        'stomme-style/naming-convention': [
+          'error',
+          { pascalCaseCallModules: ['effect', '@effect/ui'] },
+        ],
+      }
+    : {},
 };

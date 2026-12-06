@@ -3,13 +3,10 @@ import { fileURLToPath } from 'node:url';
 
 import type { OxlintConfig } from 'vite-plus/lint';
 
+import { styleEnabled } from './shared/styleEnabled.ts';
 import { testFiles } from './shared/testFiles.ts';
 
 type Rules = NonNullable<OxlintConfig['rules']>;
-
-// The `stomme-ts-style` command sets this for its lint child only, so editors keep ordinary diagnostics.
-// eslint-disable-next-line node/no-process-env -- The style switch is the runner's contract with this config.
-const styleEnabled = process.env.STOMME_STYLE === '1';
 
 // Oxlint resolves plugin specifiers from the consumer's config, where a strict package manager
 // hides this package's dependencies. Absolute paths load the copies installed with this package.
