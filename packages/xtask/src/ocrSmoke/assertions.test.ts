@@ -23,7 +23,7 @@ it.each([
 });
 
 it.each([
-  { name: 'a built-in rule', source: 'System built-in', pattern: '**/*.ts', hasStommeText: false },
+  { name: 'a built-in rule', source: 'System built-in', pattern: '**/*.ts', hasStommeText: true },
   { name: 'the wrong glob', source: 'Custom (--rule)', pattern: '**/*', hasStommeText: true },
   {
     name: 'a rule without the guide',
