@@ -162,6 +162,9 @@ npm trusted publishing works only for a package that exists on npm. The reposito
 publishes the first `@sqve/stomme` version by hand, once, from the tarball the gate tested.
 
 1. Push the release tag. `Publish` publishes the other packages, then fails on `@sqve/stomme`.
+   Go on only when `Pack`, `Gate` and `Check tagged commit` passed and `Publish` failed on
+   `@sqve/stomme` alone. When any other job or package failed, publish nothing by hand: npm never
+   replaces a published version.
 2. Download the tarballs of that run with
    `gh run download <run> --repo sQVe/stomme --name tarballs --dir <folder>`.
 3. Find the CLI tarball in the `file` field of the `@sqve/stomme` entry in
