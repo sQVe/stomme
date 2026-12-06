@@ -7,7 +7,7 @@ import { isCommit } from './commit.ts';
 import { entryKind } from './pathKind.ts';
 import type { Problem } from './problem.ts';
 
-interface Call {
+export interface Call {
   readonly workflow: string;
   readonly owner: string;
   readonly reference: string;
@@ -16,7 +16,8 @@ interface Call {
 }
 
 const githubFolder = '.github';
-const workflowsFolder = `${githubFolder}/workflows`;
+
+export const workflowsFolder = `${githubFolder}/workflows`;
 const workflowName = /\.ya?ml$/u;
 const workflowsPrefix = 'sqve/stomme/.github/workflows/';
 const renovateOwner = 'sQVe/stomme';
@@ -95,8 +96,12 @@ const callProblem = (call: Call, version: string): string | undefined => {
   return undefined;
 };
 
-export const findWorkflowPinProblems = (path: string, text: string, version: string): Problem[] => {
-  const problems: Problem[] = [];
+// Every call of a stomme workflow in the text, with the index of its line. A line inside a block
+// scalar is text, not a call.
+export const findStommeCalls = (
+  text: string,
+): { readonly index: number; readonly call: Call }[] => {
+  const calls: { readonly index: number; readonly call: Call }[] = [];
   let scalarIndent: number | undefined;
 
   for (const [index, line] of text.split(/\r?\n/u).entries()) {
@@ -119,7 +124,20 @@ export const findWorkflowPinProblems = (path: string, text: string, version: str
     }
 
     const call = stommeCall(line);
-    const message = call === undefined ? undefined : callProblem(call, version);
+
+    if (call !== undefined) {
+      calls.push({ index, call });
+    }
+  }
+
+  return calls;
+};
+
+export const findWorkflowPinProblems = (path: string, text: string, version: string): Problem[] => {
+  const problems: Problem[] = [];
+
+  for (const { index, call } of findStommeCalls(text)) {
+    const message = callProblem(call, version);
 
     if (message !== undefined) {
       problems.push({ rule: 'workflow-pin', path, message, line: index + 1 });
@@ -129,8 +147,11 @@ export const findWorkflowPinProblems = (path: string, text: string, version: str
   return problems;
 };
 
-// A symbolic link is skipped, so the check reads no file outside the workflows folder.
-const workflowNames = Effect.fn('workflowNames')(function* (root: string) {
+// The names of the workflow files of a project. A symbolic link is skipped, so a caller reads
+// and writes no file outside the workflows folder.
+export const workflowNames = Effect.fn('workflowNames')(function* (
+  root: string,
+): Effect.fn.Return<string[], PlatformError.PlatformError, FileSystem.FileSystem> {
   const fileSystem = yield* FileSystem.FileSystem;
 
   for (const folder of [githubFolder, workflowsFolder]) {
