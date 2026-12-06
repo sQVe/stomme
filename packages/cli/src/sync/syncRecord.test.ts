@@ -30,16 +30,16 @@ it('contentHash is the SHA-256 of the text in lowercase hex', () => {
 
 it.each([
   { name: 'text that is not TOML', text: 'schema = ' },
-  { name: 'another schema', text: `schema = 2\nversion = "0.3.0"\n` },
+  { name: 'another schema', text: `schema = 3\nversion = "0.3.0"\n` },
   { name: 'a record without a schema', text: `version = "0.3.0"\n` },
-  { name: 'an unknown key', text: `schema = 1\nversion = "0.3.0"\nextra = 1\n` },
+  { name: 'an unknown key', text: `schema = 2\nversion = "0.3.0"\nextra = 1\n` },
   {
     name: 'a hash that is not SHA-256 hex',
-    text: `schema = 1\nversion = "1"\n[files]\n"a.md" = "xyz"\n`,
+    text: `schema = 2\nversion = "1"\n[files]\n"a.md" = "xyz"\n`,
   },
   ...['/a.md', 'a//b.md', './a.md', 'a/../b.md', '.sync-record.toml', 'a\\b.md', ''].map((key) => ({
     name: `the unsafe key "${key}"`,
-    text: `schema = 1\nversion = "1"\n[files]\n${JSON.stringify(key)} = "${digest}"\n`,
+    text: `schema = 2\nversion = "1"\n[files]\n${JSON.stringify(key)} = "${digest}"\n`,
   })),
 ])('parseRecord rejects $name', ({ text }) => {
   expect(parseRecord(text).kind).toBe('malformed');
