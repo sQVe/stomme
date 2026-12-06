@@ -1,7 +1,7 @@
 import type { Html, ListItem, Nodes } from 'mdast';
 
 import { parseMarkdown } from '../markdown.ts';
-import { roles } from '../role.ts';
+import { isRole } from '../role.ts';
 
 // A guide marks a rule for one role with `<!-- role:<role> -->` at the end of a top-level list
 // item. The item is the block.
@@ -30,7 +30,6 @@ interface Comment {
 
 const markerPattern = /^<!-- role:(?<role>.*) -->$/u;
 const tabWidth = 4;
-const roleNames = new Set<string>(roles);
 const notLastLine = 'a marked block is a list item whose marker ends its last line';
 
 const collectComments = (node: Nodes, items: readonly ListItem[], comments: Comment[]): void => {
@@ -81,7 +80,7 @@ const markerOf = (lines: readonly string[], { value, position }: Html): Marker |
     return undefined;
   }
 
-  if (!roleNames.has(role)) {
+  if (!isRole(role)) {
     throw new Error(`a block is marked for the unknown role \`${role}\``);
   }
 
