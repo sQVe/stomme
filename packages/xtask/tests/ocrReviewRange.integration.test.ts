@@ -88,18 +88,6 @@ it.each([
       'git tag -a -m annotated annotated "$target"\nTARGET_TO=$(git rev-parse annotated)\nTARGET_FROM="$MERGE_BASE"',
   },
   {
-    name: 'an explicit range with multiple merge bases',
-    request: `
-tree=$(git rev-parse "$MERGE_BASE^{tree}")
-feature_merge=$(git commit-tree "$tree" -p "$parent" -p "$other" -m feature)
-base_merge=$(git commit-tree "$tree" -p "$other" -p "$parent" -m upstream)
-git update-ref refs/remotes/origin/main "$base_merge"
-export HEAD_SHA="$feature_merge"
-TARGET_TO="$feature_merge"
-TARGET_FROM=$(git merge-base "$base_merge" "$feature_merge")
-`,
-  },
-  {
     name: 'a commit without a parent',
     request: `
 tree=$(git rev-parse "$MERGE_BASE^{tree}")
@@ -114,4 +102,27 @@ TARGET_TO="$root"
   expect(result.exitCode, result.stderr).toBe(1);
   expect(result.stdout).toMatch(/^::error::/);
   expect(result.environment).toBeUndefined();
+});
+
+it('rejects multiple merge bases before checking the start commit ancestry', async () => {
+  const result = await select(`
+tree=$(git rev-parse "$MERGE_BASE^{tree}")
+feature_merge=$(git commit-tree "$tree" -p "$parent" -p "$other" -m feature)
+base_merge=$(git commit-tree "$tree" -p "$other" -p "$parent" -m upstream)
+git update-ref refs/remotes/origin/main "$base_merge"
+export HEAD_SHA="$feature_merge"
+TARGET_TO="$feature_merge"
+TARGET_FROM=$(git merge-base "$base_merge" "$feature_merge")
+export GIT_TRACE=1
+`);
+  const mergeBaseCalls = result.stderr.match(/git merge-base --(?:is-ancestor|all)\b/g);
+
+  expect(result.exitCode, result.stderr).toBe(1);
+  expect(result.stdout).toMatch(/^::error::/);
+  expect(result.environment).toBeUndefined();
+  expect(mergeBaseCalls).toEqual([
+    'git merge-base --is-ancestor',
+    'git merge-base --is-ancestor',
+    'git merge-base --all',
+  ]);
 });
