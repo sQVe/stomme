@@ -369,6 +369,7 @@ it.each([
 it('syncProject refuses invalid UTF-8 in the record and changes nothing', async () => {
   const path = 'docs/stomme/.sync-record.toml';
   const files = { ...projectFiles, [path]: 'schema = 2\nversion = "0.3.0"\n' };
+
   const bytes = Buffer.concat([
     Buffer.from('schema = 2\nversion = "0.3.0'),
     Uint8Array.of(0xff),
