@@ -1,4 +1,4 @@
-import { NodeFileSystem, NodeRuntime } from '@effect/platform-node';
+import { NodeRuntime, NodeServices } from '@effect/platform-node';
 import { Console, Effect } from 'effect';
 
 import { repositoryRoot } from './repositoryRoot.ts';
@@ -14,4 +14,4 @@ const main = Effect.gen(function* () {
   });
 });
 
-NodeRuntime.runMain(main.pipe(Effect.provide(NodeFileSystem.layer)));
+NodeRuntime.runMain(main.pipe(Effect.scoped, Effect.provide(NodeServices.layer)));
