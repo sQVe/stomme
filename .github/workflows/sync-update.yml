@@ -85,6 +85,7 @@ jobs:
         if: steps.guard.outputs.run == 'true' && steps.check.outputs.run == 'true'
         with:
           node-version: 24
+          package-manager-cache: false
       - name: Install the pinned stomme
         if: steps.guard.outputs.run == 'true' && steps.check.outputs.run == 'true'
         run: |

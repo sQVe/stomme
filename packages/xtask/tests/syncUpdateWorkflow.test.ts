@@ -286,3 +286,10 @@ it('uploads the bundle through a commit-pinned action', async () => {
 
   expect(JSON.stringify(jobs), syncWorkflowPath).not.toContain('actions/download-artifact@');
 });
+
+it('sets up Node 24 without a package manager cache, so a caller without a lockfile still installs stomme', async () => {
+  const { jobs } = await readSyncWorkflow();
+  const node = jobs.sync.steps.find((step) => step.uses?.startsWith('actions/setup-node@'));
+
+  expect(node?.with).toEqual({ 'node-version': 24, 'package-manager-cache': false });
+});

@@ -241,7 +241,7 @@ it('sets up Node 24 before it installs stomme or OCR', async () => {
   const node = workflowStep(job, nodeStep);
 
   expect(node.uses).toMatch(/^actions\/setup-node@[0-9a-f]{40}$/);
-  expect(node.with).toEqual({ 'node-version': 24 });
+  expect(node.with).toEqual({ 'node-version': 24, 'package-manager-cache': false });
 
   for (const name of [installStommeStep, installOcrStep]) {
     expect(names.indexOf(name), name).toBeGreaterThan(names.indexOf(nodeStep));
