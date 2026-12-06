@@ -352,3 +352,23 @@ it('runCommand ocr-coverage follows a link before resolving a parent part', asyn
 
   expect(result.exitCode).toBe(0);
 });
+
+it('runCommand guides follows a link before resolving a parent part', async () => {
+  const found = await runOnDisk(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* writeProject({ 'actual/nested/keep': '' });
+
+      yield* fileSystem.symlink(join(root, 'actual/nested'), join(root, 'link'));
+      yield* runCommand(['guides', 'link/../out'], root);
+
+      const guide = 'out/layers/pi/guide.md';
+      const requested = yield* fileSystem.exists(join(root, 'actual', guide));
+      const normalized = yield* fileSystem.exists(join(root, guide));
+
+      return { requested, normalized };
+    }),
+  );
+
+  expect(found).toEqual({ requested: true, normalized: false });
+});
