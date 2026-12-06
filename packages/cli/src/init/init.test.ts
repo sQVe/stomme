@@ -1,6 +1,6 @@
 import { basename } from 'node:path';
 
-import { ConfigProvider, Effect, FileSystem, PlatformError, Result } from 'effect';
+import { ConfigProvider, Effect, FileSystem, PlatformError, Result, Stream } from 'effect';
 import type { Scope } from 'effect';
 import { expect, it } from 'vitest';
 
@@ -12,13 +12,14 @@ import { layers } from '../layer.ts';
 import { readRelease } from '../sync/foundation.ts';
 import type { Release } from '../sync/foundation.ts';
 import { recordPath } from '../sync/syncRecord.ts';
+import { DirectoryEntries } from './directoryEntries.ts';
 import { initProject } from './init.ts';
 import { InitRefusal } from './initRefusal.ts';
 
 type Step<Value> = (
   root: string,
   release: Release,
-) => Effect.Effect<Value, unknown, FileSystem.FileSystem | Scope.Scope>;
+) => Effect.Effect<Value, unknown, DirectoryEntries | FileSystem.FileSystem | Scope.Scope>;
 
 const commit = '0123456789abcdef0123456789abcdef01234567';
 const withCommit = ConfigProvider.fromEnvRecord({ STOMME_RELEASE_COMMIT: commit });
@@ -144,37 +145,38 @@ it('initProject refuses a folder with an entry other than .git and writes nothin
   expect(after).toEqual(before);
 });
 
-const readEntry = () => Effect.die(new Error('init read an entry of a folder that is not empty'));
+it('initProject stops reading the folder at the first entry other than .git', async () => {
+  const entries = ['.git', 'notes.txt', 'later.txt'];
+  const read: string[] = [];
 
-it('initProject refuses a folder that is not empty after one listing, without reading an entry', async () => {
-  const listed: string[] = [];
+  const names = function* () {
+    for (const entry of entries) {
+      read.push(entry);
+      yield entry;
+    }
+  };
 
-  const listingOnly = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
-    ...fileSystem,
-    stat: readEntry,
-    readLink: readEntry,
-    readFile: readEntry,
-    readFileString: readEntry,
-    readDirectory: (path, options) => {
-      listed.push(path);
-
-      return fileSystem.readDirectory(path, options);
-    },
-  });
-
-  const { refusal, folder } = await inFolder(
-    { 'a.txt': '', 'b.txt': '', 'c.txt': '' },
+  const { refusal, before, after } = await inFolder(
+    { '.git/HEAD': 'ref: refs/heads/main\n', 'notes.txt': 'keep', 'later.txt': 'keep' },
     (root, release) =>
       Effect.gen(function* () {
+        const untouched = yield* snapshot(root);
         const run = initProject(root, { name: 'demo', layers: [] }, release);
-        const limited = Effect.updateService(run, FileSystem.FileSystem, listingOnly);
 
-        return { refusal: refusalOf(yield* Effect.result(limited)), folder: root };
+        const limited = Effect.updateService(run, DirectoryEntries, (directory) => ({
+          ...directory,
+          readNames: () => Stream.fromIteratorSucceed(names(), 1),
+        }));
+
+        const outcome = yield* Effect.result(limited);
+
+        return { refusal: refusalOf(outcome), before: untouched, after: yield* snapshot(root) };
       }),
   );
 
-  expect(refusal?.reason).toBe('not-empty');
-  expect(listed).toEqual([folder]);
+  expect(refusal).toEqual({ reason: 'not-empty', path: 'notes.txt' });
+  expect(read).toEqual(['.git', 'notes.txt']);
+  expect(after).toEqual(before);
 });
 
 it('initProject accepts a folder that holds only .git', async () => {

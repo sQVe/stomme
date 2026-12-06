@@ -1,10 +1,11 @@
-import { Effect, FileSystem } from 'effect';
-import type { Config, PlatformError, Schema } from 'effect';
+import { Effect, Option, Stream } from 'effect';
+import type { Config, FileSystem, PlatformError, Schema } from 'effect';
 
 import type { Release } from '../sync/foundation.ts';
 import { writeFile } from '../sync/ownedFiles.ts';
 import { syncProject } from '../sync/sync.ts';
 import type { InstallationRefusal, SyncRefusal } from '../sync/syncRefusal.ts';
+import { DirectoryEntries } from './directoryEntries.ts';
 import { planInit } from './initPlan.ts';
 import { refuseInit } from './initRefusal.ts';
 import type { InitRefusal } from './initRefusal.ts';
@@ -14,15 +15,14 @@ import { readStarters } from './starter.ts';
 
 const keptEntry = '.git';
 
-// Refuses from the names alone, so a folder with many entries is refused without reading one.
 const checkEmpty = (root: string) =>
   Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const names = yield* fileSystem.readDirectory(root);
-    const entry = names.find((name) => name !== keptEntry);
+    const directory = yield* DirectoryEntries;
+    const otherEntries = Stream.filter(directory.readNames(root), (name) => name !== keptEntry);
+    const entry = yield* Stream.runHead(otherEntries);
 
-    if (entry !== undefined) {
-      yield* refuseInit({ reason: 'not-empty', path: entry });
+    if (Option.isSome(entry)) {
+      yield* refuseInit({ reason: 'not-empty', path: entry.value });
     }
   });
 
@@ -40,7 +40,7 @@ export const initProject = (
   | Config.ConfigError
   | PlatformError.PlatformError
   | Schema.SchemaError,
-  FileSystem.FileSystem
+  FileSystem.FileSystem | DirectoryEntries
 > =>
   Effect.gen(function* () {
     yield* checkEmpty(root);
