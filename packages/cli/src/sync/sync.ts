@@ -3,7 +3,7 @@ import { basename, join } from 'node:path';
 import { Effect } from 'effect';
 import type { FileSystem, PlatformError } from 'effect';
 
-import { configFile, installationProblems, readInstallation } from '../config/config.ts';
+import { installationProblems, readInstallation } from '../config/config.ts';
 import { syncedFolder } from '../config/configText.ts';
 import type { Config } from '../config/configText.ts';
 import { entryKind } from '../pathKind.ts';
@@ -27,7 +27,7 @@ import { brokenLink, linkTargets, relativeLink, resolveLink } from './syncedLink
 import type { SyncedFile } from './syncedLinks.ts';
 import { contentHash, recordFile, renderRecord } from './syncRecord.ts';
 import type { SyncRecord } from './syncRecord.ts';
-import { refuse } from './syncRefusal.ts';
+import { InstallationRefusal, refuse } from './syncRefusal.ts';
 import type { SyncRefusal } from './syncRefusal.ts';
 import { classifyContent } from './syncState.ts';
 
@@ -44,7 +44,7 @@ interface BlockPlan {
 
 const recordPath = `${syncedFolder}/${recordFile}`;
 
-const readConfig = (root: string): Files<Config> =>
+const readConfig = (root: string) =>
   Effect.gen(function* () {
     const installation = yield* readInstallation(root);
 
@@ -52,10 +52,9 @@ const readConfig = (root: string): Files<Config> =>
       return installation.config;
     }
 
-    const reason = installation.kind === 'missing' ? 'no-stomme' : 'broken-installation';
     const problems = installationProblems(installation);
 
-    return yield* refuse({ reason, path: configFile, problems });
+    return yield* new InstallationRefusal({ problems });
   });
 
 // Every file under the synced folder. A staging file left by a crashed run is stale; any other
@@ -196,7 +195,11 @@ const planManifest = (
 export const syncProject = (
   root: string,
   { foundation: foundationFolder, version, packagePins }: Release,
-): Effect.Effect<void, SyncRefusal | PlatformError.PlatformError, FileSystem.FileSystem> =>
+): Effect.Effect<
+  void,
+  InstallationRefusal | SyncRefusal | PlatformError.PlatformError,
+  FileSystem.FileSystem
+> =>
   Effect.gen(function* () {
     const config = yield* readConfig(root);
     const foundation = yield* readFoundation(foundationFolder);

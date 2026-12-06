@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { Effect, FileSystem, Option, Result } from 'effect';
 import type { PlatformError } from 'effect';
 
-import { SyncRefusal } from '../src/sync/syncRefusal.ts';
+import { InstallationRefusal, SyncRefusal } from '../src/sync/syncRefusal.ts';
 
 export interface FoundRefusal {
   readonly reason: string;
@@ -73,11 +73,23 @@ export const fileExists = (folder: string, path: string): Files<boolean> =>
 
 // The reason and path of a refusal, or undefined when the run succeeded or failed another way.
 export const refusalOf = (result: Result.Result<unknown, unknown>): FoundRefusal | undefined => {
-  if (Result.isSuccess(result) || !(result.failure instanceof SyncRefusal)) {
+  if (Result.isSuccess(result)) {
     return undefined;
   }
 
-  const { reason, path } = result.failure.refusal;
+  const { failure } = result;
 
-  return { reason, path };
+  if (failure instanceof SyncRefusal) {
+    const { reason, path } = failure.refusal;
+
+    return { reason, path };
+  }
+
+  if (failure instanceof InstallationRefusal) {
+    const [problem] = failure.problems;
+
+    return problem === undefined ? undefined : { reason: problem.rule, path: problem.path };
+  }
+
+  return undefined;
 };

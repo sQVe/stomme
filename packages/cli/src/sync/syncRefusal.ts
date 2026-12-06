@@ -7,11 +7,6 @@ type BrokenBlock = Extract<BlockSearch, { readonly kind: 'broken' }>;
 
 export type Refusal =
   | {
-      readonly reason: 'broken-installation' | 'no-stomme';
-      readonly path: string;
-      readonly problems: readonly Problem[];
-    }
-  | {
       readonly reason: 'block-link' | 'broken-link';
       readonly path: string;
       readonly target: string;
@@ -39,10 +34,12 @@ export type Refusal =
       readonly path: string;
     };
 
-export type RefusalReason = Refusal['reason'];
-
 // Sync and guides refuse before they write, so a refusal leaves every file as it was.
 export class SyncRefusal extends Data.TaggedError('SyncRefusal')<{ readonly refusal: Refusal }> {}
+
+export class InstallationRefusal extends Data.TaggedError('InstallationRefusal')<{
+  readonly problems: readonly Problem[];
+}> {}
 
 export const refuse = (refusal: Refusal): Effect.Effect<never, SyncRefusal> =>
   Effect.fail(new SyncRefusal({ refusal }));
@@ -57,10 +54,7 @@ const fixedRefusalMessages = {
   'symbolic-link': 'is a symbolic link; use a regular file or folder',
 };
 
-// What is wrong with the path of a refusal that names no installation problems.
-export const refusalMessage = (
-  refusal: Exclude<Refusal, { readonly problems: unknown }>,
-): string => {
+export const refusalMessage = (refusal: Refusal): string => {
   if (refusal.reason === 'block-link') {
     return `the managed block links to \`${refusal.target}\`, which does not exist`;
   }

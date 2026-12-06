@@ -16,7 +16,7 @@ import { readRelease } from './sync/foundation.ts';
 import { writeGuides } from './sync/guides.ts';
 import { syncProject } from './sync/sync.ts';
 import { refusalMessage } from './sync/syncRefusal.ts';
-import type { SyncRefusal } from './sync/syncRefusal.ts';
+import type { InstallationRefusal, SyncRefusal } from './sync/syncRefusal.ts';
 
 export interface CommandResult {
   readonly exitCode: number;
@@ -45,14 +45,11 @@ export const formatProblem = (problem: Problem): string => {
   return `${location}: ${problem.message}${key} [${problem.rule}]`;
 };
 
-// A refused installation prints what `check` prints for it.
-const formatRefusal = ({ refusal }: SyncRefusal): string[] => {
-  if ('problems' in refusal) {
-    return refusal.problems.map((problem) => `stomme: ${formatProblem(problem)}`);
-  }
+const formatProblems = (problems: readonly Problem[]): string[] =>
+  problems.map((problem) => `stomme: ${formatProblem(problem)}`);
 
-  return [`stomme: ${refusal.path}: ${refusalMessage(refusal)} [${refusal.reason}]`];
-};
+const formatRefusal = ({ refusal }: SyncRefusal): string =>
+  `stomme: ${refusal.path}: ${refusalMessage(refusal)} [${refusal.reason}]`;
 
 const failed = (lines: readonly string[]): CommandResult => ({ exitCode: 1, lines });
 
@@ -60,7 +57,7 @@ const check = (root: string) =>
   readRelease.pipe(
     Effect.flatMap((release) => checkProject(root, release)),
     Effect.map((problems): CommandResult => {
-      const lines = problems.map((problem) => `stomme: ${formatProblem(problem)}`);
+      const lines = formatProblems(problems);
 
       return { exitCode: problems.length === 0 ? 0 : 1, lines };
     }),
@@ -73,13 +70,16 @@ const write = (
   action: string,
   effect: Effect.Effect<
     void,
-    SyncRefusal | PlatformError.PlatformError | Schema.SchemaError,
+    InstallationRefusal | SyncRefusal | PlatformError.PlatformError | Schema.SchemaError,
     FileSystem.FileSystem
   >,
 ) =>
   effect.pipe(
     Effect.as<CommandResult>({ exitCode: 0, lines: [] }),
-    Effect.catchTag('SyncRefusal', (refusal) => Effect.succeed(failed(formatRefusal(refusal)))),
+    Effect.catchTags({
+      InstallationRefusal: ({ problems }) => Effect.succeed(failed(formatProblems(problems))),
+      SyncRefusal: (refusal) => Effect.succeed(failed([formatRefusal(refusal)])),
+    }),
     Effect.catch((error) =>
       Effect.succeed(failed([`stomme: could not ${action}: ${error.message}`])),
     ),

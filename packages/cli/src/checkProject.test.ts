@@ -18,7 +18,9 @@ const check = (files: Files, drift: Files = {}) =>
     Effect.gen(function* () {
       const root = yield* writeProject(files);
 
-      yield* Effect.catchTag(syncProject(root, fixtureRelease), 'SyncRefusal', () => Effect.void);
+      yield* syncProject(root, fixtureRelease).pipe(
+        Effect.catchTag('InstallationRefusal', () => Effect.void),
+      );
 
       for (const [path, text] of Object.entries(drift)) {
         yield* writeText(root, path, text);
