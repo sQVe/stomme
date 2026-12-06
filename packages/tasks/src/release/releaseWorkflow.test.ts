@@ -17,7 +17,7 @@ const scriptsSchema = Schema.fromJsonString(
   Schema.Struct({ scripts: Schema.Record(Schema.String, Schema.String) }),
 );
 
-const pnpmScriptCall = /\bpnpm (?:--silent )?(?:run )?([a-z][\w:-]*)/gu;
+const pnpmScriptCall = /\bpnpm[\s\\]+(?:(?:--silent|-s)[\s\\]+)?(?:run[\s\\]+)?([a-z][\w:-]*)/gu;
 
 const stepScript = (workflow: string, name: string) => {
   const [, namedStep] = workflow.split(`      - name: ${name}\n`);
