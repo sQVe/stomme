@@ -37,9 +37,11 @@ the guide, the guide wins.
 
 ### Errors
 
-A failure that a caller branches on is a tagged error class in the error channel. A failed platform
-operation stays the platform's error, because its message already names the operation and the path.
-Wrap it only when a caller branches on the wrapped condition.
+A failure that a caller branches on is a `Schema.TaggedError` class in the error channel. A schema
+error can be encoded where it crosses a boundary, such as an HTTP API or an RPC, and it is the form
+Effect's own docs use. A failed platform operation stays the platform's error, because its message
+already names the operation and the path. Wrap it only when a caller branches on the wrapped
+condition.
 A bug is a defect, outside the error channel, so a caller never handles a bug as an outcome. Effect
 Schema parses untrusted data once, where it enters.
 
@@ -76,6 +78,11 @@ only for an outcome the real boundary cannot produce.
 Use Effect for errors, and pass side effects as the records of the default mechanism. Rejected
 because Effect's file system, process, and clock are already services, so each would need a
 hand-written record around it, and the services type would no longer list a function's effects.
+
+### `Data.TaggedError` for every failure
+
+Rejected because its errors cannot be encoded, so an error that later crosses a boundary would
+need a second class.
 
 ### An error class around every platform error
 

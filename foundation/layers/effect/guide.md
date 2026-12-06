@@ -40,9 +40,10 @@ fake `layerTest` services, which `effect-test-run` replaces.
 
 ## Errors
 
-- `effect-tagged-error`: Make a failure that a caller branches on its own `Data.TaggedError` class
-  in the error channel. Keep a failed platform operation as the platform's own error, unless a
-  caller branches on the wrapped condition.
+- `effect-tagged-error`: Make a failure that a caller branches on its own `Schema.TaggedError`
+  class in the error channel, so it can be encoded where it crosses a boundary. A field that holds
+  an unknown cause uses `Schema.Defect()`. Keep a failed platform operation as the platform's own
+  error, unless a caller branches on the wrapped condition.
 - `effect-defect`: Throw a bug where it happens, or use `Effect.die`. A bug never goes in the error
   channel.
 - `effect-schema-boundary`: Parse untrusted data once with Effect Schema, where it enters.

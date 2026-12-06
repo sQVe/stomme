@@ -387,7 +387,7 @@ export const rules = {
     enforcement: { kind: 'guidanceOnly' },
   },
   'effect-tagged-error': {
-    summary: 'A failure a caller branches on is its own `Data.TaggedError` class.',
+    summary: 'A failure a caller branches on is its own `Schema.TaggedError` class.',
     owner: { layer: 'effect' },
     applies: 'a package that imports `effect` or an `effect/*` module',
     fields: [],

@@ -53,7 +53,7 @@ enforced. The Status column names what a partly enforced rule does not detect.
 | `effect-pure-code` | Domain calculations return plain values and run without an Effect runtime. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
 | `effect-signature` | An exported function that returns an `Effect` writes out its full type, and a function whose body is a generator uses `Effect.fn`. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
 | `effect-run-edge` | Only an entry point or a test runs an `Effect`. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
-| `effect-tagged-error` | A failure a caller branches on is its own `Data.TaggedError` class. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
+| `effect-tagged-error` | A failure a caller branches on is its own `Schema.TaggedError` class. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
 | `effect-defect` | A bug is a defect, never in the error channel. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
 | `effect-schema-boundary` | Untrusted data is parsed once with Effect Schema where it enters. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |
 | `effect-service` | A side effect reaches code as a service that the code yields. | layer `effect` | a package that imports `effect` or an `effect/*` module | none | none | none | guidance only |

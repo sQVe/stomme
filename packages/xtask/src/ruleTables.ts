@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { Data, Effect, FileSystem } from 'effect';
+import { Effect, FileSystem, Schema } from 'effect';
 import type { PlatformError } from 'effect';
 
 import { renderRuleTable } from './ruleTable.ts';
@@ -10,9 +10,10 @@ export interface RepositoryFile {
   readonly text: string;
 }
 
-export class SyncRecordWithoutRuleTable extends Data.TaggedError('SyncRecordWithoutRuleTable')<{
-  readonly path: string;
-}> {}
+export class SyncRecordWithoutRuleTable extends Schema.TaggedError<SyncRecordWithoutRuleTable>()(
+  'SyncRecordWithoutRuleTable',
+  { path: Schema.String },
+) {}
 
 const foundationTable = 'foundation/shared/rules.md';
 const syncedTable = 'docs/stomme/shared/rules.md';
