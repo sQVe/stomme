@@ -1,8 +1,10 @@
 import { syncedFolder } from '../config/configText.ts';
 import type { Problem } from '../problem.ts';
-import { findBlock } from './agentsBlock.ts';
+import { agentsFile, findBlock } from './agentsBlock.ts';
 import { contentHash, recordFile } from './syncRecord.ts';
 import type { SyncRecord } from './syncRecord.ts';
+import { refusalMessage } from './syncRefusal.ts';
+import { classifyContent } from './syncState.ts';
 
 // An unreachable file sits below a link or a file, which the folder lists as an entry of its own.
 export type FileState =
@@ -11,86 +13,119 @@ export type FileState =
   | { readonly kind: 'not-a-file' }
   | { readonly kind: 'file'; readonly hash: string };
 
-export interface OwnedState {
+interface EntryState {
   readonly key: string;
-  readonly expected: string;
   readonly state: FileState;
+}
+
+export interface OwnedState extends EntryState {
+  readonly expected: string;
+}
+
+interface DroppedState extends EntryState {
+  readonly recorded: string;
 }
 
 export interface SyncedFolder {
   readonly owned: readonly OwnedState[];
-  // The key of every entry below the synced folder that is not a folder.
+  readonly dropped: readonly DroppedState[];
+  // The keys of entries below the synced folder, excluding folders and stale staging files.
   readonly present: readonly string[];
 }
 
+type SyncedFileFinding =
+  | { readonly key: string; readonly kind: 'edited' }
+  | { readonly key: string; readonly kind: 'drift'; readonly message: string };
+
 export const syncedPath = (key: string): string => `${syncedFolder}/${key}`;
 
-const syncedProblem = (key: string, message: string): Problem => ({
-  rule: 'synced-files',
-  path: syncedPath(key),
+const drift = (key: string, message: string): SyncedFileFinding => ({
+  key,
+  kind: 'drift',
   message,
 });
 
+export const reportSyncedFileFinding = (finding: SyncedFileFinding): Problem => {
+  const path = syncedPath(finding.key);
+
+  const message =
+    finding.kind === 'edited'
+      ? `${refusalMessage({ reason: 'edited', path })}, then run \`stomme sync\``
+      : finding.message;
+
+  return { rule: 'synced-files', path, message };
+};
+
 const ownedProblem = (
-  { expected, state }: OwnedState,
+  { expected, key, state }: OwnedState,
   recorded: string | undefined,
-): string | undefined => {
+): SyncedFileFinding | undefined => {
   if (state.kind === 'unreachable') {
     return undefined;
   }
 
   if (state.kind === 'missing') {
-    return 'is missing; run `stomme sync`';
+    return drift(key, 'is missing; run `stomme sync`');
   }
 
   if (state.kind === 'not-a-file') {
-    return 'is not a regular file; remove it and run `stomme sync`';
+    return drift(key, 'is not a regular file; remove it and run `stomme sync`');
   }
 
-  if (state.hash !== expected && state.hash === recorded) {
-    return 'holds the text of another stomme release; run `stomme sync`';
+  const content = classifyContent(state.hash, expected, recorded);
+
+  if (content === 'stale') {
+    return drift(key, 'holds the text of another stomme release; run `stomme sync`');
   }
 
-  if (state.hash !== expected) {
-    return 'differs from the synced text; undo the edit or remove the file, then run `stomme sync`';
+  if (content !== 'synced') {
+    return { key, kind: 'edited' };
   }
 
-  return recorded === expected ? undefined : 'does not match the sync record; run `stomme sync`';
+  return recorded === expected
+    ? undefined
+    : drift(key, 'does not match the sync record; run `stomme sync`');
+};
+
+const droppedProblem = ({ key, state, recorded }: DroppedState): SyncedFileFinding => {
+  if (state.kind === 'file' && classifyContent(state.hash, undefined, recorded) === 'edited') {
+    return { key, kind: 'edited' };
+  }
+
+  return drift(key, 'is recorded but not owned by this stomme version; run `stomme sync`');
 };
 
 // The folder must hold the owned set and nothing else, and the record must describe that set.
 export const findSyncedFileProblems = (
   record: SyncRecord,
   version: string,
-  { owned, present }: SyncedFolder,
-): Problem[] => {
-  const problems: Problem[] = [];
-  const ownedKeys = new Set(owned.map(({ key }) => key));
-  const recordedKeys = Object.keys(record.files).toSorted();
-  const known = new Set([...ownedKeys, ...recordedKeys, recordFile]);
+  { owned, dropped, present }: SyncedFolder,
+): SyncedFileFinding[] => {
+  const problems: SyncedFileFinding[] = [];
+  const known = new Set([...owned.map(({ key }) => key), ...Object.keys(record.files), recordFile]);
 
   if (record.version !== version) {
     const message = `records stomme ${record.version}; this stomme is version ${version}; run \`stomme sync\``;
 
-    problems.push(syncedProblem(recordFile, message));
+    problems.push(drift(recordFile, message));
   }
 
   for (const file of owned) {
-    const message = ownedProblem(file, record.files[file.key]);
+    const problem = ownedProblem(file, record.files[file.key]);
 
-    if (message !== undefined) {
-      problems.push(syncedProblem(file.key, message));
+    if (problem !== undefined) {
+      problems.push(problem);
     }
   }
 
-  for (const key of recordedKeys.filter((recorded) => !ownedKeys.has(recorded))) {
-    const message = 'is recorded but not owned by this stomme version; run `stomme sync`';
-
-    problems.push(syncedProblem(key, message));
+  for (const file of dropped) {
+    problems.push(droppedProblem(file));
   }
 
   for (const key of present.filter((entry) => !known.has(entry)).toSorted()) {
-    problems.push(syncedProblem(key, 'is not owned by stomme; remove it'));
+    const message = refusalMessage({ reason: 'extra-file', path: syncedPath(key) });
+
+    problems.push(drift(key, message));
   }
 
   return problems;
@@ -105,7 +140,9 @@ export const findBlockProblem = (
   const search = findBlock(text);
 
   if (search.kind === 'broken') {
-    return `has a ${search.problem} ${search.marker} marker; keep one start and one end marker`;
+    const { problem, marker } = search;
+
+    return refusalMessage({ reason: 'block-markers', path: agentsFile, problem, marker });
   }
 
   if (search.kind === 'none') {
@@ -113,16 +150,17 @@ export const findBlockProblem = (
   }
 
   const current = text.slice(search.start, search.end);
-  const recorded = record?.agents;
+  const expected = contentHash(block);
+  const state = classifyContent(contentHash(current), expected, record?.agents);
 
-  if (current !== block) {
-    const isEdited = record !== undefined && contentHash(current) !== recorded;
+  if (state !== 'synced') {
+    const isEdited = record !== undefined && state !== 'stale';
     const advice = isEdited ? 'undo the edit, then run `stomme sync`' : 'run `stomme sync`';
 
     return `has a managed block that differs from the synced block; ${advice}`;
   }
 
-  if (record === undefined || recorded === contentHash(block)) {
+  if (record === undefined || record.agents === expected) {
     return undefined;
   }
 

@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
@@ -15,12 +15,18 @@ import {
   checkParents,
   entriesBelow,
   entryKind,
+  isStagingName,
   readExistingText,
   readRecordAt,
 } from './ownedFiles.ts';
 import { findPackagePinProblems, manifestFile } from './packagePins.ts';
 import { readProjectRules } from './projectRulesFile.ts';
-import { findBlockProblem, findSyncedFileProblems, syncedPath } from './syncDrift.ts';
+import {
+  findBlockProblem,
+  findSyncedFileProblems,
+  reportSyncedFileFinding,
+  syncedPath,
+} from './syncDrift.ts';
 import type { FileState, OwnedState } from './syncDrift.ts';
 import type { SyncedFile } from './syncedLinks.ts';
 import { contentHash, recordFile } from './syncRecord.ts';
@@ -104,6 +110,20 @@ const fileState = (root: string, key: string): Files<FileState> =>
 const ownedState = (root: string, { key, content }: SyncedFile): Files<OwnedState> =>
   Effect.map(fileState(root, key), (state) => ({ key, expected: contentHash(content), state }));
 
+const droppedStates = (root: string, files: readonly SyncedFile[], record: SyncRecord) => {
+  const owned = new Set(files.map(({ key }) => key));
+
+  const dropped = Object.entries(record.files)
+    .filter(([key]) => !owned.has(key))
+    .toSorted(([left], [right]) => (left < right ? -1 : 1));
+
+  const states = dropped.map(([key, recorded]) =>
+    Effect.map(fileState(root, key), (state) => ({ key, state, recorded })),
+  );
+
+  return Effect.all(states);
+};
+
 const syncedFileProblems = (
   root: string,
   config: Config,
@@ -118,10 +138,16 @@ const syncedFileProblems = (
     const files = [...guides, ...ocrFiles];
 
     const owned = yield* Effect.all(files.map((file) => ownedState(root, file)));
+    const dropped = yield* droppedStates(root, files, record);
     const entries = yield* entriesBelow(root, syncedFolder);
-    const present = entries.map(({ path }) => path.slice(syncedFolder.length + 1));
 
-    return findSyncedFileProblems(record, version, { owned, present });
+    const present = entries
+      .filter(({ path, kind }) => kind !== 'file' || !isStagingName(basename(path)))
+      .map(({ path }) => path.slice(syncedFolder.length + 1));
+
+    const findings = findSyncedFileProblems(record, version, { owned, dropped, present });
+
+    return findings.map(reportSyncedFileFinding);
   }).pipe(
     Effect.catchTag('SyncRefusal', (refusal) =>
       Effect.succeed(refusalProblems('synced-files', refusal)),

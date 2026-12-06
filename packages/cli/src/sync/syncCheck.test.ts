@@ -98,6 +98,13 @@ it('checkSynced reports nothing for a project that was just synced', async () =>
   expect(await checkedAfterSync(() => Effect.void)).toEqual([]);
 });
 
+it('checkSynced ignores a staging file that sync removes', async () => {
+  const path = 'docs/stomme/shared/.stomme-staging.1.0.rules.md';
+  const problems = await checkedAfterSync((root) => writeText(root, path, 'leftover'));
+
+  expect(problems).toEqual([]);
+});
+
 it('checkSynced reports generated OCR text when a project rule changes', async () => {
   const rulePath = '.opencodereview/rule.json';
   const rules = '{"rules":[{"name":"source","path":"src/**","rule":"First rule."}]}';
@@ -174,6 +181,11 @@ it.each([
     name: 'a symbolic link that stomme does not own',
     change: (root: string) => linkTo(root, 'AGENTS.md', 'docs/stomme/agents.md'),
     path: 'docs/stomme/agents.md',
+  },
+  {
+    name: 'a symbolic link named like a staging file',
+    change: (root: string) => linkTo(root, 'AGENTS.md', 'docs/stomme/.stomme-staging.1.0.rules.md'),
+    path: 'docs/stomme/.stomme-staging.1.0.rules.md',
   },
   {
     name: 'a symbolic link to a copy where a synced file belongs',
