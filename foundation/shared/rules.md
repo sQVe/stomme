@@ -50,16 +50,16 @@ enforced. The Status column names what a partly enforced rule does not detect.
 | `versioned-record` | A versioned record format has a version literal and current, newer, and malformed fixtures. | typescript | the project writes versioned records | none | none | none | project-local |
 | `test-project` | Every test file belongs to exactly one test project. | typescript | the project splits tests into projects | none | none | none | project-local |
 | `test-environment` | The cached test tasks declare every environment variable that test code reads. | typescript | the project caches test tasks | none | none | none | project-local |
-| `effect-pin` | `effect` and every `@effect/*` package that releases with it pin one exact version. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
-| `effect-pure-code` | Domain calculations return plain values and run without an Effect runtime. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
-| `effect-signature` | An exported function that returns an `Effect` writes out its full type. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
-| `effect-run-edge` | Only an entry point or a test runs an `Effect`. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
-| `effect-tagged-error` | A failure a caller branches on is its own `Data.TaggedError` class. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
-| `effect-defect` | A bug is a defect, never in the error channel. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
-| `effect-schema-boundary` | Untrusted data is parsed once with Effect Schema where it enters. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
-| `effect-service` | A side effect reaches code as a service that the code yields. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
-| `effect-provide-entry` | The entry point provides the layers, once, unless a layer that requires `effect` replaces this rule in the `ui` and `app` roles. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
-| `effect-test-run` | Tests use plain Vitest and run an `Effect` through one shared helper. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
+| `effect-pin` | `effect` and every `@effect/*` package that releases with it pin one exact version. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
+| `effect-pure-code` | Domain calculations return plain values and run without an Effect runtime. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
+| `effect-signature` | An exported function that returns an `Effect` writes out its full type. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
+| `effect-run-edge` | Only an entry point or a test runs an `Effect`. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
+| `effect-tagged-error` | A failure a caller branches on is its own `Data.TaggedError` class. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
+| `effect-defect` | A bug is a defect, never in the error channel. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
+| `effect-schema-boundary` | Untrusted data is parsed once with Effect Schema where it enters. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
+| `effect-service` | A side effect reaches code as a service that the code yields. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
+| `effect-provide-entry` | The entry point provides the layers, once, unless a layer that requires `effect` replaces this rule in the `ui` and `app` roles. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
+| `effect-test-run` | Tests use plain Vitest and run an `Effect` through one shared helper. | layer `effect` | a package that imports `effect` | none | none | none | guidance only |
 | `effect-ui-role` | `effect/ui` modules are imported only in the `ui`, `kit`, and `app` roles. | layer `effect-ui` | a package that imports `effect/ui` | none | none | none | guidance only |
 | `effect-ui-component-file` | A file that mainly exports one component is named after it in PascalCase and uses `.ts`. | layer `effect-ui` | a package that imports `effect/ui` | none | none | none | guidance only |
 | `effect-ui-message-name` | Messages, events, commands, and mounts follow Effect UI's naming doc. | layer `effect-ui` | a package that imports `effect/ui` | none | none | none | guidance only |

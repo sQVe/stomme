@@ -17,12 +17,12 @@ Effect UI ships in the `effect` package, under `effect/ui`. Its docs ship there 
 ## Components
 
 - `effect-ui-component-file`: Name a file that mainly exports one component after that component,
-  in PascalCase, such as `NoteEditor.ts`. This treats a component like a class under the file name
-  rules of [ADR 0003](../../shared/adr/0003-owner-folders-and-file-names.md). Effect UI uses no
-  JSX, so the file uses `.ts`.
+  in PascalCase, such as `NoteEditor.ts`, as
+  [ADR 0003](../../shared/adr/0003-owner-folders-and-file-names.md) allows. Effect UI uses no JSX,
+  so the file uses `.ts`.
 - `effect-ui-message-name`: Name messages, events, commands, and mounts as Effect UI's naming doc,
-  `01_basics/20_naming.ts`, says. A message states a fact, such as `ClickedDiscard`, and a command or a
-  mount states an action, such as `SaveNote`.
+  `01_basics/20_naming.ts`, says. A message states a fact, such as `ClickedDiscard`, and a command or
+  a mount states an action, such as `SaveNote`.
 - `effect-ui-command-home`: Define a command in the file of the component that runs it.
 
 ## Services

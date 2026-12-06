@@ -18,7 +18,7 @@ I/O. They have no use for an Effect runtime.
 ## Decision
 
 stomme selects the `effect` layer in its `stomme.toml`, so `packages/cli` and `packages/xtask`,
-which depend on `effect`, follow shared ADR 0012 and the
+which import `effect`, follow shared ADR 0012 and the
 [Effect guide](../../foundation/layers/effect/guide.md). `packages/style` and
 `packages/imports` keep the default mechanisms.
 

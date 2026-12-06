@@ -53,7 +53,7 @@ code, such as `types`, `handlers`, and `parsers`. Code lives with the owner it s
 ### File names
 
 - Use camelCase for TypeScript files. Use PascalCase only when the file mainly exports one class
-  with the same name.
+  with the same name, or one component that a selected layer names in PascalCase.
 - Use one noun for one concept inside a module. Files about the same concept form one local family
   that shares its noun, such as `report` and `reportIncomplete`, or `verify` and `verifyDecisions`.
 - No file reverses its module's name, such as `captureReview` beside `reviewCapture`.

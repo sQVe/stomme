@@ -1,8 +1,8 @@
 # Effect guide
 
 Apply these rules with the [TypeScript coding guide](../../languages/typescript/guide.md) to every
-package whose `package.json` lists `effect` as a dependency or a peer dependency. Other packages of the project keep the default
-mechanisms. Each rule starts with its ID in the [rules table](../../shared/rules.md).
+package whose source imports `effect` or an `effect/*` module. Other packages of the project keep
+the default mechanisms. Each rule starts with its ID in the [rules table](../../shared/rules.md).
 
 These rules replace the default mechanism of
 [ADR 0005](../../shared/adr/0005-results-and-parse-once.md) and of
