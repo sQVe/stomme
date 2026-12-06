@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 
+import { entryKind } from './pathKind.ts';
 import type { Problem } from './problem.ts';
-import { entryKind } from './sync/ownedFiles.ts';
 
 interface Call {
   readonly workflow: string;

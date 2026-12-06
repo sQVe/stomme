@@ -6,13 +6,13 @@ import type { FileSystem, PlatformError } from 'effect';
 import { configFile, installationProblems, readInstallation } from '../config/config.ts';
 import { syncedFolder } from '../config/configText.ts';
 import type { Config } from '../config/configText.ts';
+import { entryKind } from '../pathKind.ts';
 import { agentsFile, findBlock, renderBlock, replaceBlock } from './agentsBlock.ts';
 import { readFoundation, syncedSet } from './foundation.ts';
 import type { Release } from './foundation.ts';
 import { renderOcrRules } from './ocrRules.ts';
 import {
   entriesBelow,
-  entryKind,
   isStagingName,
   planOwned,
   readExistingText,

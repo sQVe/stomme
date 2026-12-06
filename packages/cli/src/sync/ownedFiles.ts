@@ -4,8 +4,7 @@ import { Effect, FileSystem, Predicate } from 'effect';
 import type { PlatformError } from 'effect';
 
 import { decodeUtf8 } from '../decodeUtf8.ts';
-import { isSymbolicLink, pathFrom, pathKind } from '../pathKind.ts';
-import type { PathKind } from '../pathKind.ts';
+import { entryKind, pathFrom, pathKind } from '../pathKind.ts';
 import type { SyncedFile } from './syncedLinks.ts';
 import { contentHash, parseRecord } from './syncRecord.ts';
 import type { SyncRecord } from './syncRecord.ts';
@@ -34,18 +33,6 @@ const modeBits = 0o7777;
 const stagingName = /^\.stomme-staging\.\d+\.\d+\..+$/u;
 
 export const isStagingName = (name: string): boolean => stagingName.test(name);
-
-// Unlike `pathKind`, names a symbolic link as a link instead of following it.
-export const entryKind = (
-  path: string,
-): Effect.Effect<PathKind | 'link', PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    if (yield* isSymbolicLink(path)) {
-      return 'link' as const;
-    }
-
-    return yield* pathKind(path);
-  });
 
 // Every entry below the folder that is not a folder, as paths relative to the base. A link is
 // listed and not followed.
