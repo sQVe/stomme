@@ -1,0 +1,268 @@
+import { basename, dirname, join } from 'node:path';
+
+import { Effect, FileSystem, Option, Predicate } from 'effect';
+import type { PlatformError } from 'effect';
+
+import { isSymbolicLink, pathKind } from '../pathKind.ts';
+import type { PathKind } from '../pathKind.ts';
+import type { SyncedFile } from './syncedLinks.ts';
+import { contentHash, parseRecord } from './syncRecord.ts';
+import type { SyncRecord } from './syncRecord.ts';
+import { SyncRefusal } from './syncRefusal.ts';
+import type { RefusalReason } from './syncRefusal.ts';
+
+type Files<Value> = Effect.Effect<
+  Value,
+  SyncRefusal | PlatformError.PlatformError,
+  FileSystem.FileSystem
+>;
+
+export interface OwnedPlan {
+  readonly writes: readonly SyncedFile[];
+  readonly deletes: readonly string[];
+  readonly hashes: Readonly<Record<string, string>>;
+}
+
+const stagingPrefix = '.stomme-staging.';
+const stagingAttempts = 16;
+
+// The permission, set-ID and sticky bits a replaced file keeps.
+const modeBits = 0o7777;
+
+// `.stomme-staging.<process>.<attempt>.<name>`, the only names a run may remove as stale.
+const stagingName = /^\.stomme-staging\.\d+\.\d+\..+$/u;
+
+export const isStagingName = (name: string): boolean => stagingName.test(name);
+
+export const refuse = (
+  reason: RefusalReason,
+  path: string,
+  detail = '',
+): Effect.Effect<never, SyncRefusal> => Effect.fail(new SyncRefusal({ reason, path, detail }));
+
+// Unlike `pathKind`, names a symbolic link as a link instead of following it.
+export const entryKind = (
+  path: string,
+): Effect.Effect<PathKind | 'link', PlatformError.PlatformError, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    if (yield* isSymbolicLink(path)) {
+      return 'link' as const;
+    }
+
+    return yield* pathKind(path);
+  });
+
+// A link in the path could send a write outside the folder sync owns.
+export const checkParents = (base: string, relativePath: string): Files<void> =>
+  Effect.gen(function* () {
+    const parts = relativePath.split('/').slice(0, -1);
+
+    for (const [index] of parts.entries()) {
+      const folder = parts.slice(0, index + 1).join('/');
+      const kind = yield* entryKind(join(base, folder));
+
+      if (kind === 'link') {
+        yield* refuse('symbolic-link', folder);
+      }
+
+      if (kind === 'file' || kind === 'other') {
+        yield* refuse('not-a-file', folder, 'is not a folder');
+      }
+    }
+  });
+
+export const readExisting = (base: string, relativePath: string): Files<Uint8Array | undefined> =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const kind = yield* entryKind(join(base, relativePath));
+
+    if (kind === 'missing') {
+      return undefined;
+    }
+
+    if (kind === 'link') {
+      return yield* refuse('symbolic-link', relativePath);
+    }
+
+    if (kind !== 'file') {
+      return yield* refuse('not-a-file', relativePath);
+    }
+
+    return yield* fileSystem.readFile(join(base, relativePath));
+  });
+
+export const readRecordAt = (base: string, relativePath: string): Files<SyncRecord | undefined> =>
+  Effect.gen(function* () {
+    yield* checkParents(base, relativePath);
+
+    const bytes = yield* Effect.catchTag(readExisting(base, relativePath), 'SyncRefusal', () =>
+      refuse('malformed-record', relativePath, 'is not a regular file'),
+    );
+
+    if (bytes === undefined) {
+      return undefined;
+    }
+
+    const parsed = parseRecord(new TextDecoder().decode(bytes));
+
+    if (parsed.kind === 'malformed') {
+      return yield* refuse('malformed-record', relativePath, parsed.reason);
+    }
+
+    return parsed.record;
+  });
+
+const sameBytes = (bytes: Uint8Array, text: string) =>
+  Buffer.from(bytes).equals(Buffer.from(text, 'utf8'));
+
+// A file is replaced or removed only when its bytes still match the record, so an edit is never
+// lost. A file that already holds the new text needs no record.
+export const planOwned = (
+  base: string,
+  prefix: string,
+  files: readonly SyncedFile[],
+  record: SyncRecord | undefined,
+): Files<OwnedPlan> =>
+  Effect.gen(function* () {
+    const recorded = record?.files ?? {};
+    const writes: SyncedFile[] = [];
+    const deletes: string[] = [];
+    const hashes: Record<string, string> = {};
+
+    for (const file of files) {
+      const path = join(prefix, file.key);
+
+      yield* checkParents(base, path);
+
+      const existing = yield* readExisting(base, path);
+
+      hashes[file.key] = contentHash(file.content);
+
+      if (existing !== undefined && sameBytes(existing, file.content)) {
+        continue;
+      }
+
+      if (existing !== undefined && recorded[file.key] !== contentHash(existing)) {
+        return yield* refuse('edited', path);
+      }
+
+      writes.push(file);
+    }
+
+    const dropped = Object.keys(recorded).filter((key) => !Object.hasOwn(hashes, key));
+
+    for (const key of dropped) {
+      const path = join(prefix, key);
+
+      yield* checkParents(base, path);
+
+      const existing = yield* readExisting(base, path);
+
+      if (existing === undefined) {
+        continue;
+      }
+
+      if (recorded[key] !== contentHash(existing)) {
+        return yield* refuse('edited', path);
+      }
+
+      deletes.push(key);
+    }
+
+    return { writes, deletes, hashes };
+  });
+
+// Staging files in the folder, as paths relative to the base.
+export const staleStagingIn = (base: string, folder: string): Files<string[]> =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+
+    if ((yield* entryKind(join(base, folder))) !== 'directory') {
+      return [];
+    }
+
+    const names = yield* fileSystem.readDirectory(join(base, folder));
+    const stagingNames = names.filter((name) => isStagingName(name));
+    const candidates = stagingNames.map((name) => join(folder, name));
+    const kinds = yield* Effect.all(candidates.map((path) => entryKind(join(base, path))));
+
+    return candidates.filter((_path, index) => kinds[index] === 'file');
+  });
+
+const isNotFound = (error: PlatformError.PlatformError) =>
+  Predicate.isTagged(error.reason, 'NotFound');
+
+const isAlreadyExists = (error: PlatformError.PlatformError) =>
+  Predicate.isTagged(error.reason, 'AlreadyExists');
+
+export const removeFile = (
+  base: string,
+  relativePath: string,
+): Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+
+    yield* fileSystem.remove(join(base, relativePath));
+  }).pipe(Effect.catchIf(isNotFound, () => Effect.void));
+
+const createStaging = (target: string, content: string) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+
+    for (let attempt = 0; attempt < stagingAttempts; attempt += 1) {
+      const staging = join(
+        dirname(target),
+        `${stagingPrefix}${process.pid}.${attempt}.${basename(target)}`,
+      );
+
+      const created = yield* fileSystem.writeFileString(staging, content, { flag: 'wx' }).pipe(
+        Effect.as(true),
+        Effect.catchIf(isAlreadyExists, () => Effect.succeed(false)),
+      );
+
+      if (created) {
+        return staging;
+      }
+    }
+
+    return yield* Effect.die(new Error(`every staging name beside ${target} is taken`));
+  });
+
+// Writes through a staging file and a rename, so a crash never leaves a half-written file and a
+// hard link to the old file keeps the old text. An unchanged file keeps its modification time.
+export const writeFile = (
+  base: string,
+  relativePath: string,
+  content: string,
+): Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const target = join(base, relativePath);
+    const kind = yield* pathKind(target);
+    const existing = kind === 'file' ? yield* fileSystem.readFile(target) : undefined;
+
+    if (existing !== undefined && sameBytes(existing, content)) {
+      return;
+    }
+
+    yield* fileSystem.makeDirectory(dirname(target), { recursive: true });
+
+    // Renaming over a read-only file succeeds, so refuse it as an in-place write would.
+    if (existing !== undefined) {
+      yield* fileSystem.access(target, { writable: true });
+    }
+
+    const mode = existing === undefined ? undefined : (yield* fileSystem.stat(target)).mode;
+    const staging = yield* createStaging(target, content);
+
+    yield* Effect.gen(function* () {
+      if (mode !== undefined) {
+        yield* fileSystem.chmod(staging, mode & modeBits);
+      }
+
+      yield* fileSystem.rename(staging, target);
+    }).pipe(Effect.onError(() => Effect.ignore(fileSystem.remove(staging))));
+  });
+
+export const modifiedTime = (info: FileSystem.File.Info): number | undefined =>
+  Option.getOrUndefined(info.mtime)?.getTime();
