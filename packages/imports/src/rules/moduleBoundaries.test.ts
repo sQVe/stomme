@@ -34,10 +34,10 @@ afterAll(() => {
 const crossingRoot = projectRoot(
   `${configHeader}
 [modules.alpha]
-entry = "src/alpha.ts"
+path = "src/alpha.ts"
 
 [modules.beta]
-entry = "src/beta.ts"
+path = "src/beta.ts"
 imports = ["alpha"]
 `,
 );
@@ -45,11 +45,11 @@ imports = ["alpha"]
 const folderRoot = projectRoot(
   `${configHeader}
 [modules.config]
-entry = "src/config/config.ts"
+path = "src/config"
 public = ["src/config/models.ts"]
 
 [modules.consumer]
-entry = "src/consumer.ts"
+path = "src/consumer.ts"
 imports = ["config"]
 `,
 );
@@ -57,10 +57,48 @@ imports = ["config"]
 const commonJsRoot = projectRoot(
   `${configHeader}
 [modules.alpha]
-entry = "src/alpha/index.cts"
+path = "src/alpha/index.cts"
 
 [modules.beta]
-entry = "src/beta/index.cts"
+path = "src/beta/index.cts"
+`,
+);
+
+const openRoot = projectRoot(
+  `${configHeader}
+[modules.core]
+path = "src/core"
+open = true
+
+[modules.consumer]
+path = "src/consumer.ts"
+imports = ["core"]
+`,
+);
+
+const roleRoot = projectRoot(
+  `${configHeader}
+[roles]
+cli = "src/cli"
+core = "src/core"
+kit = "src/kit"
+ui = "src/ui"
+`,
+);
+
+const roleTableRoot = projectRoot(
+  `${configHeader}
+[roles]
+cli = "src/cli"
+core = "src/core"
+
+[modules.cli]
+path = "src/cli"
+imports = ["core"]
+
+[modules.core]
+path = "src/core"
+imports = ["cli"]
 `,
 );
 
@@ -72,6 +110,36 @@ const tauFile = (path: string) => join(tauRoot, path);
 
 ruleTester.run('module-boundaries', moduleBoundariesRule, {
   valid: [
+    {
+      name: 'reports nothing without a stomme.toml',
+      code: 'export const value = 1;',
+      filename: join(noConfigRoot, 'src/example.ts'),
+    },
+    {
+      name: 'allows any file of an open module',
+      code: "import { lesson } from './core/lesson/lesson.js';\n\nexport const value = lesson;",
+      filename: join(openRoot, 'src/consumer.ts'),
+    },
+    {
+      name: 'places a nested file in the folder row above it',
+      code: "import { other } from '../other.js';\n\nexport const value = other;",
+      filename: join(openRoot, 'src/core/lesson/lesson.ts'),
+    },
+    {
+      name: 'allows an import that the role directions allow',
+      code: "import { run } from '../core/run.js';\n\nexport const value = run;",
+      filename: join(roleRoot, 'src/cli/main.ts'),
+    },
+    {
+      name: 'allows ui to import kit',
+      code: "import { button } from '../kit/button.js';\n\nexport const value = button;",
+      filename: join(roleRoot, 'src/ui/page.ts'),
+    },
+    {
+      name: 'reports no unlisted file in a project with roles and no rows',
+      code: "import { run } from './core/run.js';\n\nexport const value = run;",
+      filename: join(roleRoot, 'src/main.ts'),
+    },
     {
       name: 'allows an import that the table lists',
       code: "import { alpha } from './alpha';\n\nexport const value = alpha;",
@@ -261,6 +329,24 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       errors: [{ messageId: 'private', data: { folder: 'config', file: 'allowed' } }],
     },
     {
+      name: 'reports an import that breaks a role direction, naming both roles',
+      code: "import { main } from '../cli/main.js';\n\nexport const value = main;",
+      filename: join(roleRoot, 'src/core/run.ts'),
+      errors: [{ messageId: 'roleDirection', data: { source: 'core', target: 'cli' } }],
+    },
+    {
+      name: 'reports kit importing the domain',
+      code: "import { run } from '../core/run.js';\n\nexport const value = run;",
+      filename: join(roleRoot, 'src/kit/button.ts'),
+      errors: [{ messageId: 'roleDirection', data: { source: 'kit', target: 'core' } }],
+    },
+    {
+      name: 'reports a role direction that a row edge allows',
+      code: "import { main } from '../cli/cli.js';\n\nexport const value = main;",
+      filename: join(roleTableRoot, 'src/core/core.ts'),
+      errors: [{ messageId: 'roleDirection', data: { source: 'core', target: 'cli' } }],
+    },
+    {
       name: 'reports a refused stomme.toml once',
       code: 'export const value = 1;',
       filename: join(brokenRoot, 'src/example.ts'),
@@ -272,12 +358,6 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
           },
         },
       ],
-    },
-    {
-      name: 'reports a missing stomme.toml once',
-      code: 'export const value = 1;',
-      filename: join(noConfigRoot, 'src/example.ts'),
-      errors: [{ messageId: 'noConfig' }],
     },
     {
       code: "import coding from '../coding.js';\n\nexport default coding;",

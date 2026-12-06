@@ -1,150 +1,150 @@
 export const tauModuleConfig = `schema = 1
 
 [modules.checkRecord]
-entry = "src/checkRecord/checkRecord.ts"
+path = "src/checkRecord"
 public = ["src/checkRecord/identity.ts", "src/checkRecord/reuseDecision.ts"]
 imports = ["errors", "git", "record"]
 
 [modules.codemode]
-entry = "src/codemode/codemode.ts"
+path = "src/codemode"
 public = ["src/codemode/controlTools.ts", "src/codemode/fullOutput.ts", "src/codemode/guidelines.ts"]
 
 [modules.command]
-entry = "src/command.ts"
+path = "src/command.ts"
 imports = ["schema"]
 
 [modules.config]
-entry = "src/config/config.ts"
+path = "src/config"
 public = ["src/config/models.ts"]
 imports = ["errors", "schema"]
 
 [modules.dialog]
-entry = "src/dialog/dialog.ts"
+path = "src/dialog"
 public = ["src/dialog/blockedStatus.ts", "src/dialog/box.ts", "src/dialog/keys.ts"]
 imports = ["worker"]
 
 [modules.errors]
-entry = "src/errors.ts"
+path = "src/errors.ts"
 
 [modules.fileLock]
-entry = "src/fileLock/fileLock.ts"
+path = "src/fileLock"
 imports = ["errors", "process", "schema"]
 
 [modules.git]
-entry = "src/git.ts"
+path = "src/git.ts"
 imports = ["errors"]
 
 [modules.github]
-entry = "src/github/github.ts"
+path = "src/github"
 public = ["src/github/repositoryTarget.ts", "src/github/repositoryTargetDecisions.ts"]
 imports = ["command", "errors", "git", "schema"]
 
 [modules.hc]
-entry = "src/hc/hc.ts"
+path = "src/hc"
 public = ["src/hc/connect.ts", "src/hc/events.ts"]
 imports = ["command", "errors", "schema"]
 
 [modules.improvement]
-entry = "src/improvement/improvement.ts"
+path = "src/improvement"
 public = ["src/improvement/event.ts", "src/improvement/projectRoot.ts", "src/improvement/transcript.ts", "src/improvement/workerRecord.ts"]
 imports = ["errors", "git", "record", "schema", "tauDirectory"]
 
 [modules.inbox]
-entry = "src/inbox/inbox.ts"
+path = "src/inbox"
 public = ["src/inbox/receiptDecision.ts"]
 imports = ["errors", "fileLock", "hc", "record", "schema", "wake"]
 
 [modules.instructions]
-entry = "src/instructions/instructions.ts"
+path = "src/instructions"
 public = ["src/instructions/systemPrompt.ts", "src/instructions/typescriptRules.ts"]
 
 [modules.linear]
-entry = "src/linear/linear.ts"
+path = "src/linear"
 public = ["src/linear/descriptionMatch.ts", "src/linear/ownership.ts"]
 imports = ["command", "errors"]
 
 [modules.process]
-entry = "src/process.ts"
+path = "src/process.ts"
 imports = ["errors"]
 
 [modules.record]
-entry = "src/record.ts"
+path = "src/record.ts"
 imports = ["errors", "schema", "tauDirectory"]
 
 [modules.reviewBots]
-entry = "src/reviewBots/reviewBots.ts"
+path = "src/reviewBots"
 imports = ["command", "config", "github", "schema"]
 
 [modules.reviewCapture]
-entry = "src/reviewCapture/reviewCapture.ts"
+path = "src/reviewCapture"
 public = ["src/reviewCapture/evidence.ts", "src/reviewCapture/reports.ts"]
 imports = ["command", "errors", "git", "github", "record", "schema", "skillTools", "tauDirectory"]
 
 [modules.schema]
-entry = "src/schema.ts"
+path = "src/schema.ts"
 
 [modules.shell]
-entry = "src/shell.ts"
+path = "src/shell.ts"
 
 [modules.skillTools]
-entry = "src/skillTools.ts"
+path = "src/skillTools.ts"
 imports = ["github"]
 
 [modules.tauDirectory]
-entry = "src/tauDirectory.ts"
+path = "src/tauDirectory.ts"
 imports = ["errors", "git"]
 
 [modules.wake]
-entry = "src/wake/wake.ts"
+path = "src/wake"
 
 [modules.worker]
-entry = "src/worker.ts"
+path = "src/worker.ts"
 imports = ["schema"]
 
 [modules."skills/tdd"]
-entry = "src/skills/tdd/tdd.ts"
+path = "src/skills/tdd"
 
 [modules."extensions/coding"]
-entry = "src/extensions/coding.ts"
+path = "src/extensions/coding.ts"
 
 [modules."extensions/commit"]
-entry = "src/extensions/commit/commit.ts"
+path = "src/extensions/commit"
 
 [modules."extensions/probe"]
-entry = "src/extensions/probe/probe.ts"
+path = "src/extensions/probe"
 imports = ["config", "errors"]
 
 [modules."extensions/flat"]
-entry = "src/extensions/flat.ts"
+path = "src/extensions/flat.ts"
 imports = ["errors"]
 
 [modules."extensions/snippets"]
-entry = "src/extensions/snippets/snippets.ts"
+path = "src/extensions/snippets"
 imports = ["skillTools"]
 
 [modules."extensions/inbox"]
-entry = "src/extensions/inbox/inbox.ts"
+path = "src/extensions/inbox"
 imports = ["inbox"]
 
 [modules."extensions/subagents"]
-entry = "src/extensions/subagents/subagents.ts"
+path = "src/extensions/subagents"
 imports = ["extensions/subagents/controller"]
 
 [modules."extensions/subagents/controller"]
-entry = "src/extensions/subagents/controller/controller.ts"
+path = "src/extensions/subagents/controller"
 public = ["src/extensions/subagents/controller/budget.ts", "src/extensions/subagents/controller/record.ts"]
 imports = ["extensions/subagents"]
 
 [modules."extensions/tdd"]
-entry = "src/extensions/tdd/tdd.ts"
+path = "src/extensions/tdd"
 imports = ["extensions/tdd/runner"]
 
 [modules."extensions/tdd/runner"]
-entry = "src/extensions/tdd/runner/runner.ts"
+path = "src/extensions/tdd/runner"
 public = ["src/extensions/tdd/runner/constants.ts", "src/extensions/tdd/runner/report.ts", "src/extensions/tdd/runner/retention.ts", "src/extensions/tdd/runner/runners.ts", "src/extensions/tdd/runner/types.ts", "src/extensions/tdd/runner/vitest.ts"]
 
 [modules.tau]
-entry = "src/tau.ts"
+path = "src/tau.ts"
 imports = [
   "checkRecord",
   "codemode",

@@ -1,22 +1,37 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, posix, resolve } from 'node:path';
 
 import { parse as parseToml } from 'smol-toml';
 import type { TomlTable, TomlValue } from 'smol-toml';
 
-export interface ModuleRow {
-  name: string;
-  entry: string;
-  public: readonly string[];
-  imports: readonly string[];
-}
+export type ModuleRow =
+  | { kind: 'file'; name: string; path: string; imports: readonly string[] }
+  | { kind: 'open'; name: string; path: string; imports: readonly string[] }
+  | {
+      kind: 'closed';
+      name: string;
+      path: string;
+      public: readonly string[];
+      imports: readonly string[];
+    };
+
+export type RoleName = 'app' | 'cli' | 'core' | 'kit' | 'ui';
 
 export interface ProjectConfig {
   root: string;
   modules: ReadonlyMap<string, ModuleRow>;
+  roles: ReadonlyMap<RoleName, string>;
 }
 
 export type ConfigResult = { ok: true; config: ProjectConfig } | { ok: false; reason: string };
+
+interface RowFields {
+  name: string;
+  path: string;
+  publicFiles: readonly string[];
+  imports: readonly string[];
+  open: boolean;
+}
 
 type RowResult = { ok: true; row: ModuleRow } | { ok: false; reason: string };
 
@@ -24,7 +39,9 @@ type ModulesResult = { ok: true; modules: Map<string, ModuleRow> } | { ok: false
 
 const configFileName = 'stomme.toml';
 const schema = 1n;
-const rowFields = new Set(['entry', 'public', 'imports']);
+const rowFields = new Set(['path', 'public', 'imports', 'open']);
+const roleNames: readonly RoleName[] = ['app', 'cli', 'core', 'kit', 'ui'];
+const sourceFile = /\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/u;
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -37,6 +54,8 @@ const isTable = (value: unknown): value is TomlTable =>
 
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+const normalizeFolder = (path: string): string => posix.normalize(path).replace(/\/$/u, '');
 
 const pathProblem = (name: string, path: string): string | undefined => {
   if (isAbsolute(path)) {
@@ -53,7 +72,7 @@ const pathProblem = (name: string, path: string): string | undefined => {
 const rowFieldProblem = (name: string, value: TomlTable): string | undefined => {
   for (const key of Object.keys(value).toSorted()) {
     if (!rowFields.has(key)) {
-      return `has a module \`${name}\` with \`${key}\`; read only \`entry\`, \`public\`, and \`imports\``;
+      return `has a module \`${name}\` with \`${key}\`; read only \`path\`, \`public\`, \`open\`, and \`imports\``;
     }
   }
 
@@ -62,10 +81,10 @@ const rowFieldProblem = (name: string, value: TomlTable): string | undefined => 
 
 const rowPathProblem = (
   name: string,
-  entry: string,
+  rowPath: string,
   publicFiles: readonly string[],
 ): string | undefined => {
-  for (const path of [entry, ...publicFiles]) {
+  for (const path of [rowPath, ...publicFiles]) {
     const problem = pathProblem(name, path);
 
     if (problem !== undefined) {
@@ -90,6 +109,45 @@ const rowImportProblem = (
   return undefined;
 };
 
+const fileRowOf = ({ name, path, publicFiles, imports, open }: RowFields): RowResult => {
+  if (publicFiles.length > 0) {
+    return {
+      ok: false,
+      reason: `has a module \`${name}\` for the file \`${path}\` with \`public\`; only a folder row lists public files`,
+    };
+  }
+
+  if (open) {
+    return {
+      ok: false,
+      reason: `has a module \`${name}\` for the file \`${path}\` with \`open\`; only a folder row can be open`,
+    };
+  }
+
+  return { ok: true, row: { kind: 'file', name, path, imports } };
+};
+
+const rowOf = (fields: RowFields): RowResult => {
+  const { name, path, publicFiles, imports, open } = fields;
+
+  if (sourceFile.test(path)) {
+    return fileRowOf(fields);
+  }
+
+  if (!open) {
+    return { ok: true, row: { kind: 'closed', name, path, public: publicFiles, imports } };
+  }
+
+  if (publicFiles.length > 0) {
+    return {
+      ok: false,
+      reason: `has a module \`${name}\` with both \`open\` and \`public\`; an open row makes every file public`,
+    };
+  }
+
+  return { ok: true, row: { kind: 'open', name, path, imports } };
+};
+
 const parseRow = (
   name: string,
   value: TomlValue | undefined,
@@ -105,10 +163,10 @@ const parseRow = (
     return { ok: false, reason: fieldProblem };
   }
 
-  const entry = value.entry;
+  const rawPath = value.path;
 
-  if (typeof entry !== 'string') {
-    return { ok: false, reason: `has a module \`${name}\` without a string \`entry\`` };
+  if (typeof rawPath !== 'string') {
+    return { ok: false, reason: `has a module \`${name}\` without a string \`path\`` };
   }
 
   const publicFiles = value.public ?? [];
@@ -129,7 +187,13 @@ const parseRow = (
     };
   }
 
-  const pathRefusal = rowPathProblem(name, entry, publicFiles);
+  const open = value.open ?? false;
+
+  if (typeof open !== 'boolean') {
+    return { ok: false, reason: `has a module \`${name}\` with \`open\` that is not a boolean` };
+  }
+
+  const pathRefusal = rowPathProblem(name, rawPath, publicFiles);
 
   if (pathRefusal !== undefined) {
     return { ok: false, reason: pathRefusal };
@@ -141,7 +205,9 @@ const parseRow = (
     return { ok: false, reason: importProblem };
   }
 
-  return { ok: true, row: { name, entry, public: publicFiles, imports } };
+  const path = normalizeFolder(rawPath);
+
+  return rowOf({ name, path, publicFiles, imports, open });
 };
 
 const parseModules = (value: TomlValue | undefined): ModulesResult => {
@@ -168,6 +234,27 @@ const parseModules = (value: TomlValue | undefined): ModulesResult => {
   }
 
   return { ok: true, modules };
+};
+
+const isRoleName = (name: string): name is RoleName => roleNames.some((role) => role === name);
+
+// stomme check reports a malformed `[roles]` table, so this reads only the well-formed entries.
+const readRoles = (value: TomlValue | undefined): Map<RoleName, string> => {
+  const roles = new Map<RoleName, string>();
+
+  if (!isTable(value)) {
+    return roles;
+  }
+
+  const entries = Object.entries(value).toSorted(([first], [second]) => (first < second ? -1 : 1));
+
+  for (const [name, path] of entries) {
+    if (isRoleName(name) && typeof path === 'string') {
+      roles.set(name, normalizeFolder(path));
+    }
+  }
+
+  return roles;
 };
 
 const schemaProblem = (table: TomlTable): string | undefined => {
@@ -209,7 +296,7 @@ export const parseConfig = (text: string, root: string): ConfigResult => {
     return modules;
   }
 
-  return { ok: true, config: { root, modules: modules.modules } };
+  return { ok: true, config: { root, modules: modules.modules, roles: readRoles(table.roles) } };
 };
 
 const fileByDirectory = new Map<string, string | null>();

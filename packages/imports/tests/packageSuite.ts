@@ -42,10 +42,10 @@ export const loadingTests: PackageTests<Consumer> = (context) => {
     const { folder } = await context.caseFolder(
       projectFiles(
         `[modules.alpha]
-entry = "src/alpha.ts"
+path = "src/alpha.ts"
 
 [modules.beta]
-entry = "src/beta.ts"
+path = "src/beta.ts"
 `,
         {
           'src/alpha.ts': "import { beta } from './beta.js';\n\nexport const value = beta;\n",
@@ -72,16 +72,16 @@ export const behaviorTests: PackageTests<Consumer> = (context) => {
     const { folder } = await context.caseFolder(
       projectFiles(
         `[modules.errors]
-entry = "src/errors.ts"
+path = "src/errors.ts"
 
 [modules.schema]
-entry = "src/schema.ts"
+path = "src/schema.ts"
 
 [modules.skillTools]
-entry = "src/skillTools.ts"
+path = "src/skillTools.ts"
 
 [modules.github]
-entry = "src/github.ts"
+path = "src/github.ts"
 `,
         {
           'src/example.ts': 'export const value = 1;\n',
@@ -113,13 +113,13 @@ entry = "src/github.ts"
     const { folder } = await context.caseFolder(
       projectFiles(
         `[modules.skillTools]
-entry = "src/skillTools.ts"
+path = "src/skillTools.ts"
 
 [modules."extensions/commit"]
-entry = "src/extensions/commit/commit.ts"
+path = "src/extensions/commit"
 
 [modules.tau]
-entry = "src/tau.ts"
+path = "src/tau.ts"
 imports = ["extensions/commit"]
 `,
         {
@@ -148,11 +148,11 @@ imports = ["extensions/commit"]
     const { folder } = await context.caseFolder(
       projectFiles(
         `[modules."extensions/subagents"]
-entry = "src/extensions/subagents/subagents.ts"
+path = "src/extensions/subagents"
 imports = ["extensions/subagents/controller"]
 
 [modules."extensions/subagents/controller"]
-entry = "src/extensions/subagents/controller/controller.ts"
+path = "src/extensions/subagents/controller"
 public = ["src/extensions/subagents/controller/budget.ts", "src/extensions/subagents/controller/controller.ts", "src/extensions/subagents/controller/record.ts"]
 `,
         {
