@@ -3,6 +3,7 @@ import { basename, dirname, join } from 'node:path';
 import { Effect, FileSystem, Predicate } from 'effect';
 import type { PlatformError } from 'effect';
 
+import { decodeUtf8 } from '../decodeUtf8.ts';
 import { isSymbolicLink, pathKind } from '../pathKind.ts';
 import type { PathKind } from '../pathKind.ts';
 import type { SyncedFile } from './syncedLinks.ts';
@@ -104,15 +105,9 @@ export const readExistingText = (
       return undefined;
     }
 
-    let text: string;
+    const text = decodeUtf8(bytes, { preserveByteOrderMark: true });
 
-    try {
-      text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
-    } catch (error) {
-      if (!(error instanceof TypeError)) {
-        throw error;
-      }
-
+    if (text === undefined) {
       return yield* refuse({ reason: 'not-text', path });
     }
 

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 
+import { decodeUtf8 } from '../decodeUtf8.ts';
 import { isSymbolicLink, pathKind, resolvesInside } from '../pathKind.ts';
 import type { Problem } from '../problem.ts';
 import { docsFolder, parseConfig, syncedFolder } from './configText.ts';
@@ -71,15 +72,9 @@ export const readInstallation = (
     }
 
     const bytes = yield* fileSystem.readFile(path);
-    let text: string;
+    const text = decodeUtf8(bytes);
 
-    try {
-      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    } catch (error) {
-      if (!(error instanceof TypeError)) {
-        throw error;
-      }
-
+    if (text === undefined) {
       return broken('is not valid UTF-8');
     }
 

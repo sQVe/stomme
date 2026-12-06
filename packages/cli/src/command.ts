@@ -4,6 +4,7 @@ import { Effect, FileSystem } from 'effect';
 import type { PlatformError, Schema } from 'effect';
 
 import { checkProject } from './checkProject.ts';
+import { decodeUtf8 } from './decodeUtf8.ts';
 import {
   coverageExitCode,
   coverageFragment,
@@ -135,7 +136,15 @@ const ocrCoverage = (root: string, file: string) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const bytes = yield* fileSystem.readFile(resolve(root, file));
-    const parsed = parseCoverage(bytes, file);
+    const text = decodeUtf8(bytes);
+
+    if (text === undefined) {
+      return failed([
+        `stomme: ${escapedText(file)} is not a usable OCR result: the file is not valid UTF-8`,
+      ]);
+    }
+
+    const parsed = parseCoverage(text, file);
 
     if (parsed.kind === 'unusable') {
       return failed([`stomme: ${parsed.message}`]);

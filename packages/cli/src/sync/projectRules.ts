@@ -1,5 +1,6 @@
 import { Result, Schema } from 'effect';
 
+import { readJson } from '../readJson.ts';
 import { schemaMessage } from '../schemaMessage.ts';
 
 export interface ProjectRule {
@@ -45,18 +46,6 @@ const ruleName = /^[a-z\d]+(?:-[a-z\d]+)*$/u;
 export const namesRuleTextFile = (rule: string): boolean =>
   ruleFileExtension.test(rule) && !/[ \n]/u.test(rule);
 
-const readJson = (text: string): Result.Result<unknown, string> => {
-  try {
-    return Result.succeed(JSON.parse(text));
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) {
-      throw error;
-    }
-
-    return Result.fail(`is not valid JSON: ${error.message}`);
-  }
-};
-
 const nameProblem = (name: string | undefined) => {
   if (name === undefined || name === '') {
     return 'has no name; add a lowercase name such as `packages`, which names its rule text file';
@@ -95,7 +84,7 @@ export const parseProjectRules = (text: string): ParsedProjectRules => {
   const json = readJson(text);
 
   if (Result.isFailure(json)) {
-    return { kind: 'broken', reason: json.failure };
+    return { kind: 'broken', reason: `is not valid JSON: ${json.failure}` };
   }
 
   const decoded = decode(json.success);

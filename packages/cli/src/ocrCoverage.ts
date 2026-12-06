@@ -1,5 +1,6 @@
 import { Result, Schema } from 'effect';
 
+import { readJson } from './readJson.ts';
 import { schemaMessage } from './schemaMessage.ts';
 
 export interface Unreviewed {
@@ -176,24 +177,8 @@ const coverageOf = (status: string, record: CoverageRecord): Coverage => {
   };
 };
 
-const readJson = (bytes: Uint8Array): Result.Result<unknown, string> => {
-  try {
-    return Result.succeed(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return Result.fail(error.message);
-    }
-
-    if (error instanceof TypeError) {
-      return Result.fail('the file is not valid UTF-8');
-    }
-
-    throw error;
-  }
-};
-
 // The label names the result file in the message of an unusable result.
-export const parseCoverage = (bytes: Uint8Array, label: string): ParsedCoverage => {
+export const parseCoverage = (text: string, label: string): ParsedCoverage => {
   const file = escapedText(label);
 
   const unusable = (reason: UnusableReason, problem: string): ParsedCoverage => ({
@@ -202,7 +187,7 @@ export const parseCoverage = (bytes: Uint8Array, label: string): ParsedCoverage 
     message: `${file} ${problem}`,
   });
 
-  const json = readJson(bytes);
+  const json = readJson(text);
 
   if (Result.isFailure(json)) {
     return unusable('invalid-json', `is not a usable OCR result: ${escapedText(json.failure)}`);
