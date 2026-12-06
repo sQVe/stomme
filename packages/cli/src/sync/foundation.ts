@@ -21,11 +21,6 @@ export interface Foundation {
   readonly layerGuides: Readonly<Record<string, SyncedFile>>;
 }
 
-// The CLI reads these from the repository, the same depth above `src/` and `dist/`.
-const foundationFolder = fileURLToPath(new URL('../../../../foundation', import.meta.url));
-const packagePinsFile = fileURLToPath(new URL('../../../../packages.toml', import.meta.url));
-const packageFile = fileURLToPath(new URL('../../package.json', import.meta.url));
-
 const packageSchema = Schema.fromJsonString(Schema.Struct({ version: Schema.String }));
 const packagePinsSchema = Schema.Record(Schema.String, Schema.String);
 
@@ -34,7 +29,7 @@ export class InvalidPackagePins extends Schema.TaggedError<InvalidPackagePins>()
   { message: Schema.String },
 ) {}
 
-const parsePackagePins = (text: string) =>
+const parsePackagePins = (file: string, text: string) =>
   Effect.try({
     try: () => parseToml(text),
     catch: (error) => {
@@ -44,29 +39,63 @@ const parsePackagePins = (text: string) =>
 
       const [summary = ''] = error.message.split('\n');
 
-      return new InvalidPackagePins({ message: `${packagePinsFile}: ${summary}` });
+      return new InvalidPackagePins({ message: `${file}: ${summary}` });
     },
   });
 
-// The installed package is the release: its version, its foundation and its package pins.
+// The npm packages of a release, each with the version a project selects.
+export const readPackagePins = (
+  file: string,
+): Effect.Effect<
+  Record<string, string>,
+  InvalidPackagePins | PlatformError.PlatformError | Schema.SchemaError,
+  FileSystem.FileSystem
+> =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const text = yield* fileSystem.readFileString(file);
+    const table = yield* parsePackagePins(file, text);
+    const pins = yield* Schema.decodeUnknownEffect(packagePinsSchema)(table);
+
+    return { ...pins };
+  });
+
+// The build copies the foundation and the package pins beside the built code, so an installed
+// package holds them. Source code has no copy and reads the repository's, three folders up.
+const releaseFilesFolder = (codeFolder: string) =>
+  Effect.gen(function* () {
+    const hasCopy = (yield* pathKind(join(codeFolder, 'foundation'))) === 'directory';
+
+    return hasCopy ? codeFolder : join(codeFolder, '../../..');
+  });
+
+// The package that holds the code folder is the release: its version, its foundation and its
+// package pins.
+export const readReleaseFrom = (
+  codeFolder: string,
+): Effect.Effect<
+  Release,
+  InvalidPackagePins | PlatformError.PlatformError | Schema.SchemaError,
+  FileSystem.FileSystem
+> =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const packageText = yield* fileSystem.readFileString(join(codeFolder, '../package.json'));
+    const manifest = yield* Schema.decodeUnknownEffect(packageSchema)(packageText);
+    const folder = yield* releaseFilesFolder(codeFolder);
+    const packagePins = yield* readPackagePins(join(folder, 'packages.toml'));
+
+    return { foundation: join(folder, 'foundation'), version: manifest.version, packagePins };
+  });
+
+// `src/` in a checkout and `dist/` in a built package sit at the same depth.
+const ownCodeFolder = fileURLToPath(new URL('../', import.meta.url));
+
 export const readRelease: Effect.Effect<
   Release,
   InvalidPackagePins | PlatformError.PlatformError | Schema.SchemaError,
   FileSystem.FileSystem
-> = Effect.gen(function* () {
-  const fileSystem = yield* FileSystem.FileSystem;
-  const packageText = yield* fileSystem.readFileString(packageFile);
-  const manifest = yield* Schema.decodeUnknownEffect(packageSchema)(packageText);
-  const pinsText = yield* fileSystem.readFileString(packagePinsFile);
-  const pinsTable = yield* parsePackagePins(pinsText);
-  const packagePins = yield* Schema.decodeUnknownEffect(packagePinsSchema)(pinsTable);
-
-  return {
-    foundation: foundationFolder,
-    version: manifest.version,
-    packagePins: { ...packagePins },
-  };
-});
+> = readReleaseFrom(ownCodeFolder);
 
 const typescriptGuideKey = 'languages/typescript/guide.md';
 
