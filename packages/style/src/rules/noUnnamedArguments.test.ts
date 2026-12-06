@@ -243,10 +243,28 @@ ruleTester.run('no-unnamed-arguments with chain roots', noUnnamedArgumentsRule, 
       code: "view(h.div.children(listbox.list(h.ul.attr('aria-label', 'Notes')).children(rows)));",
       options: viewBuilderOptions,
     },
+    {
+      code: "view(h.div.children(toastProvider.root({ element: h.div.class('toast'), toast }).children(body)));",
+      options: viewBuilderOptions,
+    },
+    {
+      code: 'view(toastProvider.root({ element: h.div, toast } satisfies ToastOptions).children(body));',
+      options: viewBuilderOptions,
+    },
   ],
   invalid: [
     {
       code: "view(h.div.children(listbox.trigger(button).children('Link')));",
+      options: viewBuilderOptions,
+      errors: [callChain],
+    },
+    {
+      code: 'view(h.div.children(items.map(render).concat(h.hr)));',
+      options: viewBuilderOptions,
+      errors: [callChain],
+    },
+    {
+      code: 'view(h.div.children(options.merge({ element: button }).children(body)));',
       options: viewBuilderOptions,
       errors: [callChain],
     },

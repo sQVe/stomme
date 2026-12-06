@@ -221,7 +221,7 @@ jsxRuleTester.run('naming-convention with JSX components', namingConventionRule,
   ],
 });
 
-const effectUiOptions = [{ pascalCaseCallModules: ['effect'] }];
+const effectUiOptions = [{ pascalCaseCallModules: ['effect'], pascalCaseMethods: ['pipe'] }];
 
 ruleTester.run('naming-convention with PascalCase call modules', namingConventionRule, {
   valid: [
@@ -244,6 +244,18 @@ ruleTester.run('naming-convention with PascalCase call modules', namingConventio
     {
       code: "import { Component, Html } from 'effect/ui/html';\n\nconst NotePageNoDeps = Html.component({});\n\nexport const NotePage = NotePageNoDeps.pipe(Component.provide({}));",
       options: effectUiOptions,
+    },
+    {
+      code: "import { Component } from 'effect/ui/html';\nimport * as pages from './pages.ts';\n\nexport const NotePage = pages.NotePageNoDeps.pipe(Component.provide({}));",
+      options: effectUiOptions,
+    },
+    {
+      code: "import { Component } from 'effect/ui/html';\nimport * as pages from './pages.ts';\n\nexport const NotePage = pages['NotePageNoDeps'].pipe(Component.provide({}));",
+      options: effectUiOptions,
+    },
+    {
+      code: 'class Base {}\n\nexport const Extended = Base.annotate();',
+      options: [{ pascalCaseMethods: ['annotate'] }],
     },
   ],
   invalid: [
@@ -269,6 +281,16 @@ ruleTester.run('naming-convention with PascalCase call modules', namingConventio
       code: "import { Schema } from 'effect';\n\nconst base = Schema.Struct({});\n\nexport const Model = base.pipe();",
       options: effectUiOptions,
       errors: [camelCase('Model')],
+    },
+    {
+      code: "import { Component, Html } from 'effect/ui/html';\n\nconst NotePageNoDeps = Html.component({});\n\nexport const NotePage = NotePageNoDeps.pipe(Component.provide({}));",
+      options: [{ pascalCaseCallModules: ['effect'] }],
+      errors: [camelCase('NotePage')],
+    },
+    {
+      code: 'class Base {}\n\nexport const Extended = Base.annotate();',
+      options: effectUiOptions,
+      errors: [camelCase('Extended')],
     },
   ],
 });

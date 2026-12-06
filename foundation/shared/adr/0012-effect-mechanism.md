@@ -9,7 +9,7 @@
 ## Context
 
 This ADR applies only to a package of a project that selects the `effect` layer, where the
-package's source imports `effect`.
+package's source imports `effect` or an `effect/*` module.
 
 Effect carries typed failures in an error channel, and it provides side effects as services through
 layers. It meets the principles of ADRs 0005 and 0006, but not their default mechanisms. A layer is
@@ -22,7 +22,7 @@ the whole project.
 ## Decision
 
 The `effect` layer replaces the default mechanisms of ADRs 0005 and 0006 with Effect, in every
-package that imports `effect`. The `effect` layer's guide lists its rules.
+package that imports `effect` or an `effect/*` module. The `effect` layer's guide lists its rules.
 
 ### Where Effect applies
 
@@ -34,6 +34,7 @@ functions, so most rules are tested without Effect. Only an entry point and test
 
 A failure that a caller branches on is a tagged error class in the error channel. A failed platform
 operation stays the platform's error, because its message already names the operation and the path.
+Wrap it only when a caller branches on the wrapped condition.
 A bug is a defect, outside the error channel, so a caller never handles a bug as an outcome. Effect
 Schema parses untrusted data once, where it enters.
 

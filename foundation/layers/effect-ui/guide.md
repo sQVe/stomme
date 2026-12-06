@@ -1,12 +1,12 @@
 # Effect UI guide
 
-Apply these rules with the [Effect guide](../effect/guide.md) to every package that imports
-`effect/ui`. They add to that guide and never loosen it, except where a rule names the
+Apply these rules with the [Effect guide](../effect/guide.md) to every package that imports an
+`effect/ui` module. They add to that guide and never loosen it, except where a rule names the
 Effect rule it replaces. Each rule starts with its ID in the [rules table](../../shared/rules.md).
 
 Add the `effectUi` preset of `@sqve/stomme-ts-style` to the lint config, so Effect UI's PascalCase
 components, mounts, and schemas pass the naming rule. The view builder is `h`, so a view's `h`
-chains, and kit chains that wrap an `h` element, may stay inline as arguments, as the
+chains, and kit chains whose first call takes an `h` element, may stay inline as arguments, as the
 [coding guide](../../shared/coding.md) allows.
 
 Effect UI ships in the `effect` package, under `effect/ui`. Its docs ship there too, in
@@ -14,7 +14,8 @@ Effect UI ships in the `effect` package, under `effect/ui`. Its docs ship there 
 
 ## Boundaries
 
-- `effect-ui-role`: Import `effect/ui` modules only in the `ui`, `kit`, and `app` roles.
+- `effect-ui-role`: Import `effect/ui` modules only in the `ui`, `kit`, and `app` roles. A server
+  entry that renders pages with `effect/ui/html` is an `app`, because it owns the rendered UI.
 
 ## Components
 
@@ -32,8 +33,9 @@ Effect UI ships in the `effect` package, under `effect/ui`. Its docs ship there 
 - `effect-ui-provide`: This replaces `effect-provide-entry` in the `ui` and `app` roles. A
   component provides the domain layers it needs in its own file, with `Component.provide`. A
   component with domain layers also exports itself without them as `<Name>NoDeps`, for tests. An
-  entry module provides only platform layers. Server and command line entries keep
-  `effect-provide-entry`.
+  entry module provides only platform layers, and the layers of any route that renders no
+  component, once, as `effect-provide-entry` says. Command line entries and servers that render no
+  pages keep `effect-provide-entry`.
 
 ## Tests
 

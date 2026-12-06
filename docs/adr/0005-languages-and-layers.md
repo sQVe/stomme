@@ -35,8 +35,9 @@ as files, and one registry entry registers the layer. This keeps a layer's share
 together and makes its inclusion in the package explicit.
 
 Layers only add or narrow rules, with two exceptions. One selected layer may replace a shared ADR's
-marked default mechanism. A layer may replace another layer's rule where that rule allows it. Each rule has one owner and one ID. A rule that needs two parts
-still has one named owner, so combining layers cannot create competing definitions of that rule.
+marked default mechanism. A layer may replace another layer's rule where that rule allows it. Each
+rule has one owner and one ID. A rule that needs two parts still has one named owner, so combining
+layers cannot create competing definitions of that rule.
 
 ### Explicit compatibility
 

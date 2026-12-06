@@ -2,7 +2,11 @@ import type { ESTree, Rule } from '@oxlint/plugins';
 
 import { callRootOf } from '../shared/callRoot.ts';
 import { stringListOption } from '../shared/ruleOptions.ts';
-import { isWrappedExpression, unwrapExpressionAndChain } from '../shared/wrappedExpression.ts';
+import {
+  isWrappedExpression,
+  unwrapExpression,
+  unwrapExpressionAndChain,
+} from '../shared/wrappedExpression.ts';
 
 const isArgument = (parent: ESTree.Node, child: ESTree.Node): boolean => {
   if (parent.type !== 'CallExpression' && parent.type !== 'NewExpression') {
@@ -54,25 +58,25 @@ const chainTop = (node: ESTree.Node): ESTree.Node => {
   return continuesChain(parent, node) ? chainTop(parent) : node;
 };
 
-const callCount = (node: ESTree.Node): number => {
-  const unwrapped = unwrapExpressionAndChain(node);
-
-  if (unwrapped.type === 'CallExpression') {
-    return 1 + callCount(unwrapped.callee);
-  }
-
-  return unwrapped.type === 'MemberExpression' ? callCount(unwrapped.object) : 0;
-};
-
+// The calls of a chain, from the last call to the first.
 const chainCalls = (node: ESTree.Node): ESTree.CallExpression[] => {
-  const unwrapped = unwrapExpressionAndChain(node);
+  const calls: ESTree.CallExpression[] = [];
+  let current = unwrapExpressionAndChain(node);
 
-  if (unwrapped.type === 'CallExpression') {
-    return [unwrapped, ...chainCalls(unwrapped.callee)];
+  while (current.type === 'CallExpression' || current.type === 'MemberExpression') {
+    if (current.type === 'CallExpression') {
+      calls.push(current);
+    }
+
+    const next = current.type === 'CallExpression' ? current.callee : current.object;
+
+    current = unwrapExpressionAndChain(next);
   }
 
-  return unwrapped.type === 'MemberExpression' ? chainCalls(unwrapped.object) : [];
+  return calls;
 };
+
+const callCount = (node: ESTree.Node): number => chainCalls(node).length;
 
 const isSideExpression = (
   node: ESTree.Node,
@@ -185,11 +189,28 @@ export const noUnnamedArgumentsRule: Rule = {
       return root !== undefined && chainRoots.has(root.name);
     };
 
-    const wrapsChainRoot = (node: ESTree.Node): boolean =>
-      chainCalls(node).some((call) => call.arguments.some(startsAtChainRoot));
+    const isPropertyFromChainRoot = (property: ESTree.Node): boolean =>
+      property.type === 'Property' && startsAtChainRoot(property.value);
+
+    const passesChainRootElement = (argument: ESTree.Node): boolean => {
+      const value = unwrapExpression(argument);
+
+      if (value.type === 'ObjectExpression') {
+        return value.properties.some(isPropertyFromChainRoot);
+      }
+
+      return startsAtChainRoot(value);
+    };
+
+    const wrapsChainRoot = (node: ESTree.Node): boolean => {
+      const firstCall = chainCalls(node).at(-1);
+
+      return firstCall?.arguments.some(passesChainRootElement) ?? false;
+    };
 
     // A chain from a listed root, such as a view builder, reads as the tree it builds. So does a
-    // chain that wraps an element of that root, such as `listbox.trigger(h.button).children(label)`.
+    // chain whose first call takes an element of that root, directly or as an option, such as
+    // `listbox.trigger(h.button).children(label)`.
     const buildsFromChainRoot = (node: ESTree.Node): boolean =>
       startsAtChainRoot(node) || wrapsChainRoot(node);
 
