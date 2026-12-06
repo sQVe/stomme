@@ -25,6 +25,7 @@ A shared foundation for project structure, coding rules, and documentation. Read
 # Shared rules
 
 - Run the full check before finishing changes: `pnpm run check`.
+- Format with the `format` script in `package.json`.
 - Follow the decisions in [docs/adr](docs/adr/README.md).
 - Follow the shared ADRs in [docs/stomme/shared/adr](docs/stomme/shared/adr/README.md).
 - Record new decisions in [docs/adr](docs/adr/README.md).
@@ -32,5 +33,5 @@ A shared foundation for project structure, coding rules, and documentation. Read
 - Comment only what the code cannot say. Never describe history.
 - Document decisions, not features. See [ADR 0001](docs/stomme/shared/adr/0001-documentation-scope.md).
 - Read [the general guide](docs/stomme/shared/coding.md).
-- Read [the TypeScript guide](foundation/languages/typescript/guide.md).
+- Read [the TypeScript guide](docs/stomme/languages/typescript/guide.md).
 <!-- stomme:end -->

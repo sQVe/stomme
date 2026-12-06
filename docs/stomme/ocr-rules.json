@@ -4,6 +4,11 @@
       "path": "packages/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
       "rule": "ocr-rules/packages.md",
       "merge_system_rule": true
+    },
+    {
+      "path": "**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+      "rule": "ocr-rules/typescript.md",
+      "merge_system_rule": true
     }
   ],
   "include": [
