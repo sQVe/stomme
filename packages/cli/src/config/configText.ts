@@ -95,7 +95,9 @@ const modulePathProblem = (name: string, path: string) => {
   return undefined;
 };
 
-const sourceFile = /\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/u;
+export const sourceExtensions = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'];
+
+const sourceFile = new RegExp(`\\.(?:${sourceExtensions.join('|')})$`, 'u');
 
 const isFileRow = (row: ModuleRowFile) => sourceFile.test(normalizePath(row.path));
 

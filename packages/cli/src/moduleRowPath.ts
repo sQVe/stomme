@@ -4,6 +4,7 @@ import { Effect } from 'effect';
 import type { FileSystem, PlatformError } from 'effect';
 
 import { configFile } from './config/config.ts';
+import { sourceExtensions } from './config/configText.ts';
 import type { ModuleRow } from './config/configText.ts';
 import { pathKind } from './pathKind.ts';
 import type { PathKind } from './pathKind.ts';
@@ -13,8 +14,6 @@ interface ExpectedPath {
   path: string;
   kind: PathKind;
 }
-
-const sourceExtensions = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'];
 
 const entryOf = (folder: string) => posix.join(folder, posix.basename(folder));
 
