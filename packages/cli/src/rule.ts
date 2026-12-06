@@ -56,8 +56,8 @@ export const rules = {
     fields: ['roles'],
     enforcement: {
       kind: 'pluginOwned',
-      checker: 'packages/imports/src/rules/moduleBoundaries.ts',
-      tests: 'packages/imports/src/rules/moduleBoundaries.test.ts',
+      checker: 'packages/imports/src/rules/roleImports.ts',
+      tests: 'packages/imports/src/rules/roleImports.test.ts',
     },
   },
   'violation-stale': {
