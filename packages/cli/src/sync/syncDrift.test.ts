@@ -1,0 +1,143 @@
+import { expect, it } from 'vitest';
+
+import { pathsAndRules } from '../../tests/pathsAndRules.ts';
+import { renderBlock } from './agentsBlock.ts';
+import { findBlockProblem, findSyncedFileProblems } from './syncDrift.ts';
+import type { FileState, SyncedFolder } from './syncDrift.ts';
+import { contentHash } from './syncRecord.ts';
+import type { SyncRecord } from './syncRecord.ts';
+
+const hashOf = (digit: string) => digit.repeat(64);
+const synced = (digit: string): FileState => ({ kind: 'file', hash: hashOf(digit) });
+
+const record: SyncRecord = {
+  version: '1.2.3',
+  agents: hashOf('a'),
+  files: { 'shared/coding.md': hashOf('1'), 'shared/rules.md': hashOf('2') },
+};
+
+const folder: SyncedFolder = {
+  owned: [
+    { key: 'shared/coding.md', expected: hashOf('1'), state: synced('1') },
+    { key: 'shared/rules.md', expected: hashOf('2'), state: synced('2') },
+  ],
+  present: ['.sync-record.toml', 'shared/coding.md', 'shared/rules.md'],
+};
+
+const withCoding = (state: FileState, expected = hashOf('1')): SyncedFolder => ({
+  ...folder,
+  owned: [{ key: 'shared/coding.md', expected, state }, ...folder.owned.slice(1)],
+});
+
+const found = (changedRecord: SyncRecord, changedFolder: SyncedFolder, version = '1.2.3') =>
+  pathsAndRules(findSyncedFileProblems(changedRecord, version, changedFolder));
+
+it('findSyncedFileProblems reports nothing for a folder that equals the owned set and its record', () => {
+  expect(found(record, folder)).toEqual([]);
+});
+
+it('findSyncedFileProblems reports a record that another stomme version wrote', () => {
+  expect(found(record, folder, '1.2.4')).toEqual([
+    ['docs/stomme/.sync-record.toml', 'synced-files'],
+  ]);
+});
+
+it.each([
+  { name: 'is missing', changed: withCoding({ kind: 'missing' }) },
+  { name: 'is not a regular file', changed: withCoding({ kind: 'not-a-file' }) },
+  { name: 'was edited', changed: withCoding(synced('9')) },
+  { name: 'an older release wrote', changed: withCoding(synced('1'), hashOf('8')) },
+])('findSyncedFileProblems reports a synced file that $name', ({ changed }) => {
+  expect(found(record, changed)).toEqual([['docs/stomme/shared/coding.md', 'synced-files']]);
+});
+
+it.each([
+  { name: 'has no entry for', files: { 'shared/rules.md': hashOf('2') } },
+  {
+    name: 'has another hash for',
+    files: { 'shared/coding.md': hashOf('9'), 'shared/rules.md': hashOf('2') },
+  },
+])('findSyncedFileProblems reports a record that $name a synced file', ({ files }) => {
+  expect(found({ ...record, files }, folder)).toEqual([
+    ['docs/stomme/shared/coding.md', 'synced-files'],
+  ]);
+});
+
+it('findSyncedFileProblems reports a recorded file that this release does not own', () => {
+  const files = { ...record.files, 'layers/pi/guide.md': hashOf('3') };
+  const present = [...folder.present, 'layers/pi/guide.md'];
+
+  expect(found({ ...record, files }, { ...folder, present })).toEqual([
+    ['docs/stomme/layers/pi/guide.md', 'synced-files'],
+  ]);
+
+  expect(found({ ...record, files }, folder)).toEqual([
+    ['docs/stomme/layers/pi/guide.md', 'synced-files'],
+  ]);
+});
+
+it('findSyncedFileProblems reports each file that is neither owned nor recorded, in path order', () => {
+  const present = ['shared/.stomme-staging.1.0.rules.md', 'notes.md', ...folder.present];
+
+  expect(found(record, { ...folder, present })).toEqual([
+    ['docs/stomme/notes.md', 'synced-files'],
+    ['docs/stomme/shared/.stomme-staging.1.0.rules.md', 'synced-files'],
+  ]);
+});
+
+const block = renderBlock({ layers: ['pi'], fullCheck: ['pnpm', 'run', 'check'] });
+const blockRecord: SyncRecord = { version: '1.2.3', agents: contentHash(block), files: {} };
+const agentsText = `# Project\n\n${block}\nOwn text.\n`;
+const edited = block.replace('# Shared rules', '# Rules');
+
+it.each([
+  { name: 'the block and its recorded hash', text: agentsText, blockRecord },
+  { name: 'only the block', text: block, blockRecord },
+  { name: 'the block and a record that cannot be read', text: agentsText, blockRecord: undefined },
+])('findBlockProblem accepts a file with $name', ({ text, blockRecord: current }) => {
+  expect(findBlockProblem(text, block, current)).toBeUndefined();
+});
+
+it.each([
+  { name: 'no block', text: '# Project\n' },
+  {
+    name: 'a start marker without an end marker',
+    text: agentsText.replace('<!-- stomme:end -->\n', ''),
+  },
+  { name: 'two blocks', text: `${block}${block}` },
+  { name: 'an edited block', text: agentsText.replace(block, edited) },
+  {
+    name: 'the block of another layer set',
+    text: renderBlock({ layers: [], fullCheck: ['pnpm', 'run', 'check'] }),
+  },
+  {
+    name: 'the block of another full check',
+    text: renderBlock({ layers: ['pi'], fullCheck: ['pnpm', 'check'] }),
+  },
+])('findBlockProblem reports a file with $name', ({ text }) => {
+  expect(findBlockProblem(text, block, blockRecord)).toBeTypeOf('string');
+});
+
+it('findBlockProblem reports an edited block when the record cannot be read', () => {
+  expect(findBlockProblem(edited, block, undefined)).toBeTypeOf('string');
+});
+
+it.each([
+  { name: 'has no hash for the block', agents: undefined },
+  { name: 'has another hash for the block', agents: contentHash(edited) },
+])('findBlockProblem reports a record that $name', ({ agents }) => {
+  expect(findBlockProblem(agentsText, block, { ...blockRecord, agents })).toBeTypeOf('string');
+});
+
+it('findSyncedFileProblems reports a broken folder once and not the synced files below it', () => {
+  const unreachable: SyncedFolder = {
+    owned: folder.owned.map(({ key, expected }) => ({
+      key,
+      expected,
+      state: { kind: 'unreachable' },
+    })),
+    present: ['.sync-record.toml', 'shared'],
+  };
+
+  expect(found(record, unreachable)).toEqual([['docs/stomme/shared', 'synced-files']]);
+});
