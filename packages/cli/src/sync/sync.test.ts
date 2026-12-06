@@ -90,6 +90,8 @@ it('syncProject writes the synced set, the record and the managed block', async 
     '.sync-record.toml',
     'languages/typescript/guide.md',
     'layers/pi/guide.md',
+    'ocr-rules.json',
+    'ocr-rules/typescript.md',
     'shared/adr/0001-documentation-scope.md',
     'shared/adr/README.md',
     'shared/coding.md',
@@ -509,5 +511,123 @@ it('syncProject refuses a package.json that is not valid JSON and changes nothin
   const run = await refusedRun({ ...projectFiles, 'package.json': '{' }, () => Effect.void);
 
   expect(run.found).toEqual({ reason: 'package-manifest', path: 'package.json' });
+  expect(run.after).toEqual(run.before);
+});
+
+const ruleFile = '.opencodereview/rule.json';
+
+const oneProjectRule = JSON.stringify({
+  rules: [{ name: 'web', path: 'src/**', rule: 'Keep modules small.' }],
+  exclude: ['fixtures/**'],
+});
+
+it('syncProject writes the OCR rule file and the rule text of the selected guides', async () => {
+  const [rules, text] = await inProject(projectFiles, (setup) =>
+    Effect.gen(function* () {
+      yield* sync(setup);
+
+      return [
+        yield* readText(setup.root, 'docs/stomme/ocr-rules.json'),
+        yield* readText(setup.root, 'docs/stomme/ocr-rules/typescript.md'),
+      ] as const;
+    }),
+  );
+
+  expect(JSON.parse(rules)).toMatchObject({
+    rules: [{ rule: 'ocr-rules/typescript.md', merge_system_rule: true }],
+  });
+
+  expect(text).toContain('File: docs/stomme/shared/coding.md\n\n# Coding\n');
+  expect(text).toContain('File: docs/stomme/languages/typescript/guide.md\n\n# TypeScript\n');
+  expect(text).toContain('File: docs/stomme/layers/pi/guide.md\n\n# Pi\n');
+  expect(text).not.toContain('# React');
+});
+
+it("syncProject merges the project's own OCR rules into the rule file", async () => {
+  const files = { ...projectFiles, [ruleFile]: oneProjectRule };
+
+  const [rules, text, record] = await inProject(files, (setup) =>
+    Effect.gen(function* () {
+      yield* sync(setup);
+
+      return [
+        yield* readText(setup.root, 'docs/stomme/ocr-rules.json'),
+        yield* readText(setup.root, 'docs/stomme/ocr-rules/web.md'),
+        yield* readText(setup.root, 'docs/stomme/.sync-record.toml'),
+      ] as const;
+    }),
+  );
+
+  expect(JSON.parse(rules)).toMatchObject({
+    rules: [{ path: 'src/**', rule: 'ocr-rules/web.md' }, { rule: 'ocr-rules/typescript.md' }],
+    exclude: ['fixtures/**'],
+  });
+
+  expect(text.startsWith('Keep modules small.\n\nApply ')).toBe(true);
+  expect(record).toContain('"ocr-rules.json" = "');
+  expect(record).toContain('"ocr-rules/web.md" = "');
+});
+
+it('syncProject scopes the role text of the shared role ADR to the declared role path', async () => {
+  const files = { ...projectFiles, 'stomme.toml': `${minimalConfig}\n[roles]\ncli = "src/cli"\n` };
+  const adr = '# Roles\n\n- `cli` is the command line entry point. <!-- role:cli -->\n';
+
+  const text = await inProject(files, (setup) =>
+    Effect.gen(function* () {
+      yield* writeText(setup.foundation, 'shared/adr/0004-roles-languages-and-layers.md', adr);
+      yield* sync(setup);
+
+      return yield* readText(setup.root, 'docs/stomme/ocr-rules/typescript.md');
+    }),
+  );
+
+  expect(text).toContain(
+    'If the file path starts with src/cli/, apply: `cli` is the command line entry point.\n',
+  );
+});
+
+it('syncProject removes the rule text of a project rule that is gone', async () => {
+  const files = { ...projectFiles, [ruleFile]: oneProjectRule };
+
+  const [exists, rules] = await inProject(files, (setup) =>
+    Effect.gen(function* () {
+      yield* sync(setup);
+      yield* writeText(setup.root, ruleFile, '{"rules":[]}');
+      yield* sync(setup);
+
+      return [
+        yield* fileExists(setup.root, 'docs/stomme/ocr-rules/web.md'),
+        yield* readText(setup.root, 'docs/stomme/ocr-rules.json'),
+      ] as const;
+    }),
+  );
+
+  expect(exists).toBe(false);
+  expect(rules).not.toContain('web.md');
+});
+
+it('syncProject refuses an edited rule text and changes nothing', async () => {
+  const run = await refusedRun(projectFiles, (setup) =>
+    Effect.gen(function* () {
+      yield* syncedOnce(setup);
+      yield* writeText(setup.root, 'docs/stomme/ocr-rules/typescript.md', 'edited');
+    }),
+  );
+
+  expect(run.found).toEqual({ reason: 'edited', path: 'docs/stomme/ocr-rules/typescript.md' });
+  expect(run.after).toEqual(run.before);
+});
+
+it.each([
+  { name: 'a project rule file that is not JSON', files: { [ruleFile]: '{' }, path: ruleFile },
+  {
+    name: 'a project rule that names a missing rule text file',
+    files: { [ruleFile]: '{"rules":[{"name":"web","path":"src/**","rule":"review.md"}]}' },
+    path: '.opencodereview/review.md',
+  },
+])('syncProject refuses $name and changes nothing', async ({ files, path }) => {
+  const run = await refusedRun({ ...projectFiles, ...files }, () => Effect.void);
+
+  expect(run.found).toEqual({ reason: 'ocr-rules', path });
   expect(run.after).toEqual(run.before);
 });

@@ -100,8 +100,8 @@ const byKey = (files: readonly SyncedFile[]) =>
   files.toSorted((left, right) => (left.key < right.key ? -1 : 1));
 
 // Expects layers the config check accepted, each with a guide in the foundation.
-export const syncedSet = (foundation: Foundation, layers: readonly string[]): SyncedFile[] => {
-  const guides = layers.map((layer) => {
+export const layerGuidesOf = (foundation: Foundation, layers: readonly string[]): SyncedFile[] =>
+  layers.map((layer) => {
     const guide = foundation.layerGuides[layer];
 
     if (guide === undefined) {
@@ -111,8 +111,8 @@ export const syncedSet = (foundation: Foundation, layers: readonly string[]): Sy
     return guide;
   });
 
-  return byKey([...foundation.shared, foundation.typescriptGuide, ...guides]);
-};
+export const syncedSet = (foundation: Foundation, layers: readonly string[]): SyncedFile[] =>
+  byKey([...foundation.shared, foundation.typescriptGuide, ...layerGuidesOf(foundation, layers)]);
 
 export const bundleSet = (foundation: Foundation): SyncedFile[] =>
   byKey([

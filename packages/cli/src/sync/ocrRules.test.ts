@@ -1,0 +1,251 @@
+import { expect, it } from 'vitest';
+
+import type { Foundation } from './foundation.ts';
+import { renderOcrRules } from './ocrRules.ts';
+import type { ProjectRules } from './projectRules.ts';
+import type { SyncedFile } from './syncedLinks.ts';
+
+const intro =
+  "Apply stomme's coding guides below. Each guide starts with its repository path. Resolve its relative links from that path, and read linked files with file_read.";
+
+const outro =
+  "Also apply the rules in the project's AGENTS.md and the decisions in docs/adr/ that cover the change. Read them with file_read.";
+
+const sourceGlob = '**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}';
+
+const testPatterns = [
+  '**/*.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}',
+  '**/*.spec.{ts,tsx,js,jsx,mjs,cjs,mts,cts}',
+  '**/__tests__/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}',
+];
+
+const roleAdr = [
+  '# Roles',
+  '',
+  '- `core` holds the domain. <!-- role:core -->',
+  '- `ui` holds the views. <!-- role:ui -->',
+  '- `kit` holds building blocks. <!-- role:kit -->',
+  '- `app` is the graphical entry point. <!-- role:app -->',
+  '- `cli` is the command line entry point. <!-- role:cli -->',
+  '',
+].join('\n');
+
+const foundation: Foundation = {
+  shared: [
+    { key: 'shared/adr/0004-roles-languages-and-layers.md', content: roleAdr },
+    { key: 'shared/coding.md', content: 'Shared rules.\n' },
+  ],
+  typescriptGuide: { key: 'languages/typescript/guide.md', content: 'TypeScript rules.\n' },
+  layerGuides: {
+    pi: {
+      key: 'layers/pi/guide.md',
+      content: 'Pi rules.\n\n- `pi-session`: Own the session. <!-- role:app -->\n- Keep names.\n',
+    },
+    react: {
+      key: 'layers/react/guide.md',
+      content: 'React rules.\n\n- `react-kit`: Wrap components. <!-- role:kit -->\n',
+    },
+  },
+};
+
+const guideText =
+  `${intro}\n\nFile: docs/stomme/shared/coding.md\n\nShared rules.\n\n` +
+  `File: docs/stomme/languages/typescript/guide.md\n\nTypeScript rules.\n\n${outro}`;
+
+const noSelection = { layers: [], roles: {} };
+
+const projectRules = (rules: Partial<ProjectRules>): ProjectRules => ({
+  rules: [],
+  include: [],
+  exclude: [],
+  ...rules,
+});
+
+const contentOf = (files: readonly SyncedFile[], key: string) =>
+  files.find((file) => file.key === key)?.content ?? '';
+
+const ruleFileOf = (files: readonly SyncedFile[]): unknown =>
+  JSON.parse(contentOf(files, 'ocr-rules.json') || 'null');
+
+const languageText = (layers: readonly string[], roles: Readonly<Record<string, string>>) =>
+  contentOf(renderOcrRules(foundation, { layers, roles }, undefined), 'ocr-rules/typescript.md');
+
+const clauseStart = 'If the file path starts with ';
+
+const clauseRoots = (text: string) =>
+  text
+    .split('\n')
+    .filter((line) => line.startsWith(clauseStart))
+    .map((line) => line.slice(clauseStart.length, line.indexOf(', apply: ')));
+
+const clauseOf = (text: string, root: string) => {
+  const paragraphs = text.split(`\n\n${clauseStart}`).slice(1);
+  const clause = paragraphs.find((paragraph) => paragraph.startsWith(`${root}, apply: `)) ?? '';
+
+  return clause.split('\n\nAlso apply the rules').at(0) ?? '';
+};
+
+it('renderOcrRules writes one TypeScript entry with the guides for a project without rules', () => {
+  const files = renderOcrRules(foundation, noSelection, undefined);
+
+  const ruleFile = `{
+  "rules": [
+    {
+      "path": "**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+      "rule": "ocr-rules/typescript.md",
+      "merge_system_rule": true
+    }
+  ],
+  "include": [
+    "**/*.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+    "**/*.spec.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+    "**/__tests__/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+  ]
+}
+`;
+
+  expect(files).toEqual([
+    { key: 'ocr-rules.json', content: ruleFile },
+    { key: 'ocr-rules/typescript.md', content: `${guideText}\n` },
+  ]);
+});
+
+it('renderOcrRules puts the project rules first, each with its own text before the guides', () => {
+  const project = projectRules({
+    rules: [
+      { name: 'source', path: 'src/**', rule: 'Keep modules small.' },
+      { name: 'tests', path: 'tests/**', rule: 'Name the behavior.' },
+    ],
+    exclude: ['fixtures/**'],
+  });
+
+  const files = renderOcrRules(foundation, noSelection, project);
+
+  expect(ruleFileOf(files)).toEqual({
+    rules: [
+      { path: 'src/**', rule: 'ocr-rules/source.md', merge_system_rule: true },
+      { path: 'tests/**', rule: 'ocr-rules/tests.md', merge_system_rule: true },
+      { path: sourceGlob, rule: 'ocr-rules/typescript.md', merge_system_rule: true },
+    ],
+    include: testPatterns,
+    exclude: ['fixtures/**'],
+  });
+
+  expect(files.slice(1)).toEqual([
+    { key: 'ocr-rules/source.md', content: `Keep modules small.\n\n${guideText}\n` },
+    { key: 'ocr-rules/tests.md', content: `Name the behavior.\n\n${guideText}\n` },
+    { key: 'ocr-rules/typescript.md', content: `${guideText}\n` },
+  ]);
+});
+
+it('renderOcrRules lists each project include pattern once, before the test patterns', () => {
+  const [, specPattern] = testPatterns;
+  const project = projectRules({ include: ['src/**', specPattern ?? '', 'src/**'] });
+  const files = renderOcrRules(foundation, noSelection, project);
+
+  expect(ruleFileOf(files)).toMatchObject({
+    include: ['src/**', specPattern, testPatterns[0], testPatterns[2]],
+  });
+});
+
+it('renderOcrRules adds the selected layer guides, in order, to every entry', () => {
+  const project = projectRules({ rules: [{ name: 'web', path: 'src/**', rule: 'Own text.' }] });
+  const files = renderOcrRules(foundation, { layers: ['pi', 'react'], roles: {} }, project);
+
+  for (const key of ['ocr-rules/web.md', 'ocr-rules/typescript.md']) {
+    const text = contentOf(files, key);
+    const typescript = text.indexOf('File: docs/stomme/languages/typescript/guide.md');
+    const pi = text.indexOf('File: docs/stomme/layers/pi/guide.md\n\nPi rules.');
+    const react = text.indexOf('File: docs/stomme/layers/react/guide.md\n\nReact rules.');
+
+    expect([typescript, pi, react]).toEqual([typescript, pi, react].toSorted((a, b) => a - b));
+    expect(typescript).toBeGreaterThan(-1);
+  }
+});
+
+it('renderOcrRules leaves out the guide of a layer the project does not select', () => {
+  const text = languageText(['pi'], {});
+
+  expect(text).toContain('File: docs/stomme/layers/pi/guide.md');
+  expect(text).not.toContain('layers/react');
+  expect(text).not.toContain('React rules.');
+});
+
+it('renderOcrRules adds one clause for each declared role, in the closed role order', () => {
+  const text = languageText([], { ui: 'src/ui', app: 'packages/app', core: 'packages/core' });
+
+  expect(clauseRoots(text)).toEqual(['packages/core/', 'src/ui/', 'packages/app/']);
+  expect(clauseOf(text, 'src/ui/')).toBe('src/ui/, apply: `ui` holds the views.');
+});
+
+it('renderOcrRules writes a role root without empty or dot parts and with one trailing slash', () => {
+  const text = languageText([], { ui: 'src//ui', app: './packages/app/' });
+
+  expect(clauseRoots(text)).toEqual(['src/ui/', 'packages/app/']);
+});
+
+it('renderOcrRules adds no clause for a role whose path is the project root', () => {
+  const text = languageText([], { cli: '.', ui: 'src/ui' });
+
+  expect(clauseRoots(text)).toEqual(['src/ui/']);
+});
+
+it('renderOcrRules adds no clause for a role name outside the closed list', () => {
+  const text = languageText([], { server: 'src/server' });
+
+  expect(text).toContain(outro);
+  expect(clauseRoots(text)).toEqual([]);
+});
+
+it('renderOcrRules moves a marked layer rule from the guide text into the clause of its role', () => {
+  const text = languageText(['pi', 'react'], { app: 'src/app', kit: 'src/kit' });
+
+  expect(clauseOf(text, 'src/app/')).toBe(
+    'src/app/, apply: `app` is the graphical entry point.\n\n`pi-session`: Own the session.',
+  );
+
+  expect(clauseOf(text, 'src/kit/')).toBe(
+    'src/kit/, apply: `kit` holds building blocks.\n\n`react-kit`: Wrap components.',
+  );
+
+  expect(text.split('`pi-session`')).toHaveLength(2);
+  expect(text).toContain('Pi rules.\n\n- Keep names.\n\nFile: docs/stomme/layers/react/guide.md');
+});
+
+it('renderOcrRules leaves a marked layer rule out when its role is not declared', () => {
+  const text = languageText(['pi', 'react'], { kit: 'src/kit' });
+
+  expect(text).toContain('`react-kit`');
+  expect(text).not.toContain('`pi-session`');
+});
+
+it('renderOcrRules takes role text only from the layers the project selects', () => {
+  const text = languageText(['react'], { app: 'src/app' });
+
+  expect(clauseOf(text, 'src/app/')).toBe('src/app/, apply: `app` is the graphical entry point.');
+});
+
+it('renderOcrRules puts the clauses of a project entry after the guides and before the outro', () => {
+  const project = projectRules({ rules: [{ name: 'web', path: 'src/**', rule: 'Own text.' }] });
+  const files = renderOcrRules(foundation, { layers: [], roles: { cli: 'src/cli' } }, project);
+  const text = contentOf(files, 'ocr-rules/web.md');
+
+  const positions = [
+    text.indexOf('Own text.'),
+    text.indexOf('File: docs/stomme/shared/coding.md'),
+    text.indexOf('If the file path starts with src/cli/, apply:'),
+    text.indexOf(outro),
+  ];
+
+  expect(positions[0]).toBe(0);
+  expect(positions).toEqual(positions.toSorted((a, b) => a - b));
+});
+
+it('renderOcrRules throws when the role ADR marks no block for a declared role', () => {
+  const adr = { key: 'shared/adr/0004-roles-languages-and-layers.md', content: '# Roles\n' };
+  const unmarked = { ...foundation, shared: [...foundation.shared.slice(1), adr] };
+  const render = () =>
+    renderOcrRules(unmarked, { layers: [], roles: { cli: 'src/cli' } }, undefined);
+
+  expect(render).toThrow('marks no block');
+});
