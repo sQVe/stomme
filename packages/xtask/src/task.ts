@@ -39,12 +39,8 @@ export const runTask = (
     return rules(root);
   }
 
-  if (task === 'ocr-smoke') {
-    if (rest.length === 0) {
-      return runOcrSmoke(root);
-    }
-
-    return Effect.succeed({ exitCode: 1, lines: ['Usage: pnpm xtask ocr-smoke'] });
+  if (task === 'ocr-smoke' && rest.length === 0) {
+    return runOcrSmoke(root);
   }
 
   return Effect.succeed({ exitCode: 1, lines: [usage] });
