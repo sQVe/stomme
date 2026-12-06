@@ -16,6 +16,7 @@
     "test": "vp test"
   },
   "devDependencies": {
+    "@sqve/stomme": "{{version}}",
     "@sqve/stomme-ts-style": "0.0.0",
     "@types/node": "24.13.3",
     "typescript": "7.0.2",

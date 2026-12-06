@@ -33,8 +33,14 @@ Both calls are pinned by the commit of the release tag, with the version as a co
 `GITHUB_SHA` when `GITHUB_REF` is `refs/tags/v<version>`. The build script, not the
 process environment, decides this, so an exported value cannot embed an arbitrary commit.
 
-A binary built another way, such as from a checkout, reads `STOMME_RELEASE_COMMIT`. `stomme init`
-refuses without either, because a wrong or empty commit would write a call that does not resolve.
+The TypeScript CLI reads the commit from the `release.json` file in its package, in the form
+`{ "commit": "<40-hex commit>" }`. The release build writes that file, and a checkout has none. The
+file is data beside the code, so the code needs no build step that replaces a value in it.
+
+A CLI that knows no commit, such as one run from a checkout, reads `STOMME_RELEASE_COMMIT`. The
+commit of a release wins over the variable, so the variable cannot change what a released CLI
+writes. `stomme init` refuses without either, because a wrong or empty commit would write a call
+that does not resolve.
 
 ### Keeping the pin current
 

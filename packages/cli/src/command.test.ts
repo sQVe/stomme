@@ -1,6 +1,6 @@
 import { basename, join } from 'node:path';
 
-import { Effect, FileSystem, PlatformError } from 'effect';
+import { ConfigProvider, Effect, FileSystem, PlatformError } from 'effect';
 import { expect, it } from 'vitest';
 
 import { completeProject } from '../tests/completeProject.ts';
@@ -28,6 +28,35 @@ const checkSynced = (files: Readonly<Record<string, string>>) =>
 
 it('runCommand check exits 0 and prints nothing for a project without problems', async () => {
   expect(await checkSynced(completeProject)).toEqual({ exitCode: 0, lines: [] });
+});
+
+it('runCommand check accepts a project even when release.json is malformed', async () => {
+  const result = await runOnDisk(
+    Effect.gen(function* () {
+      const root = yield* writeProject(completeProject);
+      const releaseFolder = yield* writeProject({ 'release.json': '{' });
+      const malformedRelease = join(releaseFolder, 'release.json');
+
+      yield* runCommand(['sync'], root);
+
+      const releasePath = (path: string) =>
+        basename(path) === 'release.json' ? malformedRelease : path;
+
+      const withMalformedRelease = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+        ...fileSystem,
+        stat: (path) => fileSystem.stat(releasePath(path)),
+        readFileString: (path, encoding) => fileSystem.readFileString(releasePath(path), encoding),
+      });
+
+      return yield* Effect.updateService(
+        runCommand(['check'], root),
+        FileSystem.FileSystem,
+        withMalformedRelease,
+      );
+    }),
+  );
+
+  expect(result.exitCode).toBe(0);
 });
 
 it('runCommand check exits 1 and prints one line for each problem', async () => {
@@ -475,4 +504,69 @@ it('formatProblem keeps a problem with line breaks on a single line', () => {
 
   expect(line).not.toMatch(/[\r\n]/u);
   expect(line).toMatch(/^package\.json: .* \[package-pin\]$/u);
+});
+
+const releaseCommit = '0123456789abcdef0123456789abcdef01234567';
+
+// Runs init where the given variables are the whole environment, then the next command.
+const initThen = (
+  initArguments: readonly string[],
+  files: Readonly<Record<string, string>>,
+  environment: Readonly<Record<string, string>>,
+  nextCommand: readonly string[] = [],
+) =>
+  runOnDisk(
+    Effect.gen(function* () {
+      const root = yield* writeProject(files);
+      const variables = ConfigProvider.fromEnvRecord(environment);
+      const initRun = runCommand(['init', ...initArguments], root);
+      const init = yield* Effect.provideService(initRun, ConfigProvider.ConfigProvider, variables);
+
+      return { init, next: yield* runCommand(nextCommand, root), files: yield* snapshot(root) };
+    }),
+  );
+
+it('runCommand init writes the selected pi layer and passes the project check', async () => {
+  const withCommit = { STOMME_RELEASE_COMMIT: releaseCommit };
+
+  const { init, next, files } = await initThen(
+    ['--name', 'demo', '--layers', 'pi'],
+    {},
+    withCommit,
+    ['check'],
+  );
+
+  expect(init).toEqual({ exitCode: 0, lines: [] });
+  expect(next).toEqual({ exitCode: 0, lines: [] });
+  expect(files).toHaveProperty(['src/piExtension.ts']);
+});
+
+it('runCommand init exits 1 and names the entry of a folder that is not empty', async () => {
+  const withCommit = { STOMME_RELEASE_COMMIT: releaseCommit };
+  const { init, files } = await initThen(['--name', 'demo'], { 'notes.txt': 'keep' }, withCommit);
+
+  expect(init.exitCode).toBe(1);
+  expect(init.lines).toHaveLength(1);
+  expect(init.lines[0]).toContain('notes.txt');
+  expect(init.lines[0]).toContain('[not-empty]');
+  expect(Object.keys(files)).toEqual(['notes.txt']);
+});
+
+it('runCommand init exits 1 without a release commit and writes nothing', async () => {
+  const { init, files } = await initThen(['--name', 'demo'], {}, {});
+
+  expect(init.exitCode).toBe(1);
+  expect(init.lines).toHaveLength(1);
+  expect(init.lines[0]).toContain('[unknown-release-commit]');
+  expect(files).toEqual({});
+});
+
+it('runCommand init reports an invalid request before it looks for the release commit', async () => {
+  const { init, files } = await initThen(['--name', 'demo', '--layers', 'gpui'], {}, {});
+
+  expect(init.exitCode).toBe(1);
+  expect(init.lines).toHaveLength(1);
+  expect(init.lines[0]).toContain('gpui');
+  expect(init.lines[0]).toContain('[invalid-layers]');
+  expect(files).toEqual({});
 });
