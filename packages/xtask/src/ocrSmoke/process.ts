@@ -55,6 +55,7 @@ export const gitText = (
 > =>
   Effect.gen(function* () {
     const path = yield* searchPath;
+
     const output = yield* runChecked('git', commandArguments, {
       cwd: folder,
       env: {

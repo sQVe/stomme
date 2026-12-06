@@ -6,6 +6,8 @@ import { parse } from 'yaml';
 
 import { repositoryRoot } from '../src/repositoryRoot.ts';
 
+type BashShell = readonly ['bash', ...string[]];
+
 const defaultsSchema = Schema.Struct({
   run: Schema.optional(Schema.Struct({ shell: Schema.optional(Schema.String) })),
 });
@@ -73,8 +75,6 @@ export const workflowStep = (job: typeof jobSchema.Type, name: string): typeof s
 
   return step;
 };
-
-type BashShell = readonly ['bash', ...string[]];
 
 const implicitShell: BashShell = ['bash', '-e', '{0}'];
 const explicitBash: BashShell = ['bash', '--noprofile', '--norc', '-eo', 'pipefail', '{0}'];
