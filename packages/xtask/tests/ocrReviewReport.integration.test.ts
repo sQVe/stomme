@@ -29,6 +29,15 @@ it.each([
   expect(result.stdout.startsWith('::error::')).toBe(exit === 1);
 });
 
+it('includes the failure reason only for a failed review', async () => {
+  const reason = 'provider request failed';
+  const failed = await report('1', reason);
+  const partial = await report('2', reason);
+
+  expect(failed.stdout).toContain(reason);
+  expect(partial.stdout).not.toContain(reason);
+});
+
 it.each([
   { reason: 'provider 50%0A', encoded: 'provider 50%250A' },
   {
