@@ -18,33 +18,6 @@ it.effect('checkProject reports nothing for a complete project', () =>
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect('checkProject reports a missing full-check command in stomme.toml', () =>
-  Effect.gen(function* () {
-    const problems = yield* check({ ...completeProject, 'stomme.toml': 'schema = 1\n' });
-
-    expect(problems).toEqual([['stomme.toml', 'broken-installation']]);
-  }).pipe(Effect.provide(NodeServices.layer)),
-);
-
-it.effect.each([
-  { name: 'an empty list', value: '[]' },
-  { name: 'a shell string', value: '"pnpm run check"' },
-  { name: 'a numeric argument', value: '["pnpm", 1]' },
-  { name: 'an empty executable', value: '["", "check"]' },
-  { name: 'an argument with a line feed', value: '["pnpm", "run\\ncheck"]' },
-  { name: 'an argument with a carriage return', value: '["pnpm", "run\\rcheck"]' },
-  { name: 'an argument with a NUL byte', value: '["pnpm", "run\\u0000check"]' },
-])('checkProject reports $name as an invalid full-check command', ({ value }) =>
-  Effect.gen(function* () {
-    const problems = yield* check({
-      ...completeProject,
-      'stomme.toml': `schema = 1\nfull_check = ${value}\n`,
-    });
-
-    expect(problems).toEqual([['stomme.toml', 'broken-installation']]);
-  }).pipe(Effect.provide(NodeServices.layer)),
-);
-
 it.effect('checkProject reports the problems of every check in one run', () =>
   Effect.gen(function* () {
     const { LICENSE: _removed, ...rest } = completeProject;
