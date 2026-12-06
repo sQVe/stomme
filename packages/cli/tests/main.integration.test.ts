@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, FileSystem } from 'effect';
 
 import { completeProject } from './completeProject.ts';
 import { readText } from './fileTree.ts';
@@ -97,4 +97,25 @@ it.effect(
       expect(check).toEqual({ exitCode: 0, stderr: '', stdout: '' });
       expect(workflow).toContain(`sync-update.yml@${commit} # v`);
     }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('stomme init refuses an empty STOMME_RELEASE_COMMIT and writes nothing', () =>
+  Effect.gen(function* () {
+    const { result, entries } = yield* Effect.gen(function* () {
+      const root = yield* writeProject({});
+      const fileSystem = yield* FileSystem.FileSystem;
+      const environment = { STOMME_RELEASE_COMMIT: '' };
+      const initRun = yield* runNode(entryPoint, ['init', '--name', 'demo'], root, environment);
+
+      return { result: initRun, entries: yield* fileSystem.readDirectory(root) };
+    });
+
+    expect(result).toEqual({
+      exitCode: 1,
+      stderr: 'stomme: STOMME_RELEASE_COMMIT is empty [invalid-release-commit]\n',
+      stdout: '',
+    });
+
+    expect(entries).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
 );
