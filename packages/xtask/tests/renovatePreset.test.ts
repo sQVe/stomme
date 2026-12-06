@@ -146,6 +146,7 @@ const releaseVersion = (pattern: string | undefined, tag: string) =>
 const bareReleaseVersions = [
   { tag: originalTag, version: '0.2.0' },
   { tag: 'v0.2.14', version: '0.2.14' },
+  { tag: 'v1.0.0', version: '1.0.0' },
 ];
 
 it('extracts a bare release version for the mise GitHub dependency', async () => {
