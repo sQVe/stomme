@@ -326,6 +326,26 @@ it('uploads the original and resumed results and logs after classification', asy
   );
 });
 
+it('uploads the review result with upload-artifact v7 pinned by commit', async () => {
+  const { job, source } = await runOnDisk(
+    Effect.all({ job: reviewJob, source: readRepositoryFile() }),
+  );
+
+  const pins = [
+    ...source.matchAll(/uses: actions\/upload-artifact@(?<commit>\S+) # (?<version>\S+)/g),
+  ].map((match) => match.groups);
+
+  const [pin, ...others] = pins;
+
+  expect(others).toEqual([]);
+  expect(pin?.commit).toMatch(/^[0-9a-f]{40}$/);
+  expect(pin?.version).toMatch(/^v7\.\d+\.\d+$/);
+
+  expect(workflowStep(job, 'Upload the review result').uses).toBe(
+    `actions/upload-artifact@${pin?.commit}`,
+  );
+});
+
 it('runs the live completion-label decision before checking the token or installing tools', async () => {
   const job = await loadReview();
   const names = job.steps?.map((step) => step.name) ?? [];
