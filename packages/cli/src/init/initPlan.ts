@@ -87,13 +87,18 @@ const ownWholeFiles = (request: InitRequest, sources: readonly ResolvedSource[])
 };
 
 const fragmentsByTarget = (sources: readonly ResolvedSource[]) => {
-  const fragments = new Map<string, Fragment[]>();
+  const fragments = new Map<string, [Fragment, ...Fragment[]]>();
 
   for (const { owner, merges } of sources) {
     for (const [path, text] of merges) {
-      const parts = fragments.get(path) ?? [];
+      const parts = fragments.get(path);
+      const fragment = { owner, text };
 
-      fragments.set(path, [...parts, { owner, text }]);
+      if (parts === undefined) {
+        fragments.set(path, [fragment]);
+      } else {
+        parts.push(fragment);
+      }
     }
   }
 
@@ -118,7 +123,7 @@ export const planInit = (
 
   for (const [path, parts] of fragmentsByTarget(resolved)) {
     const first = owners.get(path);
-    const [{ owner: second } = { owner: '' }] = parts;
+    const [{ owner: second }] = parts;
 
     if (first !== undefined) {
       return refused({ reason: 'owner-clash', path, first, second });
@@ -133,7 +138,8 @@ export const planInit = (
     texts.set(path, merged.text);
   }
 
-  const paths = [...texts.keys()].toSorted();
+  const entries = [...texts].toSorted(([left], [right]) => (left < right ? -1 : 1));
+  const files = entries.map(([path, text]) => ({ path, text }));
 
-  return { kind: 'planned', files: paths.map((path) => ({ path, text: texts.get(path) ?? '' })) };
+  return { kind: 'planned', files };
 };
