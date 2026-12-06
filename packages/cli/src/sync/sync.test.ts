@@ -250,6 +250,26 @@ it('syncProject removes stale staging files in the synced folder and beside AGEN
   expect(found).toEqual([false, false]);
 });
 
+it('syncProject keeps an owned guide whose name matches a staging file', async () => {
+  const key = 'shared/.stomme-staging.1.1.x.md';
+
+  const result = await inProject(projectFiles, (setup) =>
+    Effect.gen(function* () {
+      yield* writeText(setup.foundation, key, '# Guide\n');
+
+      const first = yield* sync(setup);
+      const second = yield* sync(setup);
+      const exists = yield* fileExists(setup.root, 'docs/stomme/' + key);
+
+      return { first, second, exists };
+    }),
+  );
+
+  expect(Result.isSuccess(result.first)).toBe(true);
+  expect(Result.isSuccess(result.second)).toBe(true);
+  expect(result.exists).toBe(true);
+});
+
 it('syncProject removes the guide of a layer the project dropped', async () => {
   const exists = await inProject(projectFiles, (setup) =>
     Effect.gen(function* () {

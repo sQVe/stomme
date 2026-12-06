@@ -1,10 +1,17 @@
 import { dirname, join } from 'node:path';
 
-import { Effect } from 'effect';
+import { Effect, Result } from 'effect';
 import type { FileSystem } from 'effect';
 import { expect, it } from 'vitest';
 
-import { linkTo, refusalOf, removeFolder, snapshot, writeText } from '../../tests/fileTree.ts';
+import {
+  fileExists,
+  linkTo,
+  refusalOf,
+  removeFolder,
+  snapshot,
+  writeText,
+} from '../../tests/fileTree.ts';
 import { runOnDisk } from '../../tests/runOnDisk.ts';
 import { writeProject } from '../../tests/writeProject.ts';
 import { writeGuides } from './guides.ts';
@@ -109,6 +116,26 @@ it('writeGuides removes a dropped guide and stale staging, and leaves other file
   expect(files).not.toContain('layers/pi/.stomme-staging.7.0.guide.md');
 });
 
+it('writeGuides keeps an owned guide whose name matches a staging file', async () => {
+  const key = 'shared/.stomme-staging.1.1.x.md';
+
+  const result = await inFolder({}, (setup) =>
+    Effect.gen(function* () {
+      yield* writeText(setup.foundation, key, '# Guide\n');
+
+      const first = yield* guides(setup);
+      const second = yield* guides(setup);
+      const exists = yield* fileExists(setup.directory, key);
+
+      return { first, second, exists };
+    }),
+  );
+
+  expect(Result.isSuccess(result.first)).toBe(true);
+  expect(Result.isSuccess(result.second)).toBe(true);
+  expect(result.exists).toBe(true);
+});
+
 it('writeGuides refuses an edited guide and changes nothing', async () => {
   const run = await refusedRun({}, (setup) =>
     Effect.gen(function* () {
@@ -154,6 +181,15 @@ it('writeGuides refuses a file as the directory and names the directory', async 
   const run = await refusedRun({ out: 'file' }, () => Effect.void);
 
   expect(run.found).toEqual({ reason: 'not-a-directory', path: run.directory });
+  expect(run.after).toEqual(run.before);
+});
+
+it('writeGuides refuses a symbolic link as the output directory', async () => {
+  const run = await refusedRun({ 'elsewhere/keep': '' }, (setup) =>
+    linkTo(dirname(setup.directory), 'elsewhere', 'out'),
+  );
+
+  expect(run.found).toEqual({ reason: 'symbolic-link', path: run.directory });
   expect(run.after).toEqual(run.before);
 });
 
