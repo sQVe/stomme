@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { Effect } from 'effect';
+import { Effect, FileSystem } from 'effect';
 
 import { configFile, readInstallation } from '../../../cli/src/config/config.ts';
 import type { PackedPackage } from './packedPackages.ts';
@@ -10,15 +10,8 @@ import { noCandidate, readCandidate } from './releasePin.ts';
 import type { ReleaseRequest } from './releasePin.ts';
 import { runProcess } from './runProcess.ts';
 
-// An override for a version applies only where the project asks for that version, so a package
-// that the project pins at an earlier version still comes from npm.
 const tarballOverrides = (tarballs: string, packages: readonly PackedPackage[]) =>
-  Object.fromEntries(
-    packages.map(({ name, version, file }) => [
-      `${name}@${version}`,
-      `file:${join(tarballs, file)}`,
-    ]),
-  );
+  Object.fromEntries(packages.map(({ name, file }) => [name, `file:${join(tarballs, file)}`]));
 
 const install = (request: ReleaseRequest, packages: readonly PackedPackage[]) =>
   Effect.gen(function* () {
@@ -33,6 +26,45 @@ const install = (request: ReleaseRequest, packages: readonly PackedPackage[]) =>
 
     // A changed override changes the lockfile, which pnpm refuses by default in CI.
     return yield* runProcess(request.pnpm, ['install', '--no-frozen-lockfile'], options);
+  });
+
+const importsPackage = '@sqve/stomme-ts-imports';
+const importsLintConfig = {
+  jsPlugins: [importsPackage],
+  rules: { 'stomme-imports/module-boundaries': 'error' },
+};
+
+const checkImports = (request: ReleaseRequest, imports: PackedPackage): Gate =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const folder = yield* fileSystem.makeTempDirectoryScoped();
+    const tarball = join(request.tarballs, imports.file);
+
+    yield* fileSystem.writeFileString(join(folder, 'package.json'), '{ "private": true }\n');
+
+    const installed = yield* runProcess(request.pnpm, ['add', tarball], { cwd: folder });
+
+    if (installed.exitCode !== 0) {
+      return failedAt('imports install', installed.output);
+    }
+
+    yield* fileSystem.writeFileString(
+      join(folder, '.oxlintrc.json'),
+      JSON.stringify(importsLintConfig),
+    );
+
+    const config = 'schema = 1\n\n[modules.example]\nentry = "src/example.ts"\n';
+
+    yield* fileSystem.writeFileString(join(folder, 'stomme.toml'), config);
+    yield* fileSystem.makeDirectory(join(folder, 'src'));
+    yield* fileSystem.writeFileString(join(folder, 'src/example.ts'), 'export const value = 1;\n');
+
+    const vitePlus = join(request.folder, 'node_modules/.bin/vp');
+    const checked = yield* runProcess(vitePlus, ['lint', '--config', '.oxlintrc.json', 'src'], {
+      cwd: folder,
+    });
+
+    return checked.exitCode === 0 ? passed : failedAt('imports lint', checked.output);
   });
 
 export const gateProject = (request: ReleaseRequest): Gate =>
@@ -71,5 +103,11 @@ export const gateProject = (request: ReleaseRequest): Gate =>
     const [executable, ...checkArguments] = installation.config.fullCheck;
     const checked = yield* runProcess(executable, checkArguments, { cwd: folder });
 
-    return checked.exitCode === 0 ? passed : failedAt('check', checked.output);
+    if (checked.exitCode !== 0) {
+      return failedAt('check', checked.output);
+    }
+
+    const imports = candidate.packages.find(({ name }) => name === importsPackage);
+
+    return imports === undefined ? passed : yield* checkImports(request, imports);
   });

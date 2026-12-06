@@ -12,6 +12,7 @@ import type { PackedPackage } from './packedPackages.ts';
 import { gateProject } from './releaseGate.ts';
 
 interface FakePnpm {
+  readonly add?: string;
   // Shell lines that run for `pnpm install` and `pnpm exec`.
   readonly install?: string;
   readonly exec?: string;
@@ -29,14 +30,20 @@ interface Gating {
 
 const cliTarball = { name: '@sqve/stomme', version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz' };
 const styleTarball = { name: '@sqve/stomme-ts-style', version: '2.0.0', file: 'style-2.0.0.tgz' };
+const importsTarball = {
+  name: '@sqve/stomme-ts-imports',
+  version: '0.2.14',
+  file: 'imports-0.2.14.tgz',
+};
 const syncWorkflow = '.github/workflows/sync-update.yml';
 
 // A pnpm that appends each call to `calls` in the folder it runs in.
-const fakePnpm = ({ install = '', exec = '' }: FakePnpm) =>
+const fakePnpm = ({ add = '', install = '', exec = '' }: FakePnpm) =>
   fakeTool(
     [
       'echo "$*" >> calls',
       'case "$1" in',
+      `  add) : ; ${add} ;;`,
       `  install) : ; ${install} ;;`,
       `  exec) : ; ${exec} ;;`,
       'esac',
@@ -83,7 +90,7 @@ it('gateProject passes after it installs the tarballs, syncs and runs the full c
   const { outcome, calls, checked, tarballs } = await gate({});
 
   const overrides = JSON.stringify({
-    '@sqve/stomme@1.2.3': `file:${join(tarballs, cliTarball.file)}`,
+    '@sqve/stomme': `file:${join(tarballs, cliTarball.file)}`,
   });
 
   expect(outcome).toEqual({ kind: 'passed' });
@@ -96,7 +103,7 @@ it('gateProject passes after it installs the tarballs, syncs and runs the full c
   ]);
 });
 
-it('gateProject overrides each package at the version of its tarball', async () => {
+it('gateProject overrides each dependency by package name', async () => {
   const { calls, tarballs } = await gate({ packages: [styleTarball, cliTarball] });
   const [set = ''] = calls;
 
@@ -105,8 +112,8 @@ it('gateProject overrides each package at the version of its tarball', async () 
   );
 
   expect(written).toEqual({
-    '@sqve/stomme-ts-style@2.0.0': `file:${join(tarballs, styleTarball.file)}`,
-    '@sqve/stomme@1.2.3': `file:${join(tarballs, cliTarball.file)}`,
+    '@sqve/stomme-ts-style': `file:${join(tarballs, styleTarball.file)}`,
+    '@sqve/stomme': `file:${join(tarballs, cliTarball.file)}`,
   });
 });
 
@@ -114,6 +121,19 @@ it('gateProject runs the full check with the arguments from stomme.toml', async 
   const { text } = await gate({ read: 'checked' });
 
   expect(text).toBe('all\n');
+});
+
+it('gateProject fails when it cannot install the packed imports plugin', async () => {
+  const { outcome } = await gate({
+    packages: [importsTarball, cliTarball],
+    pnpm: { add: 'echo "cannot install imports"; exit 1' },
+  });
+
+  expect(outcome).toEqual({
+    kind: 'failed',
+    step: 'imports install',
+    output: 'cannot install imports\n',
+  });
 });
 
 it.each([

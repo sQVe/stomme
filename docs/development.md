@@ -140,8 +140,9 @@ The [Package release workflow](../.github/workflows/package-release.yml) then ru
 - `Pack` packs each public package whose version npm lacks. It writes the tag's commit into the
   CLI package as `release.json`.
 - `Gate` runs `release-pin` to install the packed CLI outside the checkout and run its `stomme
-  init` in an empty folder. Then `release-gate` installs the packed files in that project, syncs
-  it, and runs its full check.
+  init` in an empty folder. Then `release-gate` installs the packed CLI and style in that project,
+  syncs it, and runs its full check. It installs and runs the packed imports plugin in a separate
+  lint check.
 - `Publish` publishes the packed files to npm, the CLI last, and creates the GitHub Release.
 
 A release that failed partway is run again from the same tag. It skips each version that npm has.
