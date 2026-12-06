@@ -3,16 +3,10 @@ import { dirname } from 'node:path';
 import { Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 
+import { entryKind } from '../pathKind.ts';
 import { bundleSet, readFoundation } from './foundation.ts';
 import type { Release } from './foundation.ts';
-import {
-  entryKind,
-  planOwned,
-  readRecordAt,
-  removeFile,
-  staleStagingIn,
-  writeFile,
-} from './ownedFiles.ts';
+import { planOwned, readRecordAt, removeFile, staleStagingIn, writeFile } from './ownedFiles.ts';
 import { brokenLink } from './syncedLinks.ts';
 import { recordFile, renderRecord } from './syncRecord.ts';
 import { refuse } from './syncRefusal.ts';

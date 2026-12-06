@@ -5,6 +5,7 @@ import type { PlatformError } from 'effect';
 
 import { syncedFolder } from '../config/configText.ts';
 import type { Config } from '../config/configText.ts';
+import { entryKind } from '../pathKind.ts';
 import type { Problem } from '../problem.ts';
 import type { Rule } from '../rule.ts';
 import { agentsFile, renderBlock } from './agentsBlock.ts';
@@ -14,7 +15,6 @@ import { renderOcrRules } from './ocrRules.ts';
 import {
   checkParents,
   entriesBelow,
-  entryKind,
   isStagingName,
   readExistingText,
   readRecordAt,
