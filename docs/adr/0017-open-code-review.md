@@ -73,7 +73,7 @@ so fixing a targeted finding cannot start another review on its own.
 - The workflow passes `docs/stomme/ocr-rules.json` as OCR's `rule` input. It is the project's
   only rule file, so OCR never chooses between two. The released `stomme sync` writes it for
   consumers. Maintain this repository's copy by hand during the TypeScript port.
-- Each entry's rule text is a Markdown file in `docs/stomme/ocr-rules/`: `<language>.md` for the
+- Each entry's rule text is a Markdown file in `docs/stomme/ocr-rules/`: `typescript.md` for the
   language entry and `<name>.md` for a project entry. The entry's `rule` names that file relative
   to the rule file's folder, such as `ocr-rules/typescript.md`, because OCR resolves a file-valued rule
   from there. OCR loads the file into the request, so the model receives the whole text, while a
@@ -104,22 +104,21 @@ so fixing a targeted finding cannot start another review on its own.
   each such rule partial with the part it cannot check. A rule the check enforces exactly, such as
   the role folder names, stays out of the clause text.
 - A project entry keeps its composition: its own text first, then the same guide text with the
-  clauses. An entry with `language` inlines the general and that language's guides and no layer
-  guides, so it gets only the clauses those guides produce.
+  clauses.
 - The rule text for this repository measures 9,782 bytes, counted with
   `cat docs/stomme/ocr-rules/*.md | wc -c`.
 
 ### Project rules
 
 A project may extend the rules in an optional `.opencodereview/rule.json`. It takes a subset of
-OCR's format: `rules` entries with `name`, `path`, `rule`, and an optional `language`, plus
-`include` and `exclude`. Other keys, `merge_system_rule` included, are refused. `language` is
-`rust` or `typescript`, and any other value is refused.
+OCR's format: `rules` entries with `name`, `path`, and `rule`, plus `include` and `exclude`. Other
+keys, `merge_system_rule` included, are refused. A rule has no `language` key, because TypeScript
+is the only language.
 
 - `name` names the entry's rule text, `docs/stomme/ocr-rules/<name>.md`, so the file reads as what
   it covers and keeps its name when entries move. It is required: lowercase letters and digits,
-  with single hyphens between words, unique in the file, and never `rust` or `typescript`, which
-  name the language entries.
+  with single hyphens between words, unique in the file, and never `typescript`, which names the
+  language entry.
 - A `rule` names a file when OCR would read it as one: no space or line break, ending in `.md`,
   `.markdown`, or `.txt` in any case. Any other `rule` is the project text itself. The file
   resolves from `.opencodereview/`, as OCR resolves a file-valued rule, and its text becomes the
@@ -131,17 +130,15 @@ OCR's format: `rules` entries with `name`, `path`, `rule`, and an optional `lang
   takes the same value, so a project cannot set it.
 - OCR uses the first matching rule and never combines rule files. A separate project file would
   hide one of the two, so `sync` merges the project's entries into the synced file: the project's
-  entries first, each with its guide text, then the entry for the project's language.
-- In 0.2.x, a rule with `language` can cover files outside a project's language. Its text includes
-  the general guide and that language's guide. A rule without `language` keeps the project's
-  guides, layer guides included.
+  entries first, each with its guide text, then the TypeScript entry.
+- Every project entry gets the project's guides, layer guides included, because every layer is a
+  TypeScript layer.
 - OCR's default path filter skips test files, and the guides apply to tests too. So the synced
-  `include` lists the project's own patterns, then the test paths that filter drops for the project
-  language, then the test paths of every language a project rule names. TypeScript adds
-  `.test`, `.spec`, and `__tests__` files for every TypeScript and JavaScript extension. An
-  `include` match only admits a file past that filter, so the list narrows nothing. It does not
-  list the whole language glob, which would also admit build output, generated files, and test
-  data that the guides do not govern.
+  `include` lists the project's own patterns, then the test paths that filter drops: `.test`,
+  `.spec`, and `__tests__` files for every TypeScript and JavaScript extension. An `include` match
+  only admits a file past that filter, so the list narrows nothing. It does not list the whole
+  language glob, which would also admit build output, generated files, and test data that the
+  guides do not govern.
 - `exclude` passes through unchanged. OCR checks it before `include`, so a project can drop a test
   path, such as fixtures that break the rules on purpose. That exclude is the project's own
   exception to the guides.
