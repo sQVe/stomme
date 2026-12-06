@@ -78,22 +78,24 @@ it('writeGuides writes every guide and a record that matches them', async () => 
 });
 
 it('writeGuides run twice writes no file the second time', async () => {
-  const [before, after] = await inFolder({}, (setup) =>
+  const result = await inFolder({}, (setup) =>
     Effect.gen(function* () {
-      yield* guides(setup);
+      const firstRun = yield* guides(setup);
 
-      const first = yield* snapshot(setup.directory);
+      const before = yield* snapshot(setup.directory);
 
       yield* Effect.sleep('20 millis');
-      yield* guides(setup);
 
-      const second = yield* snapshot(setup.directory);
+      const secondRun = yield* guides(setup);
+      const after = yield* snapshot(setup.directory);
 
-      return [first, second] as const;
+      return { firstRun, secondRun, before, after };
     }),
   );
 
-  expect(after).toEqual(before);
+  expect(Result.isSuccess(result.firstRun)).toBe(true);
+  expect(Result.isSuccess(result.secondRun)).toBe(true);
+  expect(result.after).toEqual(result.before);
 });
 
 it('writeGuides removes a dropped guide and stale staging, and leaves other files alone', async () => {

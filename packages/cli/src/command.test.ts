@@ -134,7 +134,9 @@ it.each([
 it('runCommand sync names a file where a synced folder belongs as not a folder', async () => {
   const result = await run(['sync'], { ...syncProjectFiles, 'docs/stomme/shared': 'x' });
 
-  expect(result.lines).toEqual([expect.stringContaining('docs/stomme/shared: is not a folder')]);
+  expect(result.lines).toHaveLength(1);
+  expect(result.lines[0]).toContain('docs/stomme/shared');
+  expect(result.lines[0]).toContain('[not-a-folder]');
 });
 
 it('runCommand guides writes the guides to a folder relative to the working directory', async () => {
