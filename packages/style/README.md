@@ -87,8 +87,8 @@ export default defineConfig({
   lets a call chain that starts at the view builder `h`, or whose first call takes an `h` element,
   stay inline as an argument.
 - `vitest`: Oxlint's native Vitest rules for test files, plus `vitest/prefer-import-in-mock`. It
-  treats `it.effect` and `it.live` from `@effect/vitest` as test blocks, and with the house rules on
-  it bans their `.only` and `.skip` forms.
+  treats `it.effect` and `it.live` from `@effect/vitest` as test blocks and bans their `.only` and
+  `.skip` forms.
 
 There is no Bun test preset. Oxlint's test rules do not recognize imports from `bun:test`.
 

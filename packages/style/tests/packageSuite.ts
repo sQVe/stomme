@@ -323,7 +323,8 @@ export const loadingTests: PackageTests = (context) => {
 
     const { folder } = await context.caseFolder(files, onTestFinished, 'presets');
     const presets = join(context.consumer.directory, 'presets');
-    const run = (file: string) => context.consumer.styleLint([join(folder, file)], presets);
+    // Editors run only the ordinary rules, so the ban must hold without the house rules.
+    const run = (file: string) => context.consumer.ordinaryLint([join(folder, file)], presets);
     const effect = await run('effect.test.ts');
     const focused = await run('focused.test.ts');
     const standalone = await run('standalone.test.ts');
@@ -332,8 +333,8 @@ export const loadingTests: PackageTests = (context) => {
     expect(effect.status).toBe(0);
 
     expect(linesWith(focused.stdout, 'no-focused-or-skipped-effect-tests')).toEqual([
-      expect.stringContaining(':3:1: error stomme-style(no-focused-or-skipped-effect-tests)'),
-      expect.stringContaining(':7:1: error stomme-style(no-focused-or-skipped-effect-tests)'),
+      expect.stringContaining(':3:1: error stomme-tests(no-focused-or-skipped-effect-tests)'),
+      expect.stringContaining(':7:1: error stomme-tests(no-focused-or-skipped-effect-tests)'),
     ]);
 
     expect(standalone.stdout).toContain('error vitest(no-standalone-expect)');
