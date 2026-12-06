@@ -16,7 +16,7 @@ import {
   workflowJob,
   workflowStep,
 } from './ocrReviewWorkflow.ts';
-import { readSyncWorkflow, stepScript } from './syncUpdateWorkflow.ts';
+import { packageCommands, readSyncWorkflow, stepScript } from './syncUpdateWorkflow.ts';
 import { writeExecutable } from './writeExecutable.ts';
 
 const decisionGuard = "steps.decision.outputs.review == 'true'";
@@ -35,9 +35,7 @@ const coverageStep = 'Add the coverage section';
 const loadReview = () => runOnDisk(reviewJob);
 
 it('installs the pinned stomme with the sync workflow script and without the model token', async () => {
-  const { job, sync } = await runOnDisk(
-    Effect.all({ job: reviewJob, sync: Effect.promise(readSyncWorkflow) }),
-  );
+  const [job, sync] = await Promise.all([runOnDisk(reviewJob), readSyncWorkflow()]);
 
   const install = workflowStep(job, installStommeStep);
   const classifier = workflowStep(job, classificationStep);
@@ -143,15 +141,7 @@ it('puts a stomme command on the path that runs the CLI of the checkout', async 
 it('installs the caller dependencies only on the workspace CLI route', async () => {
   const job = await loadReview();
 
-  const packageCommands = (job.steps ?? []).flatMap((step) =>
-    (step.run ?? '')
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => /^(?:npm|npx|pnpm|bun|yarn)\b/.test(line))
-      .map((line) => [step.name, line]),
-  );
-
-  expect(packageCommands).toEqual([
+  expect(packageCommands(job.steps ?? [])).toEqual([
     [
       installStommeStep,
       'npm install --prefix "$directory" --ignore-scripts --no-audit --no-fund "@sqve/stomme@$pin"',

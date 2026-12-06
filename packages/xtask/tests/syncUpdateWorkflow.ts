@@ -70,6 +70,19 @@ export const readSyncWorkflow = (): Promise<typeof workflowSchema.Type> =>
     }),
   );
 
+const packageManager = /^(?:npm|npx|pnpm|bun|yarn)\b/u;
+
+export const packageCommands = (
+  steps: readonly { name?: string | undefined; run?: string | undefined }[],
+): (readonly [string | undefined, string])[] =>
+  steps.flatMap((step) =>
+    (step.run ?? '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => packageManager.test(line))
+      .map((line) => [step.name, line] as const),
+  );
+
 export const workflowStep = (steps: readonly WorkflowStep[], label: string): WorkflowStep => {
   const step = steps.find((candidate) => stepLabel(candidate) === label);
 

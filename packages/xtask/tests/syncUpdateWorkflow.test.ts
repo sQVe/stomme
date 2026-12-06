@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 
 import {
+  packageCommands,
   readSyncWorkflow,
   stepLabel,
   syncWorkflowPath,
@@ -79,12 +80,9 @@ it('gates every sync step on the required checks and inputs', async () => {
 it('installs stomme alone and refreshes lockfiles without installing the project dependencies', async () => {
   const { jobs } = await readSyncWorkflow();
 
-  const packageCommands = jobs.sync.steps
-    .flatMap((step) => (step.run ?? '').split('\n'))
-    .map((line) => line.trim())
-    .filter((line) => /^(?:npm|npx|pnpm|bun|yarn)\b/u.test(line));
+  const lines = packageCommands(jobs.sync.steps).map(([, line]) => line);
 
-  expect(packageCommands, `${syncWorkflowPath}: jobs.sync.steps`).toEqual([
+  expect(lines, `${syncWorkflowPath}: jobs.sync.steps`).toEqual([
     'npm install --prefix "$directory" --ignore-scripts --no-audit --no-fund "@sqve/stomme@$pin"',
     'pnpm install --lockfile-only',
     'bun install --lockfile-only',

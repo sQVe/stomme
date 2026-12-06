@@ -223,6 +223,7 @@ const manifest = (devDependencies: Readonly<Record<string, string>>) =>
   `${JSON.stringify({ name: 'project', devDependencies })}\n`;
 
 const installPinnedStomme = (
+  script: string,
   files: Readonly<Record<string, string>>,
 ): Effect.Effect<
   PinnedInstall,
@@ -231,8 +232,6 @@ const installPinnedStomme = (
 > =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
-    const { jobs } = yield* Effect.promise(readSyncWorkflow);
-    const script = stepScript(jobs.sync.steps, installStep);
     const root = yield* writeProject(files);
     const state = yield* writeProject({ path: '', 'temporary/.keep': '' });
     const npm = yield* fakeTool(recordingNpm, 'npm');
@@ -260,8 +259,10 @@ const installPinnedStomme = (
 it.each(['0.3.1', '10.20.30', '0.3.0-rc.1'])(
   'installs the pinned stomme %s alone and outside the checkout',
   async (version) => {
+    const script = stepScript((await readSyncWorkflow()).jobs.sync.steps, installStep);
+
     const result = await runOnDisk(
-      installPinnedStomme({
+      installPinnedStomme(script, {
         'package.json': manifest({ '@sqve/stomme': version, typescript: '7.0.2' }),
       }),
     );
@@ -325,10 +326,12 @@ const refusals = [
 ];
 
 it.each(refusals)('refuses to install stomme with $name', async ({ files, error }) => {
+  const script = stepScript((await readSyncWorkflow()).jobs.sync.steps, installStep);
+
   const result = await runOnDisk(
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
-      const install = yield* installPinnedStomme(files);
+      const install = yield* installPinnedStomme(script, files);
       const created = yield* fileSystem.readDirectory(install.temporary);
 
       return { ...install, created };
