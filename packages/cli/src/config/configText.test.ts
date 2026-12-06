@@ -191,6 +191,8 @@ it.each([
 it.each([
   { name: 'an absolute path', row: 'path = "/src/a.ts"', named: '`/src/a.ts`' },
   { name: 'a path with a parent part', row: 'path = "../src/a.ts"', named: '`../src/a.ts`' },
+  { name: 'the project root as its path', row: 'path = "."', named: 'project root' },
+  { name: 'an empty path', row: 'path = ""', named: 'project root' },
   {
     name: 'a public file with a parent part',
     row: 'path = "src/a"\npublic = ["src/../b.ts"]',

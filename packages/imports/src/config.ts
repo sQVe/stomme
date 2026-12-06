@@ -84,6 +84,10 @@ const rowPathProblem = (
   rowPath: string,
   publicFiles: readonly string[],
 ): string | undefined => {
+  if (normalizeFolder(rowPath) === '.') {
+    return `has a module \`${name}\` whose path \`${rowPath}\` is the project root; use a file or folder inside the project`;
+  }
+
   for (const path of [rowPath, ...publicFiles]) {
     const problem = pathProblem(name, path);
 
@@ -135,7 +139,9 @@ const rowOf = (fields: RowFields): RowResult => {
   }
 
   if (!open) {
-    return { ok: true, row: { kind: 'closed', name, path, public: publicFiles, imports } };
+    const normalizedPublic = publicFiles.map((file) => posix.normalize(file));
+
+    return { ok: true, row: { kind: 'closed', name, path, public: normalizedPublic, imports } };
   }
 
   if (publicFiles.length > 0) {

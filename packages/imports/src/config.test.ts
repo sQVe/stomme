@@ -190,6 +190,10 @@ it('refuses an absolute public path', () => {
   expect(refusal(text)).toContain('absolute');
 });
 
+it.each(['', '.', './'])('refuses the project root %j as a module path', (path) => {
+  expect(refusal(validConfig(`[modules.a]\npath = "${path}"`))).toContain('project root');
+});
+
 it('refuses a path with a parent part', () => {
   expect(refusal(validConfig('[modules.a]\npath = "../src/a.ts"'))).toContain('`..` part');
 });
@@ -240,7 +244,7 @@ it('reads file, closed, and open rows', () => {
   const text = validConfig(
     [
       '[modules.errors]\npath = "src/errors.ts"',
-      '[modules.config]\npath = "src/config/"\npublic = ["src/config/models.ts"]\nimports = ["errors"]',
+      '[modules.config]\npath = "src/config/"\npublic = ["src/config//models.ts"]\nimports = ["errors"]',
       '[modules.core]\npath = "src/core"\nopen = true',
     ].join('\n\n'),
   );

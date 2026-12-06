@@ -130,6 +130,12 @@ const moduleProblems = (modules: NonNullable<ConfigFile['modules']>) => {
   for (const [name, row] of Object.entries(modules)) {
     problems.push(...rowShapeProblems(name, row));
 
+    if (normalizePath(row.path) === '') {
+      problems.push(
+        `has a module \`${name}\` whose path \`${row.path}\` is the project root; use a file or folder inside the project`,
+      );
+    }
+
     const paths = [row.path, ...(row.public ?? [])];
     const pathProblems = paths.map((path) => modulePathProblem(name, path));
     const unknownImports = (row.imports ?? []).filter((target) => !Object.hasOwn(modules, target));
