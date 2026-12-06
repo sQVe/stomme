@@ -1,3 +1,5 @@
+import { longestBacktickRun } from '../longestBacktickRun.ts';
+
 export interface BlockSelection {
   readonly layers: readonly string[];
   readonly fullCheck: readonly string[];
@@ -53,9 +55,6 @@ const quoteArgument = (argument: string, index: number): string => {
     ? argument
     : `'${argument.replaceAll("'", String.raw`'\''`)}'`;
 };
-
-const longestBacktickRun = (text: string): number =>
-  Math.max(0, ...(text.match(/`+/gu) ?? []).map((run) => run.length));
 
 // A code span needs a fence longer than any backtick run inside it.
 const codeSpan = (command: readonly string[]): string => {

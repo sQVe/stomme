@@ -1,5 +1,6 @@
 import { Result, Schema } from 'effect';
 
+import { longestBacktickRun } from './longestBacktickRun.ts';
 import { readJson } from './readJson.ts';
 import { schemaMessage } from './schemaMessage.ts';
 
@@ -91,12 +92,6 @@ const escapedCharacter = (character: string): string => {
 // The text on one line, so a value from a result file cannot forge or reorder a line of output.
 export const escapedText = (text: string): string =>
   Array.from(text, (character) => escapedCharacter(character)).join('');
-
-const longestBacktickRun = (text: string): number => {
-  const runs = text.match(/`+/gu) ?? [];
-
-  return Math.max(0, ...runs.map((run) => run.length));
-};
 
 // Markdown strips one space from each side of a code span that has both, unless it holds only
 // spaces.
