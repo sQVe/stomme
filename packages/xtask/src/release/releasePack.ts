@@ -28,6 +28,8 @@ export type PackRefusal =
 
 export type Publication = 'published' | 'unpublished' | 'unknown';
 
+type SelectedPackage = PackageManifest & Pick<PackedPackage, 'publish'>;
+
 export class RegistryFailure extends Data.TaggedError('RegistryFailure')<{
   readonly name: string;
   readonly version: string;
@@ -76,8 +78,6 @@ const hasPrerelease = ({ version }: PackageManifest) => {
 
   return versionWithoutBuild.includes('-');
 };
-
-type SelectedPackage = PackageManifest & Pick<PackedPackage, 'publish'>;
 
 // The CLI names the versions of the other packages, so it is published after them.
 const packagesToPack = (manifests: readonly PackageManifest[], { npm, scope }: PackRequest) =>

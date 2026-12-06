@@ -29,6 +29,7 @@ const install = (request: ReleaseRequest, packages: readonly PackedPackage[]) =>
   });
 
 const importsPackage = '@sqve/stomme-ts-imports';
+
 const importsLintConfig = {
   jsPlugins: [importsPackage],
   rules: { 'stomme-imports/module-boundaries': 'error' },
@@ -60,6 +61,7 @@ const checkImports = (request: ReleaseRequest, imports: PackedPackage): Gate =>
     yield* fileSystem.writeFileString(join(folder, 'src/example.ts'), 'export const value = 1;\n');
 
     const vitePlus = join(request.folder, 'node_modules/.bin/vp');
+
     const checked = yield* runProcess(vitePlus, ['lint', '--config', '.oxlintrc.json', 'src'], {
       cwd: folder,
     });

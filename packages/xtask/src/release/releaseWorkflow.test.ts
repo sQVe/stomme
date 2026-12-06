@@ -27,29 +27,63 @@ const stepScript = (workflow: string, name: string) => {
 const runStep = (script: string, cwd: string, env: Record<string, string>) =>
   runProcess('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], { cwd, env });
 
-it('the pack job refuses a tag outside main before it packs', async () => {
-  const { result, packed } = await runOnDisk(
+const pack = (gitBody: string) =>
+  runOnDisk(
     Effect.gen(function* () {
       const workflow = yield* readText(repositoryRoot, workflowFile);
-      const folder = yield* writeProject({});
-      const git = yield* fakeTool('exit 1', 'git');
-      const pnpm = yield* fakeTool('touch packed', 'pnpm');
+      const folder = yield* writeProject({ outputs: '' });
+      const git = yield* fakeTool(gitBody, 'git');
+      const pnpm = yield* fakeTool('printf "%s\\n" "$*" > packed', 'pnpm');
       const toolPath = [dirname(git), dirname(pnpm), process.env.PATH ?? ''].join(delimiter);
       const script = stepScript(workflow, 'Pack the release');
+
       const result = yield* runStep(script, folder, {
         PATH: toolPath,
         TAG: 'v1.2.3',
-        COMMIT: 'off-main-commit',
+        COMMIT: 'tag-object',
         RUNNER_TEMP: folder,
+        GITHUB_OUTPUT: `${folder}/outputs`,
       });
 
-      return { result, packed: yield* fileExists(folder, 'packed') };
+      const packed = yield* fileExists(folder, 'packed');
+
+      return {
+        result,
+        packed: packed ? yield* readText(folder, 'packed') : undefined,
+        outputs: yield* readText(folder, 'outputs'),
+      };
     }),
+  );
+
+it('the pack job refuses a tag outside main before it packs', async () => {
+  const { result, packed } = await pack(
+    'case "$1" in rev-parse) echo off-main-commit ;; *) exit 1 ;; esac',
   );
 
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('is not an ancestor of origin/main');
-  expect(packed).toBe(false);
+  expect(packed).toBeUndefined();
+});
+
+it('the pack job packs and exports the commit of an annotated tag', async () => {
+  const { result, packed, outputs } = await pack(`case "$*" in
+  'rev-parse --verify refs/tags/v1.2.3^{commit}') echo release-commit ;;
+  'merge-base --is-ancestor release-commit refs/remotes/origin/main') exit 0 ;;
+  'merge-base --is-ancestor tag-object refs/remotes/origin/main') exit 0 ;;
+  *) exit 1 ;;
+esac`);
+
+  expect(result.exitCode).toBe(0);
+  expect(packed).toContain('release-pack --tag v1.2.3 --commit release-commit');
+  expect(outputs).toBe('commit=release-commit\n');
+});
+
+it('the gate job checks the workflow pins against the commit from Pack', async () => {
+  const workflow = await runOnDisk(readText(repositoryRoot, workflowFile));
+  const [, pin] = workflow.split('      - name: Check the workflow pins of a new project\n');
+  const [pinStep] = pin?.split('\n      - name: ') ?? [];
+
+  expect(pinStep).toMatch(/COMMIT: \$\{\{ needs\.pack\.outputs\.commit \}\}/u);
 });
 
 it('the publish job waits for the full check of the tagged repository', async () => {
@@ -71,6 +105,29 @@ it('the release workflow starts on stable version tags', async () => {
   const tagFilter = workflow.split('\n').find((line) => line.startsWith('    tags: '));
 
   expect(tagFilter).toBe("    tags: ['v[0-9]+.[0-9]+.[0-9]+']");
+});
+
+it('the publish job passes the release commit to GitHub', async () => {
+  const result = await runOnDisk(
+    Effect.gen(function* () {
+      const workflow = yield* readText(repositoryRoot, workflowFile);
+      const folder = yield* writeProject({});
+      const gh = yield* fakeTool('if [ "$2" = view ]; then exit 1; fi\nprintf "%s\\n" "$*"', 'gh');
+      const jq = yield* fakeTool('exit 0', 'jq');
+      const toolPath = [dirname(gh), dirname(jq), process.env.PATH ?? ''].join(delimiter);
+      const script = stepScript(workflow, 'Create the GitHub Release');
+
+      return yield* runStep(script, folder, {
+        PATH: toolPath,
+        TAG: 'v1.2.3',
+        COMMIT: 'release-commit',
+        RUNNER_TEMP: folder,
+      });
+    }),
+  );
+
+  expect(result.exitCode).toBe(0);
+  expect(result.output).toContain('release create v1.2.3 --verify-tag --target release-commit');
 });
 
 const publish = (view: string, publishes = true) =>

@@ -106,6 +106,7 @@ const runRelease = Effect.fn('runRelease')(function* (
   const root = yield* writeProject(packages);
   const output = yield* writeProject({});
   const tarballs = yield* writeProject({});
+
   const list = listed.map((name) => ({
     name,
     version: '1.2.3',

@@ -34,18 +34,21 @@ const cliTarball = {
   file: 'sqve-stomme-1.2.3.tgz',
   publish: false,
 };
+
 const styleTarball = {
   name: '@sqve/stomme-ts-style',
   version: '2.0.0',
   file: 'style-2.0.0.tgz',
   publish: true,
 };
+
 const importsTarball = {
   name: '@sqve/stomme-ts-imports',
   version: '0.2.14',
   file: 'imports-0.2.14.tgz',
   publish: true,
 };
+
 const syncWorkflow = '.github/workflows/sync-update.yml';
 
 // A pnpm that appends each call to `calls` in the folder it runs in.

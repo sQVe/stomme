@@ -39,8 +39,8 @@ The TypeScript CLI reads the commit from the `release.json` file in its package,
 step that replaces a value in it.
 
 The release writes that file while it packs the CLI, and removes it afterwards, so a checkout has
-none. It takes the commit from the release tag, and it refuses a tag that does not name the CLI
-version. The package therefore never names the commit of another version.
+none. It resolves the release tag to its commit, including for annotated tags. It refuses a tag
+that does not name the CLI version, so the package never names the commit of another version.
 
 A CLI that knows no commit, such as one run from a checkout, reads `STOMME_RELEASE_COMMIT`. The
 commit of a release wins over the variable, so the variable cannot change what a released CLI

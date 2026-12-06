@@ -108,6 +108,7 @@ it('packRelease lists only the gate candidate when npm has every version', async
   expect(packed.list).toEqual([
     { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz', publish: false },
   ]);
+
   expect(packed.outputEntries).toEqual(['packages.json', 'sqve-stomme-1.2.3.tgz']);
 });
 
@@ -163,6 +164,7 @@ it('packRelease refuses an output folder that holds a file and packs nothing', a
 
 it('packRelease refuses a prerelease package before packing any tarball', async () => {
   const version = '2.0.0-rc.1';
+
   const files = {
     ...repository,
     'packages/imports/package.json': manifest({
@@ -171,6 +173,7 @@ it('packRelease refuses a prerelease package before packing any tarball', async 
     }),
     'packages/style/package.json': manifest({ name: style, version }),
   };
+
   const packed = await pack({ files });
 
   expect(packed.result).toMatchObject({
@@ -180,6 +183,7 @@ it('packRelease refuses a prerelease package before packing any tarball', async 
       refusal: { reason: 'prerelease-version', name: style, version },
     },
   });
+
   expect(packed.outputEntries).toEqual([]);
   expect(packed.hasReleaseFile).toBe(false);
 });
