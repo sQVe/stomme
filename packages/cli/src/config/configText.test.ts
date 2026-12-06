@@ -178,6 +178,21 @@ it.each([
     field: '`full_check[0]`',
   },
   {
+    name: 'an argument with a vertical tab',
+    text: 'full_check = ["pnpm", "run\\u000Bcheck"]',
+    field: '`full_check[1]`',
+  },
+  {
+    name: 'an argument with a form feed',
+    text: 'full_check = ["pnpm", "run\\u000Ccheck"]',
+    field: '`full_check[1]`',
+  },
+  {
+    name: 'an argument with a paragraph separator',
+    text: 'full_check = ["pnpm", "run\\u2029check"]',
+    field: '`full_check[1]`',
+  },
+  {
     name: 'an argument with a NUL byte',
     text: 'full_check = ["pnpm", "run\\u0000check"]',
     field: '`full_check[1]`',
