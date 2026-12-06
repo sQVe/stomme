@@ -26,6 +26,12 @@
       "groupName": "Effect"
     },
     {
+      "description": "Update the Effect compiler wrapper with the TypeScript version it wraps",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["typescript", "@effect/tsgo"],
+      "groupName": "TypeScript compiler"
+    },
+    {
       "description": "Group and automerge non-major GitHub Actions updates",
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pin"],
