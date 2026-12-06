@@ -105,3 +105,21 @@ it('rebased Markdown links resolve to the original URLs', () => {
 
   expect(actual).toEqual(expected);
 });
+
+it('rebased Markdown links keep a byte order mark in front of the text', () => {
+  const byteOrderMark = String.fromCodePoint(0xfe_ff);
+
+  const text = rebaseMarkdownLinks(
+    `${byteOrderMark}[Policy](./policy.md#naming)\n`,
+    'rules',
+    'docs/rules',
+  );
+
+  expect(text).toBe(`${byteOrderMark}[Policy](../../rules/policy.md#naming)\n`);
+});
+
+it('rebased Markdown links encode URL punctuation in the source folder', () => {
+  const text = rebaseMarkdownLinks('[Policy](policy.md)', '.reviews/rules#v1(x)', 'docs/rules');
+
+  expect(linkTargets(text)).toEqual(['../../.reviews/rules%23v1%28x%29/policy.md']);
+});
