@@ -82,7 +82,8 @@ export const parseRecord = (text: string): ParsedRecord => {
   if (table.success.schema === 1n) {
     return {
       kind: 'malformed',
-      reason: 'uses schema 1. Delete the guides directory and run the command again.',
+      reason:
+        'stomme 0.2 wrote this record. Delete it and the files it lists, then run the command again.',
     };
   }
 
