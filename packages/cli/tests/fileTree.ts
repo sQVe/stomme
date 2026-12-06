@@ -77,5 +77,7 @@ export const refusalOf = (result: Result.Result<unknown, unknown>): FoundRefusal
     return undefined;
   }
 
-  return { reason: result.failure.reason, path: result.failure.path };
+  const { reason, path } = result.failure.refusal;
+
+  return { reason, path };
 };

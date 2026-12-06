@@ -6,16 +6,10 @@ import type { PlatformError } from 'effect';
 import { pathKind } from '../pathKind.ts';
 import { bundleSet, readFoundation } from './foundation.ts';
 import type { Release } from './foundation.ts';
-import {
-  planOwned,
-  readRecordAt,
-  refuse,
-  removeFile,
-  staleStagingIn,
-  writeFile,
-} from './ownedFiles.ts';
+import { planOwned, readRecordAt, removeFile, staleStagingIn, writeFile } from './ownedFiles.ts';
 import { brokenLink } from './syncedLinks.ts';
 import { recordFile, renderRecord } from './syncRecord.ts';
+import { refuse } from './syncRefusal.ts';
 import type { SyncRefusal } from './syncRefusal.ts';
 
 // Writes every guide of this release to the directory, which needs no project around it. Files
@@ -31,13 +25,13 @@ export const writeGuides = (
     const broken = brokenLink(files);
 
     if (broken !== undefined) {
-      yield* refuse('broken-link', broken.path, broken.target);
+      yield* refuse({ reason: 'broken-link', path: broken.path, target: broken.target });
     }
 
     const kind = yield* pathKind(directory);
 
     if (kind !== 'missing' && kind !== 'directory') {
-      yield* refuse('not-a-directory', directory);
+      yield* refuse({ reason: 'not-a-directory', path: directory });
     }
 
     const record = yield* readRecordAt(directory, recordFile);

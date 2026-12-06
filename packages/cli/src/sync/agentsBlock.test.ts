@@ -63,9 +63,11 @@ it.each([
 it('replaceBlock keeps the text outside the block byte for byte', () => {
   const text = 'before\r\n\n<!-- stomme:start -->\nold\n<!-- stomme:end -->\nafter  \n';
 
-  expect(replaceBlock(text, block)).toBe(`before\r\n\n${block}after  \n`);
+  expect(replaceBlock(text, { kind: 'found', start: 9, end: 55 }, block)).toBe(
+    `before\r\n\n${block}after  \n`,
+  );
 });
 
 it('replaceBlock appends a block on a new line after text without a final newline', () => {
-  expect(replaceBlock('# Project', block)).toBe(`# Project\n${block}`);
+  expect(replaceBlock('# Project', { kind: 'none' }, block)).toBe(`# Project\n${block}`);
 });

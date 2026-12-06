@@ -108,6 +108,23 @@ it('runCommand sync exits 1 and names the path and rule of a refusal', async () 
   expect(result.lines[0]).toContain('[extra-file]');
 });
 
+it.each([
+  { name: 'a missing stomme.toml', files: { 'AGENTS.md': '' } },
+  { name: 'a broken stomme.toml', files: { ...syncProjectFiles, 'stomme.toml': 'schema = 1\n' } },
+])('runCommand sync prints the same lines as check for $name', async ({ files }) => {
+  const synced = await run(['sync'], files);
+  const checked = await run(['check'], files);
+  const installationLines = checked.lines.filter((line) => line.startsWith('stomme: stomme.toml'));
+
+  expect(synced).toEqual({ exitCode: 1, lines: installationLines });
+});
+
+it('runCommand sync names a file where a synced folder belongs as not a folder', async () => {
+  const result = await run(['sync'], { ...syncProjectFiles, 'docs/stomme/shared': 'x' });
+
+  expect(result.lines).toEqual([expect.stringContaining('docs/stomme/shared: is not a folder')]);
+});
+
 it('runCommand guides writes the guides to a folder relative to the working directory', async () => {
   const [result, exists] = await runOnDisk(
     Effect.gen(function* () {

@@ -1,6 +1,6 @@
 import { basename, dirname, join } from 'node:path';
 
-import { Effect, FileSystem, Option, Predicate } from 'effect';
+import { Effect, FileSystem, Predicate } from 'effect';
 import type { PlatformError } from 'effect';
 
 import { isSymbolicLink, pathKind } from '../pathKind.ts';
@@ -8,14 +8,8 @@ import type { PathKind } from '../pathKind.ts';
 import type { SyncedFile } from './syncedLinks.ts';
 import { contentHash, parseRecord } from './syncRecord.ts';
 import type { SyncRecord } from './syncRecord.ts';
-import { SyncRefusal } from './syncRefusal.ts';
-import type { RefusalReason } from './syncRefusal.ts';
-
-type Files<Value> = Effect.Effect<
-  Value,
-  SyncRefusal | PlatformError.PlatformError,
-  FileSystem.FileSystem
->;
+import { refuse } from './syncRefusal.ts';
+import type { SyncRefusal } from './syncRefusal.ts';
 
 export interface OwnedPlan {
   readonly writes: readonly SyncedFile[];
@@ -34,12 +28,6 @@ const stagingName = /^\.stomme-staging\.\d+\.\d+\..+$/u;
 
 export const isStagingName = (name: string): boolean => stagingName.test(name);
 
-export const refuse = (
-  reason: RefusalReason,
-  path: string,
-  detail = '',
-): Effect.Effect<never, SyncRefusal> => Effect.fail(new SyncRefusal({ reason, path, detail }));
-
 // Unlike `pathKind`, names a symbolic link as a link instead of following it.
 export const entryKind = (
   path: string,
@@ -53,7 +41,10 @@ export const entryKind = (
   });
 
 // A link in the path could send a write outside the folder sync owns.
-export const checkParents = (base: string, relativePath: string): Files<void> =>
+export const checkParents = (
+  base: string,
+  relativePath: string,
+): Effect.Effect<void, SyncRefusal | PlatformError.PlatformError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const parts = relativePath.split('/').slice(0, -1);
 
@@ -62,16 +53,23 @@ export const checkParents = (base: string, relativePath: string): Files<void> =>
       const kind = yield* entryKind(join(base, folder));
 
       if (kind === 'link') {
-        yield* refuse('symbolic-link', folder);
+        yield* refuse({ reason: 'symbolic-link', path: folder });
       }
 
       if (kind === 'file' || kind === 'other') {
-        yield* refuse('not-a-file', folder, 'is not a folder');
+        yield* refuse({ reason: 'not-a-folder', path: folder });
       }
     }
   });
 
-export const readExisting = (base: string, relativePath: string): Files<Uint8Array | undefined> =>
+export const readExisting = (
+  base: string,
+  relativePath: string,
+): Effect.Effect<
+  Uint8Array | undefined,
+  SyncRefusal | PlatformError.PlatformError,
+  FileSystem.FileSystem
+> =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const kind = yield* entryKind(join(base, relativePath));
@@ -81,22 +79,29 @@ export const readExisting = (base: string, relativePath: string): Files<Uint8Arr
     }
 
     if (kind === 'link') {
-      return yield* refuse('symbolic-link', relativePath);
+      return yield* refuse({ reason: 'symbolic-link', path: relativePath });
     }
 
     if (kind !== 'file') {
-      return yield* refuse('not-a-file', relativePath);
+      return yield* refuse({ reason: 'not-a-file', path: relativePath });
     }
 
     return yield* fileSystem.readFile(join(base, relativePath));
   });
 
-export const readRecordAt = (base: string, relativePath: string): Files<SyncRecord | undefined> =>
+export const readRecordAt = (
+  base: string,
+  relativePath: string,
+): Effect.Effect<
+  SyncRecord | undefined,
+  SyncRefusal | PlatformError.PlatformError,
+  FileSystem.FileSystem
+> =>
   Effect.gen(function* () {
     yield* checkParents(base, relativePath);
 
     const bytes = yield* Effect.catchTag(readExisting(base, relativePath), 'SyncRefusal', () =>
-      refuse('malformed-record', relativePath, 'is not a regular file'),
+      refuse({ reason: 'malformed-record', path: relativePath, problem: 'is not a regular file' }),
     );
 
     if (bytes === undefined) {
@@ -106,7 +111,11 @@ export const readRecordAt = (base: string, relativePath: string): Files<SyncReco
     const parsed = parseRecord(new TextDecoder().decode(bytes));
 
     if (parsed.kind === 'malformed') {
-      return yield* refuse('malformed-record', relativePath, parsed.reason);
+      return yield* refuse({
+        reason: 'malformed-record',
+        path: relativePath,
+        problem: parsed.reason,
+      });
     }
 
     return parsed.record;
@@ -122,7 +131,7 @@ export const planOwned = (
   prefix: string,
   files: readonly SyncedFile[],
   record: SyncRecord | undefined,
-): Files<OwnedPlan> =>
+): Effect.Effect<OwnedPlan, SyncRefusal | PlatformError.PlatformError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const recorded = record?.files ?? {};
     const writes: SyncedFile[] = [];
@@ -143,7 +152,7 @@ export const planOwned = (
       }
 
       if (existing !== undefined && recorded[file.key] !== contentHash(existing)) {
-        return yield* refuse('edited', path);
+        return yield* refuse({ reason: 'edited', path });
       }
 
       writes.push(file);
@@ -163,7 +172,7 @@ export const planOwned = (
       }
 
       if (recorded[key] !== contentHash(existing)) {
-        return yield* refuse('edited', path);
+        return yield* refuse({ reason: 'edited', path });
       }
 
       deletes.push(key);
@@ -173,7 +182,10 @@ export const planOwned = (
   });
 
 // Staging files in the folder, as paths relative to the base.
-export const staleStagingIn = (base: string, folder: string): Files<string[]> =>
+export const staleStagingIn = (
+  base: string,
+  folder: string,
+): Effect.Effect<string[], SyncRefusal | PlatformError.PlatformError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
 
@@ -263,6 +275,3 @@ export const writeFile = (
       yield* fileSystem.rename(staging, target);
     }).pipe(Effect.onError(() => Effect.ignore(fileSystem.remove(staging))));
   });
-
-export const modifiedTime = (info: FileSystem.File.Info): number | undefined =>
-  Option.getOrUndefined(info.mtime)?.getTime();

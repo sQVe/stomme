@@ -124,10 +124,11 @@ export const findBlock = (text: string): BlockSearch => {
     : { kind: 'broken', problem: 'reversed', marker: 'end' };
 };
 
-// Expects text whose block search did not fail.
-export const replaceBlock = (text: string, block: string): string => {
-  const search = findBlock(text);
-
+export const replaceBlock = (
+  text: string,
+  search: Exclude<BlockSearch, { readonly kind: 'broken' }>,
+  block: string,
+): string => {
   if (search.kind === 'found') {
     return `${text.slice(0, search.start)}${block}${text.slice(search.end)}`;
   }
