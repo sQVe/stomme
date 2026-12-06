@@ -235,7 +235,7 @@ it.effect(
         'package.json': JSON.stringify(scripts),
         'pnpm-workspace.yaml': 'packages: [packages/*]\n',
         'packages/cli/src/main.ts':
-          "import { writeFileSync } from 'node:fs';\nwriteFileSync('cli-arguments', process.argv.slice(2).join(' '));\n",
+          "import { existsSync, writeFileSync } from 'node:fs';\nconst order = existsSync('versioned') ? 'after' : 'before';\nwriteFileSync('cli-arguments', process.argv.slice(2).join(' ') + ' ' + order + ' version');\n",
       };
 
       for (const name of packages) {
@@ -250,7 +250,7 @@ it.effect(
       }
 
       const folder = yield* writeProject(files);
-      const changeset = yield* fakeTool('exit 0', 'changeset');
+      const changeset = yield* fakeTool('touch versioned', 'changeset');
       const toolPath = [dirname(changeset), process.env.PATH ?? ''].join(delimiter);
 
       const result = yield* runProcess('pnpm', ['run', 'changeset:version'], {
@@ -266,7 +266,7 @@ it.effect(
 
       expect(versioned.result.exitCode, versioned.result.output).toBe(0);
       expect(versioned.changelogs).toEqual(['formatted\n', 'formatted\n', 'formatted\n']);
-      expect(versioned.cliArguments).toBe('sync');
+      expect(versioned.cliArguments).toBe('sync after version');
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
