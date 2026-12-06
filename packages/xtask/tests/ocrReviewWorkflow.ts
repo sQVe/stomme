@@ -36,7 +36,14 @@ const jobSchema = Schema.Struct({
   concurrency: Schema.optional(valuesSchema),
 });
 
+const callSchema = Schema.Struct({
+  workflow_call: Schema.optional(
+    Schema.Struct({ inputs: Schema.optional(Schema.Record(Schema.String, valuesSchema)) }),
+  ),
+});
+
 const workflowSchema = Schema.Struct({
+  on: Schema.optional(Schema.Union([Schema.String, callSchema])),
   defaults: Schema.optional(defaultsSchema),
   jobs: Schema.Record(Schema.String, jobSchema),
 });
@@ -46,15 +53,22 @@ type Workflow = typeof workflowSchema.Type;
 export const readWorkflow = (source: string): Workflow =>
   Schema.decodeUnknownSync(workflowSchema)(parse(source));
 
-export const loadWorkflow = (
+export const readRepositoryFile = (
   path = '.github/workflows/ocr-review.yml',
-): Effect.Effect<Workflow, PlatformError.PlatformError, FileSystem.FileSystem> =>
+): Effect.Effect<string, PlatformError.PlatformError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
-    const source = yield* fileSystem.readFileString(join(repositoryRoot, path));
 
-    return readWorkflow(source);
+    return yield* fileSystem.readFileString(join(repositoryRoot, path));
   });
+
+export const loadWorkflow = (
+  path?: string,
+): Effect.Effect<Workflow, PlatformError.PlatformError, FileSystem.FileSystem> =>
+  readRepositoryFile(path).pipe(Effect.map(readWorkflow));
+
+export const callInput = (workflow: Workflow, name: string): unknown =>
+  typeof workflow.on === 'string' ? undefined : workflow.on?.workflow_call?.inputs?.[name];
 
 export const workflowJob = (workflow: Workflow, name: string): typeof jobSchema.Type => {
   const job = workflow.jobs[name];

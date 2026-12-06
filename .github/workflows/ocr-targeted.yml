@@ -22,5 +22,6 @@ jobs:
     with:
       pull-request: ${{ inputs.pull-request }}
       commits: ${{ inputs.commits }}
+      workspace-cli: true
     secrets:
       model-token: ${{ secrets.MORPH_API_KEY }}

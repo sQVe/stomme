@@ -10,5 +10,7 @@ jobs:
       contents: write
       pull-requests: write
     uses: ./.github/workflows/ocr-review.yml
+    with:
+      workspace-cli: true
     secrets:
       model-token: ${{ secrets.MORPH_API_KEY }}
