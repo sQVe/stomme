@@ -1,58 +1,104 @@
-# ADR 0012: Release the binary through GitHub Releases
+# ADR 0012: Release every package from one gated tag
 
 **Date**: 2026-11-16\
-**Status**: Accepted
+**Status**: Accepted\
+**Related**:
+[ADR 0016 (Pin the sync workflow by release commit)](./0016-pin-the-sync-workflow-by-release-commit.md),
+[ADR 0020 (Distribute the CLI as an npm package)](./0020-npm-distribution.md)
 
 ## Context
 
-Projects pin a stomme version and declare the npm packages they use. A release must therefore carry
-both the binary and the compatible package versions, and an incompatible update must fail before a
-project adopts it.
+A project installs the stomme CLI and declares the other stomme npm packages it uses. A release
+must therefore carry the CLI and the compatible versions of those packages, and an incompatible
+update must fail before a project adopts it.
+
+npm never replaces a published version. A package that does not work after it is packed and
+installed stays on npm under that version, so the test has to run before the publish, on the
+files that will be published.
 
 ## Decision
 
-The 0.2.x CLI releases distribute the binary through GitHub Releases. The binary embeds the
-guides that `stomme guides` writes, so a guide bundle has the version of the binary that wrote it.
-CLI releases pause during the TypeScript port. Projects can keep using their released binaries.
+A `v<version>` tag releases stomme, where the version is the version of the CLI package. One
+workflow packs the packages, tests the packed files, publishes those files to npm, and creates
+the GitHub Release.
+
+The 0.2.x releases distributed a binary through GitHub Releases. Projects can keep using those
+binaries.
+
+### Versions
+
+- Changesets sets the version of every package. A push to `main` opens or updates the version
+  pull request. Merging it changes versions and changelogs, and publishes nothing.
+- The release tag names the CLI version. The workflow refuses a tag that names another version.
+- The tag's commit is the commit that a project's workflow calls pin, as
+  [ADR 0016](./0016-pin-the-sync-workflow-by-release-commit.md) decides.
+- A release publishes each public package whose version npm lacks. A package therefore reaches
+  npm only with a CLI release, and a change to another package needs a new CLI version to be
+  released.
 
 ### Compatibility record
 
 `packages.toml` is the release's compatibility record. It names the stomme npm packages and the
-version of each that a project selects at that release. The record ships with the binary and in the
-release notes, so a project's pinned stomme version identifies one tested package set.
+version of each that a project selects at that release. The record ships inside the CLI package,
+so a project's installed CLI version identifies one tested package set. A pin may trail the
+version in the repository until a release moves it.
 
 ### Release gate
 
-The binary release gate runs the candidate against each adopted project's `main` and a fresh
-consumer fixture. An adopted project that fails stops the release. A project that has not adopted stomme is
-reported without blocking. The gate runs before hosting, so a GitHub Release is created only after
-every gate job passes. The gate's credential holds read access to the adopted projects only and
-requests no write permission, because the gate only checks those projects out.
+The workflow packs each package once. The gate and the publish step use those files, so npm gets
+the bytes that the gate tested.
+
+- The gate installs the packed CLI outside the workspace and runs its `stomme init` in an empty
+  folder.
+- In the new project, each packed package replaces the registry copy where the project asks for
+  exactly that version. A package that the project pins at an earlier version comes from npm, as
+  it will for a real project.
+- The gate then runs the release's `stomme sync` and the project's full check. A failure stops
+  the release before npm and before the GitHub Release.
+- A pull request runs the same pack and gate steps for every public package and publishes
+  nothing, so a change that breaks the packed CLI fails before a release.
+- The gate takes any project folder, so a release can also gate an adopted project. The workflow
+  gates only the new project until the adopted projects install the npm package.
+
+### Publishing
+
+- The other packages are published before the CLI, because the CLI names their versions.
+- npm is published before the GitHub Release is created, so the Release never names a version
+  that cannot be installed.
+- npm trusted publishing signs in the workflow. No long-lived npm token exists.
 
 ### Retrying and rolling back
 
-A partial publish is retried from the same commit and never replaces a published version. A bad
-release is rolled back by pointing projects at the previous version; published versions stay
-immutable.
+A partial publish is retried from the same tag. The retry skips each version that npm has and
+never replaces a published version. A bad release is rolled back by pointing projects at the
+previous version; published versions stay immutable.
 
 ## Consequences
 
 ### Positive
 
-- The binary, its embedded rules, and the package record are released together.
-- A project learns about an incompatible release before it reaches a GitHub Release.
-- Users can install a released binary with mise.
+- The CLI, its guides, and the package record are released together.
+- A project learns about an incompatible release before it reaches npm.
+- The published files are the tested files.
 
 ### Negative
 
-- A release waits for the gate to run the built archive against every project.
+- A release waits for the gate to install and check a project.
+- A package cannot be published alone. It waits for the next CLI release.
+- The owner must push the tag after the version pull request merges.
 
 ## Alternatives considered
 
-### Publish to crates.io
+### Publish on every push to `main`
 
-Rejected because the binary embeds files outside its crate folder, so a crates.io build would lack
-part of its behavior.
+Let the merge of the version pull request publish, as Changesets does by default. Rejected because
+nothing tests the packed package before npm has it, and the workflow pins need a tag whose commit
+the release is built from.
+
+### Pack again in the publish step
+
+Let `changeset publish` or `pnpm publish` pack each package when it publishes. Rejected because
+the published files would then differ from the files the gate tested.
 
 ### Publish without a gate
 
@@ -61,5 +107,5 @@ project's own full check would fail only after it updated.
 
 ### Replace a published version
 
-Rejected because GitHub Releases and package registries treat a version as immutable; consumers that
-already fetched it would keep different bytes.
+Rejected because npm and GitHub Releases treat a version as immutable; consumers that already
+fetched it would keep different bytes.

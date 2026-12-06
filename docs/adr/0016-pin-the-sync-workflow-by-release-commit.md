@@ -3,8 +3,9 @@
 **Date**: 2026-11-23\
 **Status**: Accepted\
 **Related**:
-[ADR 0012 (Release the binary through GitHub Releases)](./0012-release-train.md),
-[ADR 0014 (Compose new projects from owned starter files)](./0014-starter-files.md)
+[ADR 0012 (Release every package from one gated tag)](./0012-release-train.md),
+[ADR 0014 (Compose new projects from owned starter files)](./0014-starter-files.md),
+[ADR 0020 (Distribute the CLI as an npm package)](./0020-npm-distribution.md)
 
 ## Context
 
@@ -34,8 +35,12 @@ Both calls are pinned by the commit of the release tag, with the version as a co
 process environment, decides this, so an exported value cannot embed an arbitrary commit.
 
 The TypeScript CLI reads the commit from the `release.json` file in its package, in the form
-`{ "commit": "<40-hex commit>" }`. The release build writes that file, and a checkout has none. The
-file is data beside the code, so the code needs no build step that replaces a value in it.
+`{ "commit": "<40-hex commit>" }`. The file is data beside the code, so the code needs no build
+step that replaces a value in it.
+
+The release writes that file while it packs the CLI, and removes it afterwards, so a checkout has
+none. It takes the commit from the release tag, and it refuses a tag that does not name the CLI
+version. The package therefore never names the commit of another version.
 
 A CLI that knows no commit, such as one run from a checkout, reads `STOMME_RELEASE_COMMIT`. The
 commit of a release wins over the variable, so the variable cannot change what a released CLI
@@ -68,11 +73,14 @@ configuration.
 
 ### The release gate
 
-The 0.2.x release gate runs the candidate binary's `stomme init` in an empty folder. It requires each
-workflow to equal its common skeleton with `{{commit}}` and `{{version}}` replaced. A
-binary that embeds the wrong commit, or writes any other difference, fails before the release is
-hosted. Before it checks an adopted project, the gate moves the project's reusable stomme workflow
-calls to the tag commit with the candidate version, as the project's update does.
+The release gate installs the packed CLI outside the workspace and runs its `stomme init` in an
+empty folder, with `STOMME_RELEASE_COMMIT` removed from the environment. It requires each workflow
+to equal its common skeleton with `{{commit}}` and `{{version}}` replaced. A package that holds the
+wrong commit or none, or writes any other difference, fails before npm has it. The 0.2.x gate ran
+the same check on the candidate binary.
+
+Before it checks a project, the gate moves the project's reusable stomme workflow calls to the tag
+commit with the candidate version, as the project's update does.
 
 ## Consequences
 
@@ -88,8 +96,8 @@ calls to the tag commit with the candidate version, as the project's update does
 - The commit is not readable as a version, so the comment must stay next to it.
 - A hand-written workflow must look up the commit, because 0.2.3 was not tagged when this decision
   was recorded and no real commit is shown in the README.
-- A release build outside the tag context must set `STOMME_RELEASE_COMMIT`, or `stomme init`
-  refuses.
+- A CLI packed outside the release has no `release.json`, so its user must set
+  `STOMME_RELEASE_COMMIT`, or `stomme init` refuses.
 - A workflow fix needs a release before a project can use it.
 
 ## Alternatives considered

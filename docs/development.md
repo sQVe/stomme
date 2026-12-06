@@ -35,11 +35,12 @@
 - `packages/style` is the `@sqve/stomme-ts-style` package in the pnpm workspace.
 - `packages/imports` is the `@sqve/stomme-ts-imports` package, which reads the module table in
   `stomme.toml`.
-- `packages/cli` is the `stomme` CLI, `@sqve/stomme`. It is private and not published yet.
+- `packages/cli` is the `stomme` CLI, published as `@sqve/stomme`. Its build copies `foundation/`
+  and `packages.toml` into `dist/`, so the package holds them.
 - `packages/cli/tests/fixtures` holds the CLI fixtures, including the module table fixtures used by
   the imports package.
 - `packages/xtask` holds the repository tasks. It is private and never published. Run a task with
-  `pnpm xtask <task>`.
+  `pnpm xtask <task>`, and run `pnpm xtask` alone to list the tasks.
 - `foundation/` holds the shared guides, ADRs, manifests, and starter files. The
   [rules table](../foundation/shared/rules.md) is generated from the rule registry in
   `packages/cli/src/rule.ts`. After you change the registry, run `pnpm xtask rules`. It writes
@@ -108,25 +109,61 @@ parent. For a merge commit, that comparison can include changes imported from th
 An explicit range must start at or after the target's unique merge base. The end must be a
 commit in the current PR. The comment links to the Actions run and lists the reviewed SHAs.
 
-## Package releases
+## Releases
+
+[ADR 0012](./adr/0012-release-train.md) decides the release path. A package reaches npm only
+through the Package release workflow.
+
+### Changesets
 
 For changes under `packages/style/src`, add a Changeset from the repository root with
 `pnpm changeset`. Select `@sqve/stomme-ts-style`, choose the version bump, and describe the change.
 Commit the generated file with the code. The Changeset workflow checks that source changes have one
 with `pnpm changeset:check`.
 
-The Package release workflow uses Changesets on `main`. It opens a version pull request with
-`pnpm changeset:version`. Merging that pull request runs `pnpm run release`, which checks the
-package before publishing. Do not publish from your local checkout.
+The [Version packages workflow](../.github/workflows/version-packages.yml) uses Changesets on
+`main`. It opens a version pull request with `pnpm changeset:version`. Merging that pull request
+changes versions and changelogs, and publishes nothing.
 
-`packages.toml` records the package pins for the released CLI. The style package version test
-accepts a pin that trails the local version. `@sqve/stomme-ts-imports` does not use a changeset
-and keeps its 0.2.14 version during the port.
+`packages.toml` records the package pins for the released CLI. A repository test accepts a pin
+that trails the version in the repository, and refuses a pin that is ahead of it.
+`@sqve/stomme-ts-imports` does not use a changeset and keeps its 0.2.14 version during the port.
 
-## CLI releases
+### Release a version
 
-CLI releases are paused during the TypeScript port. The package release workflow still publishes
-the style and imports packages. For the existing CLI release, see the [README](../README.md).
+1. Merge the version pull request.
+2. Push the tag `v<version>` on the merged commit, where the version is the one in
+   `packages/cli/package.json`.
+
+The [Package release workflow](../.github/workflows/package-release.yml) then runs three jobs:
+
+- `Pack` packs each public package whose version npm lacks. It writes the tag's commit into the
+  CLI package as `release.json`.
+- `Gate` installs the packed CLI outside the checkout and runs its `stomme init` in an empty
+  folder. It installs the packed files in the new project, then runs that project's full check.
+- `Publish` publishes the packed files to npm, the CLI last, and creates the GitHub Release.
+
+A release that failed partway is run again from the same tag. It skips each version that npm has.
+On a pull request, the workflow runs `Pack` and `Gate` for every public package and publishes
+nothing.
 
 Do not create a tag, publish a release, or publish a package from your local checkout without
 approval.
+
+### Run the gate locally
+
+The three tasks publish nothing. `release-pack` builds the packages, so it replaces
+`packages/cli/dist`. The gate installs the other dependencies of the new project from npm.
+
+```sh
+tarballs=$(mktemp -d)
+project=$(mktemp -d)
+commit=$(git rev-parse HEAD)
+version=$(jq --raw-output .version packages/cli/package.json)
+
+pnpm xtask release-pack --all --tag "v$version" --commit "$commit" "$tarballs"
+pnpm xtask release-pin --tarballs "$tarballs" --commit "$commit" "$project"
+pnpm xtask release-gate --tarballs "$tarballs" --commit "$commit" "$project"
+```
+
+Without `--all`, `release-pack` asks npm and packs only the packages whose version npm lacks.
