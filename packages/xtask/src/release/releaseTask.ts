@@ -1,25 +1,20 @@
 import { resolve } from 'node:path';
 
 import { Effect } from 'effect';
-import type { FileSystem, PlatformError, Schema, Scope } from 'effect';
+import type { FileSystem } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
 import type { CommandResult } from '../../../cli/src/command.ts';
 import { isCommit } from '../../../cli/src/commit.ts';
 import { isLossyPath, parseFlagged } from './releaseArguments.ts';
-import { gateProject, pinRelease } from './releaseGate.ts';
+import { gateProject } from './releaseGate.ts';
 import { exitCodeOf, reportLines } from './releaseOutcome.ts';
-import type { Outcome } from './releaseOutcome.ts';
+import type { Gate } from './releaseOutcome.ts';
 import { packRelease } from './releasePack.ts';
 import type { PackRefusal, PackRequest } from './releasePack.ts';
+import { pinRelease } from './releasePin.ts';
 
 type TaskResult = Effect.Effect<CommandResult, never, FileSystem.FileSystem | ChildProcessSpawner>;
-
-type Gate = Effect.Effect<
-  Outcome,
-  PlatformError.PlatformError | Schema.SchemaError,
-  FileSystem.FileSystem | ChildProcessSpawner | Scope.Scope
->;
 
 const releaseTasks = ['release-pack', 'release-pin', 'release-gate'] as const;
 

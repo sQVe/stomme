@@ -1,21 +1,18 @@
 import { join } from 'node:path';
 
-import { Effect, FileSystem } from 'effect';
+import { Effect } from 'effect';
 import { expect, it } from 'vitest';
 
 import { fileExists, readText } from '../../../cli/tests/fileTree.ts';
 import { runOnDisk } from '../../../cli/tests/runOnDisk.ts';
 import { writeProject } from '../../../cli/tests/writeProject.ts';
 import { fakeTool } from '../../tests/fakeTool.ts';
-import { repositoryRoot } from '../repositoryRoot.ts';
 import { writePackedPackages } from './packedPackages.ts';
 import type { PackedPackage } from './packedPackages.ts';
-import { gateProject, pinRelease } from './releaseGate.ts';
-import { renderWorkflow } from './workflowDifference.ts';
+import { gateProject } from './releaseGate.ts';
 
 interface FakePnpm {
-  // Shell lines that run for `pnpm add`, `pnpm install` and `pnpm exec`.
-  readonly add?: string;
+  // Shell lines that run for `pnpm install` and `pnpm exec`.
   readonly install?: string;
   readonly exec?: string;
 }
@@ -30,25 +27,16 @@ interface Gating {
   readonly read?: string;
 }
 
-interface Pinning {
-  readonly packages?: readonly PackedPackage[];
-  readonly add?: (stomme: string) => string;
-}
-
-const commit = '0123456789abcdef0123456789abcdef01234567';
-const version = '1.2.3';
-const cliTarball = { name: '@sqve/stomme', version, file: 'sqve-stomme-1.2.3.tgz' };
+const cliTarball = { name: '@sqve/stomme', version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz' };
 const styleTarball = { name: '@sqve/stomme-ts-style', version: '2.0.0', file: 'style-2.0.0.tgz' };
 const syncWorkflow = '.github/workflows/sync-update.yml';
-const ocrWorkflow = '.github/workflows/ocr.yml';
 
 // A pnpm that appends each call to `calls` in the folder it runs in.
-const fakePnpm = ({ add = '', install = '', exec = '' }: FakePnpm) =>
+const fakePnpm = ({ install = '', exec = '' }: FakePnpm) =>
   fakeTool(
     [
       'echo "$*" >> calls',
       'case "$1" in',
-      `  add) : ; ${add} ;;`,
       `  install) : ; ${install} ;;`,
       `  exec) : ; ${exec} ;;`,
       'esac',
@@ -184,77 +172,4 @@ it('gateProject fails at candidate and runs nothing when the release lists no CL
   expect(outcome).toHaveProperty('output', expect.stringContaining(tarballs));
   expect(calls).toEqual([]);
   expect(checked).toBe(false);
-});
-
-// A stomme that writes both workflows pinned at the release commit.
-const pinnedStomme = Effect.gen(function* () {
-  const fileSystem = yield* FileSystem.FileSystem;
-  const skeletons = join(repositoryRoot, 'foundation/common/skeleton/files');
-  const sync = yield* fileSystem.readFileString(join(skeletons, syncWorkflow));
-  const ocr = yield* fileSystem.readFileString(join(skeletons, ocrWorkflow));
-
-  const files = yield* writeProject({
-    [syncWorkflow]: renderWorkflow(sync, version, commit),
-    [ocrWorkflow]: renderWorkflow(ocr, version, commit),
-  });
-
-  return yield* fakeTool(`cp -R '${files}/.' .`);
-});
-
-const installStomme = (stomme: string) =>
-  `mkdir -p node_modules/.bin && cp '${stomme}' node_modules/.bin/stomme && pwd -P > '${stomme}.installed-in'`;
-
-// Checks the pin of a release with the tarballs, in an empty folder.
-const pin = ({ packages = [cliTarball], add = installStomme }: Pinning) =>
-  runOnDisk(
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const tarballs = yield* writeProject({});
-      const folder = yield* writeProject({});
-      const stomme = yield* pinnedStomme;
-
-      yield* writePackedPackages(tarballs, packages);
-
-      const outcome = yield* pinRelease(repositoryRoot, {
-        pnpm: yield* fakePnpm({ add: add(stomme) }),
-        tarballs,
-        commit,
-        folder,
-      });
-
-      const marker = `${stomme}.installed-in`;
-      const wasInstalled = yield* fileSystem.exists(marker);
-
-      return {
-        outcome,
-        tarballs,
-        folder: yield* fileSystem.realPath(folder),
-        entries: (yield* fileSystem.readDirectory(folder)).toSorted(),
-        installedIn: wasInstalled ? (yield* fileSystem.readFileString(marker)).trim() : undefined,
-      };
-    }),
-  );
-
-it('pinRelease installs the CLI tarball outside the folder and passes when its init pins the release commit', async () => {
-  const { outcome, folder, entries, installedIn } = await pin({});
-
-  expect(outcome).toEqual({ kind: 'passed' });
-  expect(entries).toEqual(['.github']);
-  expect(installedIn).toBeDefined();
-  expect(installedIn).not.toBe(folder);
-});
-
-it('pinRelease fails at candidate when the release lists no CLI tarball', async () => {
-  const { outcome, tarballs, entries } = await pin({ packages: [styleTarball] });
-
-  expect(outcome).toMatchObject({ kind: 'failed', step: 'candidate' });
-  expect(outcome).toHaveProperty('output', expect.stringContaining(tarballs));
-  expect(entries).toEqual([]);
-});
-
-it('pinRelease fails at candidate with the output when the CLI tarball cannot be installed', async () => {
-  const { outcome, entries } = await pin({ add: () => 'echo "bad tarball"; exit 1' });
-
-  expect(outcome).toEqual({ kind: 'failed', step: 'candidate', output: 'bad tarball\n' });
-  expect(entries).toEqual([]);
 });

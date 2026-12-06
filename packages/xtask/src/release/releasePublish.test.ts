@@ -38,6 +38,7 @@ esac`,
       );
 
       const toolPath = [dirname(jq), dirname(npm), process.env.PATH ?? ''].join(delimiter);
+
       const shellArguments = [
         '--noprofile',
         '--norc',

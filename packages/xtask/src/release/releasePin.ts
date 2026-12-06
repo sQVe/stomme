@@ -1,12 +1,14 @@
 import { join } from 'node:path';
 
 import { Effect, FileSystem, Result } from 'effect';
-import type { PlatformError } from 'effect';
+import type { PlatformError, Schema } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
 import { overrideVariable } from '../../../cli/src/init/releaseCommit.ts';
+import { cliPackage, readPackedPackages } from './packedPackages.ts';
+import type { PackedPackage } from './packedPackages.ts';
 import { failedAt, passed } from './releaseOutcome.ts';
-import type { Outcome } from './releaseOutcome.ts';
+import type { Gate, Outcome } from './releaseOutcome.ts';
 import { runProcess } from './runProcess.ts';
 import { describeDifference, renderWorkflow, workflowDifference } from './workflowDifference.ts';
 
@@ -15,6 +17,18 @@ export interface PinRequest {
   readonly version: string;
   readonly commit: string;
   readonly folder: string;
+}
+
+export interface ReleaseRequest {
+  // The executable that installs packages, which a test replaces.
+  readonly pnpm: string;
+  // The folder with the tarballs of the release and their list.
+  readonly tarballs: string;
+  readonly folder: string;
+}
+
+interface PinReleaseRequest extends ReleaseRequest {
+  readonly commit: string;
 }
 
 const skeletonFolder = 'foundation/common/skeleton/files';
@@ -82,4 +96,54 @@ export const checkPin = (
     const problems = (yield* Effect.all(checks)).filter((problem) => problem !== undefined);
 
     return problems.length === 0 ? passed : failedAt('pin', problems.join('\n'));
+  });
+
+// The tarballs of the release and the CLI among them, whose version is the release's version.
+export const readCandidate = (
+  tarballs: string,
+): Effect.Effect<
+  { readonly packages: readonly PackedPackage[]; readonly cli: PackedPackage } | undefined,
+  PlatformError.PlatformError | Schema.SchemaError,
+  FileSystem.FileSystem
+> =>
+  Effect.gen(function* () {
+    const packages = yield* readPackedPackages(tarballs);
+    const cli = packages.find(({ name }) => name === cliPackage);
+
+    return cli === undefined ? undefined : { packages, cli };
+  });
+
+export const noCandidate = (tarballs: string): Outcome =>
+  failedAt('candidate', `${tarballs} lists no ${cliPackage} tarball.`);
+
+const candidateManifest = '{ "name": "candidate", "private": true }\n';
+
+// Installs the CLI tarball into a temporary folder, outside the workspace and the folder that
+// `stomme init` must find empty, and checks the workflows its `stomme init` writes.
+export const pinRelease = (root: string, request: PinReleaseRequest): Gate =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const candidate = yield* readCandidate(request.tarballs);
+
+    if (candidate === undefined) {
+      return noCandidate(request.tarballs);
+    }
+
+    const folder = yield* fileSystem.makeTempDirectoryScoped();
+    const tarball = join(request.tarballs, candidate.cli.file);
+
+    yield* fileSystem.writeFileString(join(folder, 'package.json'), candidateManifest);
+
+    const added = yield* runProcess(request.pnpm, ['add', tarball], { cwd: folder });
+
+    if (added.exitCode !== 0) {
+      return failedAt('candidate', added.output);
+    }
+
+    return yield* checkPin(root, {
+      stomme: join(folder, 'node_modules/.bin/stomme'),
+      version: candidate.cli.version,
+      commit: request.commit,
+      folder: request.folder,
+    });
   });

@@ -1,10 +1,19 @@
 import { basename } from 'node:path';
 
+import type { Effect, FileSystem, PlatformError, Schema, Scope } from 'effect';
+import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
+
 import { longestBacktickRun } from '../../../cli/src/longestBacktickRun.ts';
 
 export type Outcome =
   | { readonly kind: 'passed' }
   | { readonly kind: 'failed'; readonly step: string; readonly output: string };
+
+export type Gate = Effect.Effect<
+  Outcome,
+  PlatformError.PlatformError | Schema.SchemaError,
+  FileSystem.FileSystem | ChildProcessSpawner | Scope.Scope
+>;
 
 export const passed: Outcome = { kind: 'passed' };
 
