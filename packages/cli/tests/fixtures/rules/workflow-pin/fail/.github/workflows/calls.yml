@@ -1,10 +1,10 @@
 jobs:
   quoted:
     steps:
-      - uses: "sQVe/stomme/.github/workflows/ocr-review.yml@0123456789abcdef0123456789abcdef01234567 # v0.0.0"
+      - uses: "sQVe/stomme/.github/workflows/ocr-review.yml@0123456789abcdef0123456789abcdef01234567 # v1.2.3"
   wrong-owner:
     steps:
-      - uses: sqve/stomme/.github/workflows/ocr-review.yml@0123456789abcdef0123456789abcdef01234567 # v0.0.0
+      - uses: sqve/stomme/.github/workflows/ocr-review.yml@0123456789abcdef0123456789abcdef01234567 # v1.2.3
   moving-name:
     steps:
       - uses: sQVe/stomme/.github/workflows/ocr-review.yml@v0.2.0

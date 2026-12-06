@@ -3,12 +3,32 @@ import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 
 import { adrIndex, completeProject, minimalConfigText } from '../tests/completeProject.ts';
+import { writeText } from '../tests/fileTree.ts';
+import { fixtureRelease } from '../tests/fixtureRelease.ts';
 import { pathsAndRules } from '../tests/pathsAndRules.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import { checkProject } from './checkProject.ts';
+import { syncProject } from './sync/sync.ts';
 
-const check = (files: Readonly<Record<string, string>>) =>
-  Effect.flatMap(writeProject(files), (root) => Effect.map(checkProject(root), pathsAndRules));
+type Files = Readonly<Record<string, string>>;
+
+// Syncs a project with a valid `stomme.toml` first, then writes the files that drift from it.
+const check = Effect.fn('check')(function* (files: Files, drift: Files = {}) {
+  const root = yield* writeProject(files);
+
+  yield* Effect.catchTag(syncProject(root, fixtureRelease), 'SyncRefusal', () => Effect.void);
+
+  for (const [path, text] of Object.entries(drift)) {
+    yield* writeText(root, path, text);
+  }
+
+  return pathsAndRules(yield* checkProject(root, fixtureRelease));
+});
+
+const movingCall =
+  'jobs:\n  review:\n    uses: sQVe/stomme/.github/workflows/ocr-review.yml@main\n';
+
+const unpinnedManifest = '{"devDependencies":{"@sqve/stomme-ts-style":"^1.2.3"}}\n';
 
 it.effect('checkProject reports nothing for a complete project', () =>
   Effect.gen(function* () {
@@ -22,19 +42,30 @@ it.effect('checkProject reports the problems of every check in one run', () =>
   Effect.gen(function* () {
     const { LICENSE: _removed, ...rest } = completeProject;
 
-    const problems = yield* check({
+    const files = {
       ...rest,
       'stomme.toml': `${minimalConfigText}\n[roles]\ncli = "src/tool"\nserver = "src/cli"\n\n[modules.gone]\npath = "src/gone.ts"\n`,
       'src/tool/tool.ts': '',
       'docs/adr/0001-one.md': '# One\n',
       'LICENSE/keep': '',
+      '.github/workflows/review.yml': movingCall,
+    };
+
+    const problems = yield* check(files, {
+      'docs/stomme/shared/coding.md': 'edited\n',
+      'AGENTS.md': '# Project\n',
+      'package.json': unpinnedManifest,
     });
 
     expect(problems).toEqual([
+      ['docs/stomme/shared/coding.md', 'synced-files'],
+      ['AGENTS.md', 'agents-block'],
       ['LICENSE', 'required-part'],
+      ['package.json', 'package-pin'],
       ['docs/adr/0001-one.md', 'adr-heading'],
       ['stomme.toml', 'role-name'],
       ['stomme.toml', 'module-row-path'],
+      ['.github/workflows/review.yml', 'workflow-pin'],
     ]);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
@@ -56,16 +87,25 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const { 'stomme.toml': _removed, ...rest } = completeProject;
-      const problems = yield* check({ ...rest, 'docs/adr/0001-one.md': '# One\n' });
+      const files = {
+        ...rest,
+        'docs/adr/0001-one.md': '# One\n',
+        'package.json': unpinnedManifest,
+        '.github/workflows/review.yml': movingCall,
+      };
+
+      const problems = yield* check(files);
 
       expect(problems).toEqual([
         ['stomme.toml', 'no-stomme'],
+        ['package.json', 'package-pin'],
         ['docs/adr/0001-one.md', 'adr-heading'],
+        ['.github/workflows/review.yml', 'workflow-pin'],
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect('checkProject checks no role of a broken stomme.toml', () =>
+it.effect('checkProject checks no role and no synced file of a broken stomme.toml', () =>
   Effect.gen(function* () {
     const problems = yield* check({
       ...completeProject,
