@@ -51,3 +51,12 @@ it.each([
 ])('renderRecord ends a record $name with one line break', ({ files }) => {
   expect(renderRecord({ ...record, files })).toMatch(/[^\n]\n$/u);
 });
+
+it.each([String.raw`\u0000`, String.raw`\t`, String.raw`\u007f`])(
+  'parseRecord refuses an escaped %s control character in a file key',
+  (escape) => {
+    const text = `schema = 2\nversion = "1"\n[files]\n"a${escape}.md" = "${digest}"\n`;
+
+    expect(parseRecord(text).kind).toBe('malformed');
+  },
+);
