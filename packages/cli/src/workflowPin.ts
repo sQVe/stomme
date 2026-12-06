@@ -23,7 +23,7 @@ const renovateOwner = 'sQVe/stomme';
 const leadingSpaces = /^ */u;
 
 const blockScalarHeader =
-  /^(?<indent> *(?:- +)?)(?:(?:[^:#\s'"][^:#]*|"[^"]*"|'[^']*'): +|- +)(?:(?:[!&][^\s#]+) +)*[|>](?:[1-9][+-]?|[+-][1-9]?)?(?: +#.*| *)$/u;
+  /^(?<indent> *(?:- +)?)(?:(?:[^:#\s'"][^:#]*|(?:"[^"]*"|'[^']*')[ \t]*): +|- +)(?:(?:[!&][^\s#]+) +)*[|>](?:[1-9][+-]?|[+-][1-9]?)?(?: +#.*| *)$/u;
 
 const usesKey = /^\s*(?:-\s+)?uses:(?<value>.*)$/u;
 const callValue = /^(?<quote>["']?)(?<called>[^\s@]*)(?:@(?<reference>\S*))?(?<comment>.*)$/u;

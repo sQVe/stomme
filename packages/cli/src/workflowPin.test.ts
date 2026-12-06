@@ -145,3 +145,14 @@ it.each(['|', '>2-', '|+ # script'])(
     ]);
   },
 );
+
+it.each(['"run"', "'run'"])(
+  'findWorkflowPinProblems skips a block scalar after the quoted key %s and a space',
+  (key) => {
+    const text = `jobs:\n  job:\n    steps:\n      - name: Example\n        ${key} : |\n          uses: ${workflow}@ignored\n        uses: ${workflow}@main\n`;
+
+    expect(found(findWorkflowPinProblems(path, text, '1.2.3'))).toEqual([
+      [path, 'workflow-pin', 7],
+    ]);
+  },
+);
