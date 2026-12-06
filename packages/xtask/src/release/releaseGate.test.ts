@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { Effect } from 'effect';
+import { Effect, FileSystem } from 'effect';
 import { expect, it } from 'vitest';
 
 import { fileExists, readText } from '../../../cli/tests/fileTree.ts';
@@ -23,6 +23,7 @@ interface Gating {
   readonly packages?: readonly PackedPackage[];
   // Shell lines of the project's full check.
   readonly check?: string;
+  readonly lint?: string;
   readonly files?: (check: string) => Readonly<Record<string, string>>;
   // A file of the project to read back after the run.
   readonly read?: string;
@@ -71,6 +72,7 @@ const gate = ({
   pnpm = {},
   packages = [cliTarball],
   check = '',
+  lint,
   files = (tool) => ({ 'stomme.toml': configWith(tool) }),
   read,
 }: Gating) =>
@@ -79,6 +81,14 @@ const gate = ({
       const tarballs = yield* writeProject({});
       const checkTool = yield* fakeTool(`echo "$*" >> checked\n${check}`);
       const folder = yield* writeProject(files(checkTool));
+
+      if (lint !== undefined) {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const lintTool = yield* fakeTool(lint);
+
+        yield* fileSystem.makeDirectory(join(folder, 'node_modules/.bin'), { recursive: true });
+        yield* fileSystem.symlink(lintTool, join(folder, 'node_modules/.bin/vp'));
+      }
 
       yield* writePackedPackages(tarballs, packages);
 
@@ -148,6 +158,31 @@ it('gateProject fails when it cannot install the packed imports plugin', async (
     step: 'imports install',
     output: 'cannot install imports\n',
   });
+});
+
+it('gateProject passes when the imports lint reports the module boundary error', async () => {
+  const { outcome } = await gate({
+    packages: [importsTarball, cliTarball],
+    lint: 'echo "stomme-imports(module-boundaries): forbidden import"; exit 1',
+  });
+
+  expect(outcome).toEqual({ kind: 'passed' });
+});
+
+it('gateProject fails when the imports lint reports no error', async () => {
+  const { outcome } = await gate({ packages: [importsTarball, cliTarball], lint: 'exit 0' });
+
+  expect(outcome).toMatchObject({ kind: 'failed', step: 'imports lint' });
+});
+
+it('gateProject fails when the imports lint exits with an unrelated error', async () => {
+  const { outcome } = await gate({
+    packages: [importsTarball, cliTarball],
+    lint: 'echo "cannot load plugin" >&2; exit 1',
+  });
+
+  expect(outcome).toMatchObject({ kind: 'failed', step: 'imports lint' });
+  expect(outcome).toHaveProperty('output', expect.stringContaining('cannot load plugin'));
 });
 
 it.each([

@@ -34,10 +34,11 @@ const install = (request: ReleaseRequest, packages: readonly PackedPackage[]) =>
   });
 
 const importsPackage = '@sqve/stomme-ts-imports';
+const importsRule = 'stomme-imports/module-boundaries';
 
 const importsLintConfig = {
   jsPlugins: [importsPackage],
-  rules: { 'stomme-imports/module-boundaries': 'error' },
+  rules: { [importsRule]: 'error' },
 };
 
 const checkImports = (request: ReleaseRequest, imports: PackedPackage): Gate =>
@@ -59,11 +60,21 @@ const checkImports = (request: ReleaseRequest, imports: PackedPackage): Gate =>
       JSON.stringify(importsLintConfig),
     );
 
-    const config = 'schema = 1\n\n[modules.example]\nentry = "src/example.ts"\n';
+    const config = `schema = 1
 
-    yield* fileSystem.writeFileString(join(folder, 'stomme.toml'), config);
+[modules.example]
+entry = "src/example.ts"
+
+[modules.value]
+entry = "src/value.ts"
+`;
+
+    const example = "import { value } from './value.js';\n\nexport const example = value;\n";
+
+    yield* fileSystem.writeFileString(join(folder, configFile), config);
     yield* fileSystem.makeDirectory(join(folder, 'src'));
-    yield* fileSystem.writeFileString(join(folder, 'src/example.ts'), 'export const value = 1;\n');
+    yield* fileSystem.writeFileString(join(folder, 'src/example.ts'), example);
+    yield* fileSystem.writeFileString(join(folder, 'src/value.ts'), 'export const value = 1;\n');
 
     const vitePlus = join(request.folder, 'node_modules/.bin/vp');
 
@@ -71,7 +82,15 @@ const checkImports = (request: ReleaseRequest, imports: PackedPackage): Gate =>
       cwd: folder,
     });
 
-    return checked.exitCode === 0 ? passed : failedAt('imports lint', checked.output);
+    const reported = checked.output.includes('stomme-imports(module-boundaries)');
+
+    if (checked.exitCode !== 0 && reported) {
+      return passed;
+    }
+
+    const output = `Expected ${importsRule} to reject the fixture import.\n${checked.output}`;
+
+    return failedAt('imports lint', output);
   });
 
 export const gateProject = (request: ReleaseRequest): Gate =>
