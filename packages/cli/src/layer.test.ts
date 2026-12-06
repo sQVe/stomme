@@ -7,6 +7,10 @@ it('layerSetProblems accepts known layers in any order', () => {
   expect(layerSetProblems(['pi', 'react'])).toEqual([]);
 });
 
+it('layerSetProblems accepts the effect layer', () => {
+  expect(layerSetProblems(['effect'])).toEqual([]);
+});
+
 it('layerSetProblems accepts an empty set', () => {
   expect(layerSetProblems([])).toEqual([]);
 });

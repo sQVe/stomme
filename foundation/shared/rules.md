@@ -50,6 +50,16 @@ enforced. The Status column names what a partly enforced rule does not detect.
 | `versioned-record` | A versioned record format has a version literal and current, newer, and malformed fixtures. | typescript | the project writes versioned records | none | none | none | project-local |
 | `test-project` | Every test file belongs to exactly one test project. | typescript | the project splits tests into projects | none | none | none | project-local |
 | `test-environment` | The cached test tasks declare every environment variable that test code reads. | typescript | the project caches test tasks | none | none | none | project-local |
+| `effect-pin` | `effect` and every `@effect/*` package that releases with it pin one exact version. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
+| `effect-pure-code` | Domain calculations return plain values and run without an Effect runtime. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
+| `effect-signature` | An exported function that returns an `Effect` writes out its full type. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
+| `effect-run-edge` | Only an entry point or a test runs an `Effect`. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
+| `effect-tagged-error` | A failure a caller branches on is its own `Data.TaggedError` class. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
+| `effect-defect` | A bug is a defect, never in the error channel. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
+| `effect-schema-boundary` | Untrusted data is parsed once with Effect Schema where it enters. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
+| `effect-service` | A side effect reaches code as a service that the code yields. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
+| `effect-provide-entry` | The entry point provides the layers, once. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
+| `effect-test-run` | Tests use plain Vitest and run an `Effect` through one shared helper. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
 | `react-jsx-extension` | Only a file that contains JSX uses `.tsx`. | layer `react` | always | none | none | none | guidance only |
 | `react-component-file` | A file that mainly exports one component is named after it in PascalCase. | layer `react` | always | none | not ported | packages/cli/tests/fixtures/rules/react-component-file | not enforced |
 | `react-test-placement` | A `.tsx` unit test sits beside its owner as `<owner>.test.tsx`. | layer `react` | always | none | not ported | packages/cli/tests/fixtures/rules/react-test-placement | not enforced |

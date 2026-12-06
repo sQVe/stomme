@@ -19,7 +19,8 @@ Use a title that names the choice, and state that choice in the first sentence o
 section. Give each rejected or deferred alternative its own heading under Alternatives considered.
 
 A shared ADR never names a project, a package, or a capability. Where a project must fill in a value,
-the ADR names the bounded field in `stomme.toml` that holds it.
+the ADR names the bounded field in `stomme.toml` that holds it. An ADR that applies only with one
+layer says so in its first sentence, and may name that layer's library.
 
 ## Keeping ADRs current
 
@@ -48,6 +49,7 @@ row.
 - [0006: Narrow side effects, as records of functions by default](./0006-side-effect-records.md)
 - [0008: Drop backwards compatibility by default](./0008-backwards-compatibility.md)
 - [0010: Recorded violations with a stale check and a growth gate](./0010-recorded-violations.md)
+- [0012: Effect for errors and services under the `effect` layer](./0012-effect-mechanism.md)
 
 ### Tests and review
 

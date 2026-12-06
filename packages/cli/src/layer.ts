@@ -1,4 +1,4 @@
-export const layers = ['herdr', 'pi', 'react'] as const;
+export const layers = ['effect', 'herdr', 'pi', 'react'] as const;
 
 export type LayerName = (typeof layers)[number];
 

@@ -22,7 +22,7 @@ language, so each project declares only an unordered set of framework layers and
 
 ### Independent choices
 
-The layers are `react`, `pi`, and `herdr`.
+The layers are `effect`, `herdr`, `pi`, and `react`.
 
 There is no shape field. The `[roles]` map assigns one path per role and says whether a project
 has an `app`, a `cli`, both, or neither. This avoids a second declaration of the same choice.
