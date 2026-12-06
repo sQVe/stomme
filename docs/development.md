@@ -22,6 +22,7 @@
    [CI](../.github/workflows/ci.yml), and the pnpm version in
    [package.json](../package.json). The package's `engines` field sets the minimum Node and Bun
    versions. Bun is needed for the packed package tests, even when developing with Node.
+   Install `jq` to run the OCR workflow tests.
 3. Install JavaScript dependencies from the repository root:
 
    ```sh
