@@ -8,7 +8,7 @@ export const runNode = Effect.fn('runNode')(function* (
   commandArguments: readonly string[],
   workingDirectory?: string,
 ): Effect.fn.Return<
-  { exitCode: number; stderr: string },
+  { exitCode: number; stderr: string; stdout: string },
   PlatformError.PlatformError,
   ChildProcessSpawner | Scope.Scope
 > {
@@ -16,11 +16,14 @@ export const runNode = Effect.fn('runNode')(function* (
 
   const command = ChildProcess.make(process.execPath, [entryPoint, ...commandArguments], {
     cwd: workingDirectory,
-    stdout: 'ignore',
   });
 
   const child = yield* spawner.spawn(command);
   const stderr = child.stderr.pipe(Stream.decodeText(), Stream.mkString);
+  const stdout = child.stdout.pipe(Stream.decodeText(), Stream.mkString);
 
-  return yield* Effect.all({ exitCode: child.exitCode, stderr }, { concurrency: 'unbounded' });
+  return yield* Effect.all(
+    { exitCode: child.exitCode, stderr, stdout },
+    { concurrency: 'unbounded' },
+  );
 });
