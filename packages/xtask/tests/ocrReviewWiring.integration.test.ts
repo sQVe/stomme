@@ -326,13 +326,13 @@ it('uploads the review result with upload-artifact v7 pinned by commit', async (
   ].map((match) => match.groups);
 
   const [pin, ...others] = pins;
+  const commit = 'cf430e030ddbb5b0abf93d22962f4752f3646cd9';
 
   expect(others).toEqual([]);
-  expect(pin?.commit).toMatch(/^[0-9a-f]{40}$/);
-  expect(pin?.version).toMatch(/^v7\.\d+\.\d+$/);
+  expect(pin).toEqual({ commit, version: 'v7.0.2' });
 
   expect(workflowStep(job, 'Upload the review result').uses).toBe(
-    `actions/upload-artifact@${pin?.commit}`,
+    `actions/upload-artifact@${commit}`,
   );
 });
 
