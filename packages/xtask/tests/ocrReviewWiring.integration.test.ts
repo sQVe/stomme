@@ -107,7 +107,11 @@ it('checks out the base commit separately without credentials for the workspace 
   });
 });
 
-const resolveWorkspaceBase = (sha: string, files: Readonly<Record<string, string>>) =>
+const resolveWorkspaceBase = (
+  sha: string,
+  files: Readonly<Record<string, string>>,
+  workspaceCli = 'true',
+) =>
   runOnDisk(
     Effect.gen(function* () {
       const script = yield* shellScript('Resolve the review refs');
@@ -123,7 +127,7 @@ const resolveWorkspaceBase = (sha: string, files: Readonly<Record<string, string
         GITHUB_ENV: 'environment',
         GITHUB_OUTPUT: 'output',
         GITHUB_WORKSPACE: root,
-        WORKSPACE_CLI: 'true',
+        WORKSPACE_CLI: workspaceCli,
       });
 
       return { resolution, output: yield* readOutput(root, 'output') };
@@ -147,6 +151,13 @@ it.each([
 
   expect(result.resolution.exitCode).toBe(1);
   expect(result.output).toBeUndefined();
+});
+
+it('needs no base checkout on the pinned package route', async () => {
+  const result = await resolveWorkspaceBase('', { [baseDirectory]: '' }, 'false');
+
+  expect(result.resolution.exitCode, result.resolution.stderr).toBe(0);
+  expect(result.output ?? '').not.toContain('base_sha=');
 });
 
 it('sets up pnpm from the base checkout before installing its dependencies', async () => {
