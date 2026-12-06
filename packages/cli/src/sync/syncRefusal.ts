@@ -16,11 +16,6 @@ const problemSchema = Schema.Struct({
 
 const refusalSchema = Schema.Union([
   Schema.Struct({
-    reason: Schema.Literals(['broken-installation', 'no-stomme']),
-    path: Schema.String,
-    problems: Schema.Array(problemSchema),
-  }),
-  Schema.Struct({
     reason: Schema.Literals(['block-link', 'broken-link']),
     path: Schema.String,
     target: Schema.String,
@@ -52,12 +47,15 @@ const refusalSchema = Schema.Union([
 
 export type Refusal = typeof refusalSchema.Type;
 
-export type RefusalReason = (typeof refusalSchema.Type)['reason'];
-
 // Sync and guides refuse before they write, so a refusal leaves every file as it was.
 export class SyncRefusal extends Schema.TaggedError<SyncRefusal>()('SyncRefusal', {
   refusal: refusalSchema,
 }) {}
+
+export class InstallationRefusal extends Schema.TaggedError<InstallationRefusal>()(
+  'InstallationRefusal',
+  { problems: Schema.Array(problemSchema) },
+) {}
 
 export const refuse = (refusal: Refusal): Effect.Effect<never, SyncRefusal> =>
   Effect.fail(new SyncRefusal({ refusal }));
@@ -72,10 +70,7 @@ const fixedRefusalMessages = {
   'symbolic-link': 'is a symbolic link; use a regular file or folder',
 };
 
-// What is wrong with the path of a refusal that names no installation problems.
-export const refusalMessage = (
-  refusal: Exclude<Refusal, { readonly problems: unknown }>,
-): string => {
+export const refusalMessage = (refusal: Refusal): string => {
   if (refusal.reason === 'block-link') {
     return `the managed block links to \`${refusal.target}\`, which does not exist`;
   }

@@ -43,10 +43,9 @@ type ReadRecord =
 const recordPath = syncedPath(recordFile);
 
 // What sync refuses to read or write is what the check reports, at the path sync names.
-const refusalProblems = (rule: Rule, { refusal }: SyncRefusal): Problem[] =>
-  'problems' in refusal
-    ? [...refusal.problems]
-    : [{ rule, path: refusal.path, message: refusalMessage(refusal) }];
+const refusalProblems = (rule: Rule, { refusal }: SyncRefusal): Problem[] => [
+  { rule, path: refusal.path, message: refusalMessage(refusal) },
+];
 
 const readRecord = (root: string): Files<ReadRecord> =>
   readRecordAt(root, recordPath).pipe(

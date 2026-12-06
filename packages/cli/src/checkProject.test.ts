@@ -16,7 +16,9 @@ type Files = Readonly<Record<string, string>>;
 const check = Effect.fn('check')(function* (files: Files, drift: Files = {}) {
   const root = yield* writeProject(files);
 
-  yield* Effect.catchTag(syncProject(root, fixtureRelease), 'SyncRefusal', () => Effect.void);
+  yield* syncProject(root, fixtureRelease).pipe(
+    Effect.catchTag('InstallationRefusal', () => Effect.void),
+  );
 
   for (const [path, text] of Object.entries(drift)) {
     yield* writeText(root, path, text);
