@@ -232,6 +232,79 @@ export const loadingTests: PackageTests = (context) => {
     expect(diagnosticOutput(result.stdout)).toBe('');
     expect(result.status).toBe(0);
   });
+
+  it('allows Effect UI names and view chains under the Effect UI preset only', async ({
+    expect,
+    onTestFinished,
+  }) => {
+    // Type-aware rules need typed `effect` and `effect/ui/html` imports, and the consumer installs
+    // neither. Only `model.ts`, `view.ts`, `constant.ts` and `chain.ts` are linted.
+    const files = {
+      'effect.d.ts': lines(
+        "declare module 'effect' {",
+        '  export const Schema: { Struct: (fields: object) => object; Number: object };',
+        '}',
+        '',
+        "declare module 'effect/ui/html' {",
+        '  export const Html: { component: (definition: object) => object };',
+        '  export interface Element {',
+        '    class: (name: string) => Element;',
+        '    onMount: (mount: string) => Element;',
+        '  }',
+        '  export interface Builder {',
+        '    main: (...children: Element[]) => Element;',
+        '    h1: (text: string) => Element;',
+        '    div: Element;',
+        '  }',
+        '}',
+      ),
+      'view.ts': lines(
+        "import type { Builder, Element } from 'effect/ui/html';",
+        '',
+        'export const render = (h: Builder): Element =>',
+        "  h.main(h.h1('Bench'), h.div.class('board').onMount('measure'));",
+      ),
+      'model.ts': lines(
+        "import { Html } from 'effect/ui/html';",
+        "import { Schema } from 'effect';",
+        '',
+        'export const Model = Schema.Struct({ count: Schema.Number });',
+        '',
+        'export const Counter = Html.component({ model: Model });',
+      ),
+      'constant.ts': lines('export const MaxItems = 3;'),
+      'chain.ts': lines(
+        'export const joined = (names: string[]): string =>',
+        "  String(names.filter((name) => name !== '').map((name) => name.trim()));",
+      ),
+    };
+
+    const { folder } = await context.caseFolder(files, onTestFinished, 'effect-ui');
+    const project = join(context.consumer.directory, 'effect-ui');
+
+    const withPreset = await context.consumer.styleLint(
+      [join(folder, 'model.ts'), join(folder, 'view.ts')],
+      project,
+    );
+
+    const constant = await context.consumer.styleLint([join(folder, 'constant.ts')], project);
+    const chain = await context.consumer.styleLint([join(folder, 'chain.ts')], project);
+
+    const { folder: baseFolder } = await context.caseFolder(files, onTestFinished);
+
+    const withoutPreset = await context.consumer.styleLint([
+      join(baseFolder, 'model.ts'),
+      join(baseFolder, 'view.ts'),
+    ]);
+
+    expect(withPreset.error).toBeUndefined();
+    expect(diagnosticOutput(withPreset.stdout)).toBe('');
+    expect(withPreset.status).toBe(0);
+    expect(constant.stdout).toContain('naming-convention');
+    expect(chain.stdout).toContain('no-unnamed-arguments');
+    expect(withoutPreset.stdout).toContain('naming-convention');
+    expect(withoutPreset.stdout).toContain('no-unnamed-arguments');
+  });
 };
 
 // These tests check lint and fix results, which do not depend on the runtime that loads the package.

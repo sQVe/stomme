@@ -9,8 +9,8 @@ in the [rules table](../../shared/rules.md).
 - `react-jsx-extension`: Use `.tsx` only for a file that contains JSX. A file without JSX uses
   `.ts`.
 - `react-component-file`: Name a file that mainly exports one component after that component, in
-  PascalCase, such as `TicketList.tsx`. This treats a component like a class under the file name
-  rules of [ADR 0003](../../shared/adr/0003-owner-folders-and-file-names.md).
+  PascalCase, such as `TicketList.tsx`, as
+  [ADR 0003](../../shared/adr/0003-owner-folders-and-file-names.md) allows.
 
 ## Test placement
 

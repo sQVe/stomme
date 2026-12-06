@@ -61,7 +61,8 @@ Follow [ADR 0009](./adr/0009-advisory-review-signals.md) for size review signals
 - Give each statement one job. Split a line that computes a value and also decides what to do with
   it.
 - Assign call chains and ternaries to named variables before using them in arguments, conditions,
-  templates, or literals.
+  templates, or literals. A chain that builds a view tree from a builder that a layer names may
+  stay inline as an argument.
 - Spread a ternary only for an optional property: `...(model === undefined ? {} : { model })`.
 - Build lists with optional items step by step: `push` each in its own `if`, or spread a helper
   returning `[]` when absent.
@@ -80,7 +81,7 @@ Follow [ADR 0009](./adr/0009-advisory-review-signals.md) for size review signals
 ## Write tests that can fail
 
 Follow [ADR 0007](./adr/0007-test-placement-and-fakes.md) for test placement and fakes, and
-[ADR 0006](./adr/0006-side-effect-records.md) for side-effect records.
+[ADR 0006](./adr/0006-side-effect-records.md) for side effects.
 
 - Make each test defend one observable behavior: an output, a state change, or an error. If you
   cannot say what breaks for the caller, do not write it.

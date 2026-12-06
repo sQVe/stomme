@@ -1,7 +1,8 @@
 # ADR 0005: Typed results, throws for bugs, and parsing once
 
 **Date**: 2026-11-15\
-**Status**: Accepted
+**Status**: Accepted\
+**Related**: [ADR 0004 (Shared roles, TypeScript, and framework layers)](./0004-roles-languages-and-layers.md)
 
 ## Context
 
@@ -12,25 +13,25 @@ Data enters from files, config, command output, and outside services. None of it
 it is parsed. When each function checks the raw data it receives, the checks repeat, and one caller
 misses one.
 
+Some libraries carry failures in their own typed channel instead of the return value. A project that
+uses one cannot also return discriminated unions without two styles for one job.
+
 ## Decision
 
-A function returns a typed result for an outcome a caller branches on and throws when it hits a
-bug. Parse untrusted data once at the boundary.
+A caller sees in a function's type each outcome it branches on, a bug fails where it happens, and
+untrusted data is parsed once at the boundary. The default mechanism below says how plain
+TypeScript does this. A selected layer may replace the default mechanism, as
+[ADR 0004](./0004-roles-languages-and-layers.md) allows.
 
 ### Outcomes a caller branches on
 
-- Return a discriminated union of the outcomes.
+- A function's type names each outcome that a caller branches on.
 - A test that tells failures apart counts as a caller that branches.
-
-### Failures no caller tells apart
-
-- Throw for invalid input and failed operations. Add an `Error` subclass only when production code
-  catches that exact condition.
 - Turn an error into user text once, at the boundary that shows it.
 
 ### Bugs
 
-- Throw where the bug happens.
+- Fail where the bug happens, and never report a bug as an outcome a caller branches on.
 - Checks for impossible states run in every build. Never use them to check input.
 
 ### Parse once
@@ -40,13 +41,22 @@ bug. Parse untrusted data once at the boundary.
 - Give an identifier its own type with one constructor that validates it, so a value of the type is
   always valid.
 
+### Default mechanism
+
+- A function returns a discriminated union of the outcomes a caller branches on.
+- Throw for invalid input and failed operations that no caller tells apart. Add an `Error` subclass
+  only when production code catches that exact condition.
+- Throw where a bug happens.
+
 ## Consequences
 
 ### Positive
 
-- A caller sees each outcome it must handle in the return type.
+- A caller sees each outcome it must handle in the function's type.
 - A bug fails where it happens, in every build.
 - Code inside a boundary trusts its types.
+- A project that carries failures in a typed channel follows the same principles without a second
+  style.
 
 ### Negative
 
@@ -79,3 +89,8 @@ would go on silently and fail later, far from its cause.
 
 Let each function check the raw data it receives. Rejected because each caller would repeat the
 checks, and one caller would miss one.
+
+### One mechanism for every project
+
+Make the default mechanism the only one. Rejected because a project that uses a library with its own
+typed error channel would need its own ADR to override this one.

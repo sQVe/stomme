@@ -2,7 +2,7 @@
 
 **Date**: 2026-11-15\
 **Status**: Accepted\
-**Related**: [ADR 0006 (Side effects as records of functions)](./0006-side-effect-records.md)
+**Related**: [ADR 0006 (Narrow side effects, as records of functions by default)](./0006-side-effect-records.md)
 
 ## Context
 
@@ -35,8 +35,7 @@ table, and tests fake only an I/O boundary.
 ### Fakes and assertions
 
 - Fake the boundary, not the module: a child process, the file system, the clock, or an outside
-  service. Pass fakes through the records of functions of
-  [ADR 0006](./0006-side-effect-records.md).
+  service. Pass fakes through the effect mechanism of [ADR 0006](./0006-side-effect-records.md).
 - Do not fake pure code, and do not add an interface only so a test can fake it.
 - Assert outcomes. Read a list of calls only when the call is the behavior.
 - When code must refuse, assert the error and that nothing else changed.

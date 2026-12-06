@@ -210,3 +210,59 @@ ruleTester.run('no-unnamed-arguments', noUnnamedArgumentsRule, {
     },
   ],
 });
+
+const callChain = {
+  message: 'Assign this call chain to a named variable before passing it as an argument.',
+};
+
+const viewBuilderOptions = [{ chainRoots: ['h'] }];
+
+ruleTester.run('no-unnamed-arguments with chain roots', noUnnamedArgumentsRule, {
+  valid: [
+    {
+      code: "view(h.main(h.h1('Bench'), h.div.class('board').onMount(measure)));",
+      options: viewBuilderOptions,
+    },
+    {
+      code: "view(h?.div.class('board').onMount(measure));",
+      options: viewBuilderOptions,
+    },
+    {
+      code: "view(h.div.class('board').onMount?.(measure));",
+      options: viewBuilderOptions,
+    },
+    {
+      code: "view(builder.div.class('board').onMount(measure));",
+      options: [{ chainRoots: ['builder'] }],
+    },
+    {
+      code: "view(h.div.children(listbox.trigger(h.button).children('Link')));",
+      options: viewBuilderOptions,
+    },
+    {
+      code: "view(h.div.children(listbox.list(h.ul.attr('aria-label', 'Notes')).children(rows)));",
+      options: viewBuilderOptions,
+    },
+  ],
+  invalid: [
+    {
+      code: "view(h.div.children(listbox.trigger(button).children('Link')));",
+      options: viewBuilderOptions,
+      errors: [callChain],
+    },
+    {
+      code: "view(h.main(h.div.class('board').onMount(measure)));",
+      errors: [callChain],
+    },
+    {
+      code: "view(h.main(items.filter(isOpen).map(toName), h.div.class('board').onMount(measure)));",
+      options: viewBuilderOptions,
+      errors: [callChain],
+    },
+    {
+      code: "view(html.div.class('board').onMount(measure));",
+      options: viewBuilderOptions,
+      errors: [callChain],
+    },
+  ],
+});

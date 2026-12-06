@@ -197,6 +197,18 @@ const consumerFiles = (tarball: string) => ({
     extends: '../tsconfig.json',
     include: ['**/*.ts', '**/*.tsx'],
   }),
+  'effect-ui/vite.config.ts': [
+    "import { effectUi, lint } from '@sqve/stomme-ts-style';",
+    "import { defineConfig } from 'vite-plus';",
+    '',
+    'export default defineConfig({ lint: { extends: [lint, effectUi] } });',
+    '',
+  ].join('\n'),
+  'effect-ui/package.json': JSON.stringify({ name: 'effect-ui', private: true, type: 'module' }),
+  'effect-ui/tsconfig.json': JSON.stringify({
+    extends: '../tsconfig.json',
+    include: ['**/*.ts'],
+  }),
 });
 
 export const installPackage = async (

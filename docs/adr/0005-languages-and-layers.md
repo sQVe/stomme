@@ -22,7 +22,7 @@ language, so each project declares only an unordered set of framework layers and
 
 ### Independent choices
 
-The layers are `react`, `pi`, and `herdr`.
+The layers are `effect`, `effect-ui`, `herdr`, `pi`, and `react`.
 
 There is no shape field. The `[roles]` map assigns one path per role and says whether a project
 has an `app`, a `cli`, both, or neither. This avoids a second declaration of the same choice.
@@ -34,7 +34,8 @@ starter files. Its manifest declares `requires` and `conflicts`. The npm package
 as files, and one registry entry registers the layer. This keeps a layer's shared material
 together and makes its inclusion in the package explicit.
 
-Layers only add or narrow rules. Each rule has one owner and one ID. A rule that needs two parts
+Layers only add or narrow rules, with two exceptions. One selected layer may replace a shared ADR's
+marked default mechanism. A layer may replace another layer's rule where that rule allows it. Each rule has one owner and one ID. A rule that needs two parts
 still has one named owner, so combining layers cannot create competing definitions of that rule.
 
 ### Explicit compatibility
@@ -58,7 +59,8 @@ changes meaning.
 ### Negative
 
 - Project owners must list required layers themselves.
-- Layers cannot override shared rules to accommodate incompatible choices.
+- Layers cannot override shared rules to accommodate incompatible choices, apart from a marked
+  default mechanism and a layer rule that allows its replacement.
 - Each new layer needs both its owned folder and explicit registration in the package.
 - A project in another language cannot use stomme.
 

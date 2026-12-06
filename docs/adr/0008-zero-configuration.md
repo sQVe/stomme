@@ -18,7 +18,10 @@ recognize Vitest and Jest imports and test globals, but not imports from `bun:te
 A consumer passes the exported `lint` config unchanged, and every rule in it is on.
 
 A rule that needs a project exception does not belong in the package. The package owns shared
-test-file relaxations. Presets exist only for specific areas: `react` and `vitest`.
+test-file relaxations. Presets exist only for specific areas: `react`, `vitest`, and `effectUi`.
+An area preset may set options on a house rule that the base config turns on, as `effectUi` does
+for Effect UI names and view chains. It never turns a house rule off, so the base config still
+holds every house rule, as [ADR 0009](./0009-house-rule-switch.md) requires.
 
 There are no size rules: no `max-lines`, `max-lines-per-function`, or `max-params`.
 There is no Bun preset until Oxlint's test rules recognize `bun:test`.
