@@ -1,6 +1,7 @@
 import { configFile } from '../config/config.ts';
 import { schemaVersion } from '../config/configSchema.ts';
-import type { InitRefusalDetail } from './initRefusal.ts';
+import { refused } from './initRefusal.ts';
+import type { Refused } from './initRefusal.ts';
 import type { InitRequest } from './initRequest.ts';
 import { mergeFragments } from './mergeFragments.ts';
 import type { Fragment } from './mergeFragments.ts';
@@ -19,7 +20,7 @@ export interface PlannedFile {
 
 export type InitPlan =
   | { readonly kind: 'planned'; readonly files: readonly PlannedFile[] }
-  | { readonly kind: 'refused'; readonly refusal: InitRefusalDetail };
+  | Refused;
 
 export interface PinnedRelease {
   readonly version: string;
@@ -30,8 +31,6 @@ type Placeholders = Readonly<Record<string, string>>;
 
 const configOwner = 'init';
 const fullCheck = ['pnpm', 'run', 'check'];
-
-const refused = (refusal: InitRefusalDetail) => ({ kind: 'refused' as const, refusal });
 
 const tomlList = (items: readonly string[]) =>
   `[${items.map((item) => JSON.stringify(item)).join(', ')}]`;

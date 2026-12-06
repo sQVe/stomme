@@ -4,16 +4,15 @@ import { Result } from 'effect';
 import { parse as parseToml, stringify as stringifyToml, TomlError } from 'smol-toml';
 
 import { readJson } from '../readJson.ts';
-import type { InitRefusalDetail } from './initRefusal.ts';
+import { refused } from './initRefusal.ts';
+import type { Refused } from './initRefusal.ts';
 
 export interface Fragment {
   readonly owner: string;
   readonly text: string;
 }
 
-export type MergedTarget =
-  | { readonly kind: 'merged'; readonly text: string }
-  | { readonly kind: 'refused'; readonly refusal: InitRefusalDetail };
+export type MergedTarget = { readonly kind: 'merged'; readonly text: string } | Refused;
 
 type Table = Record<string, unknown>;
 
@@ -130,14 +129,12 @@ const parseFragments = (target: string, format: Format, fragments: readonly Frag
     const parsed = format.parse(text);
 
     if (Result.isFailure(parsed)) {
-      const refusal: InitRefusalDetail = {
+      return refused({
         reason: 'invalid-fragment',
         path: target,
         owner,
         problem: parsed.failure,
-      };
-
-      return { kind: 'refused' as const, refusal };
+      });
     }
 
     documents.push({ owner, value: parsed.success });
@@ -152,7 +149,7 @@ export const mergeFragments = (target: string, fragments: readonly Fragment[]): 
   const format = formatOf(target);
 
   if (format === undefined) {
-    return { kind: 'refused', refusal: { reason: 'merge-target', path: target } };
+    return refused({ reason: 'merge-target', path: target });
   }
 
   const parsed = parseFragments(target, format, fragments);
@@ -172,16 +169,13 @@ export const mergeFragments = (target: string, fragments: readonly Fragment[]): 
       const earlier = parsed.documents.slice(0, index + 1);
       const setter = earlier.find((document) => valueAt(document.value, keys) !== undefined);
 
-      return {
-        kind: 'refused',
-        refusal: {
-          reason: 'merge-clash',
-          path: target,
-          key: keys.join('.'),
-          first: setter?.owner ?? '',
-          second: owner,
-        },
-      };
+      return refused({
+        reason: 'merge-clash',
+        path: target,
+        key: keys.join('.'),
+        first: setter?.owner ?? '',
+        second: owner,
+      });
     }
 
     merged = merge.value;
