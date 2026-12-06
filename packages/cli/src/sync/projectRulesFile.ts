@@ -52,7 +52,7 @@ const withRuleText = (root: string, rule: ProjectRule, index: number): Files<Pro
       return yield* refuse({ reason: 'ocr-rules', path: projectRuleFile, problem });
     }
 
-    if (isInsideFolder(path, syncedFolder)) {
+    if (isInsideFolder(path.toLowerCase(), syncedFolder)) {
       const problem = `${position} names \`${rule.rule}\` inside the synced folder \`${syncedFolder}/\``;
 
       return yield* refuse({ reason: 'ocr-rules', path: projectRuleFile, problem });
