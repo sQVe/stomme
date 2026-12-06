@@ -104,6 +104,7 @@ const classify = (run: ClassifierRun = {}) =>
     const attempts = argumentsLog?.trimEnd().split('\n') ?? [];
 
     return {
+      root,
       exitCode,
       stdout,
       outputs: githubOutputs(output ?? ''),
@@ -331,6 +332,28 @@ it('posts the usable partial resume even when OCR exits nonzero', async () => {
   expect(result.outputs.get('post_resumed')).toBe('true');
   expect(result.coverage).toContain('ocr-resume.json');
   expect(result.attempts).toHaveLength(1);
+});
+
+it('annotates coverage errors from the resumed attempt in the report', async () => {
+  const result = await runOnDisk(
+    Effect.gen(function* () {
+      const { root, outputs } = yield* classify({
+        first: budgetResult,
+        coverage: 2,
+        resumeBody: budgetResult,
+        resumeCoverage: 2,
+      });
+      const script = yield* shellScript('Report the OCR result');
+
+      return yield* runShell(root, script, {
+        FINAL: outputs.get('final') ?? '',
+        REASON: outputs.get('reason') ?? '',
+      });
+    }),
+  );
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toMatch(/^::error::\.\/ocr-resume\.json:/m);
 });
 
 it('retains the first coverage and files the failed resume coverage separately', async () => {
