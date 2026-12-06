@@ -28,6 +28,7 @@ const releaseFile = 'packages/cli/release.json';
 const manifest = (fields: Readonly<Record<string, unknown>>) => `${JSON.stringify(fields)}\n`;
 
 const repository = {
+  'packages.toml': `"${style}" = "2.0.0"\n`,
   'packages/cli/package.json': manifest({ name: cli, version: '1.2.3', files: ['release.json'] }),
   'packages/style/package.json': manifest({ name: style, version: '2.0.0' }),
   'packages/xtask/package.json': manifest({ name: 'xtask', version: '0.0.0', private: true }),
@@ -102,8 +103,26 @@ it('packRelease keeps an already published CLI as a gate candidate', async () =>
   expect(packed.hasReleaseFile).toBe(false);
 });
 
+it('packRelease refuses an unpublished version that differs from its pin before packing', async () => {
+  const pin = '1.0.0';
+  const files = { ...repository, 'packages.toml': `"${style}" = "${pin}"\n` };
+  const packed = await pack({ files });
+
+  expect(packed.result).toMatchObject({
+    _tag: 'Failure',
+    failure: {
+      _tag: 'PackRefused',
+      refusal: { reason: 'release-pin-mismatch', name: style, pin, version: '2.0.0' },
+    },
+  });
+
+  expect(packed.outputEntries).toEqual([]);
+  expect(packed.hasReleaseFile).toBe(false);
+});
+
 it('packRelease lists only the gate candidate when npm has every version', async () => {
-  const packed = await pack({ published: [`${cli}@1.2.3`, `${style}@2.0.0`] });
+  const files = { ...repository, 'packages.toml': `"${style}" = "1.0.0"\n` };
+  const packed = await pack({ files, published: [`${cli}@1.2.3`, `${style}@2.0.0`] });
 
   expect(packed.list).toEqual([
     { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz', publish: false },

@@ -1,10 +1,12 @@
 import { dirname, join } from 'node:path';
 
 import { Data, Effect, FileSystem } from 'effect';
-import type { PlatformError } from 'effect';
+import type { PlatformError, Schema } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
 import { releaseFileName, releaseFileText } from '../../../cli/src/init/releaseCommit.ts';
+import { readPackagePins } from '../../../cli/src/sync/foundation.ts';
+import type { InvalidPackagePins } from '../../../cli/src/sync/foundation.ts';
 import { readManifests } from './packageVersions.ts';
 import type { InvalidManifest, PackageManifest } from './packageVersions.ts';
 import { cliPackage, writePackedPackages } from './packedPackages.ts';
@@ -24,7 +26,13 @@ export type PackRefusal =
   | { readonly reason: 'no-cli-package' }
   | { readonly reason: 'tag-version-mismatch'; readonly tag: string; readonly version: string }
   | { readonly reason: 'prerelease-version'; readonly name: string; readonly version: string }
-  | { readonly reason: 'output-not-empty'; readonly path: string };
+  | { readonly reason: 'output-not-empty'; readonly path: string }
+  | {
+      readonly reason: 'release-pin-mismatch';
+      readonly name: string;
+      readonly pin: string | undefined;
+      readonly version: string;
+    };
 
 export type Publication = 'published' | 'unpublished' | 'unknown';
 
@@ -104,6 +112,25 @@ const packagesToPack = (manifests: readonly PackageManifest[], { npm, scope }: P
     return selected;
   });
 
+const checkReleasePins = (root: string, packages: readonly SelectedPackage[]) =>
+  Effect.gen(function* () {
+    const publishing = packages.filter(({ name, publish }) => publish && name !== cliPackage);
+
+    if (publishing.length === 0) {
+      return;
+    }
+
+    const pins = yield* readPackagePins(join(root, 'packages.toml'));
+
+    for (const { name, version } of publishing) {
+      const pin = Object.hasOwn(pins, name) ? pins[name] : undefined;
+
+      if (pin !== version) {
+        yield* refuse({ reason: 'release-pin-mismatch', name, pin, version });
+      }
+    }
+  });
+
 const packPackage = (root: string, manifest: SelectedPackage, output: string) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -147,7 +174,13 @@ export const packRelease = (
   request: PackRequest,
 ): Effect.Effect<
   readonly PackedPackage[],
-  InvalidManifest | PackFailed | PackRefused | PlatformError.PlatformError | RegistryFailure,
+  | InvalidManifest
+  | InvalidPackagePins
+  | PackFailed
+  | PackRefused
+  | PlatformError.PlatformError
+  | RegistryFailure
+  | Schema.SchemaError,
   FileSystem.FileSystem | ChildProcessSpawner
 > =>
   Effect.gen(function* () {
@@ -182,6 +215,8 @@ export const packRelease = (
 
       return yield* refuse({ reason: 'prerelease-version', name, version });
     }
+
+    yield* checkReleasePins(root, manifestsToPack);
 
     const packEach = manifestsToPack.map((manifest) => packPackage(root, manifest, output));
     const packing = Effect.all(packEach);

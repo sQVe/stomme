@@ -43,7 +43,8 @@ binaries.
 `packages.toml` is the release's compatibility record. It names the stomme npm packages and the
 version of each that a project selects at that release. The record ships inside the CLI package,
 so a project's installed CLI version identifies one tested package set. A pin may trail the
-version in the repository until a release moves it.
+version in the repository until a release moves it. Before packing, the workflow requires the
+pin of each package it will publish, except the CLI, to match that package's version.
 
 ### Release gate
 
@@ -53,9 +54,9 @@ gets the bytes that the gate tested.
 
 - `release-pin` installs the packed CLI outside the workspace and runs its `stomme init` in an
   empty folder.
-- In the new project, a packed package replaces the registry copy by name, even when the project
-  pins an earlier version. The imports plugin is installed and run in a separate lint check
-  because the new project has no dependency on it.
+- In the new project, a packed package replaces the registry copy only when the name and version
+  match. The project installs any other pinned version from npm. The gate installs and runs the
+  packed imports plugin in a separate lint check because the new project has no dependency on it.
 - `release-gate` runs the release's `stomme sync` and the full check of the project
   `release-pin` creates. A failure stops the release before npm and before the GitHub Release.
 - A pull request runs the same pack and gate steps for every public package and publishes

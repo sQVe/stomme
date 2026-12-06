@@ -11,7 +11,12 @@ import type { ReleaseRequest } from './releasePin.ts';
 import { runProcess } from './runProcess.ts';
 
 const tarballOverrides = (tarballs: string, packages: readonly PackedPackage[]) =>
-  Object.fromEntries(packages.map(({ name, file }) => [name, `file:${join(tarballs, file)}`]));
+  Object.fromEntries(
+    packages.map(({ name, version, file }) => [
+      `${name}@${version}`,
+      `file:${join(tarballs, file)}`,
+    ]),
+  );
 
 const install = (request: ReleaseRequest, packages: readonly PackedPackage[]) =>
   Effect.gen(function* () {

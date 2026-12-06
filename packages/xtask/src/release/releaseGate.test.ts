@@ -104,7 +104,7 @@ it('gateProject passes after it installs the tarballs, syncs and runs the full c
   const { outcome, calls, checked, tarballs } = await gate({});
 
   const overrides = JSON.stringify({
-    '@sqve/stomme': `file:${join(tarballs, cliTarball.file)}`,
+    '@sqve/stomme@1.2.3': `file:${join(tarballs, cliTarball.file)}`,
   });
 
   expect(outcome).toEqual({ kind: 'passed' });
@@ -117,7 +117,7 @@ it('gateProject passes after it installs the tarballs, syncs and runs the full c
   ]);
 });
 
-it('gateProject overrides each dependency by package name', async () => {
+it('gateProject overrides each tarball by exact package version', async () => {
   const { calls, tarballs } = await gate({ packages: [styleTarball, cliTarball] });
   const [set = ''] = calls;
 
@@ -126,8 +126,8 @@ it('gateProject overrides each dependency by package name', async () => {
   );
 
   expect(written).toEqual({
-    '@sqve/stomme-ts-style': `file:${join(tarballs, styleTarball.file)}`,
-    '@sqve/stomme': `file:${join(tarballs, cliTarball.file)}`,
+    '@sqve/stomme-ts-style@2.0.0': `file:${join(tarballs, styleTarball.file)}`,
+    '@sqve/stomme@1.2.3': `file:${join(tarballs, cliTarball.file)}`,
   });
 });
 

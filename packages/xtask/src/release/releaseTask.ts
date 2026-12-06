@@ -55,6 +55,13 @@ const refusalLine = (refusal: PackRefusal) => {
     return `cannot pack ${refusal.name}@${refusal.version}; use a stable version`;
   }
 
+  if (refusal.reason === 'release-pin-mismatch') {
+    const { name, pin, version } = refusal;
+    const recordedPin = pin ?? '(missing)';
+
+    return `cannot pack ${name}@${version}; its pin in packages.toml is ${recordedPin}`;
+  }
+
   const { tag, version } = refusal;
 
   return `tag \`${tag}\` does not name the CLI version ${version}, whose tag is \`v${version}\``;
@@ -77,6 +84,9 @@ const pack = (root: string, request: PackRequest): TaskResult =>
         ),
       InvalidManifest: ({ path, message }) =>
         Effect.succeed(failed([`xtask: ${path} is not a usable manifest: ${message}`])),
+      InvalidPackagePins: ({ message }) => Effect.succeed(failed([`xtask: ${message}`])),
+      SchemaError: ({ message }) =>
+        Effect.succeed(failed([`xtask: packages.toml is not a usable pin table: ${message}`])),
       PlatformError: ({ message }) =>
         Effect.succeed(failed([`xtask: could not pack the release: ${message}`])),
     }),
