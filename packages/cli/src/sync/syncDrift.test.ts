@@ -122,6 +122,8 @@ const block = renderBlock({ layers: ['pi'], fullCheck: ['pnpm', 'run', 'check'] 
 const blockRecord: SyncRecord = { version: '1.2.3', agents: contentHash(block), files: {} };
 const agentsText = `# Project\n\n${block}\nOwn text.\n`;
 const edited = block.replace('# Shared rules', '# Rules');
+const otherLayers = renderBlock({ layers: [], fullCheck: ['pnpm', 'run', 'check'] });
+const otherFullCheck = renderBlock({ layers: ['pi'], fullCheck: ['pnpm', 'check'] });
 
 it.each([
   { name: 'the block and its recorded hash', text: agentsText, blockRecord },
@@ -132,34 +134,45 @@ it.each([
 });
 
 it.each([
-  { name: 'no block', text: '# Project\n' },
+  { name: 'no block', text: '# Project\n', record: blockRecord, kind: 'drift' },
   {
     name: 'a start marker without an end marker',
     text: agentsText.replace('<!-- stomme:end -->\n', ''),
+    record: blockRecord,
+    kind: 'refusal',
   },
-  { name: 'two blocks', text: `${block}${block}` },
-  { name: 'an edited block', text: agentsText.replace(block, edited) },
+  { name: 'two blocks', text: `${block}${block}`, record: blockRecord, kind: 'refusal' },
+  { name: 'an edited block', text: edited, record: blockRecord, kind: 'edited' },
   {
-    name: 'the block of another layer set',
-    text: renderBlock({ layers: [], fullCheck: ['pnpm', 'run', 'check'] }),
+    name: 'a stale block with a different layer set',
+    text: otherLayers,
+    record: { ...blockRecord, agents: contentHash(otherLayers) },
+    kind: 'drift',
   },
   {
-    name: 'the block of another full check',
-    text: renderBlock({ layers: ['pi'], fullCheck: ['pnpm', 'check'] }),
+    name: 'a stale block with a different full check',
+    text: otherFullCheck,
+    record: { ...blockRecord, agents: contentHash(otherFullCheck) },
+    kind: 'drift',
   },
-])('findBlockProblem reports a file with $name', ({ text }) => {
-  expect(findBlockProblem(text, block, blockRecord)).toBeTypeOf('string');
-});
-
-it('findBlockProblem reports an edited block when the record cannot be read', () => {
-  expect(findBlockProblem(edited, block, undefined)).toBeTypeOf('string');
+  {
+    name: 'a changed block without a readable record',
+    text: edited,
+    record: undefined,
+    kind: 'drift',
+  },
+])('findBlockProblem reports $name as $kind', ({ text, record: current, kind }) => {
+  expect(findBlockProblem(text, block, current)).toHaveProperty('kind', kind);
 });
 
 it.each([
   { name: 'has no hash for the block', agents: undefined },
   { name: 'has another hash for the block', agents: contentHash(edited) },
-])('findBlockProblem reports a record that $name', ({ agents }) => {
-  expect(findBlockProblem(agentsText, block, { ...blockRecord, agents })).toBeTypeOf('string');
+])('findBlockProblem reports drift when the record $name', ({ agents }) => {
+  expect(findBlockProblem(agentsText, block, { ...blockRecord, agents })).toHaveProperty(
+    'kind',
+    'drift',
+  );
 });
 
 it('findSyncedFileProblems reports a broken folder once and not the synced files below it', () => {
