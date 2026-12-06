@@ -77,9 +77,10 @@ const locateModule = (config: ProjectConfig, row: ModuleRow): LocatedModule => {
 const locateModules = (config: ProjectConfig): LocatedModule[] =>
   [...config.modules.values()].map((row) => locateModule(config, row));
 
+// A folder row matches the path with its extension, so `src/jobs.ts` stays outside the row `src/jobs`.
 const containsPath = (module: LocatedModule, path: string): boolean =>
   module.row.kind === 'file'
-    ? path === module.location
+    ? stripExtension(path) === module.location
     : path === module.location || path.startsWith(`${module.location}/`);
 
 const moduleOf = (modules: readonly LocatedModule[], path: string): LocatedModule | undefined =>
@@ -184,7 +185,7 @@ export const moduleBoundariesRule: Rule = {
 
     const modules = locateModules(config);
     const ownPath = stripExtension(filename);
-    const ownModule = moduleOf(modules, ownPath);
+    const ownModule = moduleOf(modules, filename);
     const support = isSupportFile(sourceRoot, filename);
     const sourceName = ownModule?.row.name ?? ownPath.slice(sourceRoot.length + 1);
     const allowedTargets = permittedTargetsOf(config, ownModule, support);
@@ -207,15 +208,14 @@ export const moduleBoundariesRule: Rule = {
     };
 
     const checkTarget = (node: ESTree.Node, specifier: string) => {
-      const targetPath = stripExtension(
-        posix.normalize(posix.join(posix.dirname(filename), specifier)),
-      );
+      const resolvedPath = posix.normalize(posix.join(posix.dirname(filename), specifier));
+      const targetPath = stripExtension(resolvedPath);
 
       if (!targetPath.startsWith(`${sourceRoot}/`)) {
         return;
       }
 
-      const target = moduleOf(modules, targetPath);
+      const target = moduleOf(modules, resolvedPath);
 
       if (!support && target !== undefined) {
         checkPrivateFile(node, target, targetPath);

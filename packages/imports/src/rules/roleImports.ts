@@ -19,9 +19,6 @@ const roleImports: Readonly<Record<RoleName, readonly RoleName[]>> = {
   app: ['cli', 'core', 'kit', 'ui'],
 };
 
-const stripExtension = (path: string): string =>
-  path.replace(/\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/u, '');
-
 const isSupportFile = (root: string, path: string): boolean =>
   /\.test\.tsx?$/u.test(path) || posix.relative(root, path).split('/').includes('fixtures');
 
@@ -80,9 +77,7 @@ export const roleImportsRule: Rule = {
         return;
       }
 
-      const targetPath = stripExtension(
-        posix.normalize(posix.join(posix.dirname(filename), specifier)),
-      );
+      const targetPath = posix.normalize(posix.join(posix.dirname(filename), specifier));
 
       const target = roleOf(own.roles, targetPath);
 

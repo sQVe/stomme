@@ -98,6 +98,16 @@ ruleTester.run('role-imports', roleImportsRule, {
       filename: join(sourceRoot, 'src/core/run.ts'),
     },
     {
+      name: 'allows ui to import core',
+      code: "import { run } from '../core/run.js';\n\nexport const value = run;",
+      filename: join(sourceRoot, 'src/ui/page.ts'),
+    },
+    {
+      name: 'ignores a file beside a role folder',
+      code: "import { main } from '../cli.ts';\n\nexport const value = main;",
+      filename: join(sourceRoot, 'src/core/run.ts'),
+    },
+    {
       name: 'ignores a test file',
       code: "import { main } from '../cli/main.js';\n\nexport const value = main;",
       filename: join(sourceRoot, 'src/core/run.test.ts'),
@@ -157,6 +167,12 @@ ruleTester.run('role-imports', roleImportsRule, {
       name: 'reports roles outside a source folder',
       code: "export const load = () => import('../bin/main.js');",
       filename: join(outsideSourceRoot, 'lib/run.ts'),
+      errors: [{ messageId: 'roleDirection', data: { source: 'core', target: 'cli' } }],
+    },
+    {
+      name: 'reports a re-export of everything from a role it must not use',
+      code: "export * from '../cli/main.js';",
+      filename: join(sourceRoot, 'src/core/run.ts'),
       errors: [{ messageId: 'roleDirection', data: { source: 'core', target: 'cli' } }],
     },
     {

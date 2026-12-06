@@ -338,6 +338,12 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       ],
     },
     {
+      name: 'reports a file beside a folder row as outside every module',
+      code: 'export const value = 1;',
+      filename: join(folderRoot, 'src/config.ts'),
+      errors: [{ messageId: 'unknownFile', data: { file: 'config.ts' } }],
+    },
+    {
       name: 'reports a refused stomme.toml once',
       code: 'export const value = 1;',
       filename: join(brokenRoot, 'src/example.ts'),
