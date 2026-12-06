@@ -12,12 +12,22 @@ export const react: OxlintConfig = {
   },
 };
 
+// `@effect/vitest` runs a test body as an Effect through `it.effect` and `it.live`. The Vitest
+// rules see neither as a test block, so the house rule bans their focused and skipped forms.
+const effectTestBlocks = ['effect', 'live'].flatMap((tester) =>
+  ['', '.each', '.fails', '.prop', '.runIf', '.skipIf'].map(
+    (modifier) => `it.${tester}${modifier}`,
+  ),
+);
+
 export const vitest: OxlintConfig = {
   plugins: ['vitest'],
   rules: {
     'vitest/no-disabled-tests': 'error',
     'vitest/no-focused-tests': 'error',
     'vitest/prefer-import-in-mock': 'error',
+    'vitest/no-standalone-expect': ['error', { additionalTestBlockFunctions: effectTestBlocks }],
+    ...(styleEnabled ? { 'stomme-style/no-focused-or-skipped-effect-tests': 'error' } : {}),
   },
   overrides: [
     {

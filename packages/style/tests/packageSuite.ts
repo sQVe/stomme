@@ -275,6 +275,70 @@ export const loadingTests: PackageTests = (context) => {
     expect(withoutPresets.stdout).not.toContain('prefer-import-in-mock');
   });
 
+  it('treats Effect tests as test blocks and bans their focused and skipped forms', async ({
+    expect,
+    onTestFinished,
+  }) => {
+    // The consumer does not install `@effect/vitest`, so a declaration types its `it`.
+    const files = {
+      'effectVitest.d.ts': lines(
+        "declare module '@effect/vitest' {",
+        '  type Body = () => unknown;',
+        '  type Test = (name: string, body: Body) => void;',
+        '  export const it: {',
+        '    effect: Test & { only: Test; skip: Test };',
+        '    live: Test & { only: Test; skip: Test };',
+        '  };',
+        '  export const expect: (value: unknown) => { toBe: (expected: unknown) => void };',
+        '}',
+      ),
+      'effect.test.ts': lines(
+        "import { expect, it } from '@effect/vitest';",
+        '',
+        "it.effect('runs', () => {",
+        '  expect(1).toBe(1);',
+        '});',
+        '',
+        "it.live('runs live', () => {",
+        '  expect(2).toBe(2);',
+        '});',
+      ),
+      'focused.test.ts': lines(
+        "import { expect, it } from '@effect/vitest';",
+        '',
+        "it.effect.only('runs', () => {",
+        '  expect(1).toBe(1);',
+        '});',
+        '',
+        "it.live.skip('skips', () => {",
+        '  expect(1).toBe(1);',
+        '});',
+      ),
+      'standalone.test.ts': lines(
+        "import { expect } from '@effect/vitest';",
+        '',
+        'expect(1).toBe(1);',
+      ),
+    };
+
+    const { folder } = await context.caseFolder(files, onTestFinished, 'presets');
+    const presets = join(context.consumer.directory, 'presets');
+    const run = (file: string) => context.consumer.styleLint([join(folder, file)], presets);
+    const effect = await run('effect.test.ts');
+    const focused = await run('focused.test.ts');
+    const standalone = await run('standalone.test.ts');
+
+    expect(diagnosticOutput(effect.stdout)).toBe('');
+    expect(effect.status).toBe(0);
+
+    expect(linesWith(focused.stdout, 'no-focused-or-skipped-effect-tests')).toEqual([
+      expect.stringContaining(':3:1: error stomme-style(no-focused-or-skipped-effect-tests)'),
+      expect.stringContaining(':7:1: error stomme-style(no-focused-or-skipped-effect-tests)'),
+    ]);
+
+    expect(standalone.stdout).toContain('error vitest(no-standalone-expect)');
+  });
+
   it('lints JSX without a React import under the React preset', async ({
     expect,
     onTestFinished,

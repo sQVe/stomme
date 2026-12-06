@@ -4,6 +4,7 @@ import { helperBeforeUseRule } from './rules/helperBeforeUse.ts';
 import { maxConditionChecksRule } from './rules/maxConditionChecks.ts';
 import { namingConventionRule } from './rules/namingConvention.ts';
 import { noAbbreviationsRule } from './rules/noAbbreviations.ts';
+import { noFocusedOrSkippedEffectTestsRule } from './rules/noFocusedOrSkippedEffectTests.ts';
 import { noObjectParametersRule } from './rules/noObjectParameters.ts';
 import { noReduceAccumulatorCopyRule } from './rules/noReduceAccumulatorCopy.ts';
 import { noReferenceCommentsRule } from './rules/noReferenceComments.ts';
@@ -23,6 +24,7 @@ const stommeStylePlugin: Plugin = {
     'max-condition-checks': maxConditionChecksRule,
     'naming-convention': namingConventionRule,
     'no-abbreviations': noAbbreviationsRule,
+    'no-focused-or-skipped-effect-tests': noFocusedOrSkippedEffectTestsRule,
     'no-object-parameters': noObjectParametersRule,
     'no-reduce-accumulator-copy': noReduceAccumulatorCopyRule,
     'no-reference-comments': noReferenceCommentsRule,
