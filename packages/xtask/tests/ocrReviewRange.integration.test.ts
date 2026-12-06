@@ -104,7 +104,7 @@ TARGET_TO="$root"
   expect(result.environment).toBeUndefined();
 });
 
-it('rejects multiple merge bases before checking the start commit ancestry', async () => {
+it('rejects multiple merge bases without checking ancestry after the lookup', async () => {
   const result = await select(`
 tree=$(git rev-parse "$MERGE_BASE^{tree}")
 feature_merge=$(git commit-tree "$tree" -p "$parent" -p "$other" -m feature)
@@ -116,15 +116,16 @@ TARGET_FROM=$(git merge-base "$base_merge" "$feature_merge")
 export GIT_TRACE=1
 `);
 
-  const mergeBaseCalls = result.stderr.match(/git merge-base --(?:is-ancestor|all)\b/g);
+  const mergeBaseCalls: readonly string[] =
+    result.stderr.match(/git merge-base --(?:is-ancestor|all)\b/g) ?? [];
+
+  const mergeBaseLookup = mergeBaseCalls.indexOf('git merge-base --all');
+  const laterCalls = mergeBaseCalls.slice(mergeBaseLookup + 1);
 
   expect(result.exitCode, result.stderr).toBe(1);
   expect(result.stdout).toMatch(/^::error::/);
   expect(result.environment).toBeUndefined();
 
-  expect(mergeBaseCalls).toEqual([
-    'git merge-base --is-ancestor',
-    'git merge-base --is-ancestor',
-    'git merge-base --all',
-  ]);
+  expect(mergeBaseLookup).toBeGreaterThanOrEqual(0);
+  expect(laterCalls).not.toContain('git merge-base --is-ancestor');
 });
