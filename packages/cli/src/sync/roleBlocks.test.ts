@@ -4,8 +4,6 @@ import { markedBlocks, withoutMarkedBlocks } from './roleBlocks.ts';
 
 const item = '- `app-lifetime`: Own the app lifetime.';
 const block = '`app-lifetime`: Own the app lifetime.';
-const nested = 'top-level list item';
-const endsItem = 'marker ends its last line';
 
 it('markedBlocks returns the list item a role marker ends, without its list marker', () => {
   const text = `# Roles\n\n- \`core\`: Hold the domain. <!-- role:core -->\n${item} <!-- role:app -->\n- Unmarked.\n`;
@@ -105,51 +103,59 @@ it('a block of a numbered item removes the indentation of its content column', (
 });
 
 it.each([
-  { name: 'a nested list item', message: nested, text: '- parent\n  - child <!-- role:core -->\n' },
+  {
+    name: 'a nested list item',
+    reason: 'nested-marker',
+    text: '- parent\n  - child <!-- role:core -->\n',
+  },
   {
     name: 'a list item nested by four spaces',
-    message: nested,
+    reason: 'nested-marker',
     text: '- parent\n    - child <!-- role:core -->\n',
   },
   {
     name: 'a continuation line of a nested list item',
-    message: nested,
+    reason: 'nested-marker',
     text: '- parent\n  - child\n    more <!-- role:core -->\n',
   },
   {
     name: 'a line before a fenced block of the item',
-    message: endsItem,
+    reason: 'misplaced-marker',
     text: '- `core`: Text. <!-- role:core -->\n  ```markdown\n  code\n  ```\n',
   },
   {
     name: 'a line before a tab-indented line of the item',
-    message: endsItem,
+    reason: 'misplaced-marker',
     text: '- `core`: Text. <!-- role:core -->\n\tMore.\n',
   },
   {
     name: 'a line before a lazy paragraph line',
-    message: endsItem,
+    reason: 'misplaced-marker',
     text: '- `core`: Text. <!-- role:core -->\n More.\n',
   },
   {
     name: 'a line before a continuation line',
-    message: endsItem,
+    reason: 'misplaced-marker',
     text: '- `core`: Text. <!-- role:core -->\n  More.\n',
   },
   {
     name: 'a line before a blank line and a paragraph of the item',
-    message: endsItem,
+    reason: 'misplaced-marker',
     text: '- `core`: Text. <!-- role:core -->\n\n  More.\n',
   },
   {
     name: 'a line of its own outside a list',
-    message: endsItem,
+    reason: 'misplaced-marker',
     text: 'Text.\n\n<!-- role:core -->\n',
   },
-  { name: 'a paragraph outside a list', message: endsItem, text: 'Text. <!-- role:core -->\n' },
-])('markedBlocks and withoutMarkedBlocks throw for a marker on $name', ({ text, message }) => {
-  expect(() => markedBlocks(text, 'core')).toThrow(message);
-  expect(() => withoutMarkedBlocks(text)).toThrow(message);
+  {
+    name: 'a paragraph outside a list',
+    reason: 'misplaced-marker',
+    text: 'Text. <!-- role:core -->\n',
+  },
+])('markedBlocks and withoutMarkedBlocks throw for a marker on $name', ({ text, reason }) => {
+  expect(() => markedBlocks(text, 'core')).toThrow(expect.objectContaining({ reason }));
+  expect(() => withoutMarkedBlocks(text)).toThrow(expect.objectContaining({ reason }));
 });
 
 it.each(['clii', 'server', ' app', ''])(
@@ -157,13 +163,28 @@ it.each(['clii', 'server', ' app', ''])(
   (role) => {
     const text = `- \`x\`: Text. <!-- role:${role} -->\n`;
 
-    expect(() => markedBlocks(text, 'core')).toThrow('unknown role');
-    expect(() => withoutMarkedBlocks(text)).toThrow('unknown role');
+    expect(() => markedBlocks(text, 'core')).toThrow(
+      expect.objectContaining({ reason: 'unknown-role' }),
+    );
+
+    expect(() => withoutMarkedBlocks(text)).toThrow(
+      expect.objectContaining({ reason: 'unknown-role' }),
+    );
   },
 );
 
 it('markedBlocks refuses a marker inside a block quote', () => {
   const text = '> - quoted rule <!-- role:core -->\n';
 
-  expect(() => markedBlocks(text, 'core')).toThrow(Error);
+  expect(() => markedBlocks(text, 'core')).toThrow(
+    expect.objectContaining({ reason: 'nested-marker' }),
+  );
+});
+
+it('markedBlocks refuses a marked item without rule text', () => {
+  const text = '- <!-- role:core -->\n';
+
+  expect(() => markedBlocks(text, 'core')).toThrow(
+    expect.objectContaining({ reason: 'empty-block' }),
+  );
 });
