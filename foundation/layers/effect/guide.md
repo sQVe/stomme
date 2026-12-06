@@ -38,7 +38,7 @@ These rules replace the default mechanism of
   Use Effect's own service when one exists, such as `FileSystem`. Code outside a layer imports no
   I/O module, such as `node:fs`.
 - `effect-provide-entry`: The entry point provides the layers, once. A layer that requires `effect`
-  may name another owner for code in its roles.
+  may replace this rule in the `ui` and `app` roles.
 
 ## Tests
 

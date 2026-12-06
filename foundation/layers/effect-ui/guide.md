@@ -1,8 +1,8 @@
 # Effect UI guide
 
-Apply these rules with the [Effect guide](../effect/guide.md) to every package of a project that
-uses Effect UI. They add to that guide and never loosen it, except where a rule names the Effect
-rule it replaces. Each rule starts with its ID in the [rules table](../../shared/rules.md).
+Apply these rules with the [Effect guide](../effect/guide.md) to every package that depends on an
+`@effect/ui` package. They add to that guide and never loosen it, except where a rule names the
+Effect rule it replaces. Each rule starts with its ID in the [rules table](../../shared/rules.md).
 
 Add the `effectUi` preset of `@sqve/stomme-ts-style` to the lint config, so Effect UI's PascalCase
 components, mounts, and schemas pass the naming rule.

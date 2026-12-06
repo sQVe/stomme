@@ -60,6 +60,8 @@ A framework layer adds rules for one framework. A project selects its layers as 
 - A shared ADR may mark one section as its default mechanism. A selected layer may replace that
   section, and nothing else in a shared ADR. At most one selected layer replaces a given default,
   so two layers that replace the same one conflict.
+- A layer's rule may allow a layer that requires it to replace that rule in named roles. A layer
+  replaces another layer's rule only where that rule allows it.
 - A layer belongs to one language. Selecting a layer of another language is an error.
 - Conflicts count in both directions, even when only one layer declares the conflict.
 - A layer that requires another layer does not add it. A missing required layer is an error, so the

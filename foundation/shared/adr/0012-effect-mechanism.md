@@ -40,8 +40,8 @@ Schema parses untrusted data once, where it enters.
 ### Services
 
 A side effect is a service that code yields where it uses it, so the services type lists a
-function's effects. The entry point provides the layers once. A UI layer that requires `effect` may
-name a component as the owner of a service's lifetime.
+function's effects. The entry point provides the layers once. In the `ui` and `app` roles, a layer
+that requires `effect` may replace this rule, because a UI component can own a service's lifetime.
 
 ### Tests
 
