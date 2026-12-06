@@ -4,8 +4,8 @@
 ---
 
 The style package now loads `@sqve/stomme-ts-imports` and turns on `stomme-imports/module-boundaries`
-in every project, with or without `STOMME_STYLE`. A project whose `stomme.toml` has module rows or
-roles now fails lint on an import that breaks them.
+and `stomme-imports/role-imports` in every project, with or without `STOMME_STYLE`. A project whose
+`stomme.toml` has module rows or roles now fails lint on an import that breaks them.
 
 Module rows use `path` instead of `entry`. A row claims a file or a whole folder, and `open = true`
 makes every file of a folder module public. Imports between `[roles]` paths follow the shared role
