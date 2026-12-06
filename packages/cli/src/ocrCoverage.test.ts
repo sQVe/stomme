@@ -217,6 +217,22 @@ it('a failed run exits 1 even when it reviewed some files', () => {
   ]);
 });
 
+it.each(['completed', 'reused'] as const)(
+  'parseCoverage counts a failed file also listed as %s as unreviewed',
+  (reviewedList) => {
+    const selected = [item('src/a.ts')];
+    const failure = item('src/a.ts', { classification: 'provider', reason: 'request failed' });
+
+    const coverage = coverageOf(
+      result('complete', { selected, [reviewedList]: selected, failed: [failure] }),
+    );
+
+    expect(coverage.unreviewed).toEqual([
+      { path: failure.path, classification: failure.classification, reason: failure.reason },
+    ]);
+  },
+);
+
 it('a failed run exits 1 even when every selected file is reviewed', () => {
   const selected = [item('src/a.ts')];
   const coverage = coverageOf(result('failed', { selected, completed: selected }));
