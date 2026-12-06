@@ -85,8 +85,8 @@ The pre-commit hook runs typos and checks TOML formatting.
 - `Test (Linux)` sets up Bun and runs `pnpm run check:packages` on Linux.
 - `review / OCR review` runs the [reusable OCR workflow](../.github/workflows/ocr-review.yml).
   The workflow reads the checked-in [OCR rules](./stomme/ocr-rules.json). stomme's callers set
-  `workspace-cli`, so the job installs the workspace and classifies the review result with the CLI
-  of the checkout.
+  `workspace-cli`, so the job installs dependencies from the pull request's base commit and
+  classifies the review result with the CLI from that commit.
 
 The `Check` and `Test (Linux)` jobs set up Node and pnpm, then run `pnpm install --frozen-lockfile`.
 Renovate updates dependencies and actions every Monday, after a release is three days old. The six

@@ -48,8 +48,8 @@ dependency with an exact version.
 - They install that one package with npm, in a folder outside the checkout, and never install the
   project's dependencies. The project's package manager and its `.npmrc` play no part, so a change
   to either cannot change the CLI that the job runs.
-- stomme has no release of itself to pin. Its own OCR callers set the `workspace-cli` input, and
-  the job runs the CLI of the checkout.
+- stomme's own OCR callers set the `workspace-cli` input. The job installs dependencies from the
+  pull request's base commit and runs the CLI from that commit.
 
 ### Release
 

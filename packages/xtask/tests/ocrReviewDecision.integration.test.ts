@@ -34,6 +34,8 @@ it.each([
 );
 
 it('selects a targeted range even after a complete full review', async () => {
+  const baseSha = 'b'.repeat(40);
+
   const result = await decide({
     TARGET_PR: '7',
     TARGET_COMMITS: `${mergeBase}..${otherHead}`.toUpperCase(),
@@ -41,7 +43,7 @@ it('selects a targeted range even after a complete full review', async () => {
       number: 7,
       state: 'open',
       head: { sha: head, repo: { full_name: 'owner/repository' } },
-      base: { ref: 'main', repo: { full_name: 'owner/repository' } },
+      base: { ref: 'main', sha: baseSha, repo: { full_name: 'owner/repository' } },
       labels: [{ name: 'ocr-reviewed' }],
     }),
   });
@@ -55,5 +57,6 @@ it('selects a targeted range even after a complete full review', async () => {
     to: otherHead,
     pull_request: '7',
     base_ref: 'main',
+    base_sha: baseSha,
   });
 });

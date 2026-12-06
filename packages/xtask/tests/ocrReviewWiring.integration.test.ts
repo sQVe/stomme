@@ -26,6 +26,8 @@ const classificationStep = 'Classify and resume the review';
 const postingHelperStep = 'Check out the OCR posting helper';
 const nodeStep = 'Set up Node';
 const installStommeStep = 'Install stomme from the project pin';
+const baseCheckoutStep = 'Check out the base for the workspace stomme';
+const baseDirectory = '.stomme-base';
 const pnpmStep = 'Set up pnpm for the workspace stomme';
 const workspaceStommeStep = 'Install the workspace stomme';
 const workspaceGuard = `${decisionGuard} && inputs.workspace-cli`;
@@ -82,35 +84,103 @@ it('pins no stomme release for the review of stomme itself', async () => {
   expect(tools).not.toMatch(/sqve\/stomme/i);
 });
 
-it('installs the workspace dependencies only for the workspace CLI, after Node and before OCR', async () => {
+it('checks out the base commit separately without credentials for the workspace CLI', async () => {
+  const job = await loadReview();
+  const checkout = job.steps?.find((step) => step.name === baseCheckoutStep);
+  const refs = workflowStep(job, 'Resolve the review refs');
+
+  expect(checkout).toMatchObject({
+    if: workspaceGuard,
+    uses: workflowStep(job, 'Check out the pull request').uses,
+    with: {
+      path: baseDirectory,
+      'persist-credentials': false,
+      ref: `\${{ steps.refs.outputs.base_sha }}`,
+    },
+  });
+
+  expect(refs).toMatchObject({
+    id: 'refs',
+    env: {
+      BASE_SHA: `\${{ steps.decision.outputs.base_sha || github.event.pull_request.base.sha }}`,
+    },
+  });
+});
+
+const resolveWorkspaceBase = (sha: string, files: Readonly<Record<string, string>>) =>
+  runOnDisk(
+    Effect.gen(function* () {
+      const script = yield* shellScript('Resolve the review refs');
+      const root = yield* writeProject(files);
+      const mergeBase = 'c'.repeat(40);
+      yield* writeExecutable(join(root, 'bin/git'), `#!/bin/sh\necho '${mergeBase}'\n`);
+
+      const resolution = yield* runShell(root, script, {
+        BASE_SHA: sha,
+        EVENT_BASE_REF: 'main',
+        EVENT_HEAD_SHA: 'a'.repeat(40),
+        EVENT_PR_NUMBER: '7',
+        GITHUB_ENV: 'environment',
+        GITHUB_OUTPUT: 'output',
+        GITHUB_WORKSPACE: root,
+        WORKSPACE_CLI: 'true',
+      });
+
+      return { resolution, output: yield* readOutput(root, 'output') };
+    }),
+  );
+
+it('provides the pull request base SHA to the workspace checkout', async () => {
+  const baseSha = 'b'.repeat(40);
+  const result = await resolveWorkspaceBase(baseSha, {});
+
+  expect(result.resolution.exitCode, result.resolution.stderr).toBe(0);
+  expect(result.output).toBe(`base_sha=${baseSha}\n`);
+});
+
+it.each([
+  { reason: 'a missing base SHA', sha: '', occupied: false },
+  { reason: 'an occupied checkout path', sha: 'b'.repeat(40), occupied: true },
+])('refuses to check out the workspace CLI with $reason', async ({ occupied, sha }) => {
+  const files: Readonly<Record<string, string>> = occupied ? { [baseDirectory]: '' } : {};
+  const result = await resolveWorkspaceBase(sha, files);
+
+  expect(result.resolution.exitCode).toBe(1);
+  expect(result.output).toBeUndefined();
+});
+
+it('sets up pnpm from the base checkout before installing its dependencies', async () => {
   const job = await loadReview();
   const names = job.steps?.map((step) => step.name) ?? [];
   const pnpm = workflowStep(job, pnpmStep);
   const install = workflowStep(job, workspaceStommeStep);
-  const order = [nodeStep, pnpmStep, workspaceStommeStep, installOcrStep];
+  const order = [nodeStep, baseCheckoutStep, pnpmStep, workspaceStommeStep, installOcrStep];
 
   expect(pnpm.uses).toMatch(/^pnpm\/action-setup@[0-9a-f]{40}$/);
   expect(pnpm.if).toBe(workspaceGuard);
+  expect(pnpm.with).toEqual({ package_json_file: `${baseDirectory}/package.json` });
   expect(install.if).toBe(workspaceGuard);
   expect(install.env).toBeUndefined();
 
   expect(names.filter((name) => name !== undefined && order.includes(name))).toEqual(order);
 });
 
-it('puts a stomme command on the path that runs the CLI of the checkout', async () => {
+it('puts a stomme command on the path that runs the CLI of the base checkout', async () => {
   const result = await runOnDisk(
     Effect.gen(function* () {
       const script = yield* shellScript(workspaceStommeStep);
 
       const root = yield* writeProject({
-        'packages/cli/src/main.ts': 'console.log(JSON.stringify(process.argv.slice(2)));\n',
+        'packages/cli/src/main.ts': 'console.log("pull request CLI");\n',
+        [`${baseDirectory}/packages/cli/src/main.ts`]:
+          'console.log(JSON.stringify(process.argv.slice(2)));\n',
         'temporary/.keep': '',
         path: '',
       });
 
       yield* writeExecutable(
         join(root, 'bin/pnpm'),
-        '#!/bin/sh\nprintf \'%s\\n\' "$PWD" "$*" > pnpm\n',
+        '#!/bin/sh\nprintf \'%s\\n\' "$PWD" "$*" > "$GITHUB_WORKSPACE/pnpm"\n',
       );
 
       const install = yield* runShell(root, script, {
@@ -132,13 +202,16 @@ it('puts a stomme command on the path that runs the CLI of the checkout', async 
   );
 
   expect(result.install.exitCode, result.install.stderr).toBe(0);
-  expect(result.pnpm).toBe(`${result.root}\ninstall --frozen-lockfile --ignore-scripts\n`);
   expect(result.searchPath).toMatch(new RegExp(`^${result.root}/temporary/stomme\\.[^/]+$`));
   expect(result.stomme.exitCode, result.stomme.stderr).toBe(0);
   expect(result.stomme.stdout).toBe('["ocr-coverage","result file.json"]\n');
+
+  expect(result.pnpm).toBe(
+    `${join(result.root, baseDirectory)}\ninstall --frozen-lockfile --ignore-scripts\n`,
+  );
 });
 
-it('installs the caller dependencies only on the workspace CLI route', async () => {
+it('installs workspace dependencies only from the base checkout', async () => {
   const job = await loadReview();
 
   expect(packageCommands(job.steps ?? [])).toEqual([
@@ -146,9 +219,20 @@ it('installs the caller dependencies only on the workspace CLI route', async () 
       installStommeStep,
       'npm install --prefix "$directory" --ignore-scripts --no-audit --no-fund "@sqve/stomme@$pin"',
     ],
-    [workspaceStommeStep, 'pnpm install --frozen-lockfile --ignore-scripts'],
+    [
+      workspaceStommeStep,
+      '(cd "$base_directory" && pnpm install --frozen-lockfile --ignore-scripts)',
+    ],
     [installOcrStep, `npm install -g "@alibaba-group/open-code-review@\${OCR_VERSION}"`],
   ]);
+});
+
+it('persists main checkout credentials only for nonpublic repositories', async () => {
+  const job = await loadReview();
+
+  expect(workflowStep(job, 'Check out the pull request').with?.['persist-credentials']).toBe(
+    `\${{ github.event.repository.private }}`,
+  );
 });
 
 it('sets up Node 24 before it installs stomme or OCR', async () => {

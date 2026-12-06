@@ -42,17 +42,18 @@ required check whose findings are advice.
   [ADR 0020](./0020-npm-distribution.md) says. Renovate moves the package with the release commit
   the workflow calls, so the classification matches the workflow. No step in a project's job runs
   code from the change or from its dependencies; OCR reads the change only as data.
-- stomme's own callers set `workspace-cli`. The job then installs the workspace from the lockfile,
-  without install scripts, and classifies with the CLI of the checkout.
-- The checkout step passes no `ref`, so a pull request run checks out the merge commit. The rule
-  file comes from the change, not from the base branch. The clone keeps its full history, because
-  the workflow needs the merge base.
+- stomme's own callers set `workspace-cli`. The job checks out the pull request's base commit in a
+  separate folder. It installs from that commit's lockfile with install scripts disabled and
+  classifies the review with that commit's CLI.
+- A `pull_request` run reads the rule file from the merge commit checkout. The checkout keeps its
+  full history so the workflow can find the merge base. For a public repository, the checkout
+  discards its credentials after the clone. Private repositories need credentials for the later
+  Git fetches.
 - A fork pull request gets no secrets, so it cannot run the review. Fork pull requests are not
   supported.
 - The workflow trusts whoever can push to the repository, because a branch pusher can edit the
-  caller workflow in the change. It does not trust the code that a dependency update builds, so a
-  dependency update in a project cannot run next to the model token and a write token. stomme's
-  own review is the exception, because it runs the CLI of the checkout.
+  caller workflow in the change. It uses trusted tooling for classification so a dependency
+  update cannot run its code with the model token.
 
 ### Review once
 
@@ -235,8 +236,8 @@ the token comes from the `MORPH_API_KEY` repository secret.
 - OCR skips changes pushed after a complete review unless someone requests another review.
 - Threads left by the first review may need manual resolution after a fix push.
 - The workflow uses the pinned action's internal posting helper API.
-- In stomme's own review, the CLI and the dependencies of the change run in the job that holds the
-  model token and the write token.
+- In stomme's own review, a change to the CLI takes effect in classification once it reaches the
+  pull request's base branch.
 
 - A model that stops early while OCR records the file as completed passes the check, because the
   check trusts OCR's coverage record.
