@@ -116,6 +116,13 @@ it('installs stomme alone and refreshes lockfiles without installing the project
   ]);
 });
 
+it('runs stomme sync with the installed command', async () => {
+  const { jobs } = await readSyncWorkflow();
+  const sync = workflowStep(jobs.sync.steps, 'Sync stomme files');
+
+  expect(sync.run, syncWorkflowPath).toBe('stomme sync');
+});
+
 it('passes the destination to each guides step through the environment', async () => {
   const { jobs } = await readSyncWorkflow();
   const labels = ['Check the guides directory', 'Write the guides', 'Check the written guides'];
