@@ -197,3 +197,12 @@ it.each([
 
   expect(found).toEqual({ reason: 'not-text', path });
 });
+
+it('readProjectRules refuses a generated guide as a rule text file', async () => {
+  const found = await refusal({
+    [ruleFile]: oneRule('../docs/stomme/ocr-rules/web.md'),
+    'docs/stomme/ocr-rules/web.md': 'Generated rules.\n',
+  });
+
+  expect(found).toEqual({ reason: 'ocr-rules', path: ruleFile });
+});
