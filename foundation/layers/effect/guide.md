@@ -33,9 +33,9 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
   value.
 - `effect-signature`: Write out the full type of an exported function that returns an `Effect`.
   Define a function whose body is a generator with `Effect.fn("name")`, named after the function,
-  and give the generator an `Effect.fn.Return<Value, Error, Services>` return type. When `Effect.fn`
-  also takes a step that changes the result, such as `Effect.catchIf`, annotate the exported
-  constant with the function type instead. Annotate any other function with
+  and give the generator an `Effect.fn.Return<Value, Error, Services>` return type. When a step
+  passed to `Effect.fn` changes the success or error type, such as `Effect.catchTag` that removes an
+  error, annotate the exported constant with the function type instead. Annotate any other function with
   `Effect.Effect<Value, Error, Services>`. Use `Effect.gen` only inline, never as the whole body of
   a function.
 - `effect-run-edge`: Run an `Effect` only in an entry point or a test. Other code returns it. A

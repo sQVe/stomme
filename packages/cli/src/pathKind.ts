@@ -22,30 +22,26 @@ const isNotALink = (error: PlatformError.PlatformError) =>
   isMissingPath(error) || hasErrorCode(error, ['EINVAL']);
 
 // Follows symbolic links, so a link to a file is a file.
-export const pathKind: (
-  path: string,
-) => Effect.Effect<PathKind, PlatformError.PlatformError, FileSystem.FileSystem> = Effect.fn(
-  'pathKind',
-)(
-  function* (path: string) {
+export const pathKind = Effect.fn('pathKind')(
+  function* (
+    path: string,
+  ): Effect.fn.Return<PathKind, PlatformError.PlatformError, FileSystem.FileSystem> {
     const fileSystem = yield* FileSystem.FileSystem;
     const info = yield* fileSystem.stat(path);
 
     if (info.type === 'File') {
-      return 'file' as const;
+      return 'file';
     }
 
-    return info.type === 'Directory' ? ('directory' as const) : ('other' as const);
+    return info.type === 'Directory' ? 'directory' : 'other';
   },
   Effect.catchIf(isMissingPath, () => Effect.succeed('missing' as const)),
 );
 
-export const isSymbolicLink: (
-  path: string,
-) => Effect.Effect<boolean, PlatformError.PlatformError, FileSystem.FileSystem> = Effect.fn(
-  'isSymbolicLink',
-)(
-  function* (path: string) {
+export const isSymbolicLink = Effect.fn('isSymbolicLink')(
+  function* (
+    path: string,
+  ): Effect.fn.Return<boolean, PlatformError.PlatformError, FileSystem.FileSystem> {
     const fileSystem = yield* FileSystem.FileSystem;
 
     yield* fileSystem.readLink(path);
