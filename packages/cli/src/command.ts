@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import { isAbsolute, resolve, sep } from 'node:path';
 
 import { Effect, FileSystem } from 'effect';
 import type { PlatformError, Schema } from 'effect';
@@ -135,7 +135,8 @@ const guides = (directory: string) =>
 const ocrCoverage = (root: string, file: string) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
-    const bytes = yield* fileSystem.readFile(resolve(root, file));
+    const path = isAbsolute(file) ? file : `${root}${sep}${file}`;
+    const bytes = yield* fileSystem.readFile(path);
     const text = decodeUtf8(bytes);
     const label = escapedText(file);
 

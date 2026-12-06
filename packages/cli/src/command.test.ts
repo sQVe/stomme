@@ -377,3 +377,18 @@ it.effect('runCommand sync exits 1 and says what is wrong with a project OCR rul
     expect(result.lines[0]).not.toContain('undefined');
   }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+it.effect('runCommand ocr-coverage follows a link before resolving a parent part', () =>
+  Effect.gen(function* () {
+    const fixture = join(resultFixtures, 'complete.json');
+    const fileSystem = yield* FileSystem.FileSystem;
+    const complete = yield* fileSystem.readFileString(fixture);
+    const root = yield* writeProject({ 'out/nested/keep': '', 'out/result.json': complete });
+
+    yield* fileSystem.symlink(join(root, 'out/nested'), join(root, 'link'));
+
+    const result = yield* runCommand(['ocr-coverage', 'link/../result.json'], root);
+
+    expect(result.exitCode).toBe(0);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
