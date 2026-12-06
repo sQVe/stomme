@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
 import { expect, it } from 'vitest';
 
-import { adrIndex, completeProject } from '../tests/completeProject.ts';
+import { adrIndex, completeProject, minimalConfigText } from '../tests/completeProject.ts';
 import { pathsAndRules } from '../tests/pathsAndRules.ts';
 import { runOnDisk } from '../tests/runOnDisk.ts';
 import { writeProject } from '../tests/writeProject.ts';
@@ -16,12 +16,35 @@ it('checkProject reports nothing for a complete project', async () => {
   expect(await check(completeProject)).toEqual([]);
 });
 
+it('checkProject reports a missing full-check command in stomme.toml', async () => {
+  const problems = await check({ ...completeProject, 'stomme.toml': 'schema = 1\n' });
+
+  expect(problems).toEqual([['stomme.toml', 'broken-installation']]);
+});
+
+it.each([
+  { name: 'an empty list', value: '[]' },
+  { name: 'a shell string', value: '"pnpm run check"' },
+  { name: 'a numeric argument', value: '["pnpm", 1]' },
+  { name: 'an empty executable', value: '["", "check"]' },
+  { name: 'an argument with a line feed', value: '["pnpm", "run\\ncheck"]' },
+  { name: 'an argument with a carriage return', value: '["pnpm", "run\\rcheck"]' },
+  { name: 'an argument with a NUL byte', value: '["pnpm", "run\\u0000check"]' },
+])('checkProject reports $name as an invalid full-check command', async ({ value }) => {
+  const problems = await check({
+    ...completeProject,
+    'stomme.toml': `schema = 1\nfull_check = ${value}\n`,
+  });
+
+  expect(problems).toEqual([['stomme.toml', 'broken-installation']]);
+});
+
 it('checkProject reports the problems of every check in one run', async () => {
   const { LICENSE: _removed, ...rest } = completeProject;
 
   const problems = await check({
     ...rest,
-    'stomme.toml': 'schema = 1\n\n[roles]\ncli = "src/tool"\nserver = "src/cli"\n',
+    'stomme.toml': `${minimalConfigText}\n[roles]\ncli = "src/tool"\nserver = "src/cli"\n`,
     'src/tool/tool.ts': '',
     'docs/adr/0001-one.md': '# One\n',
     'LICENSE/keep': '',
@@ -57,7 +80,7 @@ it('checkProject reports a project without a stomme.toml and still runs the othe
 it('checkProject checks no role of a broken stomme.toml', async () => {
   const problems = await check({
     ...completeProject,
-    'stomme.toml': 'schema = 1\nversion = "0.3.0"\n\n[roles]\nserver = "src/gone"\n',
+    'stomme.toml': `${minimalConfigText}version = "0.3.0"\n\n[roles]\nserver = "src/gone"\n`,
   });
 
   expect(problems).toEqual([['stomme.toml', 'broken-installation']]);
@@ -71,7 +94,7 @@ it.each([
   },
 ])('checkProject reports $field with a NUL byte alongside other findings', async ({ config }) => {
   const { LICENSE: _removed, ...rest } = completeProject;
-  const files = { ...rest, 'stomme.toml': `schema = 1\n${config}` };
+  const files = { ...rest, 'stomme.toml': `${minimalConfigText}${config}` };
 
   await expect(check(files)).resolves.toEqual([
     ['stomme.toml', 'broken-installation'],

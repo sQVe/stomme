@@ -94,7 +94,7 @@ export const installationProblems = (installation: Installation): Problem[] => {
   }
 
   if (installation.kind === 'missing') {
-    const message = 'is missing; add one with `schema = 1`';
+    const message = 'is missing; add one with `schema = 1` and a `full_check` argument list';
 
     return [{ rule: 'no-stomme', path: configFile, message }];
   }

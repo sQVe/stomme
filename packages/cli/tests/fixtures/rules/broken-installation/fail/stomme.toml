@@ -1,1 +1,2 @@
 schema = 2
+full_check = ["pnpm", "run", "check"]

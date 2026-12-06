@@ -3,13 +3,15 @@ import { join } from 'node:path';
 import { Effect, FileSystem, PlatformError } from 'effect';
 import { expect, it } from 'vitest';
 
+import { minimalConfigText } from '../../tests/completeProject.ts';
 import { pathsAndRules } from '../../tests/pathsAndRules.ts';
 import { runOnDisk } from '../../tests/runOnDisk.ts';
 import { writeProject } from '../../tests/writeProject.ts';
 import { installationProblems, readInstallation } from './config.ts';
 import type { Installation } from './config.ts';
+import type { Config } from './configText.ts';
 
-const extraDocs = (path: string) => `schema = 1\n[exceptions]\nextra_docs = ["${path}"]\n`;
+const extraDocs = (path: string) => `${minimalConfigText}[exceptions]\nextra_docs = ["${path}"]\n`;
 
 const read = (files: Readonly<Record<string, string>>) =>
   runOnDisk(Effect.flatMap(writeProject(files), (root) => readInstallation(root)));
@@ -35,7 +37,7 @@ it('readInstallation reads a project without a stomme.toml as missing', async ()
 });
 
 it('readInstallation reads a valid stomme.toml', async () => {
-  const installation = await read({ 'stomme.toml': 'schema = 1\nlayers = ["pi"]\n' });
+  const installation = await read({ 'stomme.toml': `${minimalConfigText}layers = ["pi"]\n` });
 
   expect(installation).toMatchObject({ kind: 'valid', config: { layers: ['pi'] } });
 });
@@ -45,7 +47,7 @@ it('readInstallation rejects invalid UTF-8 in a stomme.toml comment', async () =
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const root = yield* writeProject({});
-      const prefix = new TextEncoder().encode('schema = 1\n# ');
+      const prefix = new TextEncoder().encode(`${minimalConfigText}# `);
       const contents = Uint8Array.of(...prefix, 0xff, 0x0a);
 
       yield* fileSystem.writeFile(join(root, 'stomme.toml'), contents);
@@ -60,7 +62,7 @@ it('readInstallation rejects invalid UTF-8 in a stomme.toml comment', async () =
 });
 
 it('readInstallation reports a stomme.toml that does not match the schema', async () => {
-  const installation = await read({ 'stomme.toml': 'schema = 1\nversion = "0.3.0"\n' });
+  const installation = await read({ 'stomme.toml': `${minimalConfigText}version = "0.3.0"\n` });
 
   expect(reasonCount(installation)).toBe(1);
 });
@@ -71,7 +73,7 @@ it.each([
   'exceptions = 2026-12-05',
   'roles = 2026-12-05T10:00:00Z',
 ])('readInstallation rejects a TOML date in a table field: %s', async (assignment) => {
-  const installation = await read({ 'stomme.toml': `schema = 1\n${assignment}\n` });
+  const installation = await read({ 'stomme.toml': `${minimalConfigText}${assignment}\n` });
 
   expect(pathsAndRules(installationProblems(installation))).toEqual([
     ['stomme.toml', 'broken-installation'],
@@ -80,7 +82,7 @@ it.each([
 
 it('readInstallation reports a stomme.toml that is a link to a valid file', async () => {
   const installation = await readWithLink(
-    { 'real.toml': 'schema = 1\n' },
+    { 'real.toml': minimalConfigText },
     'stomme.toml',
     'real.toml',
   );
@@ -108,7 +110,7 @@ it.each(['readLink', 'stat', 'readFile'] as const)(
 
     const failure = await runOnDisk(
       Effect.gen(function* () {
-        const root = yield* writeProject({ 'stomme.toml': 'schema = 1\n' });
+        const root = yield* writeProject({ 'stomme.toml': minimalConfigText });
 
         return yield* Effect.flip(
           Effect.updateService(readInstallation(root), FileSystem.FileSystem, denying),
@@ -179,7 +181,13 @@ it('installationProblems reports each reason of a broken stomme.toml with its li
 });
 
 it('installationProblems reports nothing for a valid stomme.toml', () => {
-  const config = { layers: [], roles: {}, violations: [], extraDocs: [] };
+  const config = {
+    fullCheck: ['pnpm', 'run', 'check'],
+    layers: [],
+    roles: {},
+    violations: [],
+    extraDocs: [],
+  } satisfies Config;
 
   expect(installationProblems({ kind: 'valid', config })).toEqual([]);
 });

@@ -16,6 +16,7 @@ export interface Violation {
 }
 
 export interface Config {
+  readonly fullCheck: ConfigFile['full_check'];
   readonly layers: readonly string[];
   readonly roles: Readonly<Record<string, string>>;
   readonly violations: readonly Violation[];
@@ -158,6 +159,7 @@ export const parseConfig = (text: string): ParsedConfig => {
   return {
     kind: 'valid',
     config: {
+      fullCheck: decoded.file.full_check,
       layers: listedLayers.toSorted(),
       roles: { ...roles },
       violations: violationsOf(violations),
