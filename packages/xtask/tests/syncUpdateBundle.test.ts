@@ -306,7 +306,7 @@ const pushSync = (
   fixture: Effect.Success<ReturnType<typeof prepareRepositories>>,
   tip: string,
 ) =>
-  runScript(fixture.repositoryDirectory, script, {
+  runScript(fixture.root, script, {
     ...fixture.environment,
     WORK: fixture.repositoryDirectory,
     GH_TOKEN: 'app-token',
