@@ -4,7 +4,7 @@ import { Effect, FileSystem } from 'effect';
 import { parse as parseToml } from 'smol-toml';
 import { expect, it } from 'vitest';
 
-import { layers } from '../src/layer.ts';
+import { isLayerName, layerRequires, layers } from '../src/layer.ts';
 import { pathKind } from '../src/pathKind.ts';
 import type { PathKind } from '../src/pathKind.ts';
 import { ruleFixtures, ruleIds, rules } from '../src/rule.ts';
@@ -91,8 +91,8 @@ it('each layer guide lists exactly the rules its layer owns', async () => {
   expect(listed).toEqual(owned);
 });
 
-// The CLI checks no layer dependencies, so a manifest that adds one must fail here.
-it('the layer catalog names every layer manifest, and no manifest requires or conflicts', async () => {
+// The CLI checks no layer conflicts, so a manifest that adds one must fail here.
+it('the layer catalog names every layer manifest with its requires, and no manifest conflicts', async () => {
   const names = await runOnDisk(listRepository('foundation/layers'));
 
   const reads = names.map((name) => readRepository(`foundation/layers/${name}/layer.toml`));
@@ -104,6 +104,11 @@ it('the layer catalog names every layer manifest, and no manifest requires or co
     return { requires, conflicts };
   });
 
+  const expected = names.map((name) => ({
+    requires: isLayerName(name) ? layerRequires[name] : 'not in the catalog',
+    conflicts: [],
+  }));
+
   expect(names.toSorted()).toEqual([...layers]);
-  expect(dependencies).toEqual(names.map(() => ({ requires: [], conflicts: [] })));
+  expect(dependencies).toEqual(expected);
 });

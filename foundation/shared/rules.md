@@ -60,6 +60,13 @@ enforced. The Status column names what a partly enforced rule does not detect.
 | `effect-service` | A side effect reaches code as a service that the code yields. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
 | `effect-provide-entry` | The entry point provides the layers, once. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
 | `effect-test-run` | Tests use plain Vitest and run an `Effect` through one shared helper. | layer `effect` | a package that depends on `effect` | none | none | none | guidance only |
+| `effect-ui-role` | `@effect/ui` packages are imported only in the `ui`, `kit`, and `app` roles. | layer `effect-ui` | always | none | none | none | guidance only |
+| `effect-ui-component-file` | A file that mainly exports one component is named after it in PascalCase and uses `.ts`. | layer `effect-ui` | always | none | none | none | guidance only |
+| `effect-ui-message-name` | Messages, events, commands, and mounts follow the naming of Effect UI's `LLMS.md`. | layer `effect-ui` | always | none | none | none | guidance only |
+| `effect-ui-command-home` | A command lives in the file of the component that runs it. | layer `effect-ui` | always | none | none | none | guidance only |
+| `effect-ui-provide` | In the `ui` and `app` roles, a component provides its domain layers in its own file. | layer `effect-ui` | always | none | none | none | guidance only |
+| `effect-ui-test` | Component tests use Effect UI's `Story`, `Scene`, or `Play`. | layer `effect-ui` | always | none | none | none | guidance only |
+| `effect-ui-snapshot-pin` | Every `@effect/ui` package pins the same pkg.pr.new commit. | layer `effect-ui` | always | none | none | none | guidance only |
 | `react-jsx-extension` | Only a file that contains JSX uses `.tsx`. | layer `react` | always | none | none | none | guidance only |
 | `react-component-file` | A file that mainly exports one component is named after it in PascalCase. | layer `react` | always | none | not ported | packages/cli/tests/fixtures/rules/react-component-file | not enforced |
 | `react-test-placement` | A `.tsx` unit test sits beside its owner as `<owner>.test.tsx`. | layer `react` | always | none | not ported | packages/cli/tests/fixtures/rules/react-test-placement | not enforced |
