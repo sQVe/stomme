@@ -25,7 +25,7 @@ import { manifestFile, pinPackages } from './packagePins.ts';
 import { readProjectRules } from './projectRulesFile.ts';
 import { brokenLink, linkTargets, relativeLink, resolveLink } from './syncedLinks.ts';
 import type { SyncedFile } from './syncedLinks.ts';
-import { contentHash, recordFile, renderRecord } from './syncRecord.ts';
+import { contentHash, recordFile, recordPath, renderRecord, syncedPath } from './syncRecord.ts';
 import type { SyncRecord } from './syncRecord.ts';
 import { InstallationRefusal, refuse } from './syncRefusal.ts';
 import type { SyncRefusal } from './syncRefusal.ts';
@@ -41,8 +41,6 @@ interface BlockPlan {
   readonly text: string | undefined;
   readonly digest: string | undefined;
 }
-
-const recordPath = `${syncedFolder}/${recordFile}`;
 
 const readConfig = (root: string) =>
   Effect.gen(function* () {
@@ -94,7 +92,7 @@ const unownedFiles = (root: string, owned: ReadonlySet<string>): Files<string[]>
 
 const blockLinkProblem = (root: string, block: string, files: readonly SyncedFile[]) =>
   Effect.gen(function* () {
-    const synced = new Set(files.map(({ key }) => `${syncedFolder}/${key}`));
+    const synced = new Set(files.map(({ key }) => syncedPath(key)));
 
     for (const target of linkTargets(block)) {
       const link = relativeLink(target);
@@ -207,7 +205,7 @@ export const syncProject = (
     const broken = brokenLink(files);
 
     if (broken !== undefined) {
-      const path = `${syncedFolder}/${broken.path}`;
+      const path = syncedPath(broken.path);
 
       yield* refuse({ reason: 'broken-link', path, target: broken.target });
     }
@@ -227,7 +225,7 @@ export const syncProject = (
     }
 
     for (const file of plan.writes) {
-      yield* writeFile(root, `${syncedFolder}/${file.key}`, file.content);
+      yield* writeFile(root, syncedPath(file.key), file.content);
     }
 
     if (block.text !== undefined) {
@@ -239,7 +237,7 @@ export const syncProject = (
     }
 
     for (const key of plan.deletes) {
-      yield* removeFile(root, `${syncedFolder}/${key}`);
+      yield* removeFile(root, syncedPath(key));
     }
 
     const nextRecord = { version, agents: block.digest, files: plan.hashes };

@@ -21,15 +21,10 @@ import {
 } from './ownedFiles.ts';
 import { findPackagePinProblems, manifestFile } from './packagePins.ts';
 import { readProjectRules } from './projectRulesFile.ts';
-import {
-  findBlockProblem,
-  findSyncedFileProblems,
-  reportSyncedFileFinding,
-  syncedPath,
-} from './syncDrift.ts';
+import { findBlockProblem, findSyncedFileProblems, reportSyncedFileFinding } from './syncDrift.ts';
 import type { FileState, OwnedState } from './syncDrift.ts';
 import type { SyncedFile } from './syncedLinks.ts';
-import { contentHash, recordFile } from './syncRecord.ts';
+import { contentHash, recordPath, syncedPath } from './syncRecord.ts';
 import type { SyncRecord } from './syncRecord.ts';
 import { refusalMessage } from './syncRefusal.ts';
 import type { SyncRefusal } from './syncRefusal.ts';
@@ -39,8 +34,6 @@ type Files<Value> = Effect.Effect<Value, PlatformError.PlatformError, FileSystem
 type ReadRecord =
   | { readonly kind: 'read'; readonly record: SyncRecord }
   | { readonly kind: 'unreadable'; readonly problems: readonly Problem[] };
-
-const recordPath = syncedPath(recordFile);
 
 // What sync refuses to read or write is what the check reports, at the path sync names.
 const refusalProblems = (rule: Rule, { refusal }: SyncRefusal): Problem[] => [
