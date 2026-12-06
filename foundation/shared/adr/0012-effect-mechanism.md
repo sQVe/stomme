@@ -94,7 +94,7 @@ hand-written record around it, and the services type would no longer list a func
 ### `Data.TaggedError` for every failure
 
 Rejected because its errors cannot be encoded, so an error that later crosses a boundary would
-need a second class.
+need a second schema.
 
 ### An error class around every platform error
 

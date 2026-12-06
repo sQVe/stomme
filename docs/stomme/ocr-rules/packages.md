@@ -171,10 +171,11 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
   ships, because `effect-tsgo tsc` otherwise checks with an older compiler without saying so.
   Diagnostics at the suggestion severity, such as `allOfMapToForEach`, are advice and do not fail
   the check. The layer's starter sets the `typecheck` script to `effect-tsgo tsc --noEmit`, so the
-  check type-checks once. In a workspace with several packages, also install `@effect/tsgo` at the
-  workspace root, so an editor can start the Effect-patched language server, `effect-tsgo tsc
-  --lsp`, from there. A single package needs nothing more, because the starter adds `@effect/tsgo`
-  to its root `package.json`.
+  check type-checks once. Set the editor to start `effect-tsgo tsc --lsp` as its only TypeScript
+  language server, so it shows the same diagnostics. In a workspace with several packages, also
+  install `@effect/tsgo` and `typescript` at the workspace root, at the packages' pins, because the
+  editor starts the server there and it falls back to its own compiler when no `typescript` is
+  installed.
 
 ## Where Effect applies
 
@@ -220,11 +221,11 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
 - `effect-test-run`: Write a test that runs an `Effect` with `it.effect` from `@effect/vitest`, and
   assert inside the Effect. Import `it` under its own name and call `it.effect` and `it.live` on it,
   because the `vitest` preset knows only those names as tests. Use `it.live` only when the test
-  needs the real clock, and `it.effect.prop` with schemas for a property test. Provide the layers in
-  each test with `Effect.provide`, never with `layer()`. A test that touches files uses a scoped
-  temporary directory and the real platform layer. A test fakes only the service operation the real
-  boundary cannot produce, with `Effect.updateService`. Add the `vitest` preset of
-  `@sqve/stomme-ts-style`, which treats `it.effect` as a test and bans its focused and skipped
+  needs the real clock or the real `Console`, and `it.effect.prop` with schemas for a property test.
+  Provide the layers in each test with `Effect.provide`, never with `layer()`. A test that touches
+  files uses a scoped temporary directory and the real platform layer. A test fakes only the service
+  operation the real boundary cannot produce, with `Effect.updateService`. Add the `vitest` preset
+  of `@sqve/stomme-ts-style`, which treats `it.effect` as a test and bans its focused and skipped
   forms.
 
 Also apply the rules in the project's AGENTS.md and the decisions in docs/adr/ that cover the change. Read them with file_read.
