@@ -51,19 +51,27 @@ const substitute = (text: string, placeholders: Placeholders) =>
     text,
   );
 
+const substituteEntries = (entries: Readonly<Record<string, string>>, placeholders: Placeholders) =>
+  Object.entries(entries).map(
+    ([path, text]) => [substitute(path, placeholders), substitute(text, placeholders)] as const,
+  );
+
+const substituteSource = ({ owner, files, merges }: StarterSource, placeholders: Placeholders) => ({
+  owner,
+  files: substituteEntries(files, placeholders),
+  merges: substituteEntries(merges, placeholders),
+});
+
+type ResolvedSource = ReturnType<typeof substituteSource>;
+
 // Every whole file with its one owner. Two owners of one path are refused even with equal text,
 // so no source relies on the copy of another.
-const ownWholeFiles = (
-  request: InitRequest,
-  sources: readonly StarterSource[],
-  placeholders: Placeholders,
-) => {
+const ownWholeFiles = (request: InitRequest, sources: readonly ResolvedSource[]) => {
   const owners = new Map([[configFile, configOwner]]);
   const texts = new Map([[configFile, configText(request)]]);
 
   for (const { owner, files } of sources) {
-    for (const [template, text] of Object.entries(files)) {
-      const path = substitute(template, placeholders);
+    for (const [path, text] of files) {
       const first = owners.get(path);
 
       if (first !== undefined) {
@@ -71,22 +79,21 @@ const ownWholeFiles = (
       }
 
       owners.set(path, owner);
-      texts.set(path, substitute(text, placeholders));
+      texts.set(path, text);
     }
   }
 
   return { kind: 'owned' as const, owners, texts };
 };
 
-const fragmentsByTarget = (sources: readonly StarterSource[], placeholders: Placeholders) => {
+const fragmentsByTarget = (sources: readonly ResolvedSource[]) => {
   const fragments = new Map<string, Fragment[]>();
 
   for (const { owner, merges } of sources) {
-    for (const [template, text] of Object.entries(merges)) {
-      const path = substitute(template, placeholders);
+    for (const [path, text] of merges) {
       const parts = fragments.get(path) ?? [];
 
-      fragments.set(path, [...parts, { owner, text: substitute(text, placeholders) }]);
+      fragments.set(path, [...parts, { owner, text }]);
     }
   }
 
@@ -100,7 +107,8 @@ export const planInit = (
   release: PinnedRelease,
 ): InitPlan => {
   const placeholders = { name: request.name, version: release.version, commit: release.commit };
-  const owned = ownWholeFiles(request, sources, placeholders);
+  const resolved = sources.map((source) => substituteSource(source, placeholders));
+  const owned = ownWholeFiles(request, resolved);
 
   if (owned.kind === 'refused') {
     return owned;
@@ -108,7 +116,7 @@ export const planInit = (
 
   const { owners, texts } = owned;
 
-  for (const [path, parts] of fragmentsByTarget(sources, placeholders)) {
+  for (const [path, parts] of fragmentsByTarget(resolved)) {
     const first = owners.get(path);
     const [{ owner: second } = { owner: '' }] = parts;
 
