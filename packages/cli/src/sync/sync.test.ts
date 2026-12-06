@@ -32,8 +32,10 @@ const foundationFiles = {
   'layers/react/guide.md': '# React\n',
 };
 
+const minimalConfig = 'schema = 1\nfull_check = ["pnpm", "run", "check"]\n';
+
 const projectFiles = {
-  'stomme.toml': 'schema = 1\nlayers = ["pi"]\n',
+  'stomme.toml': `${minimalConfig}layers = ["pi"]\n`,
   'AGENTS.md': '# Project\n\nOwn text.\n',
   'docs/adr/README.md': '# Project ADRs\n',
 };
@@ -97,6 +99,18 @@ it('syncProject writes the synced set, the record and the managed block', async 
   expect(result.agents).toContain('(docs/stomme/layers/pi/guide.md)');
   expect(result.record).toContain('version = "0.3.0"');
   expect(result.record).toContain('agents = "');
+});
+
+it('syncProject names the full check from stomme.toml in the managed block', async () => {
+  const config = 'schema = 1\nfull_check = ["vp", "test", "src/*.ts"]\n';
+
+  const agents = await inProject({ ...projectFiles, 'stomme.toml': config }, (setup) =>
+    Effect.andThen(sync(setup), () => readText(setup.root, 'AGENTS.md')),
+  );
+
+  expect(agents).toContain(
+    "- Run the full check before finishing changes: `vp test 'src/*.ts'`.\n",
+  );
 });
 
 it('syncProject does not create AGENTS.md', async () => {
@@ -221,7 +235,7 @@ it('syncProject removes the guide of a layer the project dropped', async () => {
   const exists = await inProject(projectFiles, (setup) =>
     Effect.gen(function* () {
       yield* sync(setup);
-      yield* writeText(setup.root, 'stomme.toml', 'schema = 1\n');
+      yield* writeText(setup.root, 'stomme.toml', minimalConfig);
       yield* sync(setup);
 
       return yield* fileExists(setup.root, 'docs/stomme/layers/pi/guide.md');
@@ -235,7 +249,7 @@ it('syncProject refuses to remove an edited guide of a dropped layer', async () 
   const run = await refusedRun(projectFiles, (setup) =>
     Effect.gen(function* () {
       yield* syncedOnce(setup);
-      yield* writeText(setup.root, 'stomme.toml', 'schema = 1\n');
+      yield* writeText(setup.root, 'stomme.toml', minimalConfig);
       yield* writeText(setup.root, 'docs/stomme/layers/pi/guide.md', 'edited');
     }),
   );
@@ -271,7 +285,7 @@ it.each([
   },
   {
     name: 'a block link to a project file that does not exist',
-    files: { 'stomme.toml': 'schema = 1\n', 'AGENTS.md': '' },
+    files: { 'stomme.toml': minimalConfig, 'AGENTS.md': '' },
     reason: 'block-link',
     path: 'AGENTS.md',
   },
@@ -301,7 +315,7 @@ it.each([
   { name: 'the docs/stomme folder', link: 'docs/stomme' },
   { name: 'the docs folder', link: 'docs' },
 ])('syncProject refuses a symbolic link as $name', async ({ link }) => {
-  const files = { 'stomme.toml': 'schema = 1\n', 'AGENTS.md': '', 'elsewhere/adr/README.md': '' };
+  const files = { 'stomme.toml': minimalConfig, 'AGENTS.md': '', 'elsewhere/adr/README.md': '' };
   const withDocs = link === 'docs' ? files : { ...files, 'docs/adr/README.md': '' };
   const run = await refusedRun(withDocs, (setup) => linkTo(setup.root, 'elsewhere', link));
 
