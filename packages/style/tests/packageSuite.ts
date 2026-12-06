@@ -237,7 +237,7 @@ export const loadingTests: PackageTests = (context) => {
     expect,
     onTestFinished,
   }) => {
-    // Type-aware rules need typed `effect` and `@effect/ui` imports, and the consumer installs
+    // Type-aware rules need typed `effect` and `effect/ui/html` imports, and the consumer installs
     // neither. Only `model.ts` and `constant.ts` are linted.
     const files = {
       'effect.d.ts': lines(
@@ -245,12 +245,12 @@ export const loadingTests: PackageTests = (context) => {
         '  export const Schema: { Struct: (fields: object) => object; Number: object };',
         '}',
         '',
-        "declare module '@effect/ui/html' {",
+        "declare module 'effect/ui/html' {",
         '  export const Html: { component: (definition: object) => object };',
         '}',
       ),
       'model.ts': lines(
-        "import { Html } from '@effect/ui/html';",
+        "import { Html } from 'effect/ui/html';",
         "import { Schema } from 'effect';",
         '',
         'export const Model = Schema.Struct({ count: Schema.Number });',

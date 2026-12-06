@@ -221,12 +221,12 @@ jsxRuleTester.run('naming-convention with JSX components', namingConventionRule,
   ],
 });
 
-const effectUiOptions = [{ pascalCaseCallModules: ['effect', '@effect/ui'] }];
+const effectUiOptions = [{ pascalCaseCallModules: ['effect'] }];
 
 ruleTester.run('naming-convention with PascalCase call modules', namingConventionRule, {
   valid: [
     {
-      code: "import { Html } from '@effect/ui/html';\n\nexport const NoteEditor = Html.component({}).make({});",
+      code: "import { Html } from 'effect/ui/html';\n\nexport const NoteEditor = Html.component({}).make({});",
       options: effectUiOptions,
     },
     {
@@ -238,7 +238,7 @@ ruleTester.run('naming-convention with PascalCase call modules', namingConventio
       options: effectUiOptions,
     },
     {
-      code: "import { Component, Html } from '@effect/ui/html';\n\nconst NotePageNoDeps = Html.component({});\n\nexport const NotePage = NotePageNoDeps.pipe(Component.provide({}));",
+      code: "import { Component, Html } from 'effect/ui/html';\n\nconst NotePageNoDeps = Html.component({});\n\nexport const NotePage = NotePageNoDeps.pipe(Component.provide({}));",
       options: effectUiOptions,
     },
   ],
