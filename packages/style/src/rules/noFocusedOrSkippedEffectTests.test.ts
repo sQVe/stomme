@@ -29,10 +29,6 @@ ruleTester.run('no-focused-or-skipped-effect-tests', noFocusedOrSkippedEffectTes
       errors: [{ messageId: 'skipped' }],
     },
     {
-      code: "test.effect.only('runs', () => Effect.void);",
-      errors: [{ messageId: 'focused' }],
-    },
-    {
       code: "it['effect'].skip('runs', () => Effect.void);",
       errors: [{ messageId: 'skipped' }],
     },

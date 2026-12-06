@@ -1,9 +1,7 @@
 import type { ESTree, Rule } from '@oxlint/plugins';
 
+import { effectTesters } from '../effectTesters.ts';
 import { staticPropertyName } from '../syntax/memberExpressions.ts';
-
-const testFunctions = new Set(['it', 'test']);
-const effectTesters = new Set(['effect', 'live']);
 
 const modifierMessages: Readonly<Record<string, 'focused' | 'skipped'>> = {
   only: 'focused',
@@ -18,7 +16,7 @@ const isEffectTester = (node: ESTree.Expression): boolean => {
 
   const tester = staticPropertyName(node) ?? '';
 
-  return testFunctions.has(node.object.name) && effectTesters.has(tester);
+  return node.object.name === 'it' && effectTesters.includes(tester);
 };
 
 export const noFocusedOrSkippedEffectTestsRule: Rule = {

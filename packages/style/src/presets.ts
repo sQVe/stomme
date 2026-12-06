@@ -1,5 +1,6 @@
 import type { OxlintConfig } from 'vite-plus/lint';
 
+import { effectTesters } from './effectTesters.ts';
 import { styleEnabled } from './styleEnabled.ts';
 import { testFiles } from './testFiles.ts';
 
@@ -14,7 +15,7 @@ export const react: OxlintConfig = {
 
 // `@effect/vitest` runs a test body as an Effect through `it.effect` and `it.live`. The Vitest
 // rules see neither as a test block, so the house rule bans their focused and skipped forms.
-const effectTestBlocks = ['effect', 'live'].flatMap((tester) =>
+const effectTestBlocks = effectTesters.flatMap((tester) =>
   ['', '.each', '.fails', '.prop', '.runIf', '.skipIf'].map(
     (modifier) => `it.${tester}${modifier}`,
   ),
