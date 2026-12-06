@@ -52,6 +52,22 @@ const outsideSourceRoot = projectRoot({
   'stomme.toml': 'schema = 1\n\n[roles]\ncli = "bin"\ncore = "lib"\n',
 });
 
+const appRoot = projectRoot({
+  'package.json': '{ "name": "fixture", "private": true }\n',
+  'stomme.toml':
+    'schema = 1\n\n[roles]\napp = "src/app"\ncli = "src/cli"\ncore = "src/core"\nkit = "src/kit"\nui = "src/ui"\n',
+});
+
+const insideFixturesRoot = projectRoot({
+  'fixtures/project/package.json': '{ "name": "fixture", "private": true }\n',
+  'fixtures/project/stomme.toml': 'schema = 1\n\n[roles]\ncli = "src/cli"\ncore = "src/core"\n',
+});
+
+const badRolePathRoot = projectRoot({
+  'package.json': '{ "name": "fixture", "private": true }\n',
+  'stomme.toml': 'schema = 1\n\n[roles]\ncli = "src/cli"\ncore = "."\nui = "../ui"\n',
+});
+
 const noConfigRoot = projectRoot({ 'package.json': '{ "name": "fixture", "private": true }\n' });
 
 ruleTester.run('role-imports', roleImportsRule, {
@@ -85,6 +101,26 @@ ruleTester.run('role-imports', roleImportsRule, {
       name: 'ignores a test file',
       code: "import { main } from '../cli/main.js';\n\nexport const value = main;",
       filename: join(sourceRoot, 'src/core/run.test.ts'),
+    },
+    {
+      name: 'allows app to import every role',
+      code: "import { main } from '../cli/main.js';\nimport { run } from '../core/run.js';\nimport { button } from '../kit/button.js';\nimport { page } from '../ui/page.js';\n\nexport const value = [main, run, button, page];",
+      filename: join(appRoot, 'src/app/app.ts'),
+    },
+    {
+      name: 'ignores an import of a file outside every role',
+      code: "import { main } from '../main.js';\n\nexport const value = main;",
+      filename: join(sourceRoot, 'src/core/run.ts'),
+    },
+    {
+      name: 'ignores a fixture file',
+      code: "import { main } from '../../cli/main.js';\n\nexport const value = main;",
+      filename: join(sourceRoot, 'src/core/fixtures/run.ts'),
+    },
+    {
+      name: 'ignores a role path outside the project',
+      code: "import { main } from '../cli/main.js';\n\nexport const value = main;",
+      filename: join(badRolePathRoot, 'src/core/run.ts'),
     },
     {
       name: 'ignores an import by package name',
@@ -121,6 +157,27 @@ ruleTester.run('role-imports', roleImportsRule, {
       name: 'reports roles outside a source folder',
       code: "export const load = () => import('../bin/main.js');",
       filename: join(outsideSourceRoot, 'lib/run.ts'),
+      errors: [{ messageId: 'roleDirection', data: { source: 'core', target: 'cli' } }],
+    },
+    {
+      name: 'reports cli importing ui and kit',
+      code: "import { page } from '../ui/page.js';\nimport { button } from '../kit/button.js';\n\nexport const value = [page, button];",
+      filename: join(sourceRoot, 'src/cli/main.ts'),
+      errors: [
+        { messageId: 'roleDirection', data: { source: 'cli', target: 'ui' } },
+        { messageId: 'roleDirection', data: { source: 'cli', target: 'kit' } },
+      ],
+    },
+    {
+      name: 'reports an import of a role folder itself',
+      code: "import { main } from '../cli';\n\nexport const value = main;",
+      filename: join(sourceRoot, 'src/core/run.ts'),
+      errors: [{ messageId: 'roleDirection', data: { source: 'core', target: 'cli' } }],
+    },
+    {
+      name: 'reports a project that sits inside a fixtures folder',
+      code: "import { main } from '../cli/main.js';\n\nexport const value = main;",
+      filename: join(insideFixturesRoot, 'fixtures/project/src/core/run.ts'),
       errors: [{ messageId: 'roleDirection', data: { source: 'core', target: 'cli' } }],
     },
   ],

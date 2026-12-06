@@ -22,15 +22,15 @@ const roleImports: Readonly<Record<RoleName, readonly RoleName[]>> = {
 const stripExtension = (path: string): string =>
   path.replace(/\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/u, '');
 
-const isSupportFile = (path: string): boolean =>
-  /\.test\.tsx?$/u.test(path) || path.split('/').includes('fixtures');
+const isSupportFile = (root: string, path: string): boolean =>
+  /\.test\.tsx?$/u.test(path) || posix.relative(root, path).split('/').includes('fixtures');
 
 const locateRoles = (config: ProjectConfig): LocatedRole[] =>
   [...config.roles].map(([name, path]) => ({ name, location: posix.join(config.root, path) }));
 
 const roleOf = (roles: readonly LocatedRole[], path: string): RoleName | undefined =>
   roles
-    .filter((role) => path.startsWith(`${role.location}/`))
+    .filter((role) => path === role.location || path.startsWith(`${role.location}/`))
     .toSorted((first, second) => second.location.length - first.location.length)[0]?.name;
 
 const breaksDirection = (source: RoleName, target: RoleName | undefined) => {
@@ -44,7 +44,7 @@ const breaksDirection = (source: RoleName, target: RoleName | undefined) => {
 const ownRoleOf = (filename: string): { roles: LocatedRole[]; role: RoleName } | undefined => {
   const result = findConfig(posix.dirname(filename));
 
-  if (result === undefined || !result.ok) {
+  if (result === undefined || !result.ok || isSupportFile(result.config.root, filename)) {
     return undefined;
   }
 
@@ -66,7 +66,7 @@ export const roleImportsRule: Rule = {
   },
   create(context) {
     const filename = context.filename.replaceAll('\\', '/');
-    const own = isSupportFile(filename) ? undefined : ownRoleOf(filename);
+    const own = ownRoleOf(filename);
 
     if (own === undefined) {
       return {};

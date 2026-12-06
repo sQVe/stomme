@@ -242,6 +242,12 @@ const parseModules = (value: TomlValue | undefined): ModulesResult => {
   return { ok: true, modules };
 };
 
+const isInsideProject = (path: string): boolean => {
+  const leavesProject = isAbsolute(path) || path.split('/').includes('..');
+
+  return !leavesProject && normalizeFolder(path) !== '.';
+};
+
 const isRoleName = (name: string): name is RoleName => roleNames.some((role) => role === name);
 
 // stomme check reports a malformed `[roles]` table, so this reads only the well-formed entries.
@@ -255,7 +261,7 @@ const readRoles = (value: TomlValue | undefined): Map<RoleName, string> => {
   const entries = Object.entries(value).toSorted(([first], [second]) => (first < second ? -1 : 1));
 
   for (const [name, path] of entries) {
-    if (isRoleName(name) && typeof path === 'string') {
+    if (isRoleName(name) && typeof path === 'string' && isInsideProject(path)) {
       roles.set(name, normalizeFolder(path));
     }
   }

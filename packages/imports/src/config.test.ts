@@ -240,6 +240,14 @@ it('reads the path of each shared role and skips other entries', () => {
   ]);
 });
 
+it('skips a role path that is the project root or leaves the project', () => {
+  const text = validConfig('[roles]\napp = "."\ncli = "/src/cli"\ncore = "src/core"\nui = "../ui"');
+
+  const result = parseConfig(text, '/project');
+
+  expect(result.ok && [...result.config.roles]).toEqual([['core', 'src/core']]);
+});
+
 it('reads file, closed, and open rows', () => {
   const text = validConfig(
     [
