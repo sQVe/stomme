@@ -10,7 +10,6 @@ import { roles } from '../src/role.ts';
 import { readFoundation } from '../src/sync/foundation.ts';
 import { renderOcrRules } from '../src/sync/ocrRules.ts';
 import { readProjectRules } from '../src/sync/projectRulesFile.ts';
-import { refusalOf } from './fileTree.ts';
 import { repositoryRoot } from './repositoryRoot.ts';
 import { runOnDisk } from './runOnDisk.ts';
 
@@ -26,9 +25,9 @@ it('the shared ADRs keep the ADR rules', async () => {
 });
 
 it('stomme sync can read the OCR rules of stomme itself', async () => {
-  const result = await runOnDisk(Effect.result(readProjectRules(repositoryRoot)));
+  const rules = await runOnDisk(readProjectRules(repositoryRoot));
 
-  expect(refusalOf(result)).toBeUndefined();
+  expect(rules?.rules.length ?? 0).toBeGreaterThan(0);
 });
 
 it('the foundation gives every role a clause and quotes the guides in the OCR rule text', async () => {
