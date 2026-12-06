@@ -40,17 +40,12 @@ type ReadRecord =
   | { readonly kind: 'read'; readonly record: SyncRecord }
   | { readonly kind: 'unreadable'; readonly problems: readonly Problem[] };
 
-type ReadText =
-  | { readonly kind: 'missing' }
-  | { readonly kind: 'text'; readonly text: string }
-  | { readonly kind: 'unreadable'; readonly problems: readonly Problem[] };
-
 const recordPath = syncedPath(recordFile);
 
 // What sync refuses to read or write is what the check reports, at the path sync names.
-const refusalProblems = (rule: Rule, { refusal }: SyncRefusal): readonly Problem[] =>
+const refusalProblems = (rule: Rule, { refusal }: SyncRefusal): Problem[] =>
   'problems' in refusal
-    ? refusal.problems
+    ? [...refusal.problems]
     : [{ rule, path: refusal.path, message: refusalMessage(refusal) }];
 
 const readRecord = (root: string): Files<ReadRecord> =>
@@ -67,16 +62,6 @@ const readRecord = (root: string): Files<ReadRecord> =>
         kind: 'unreadable',
         problems: refusalProblems('synced-files', refusal),
       }),
-    ),
-  );
-
-const readText = (root: string, path: string, rule: Rule): Files<ReadText> =>
-  readExistingText(root, path).pipe(
-    Effect.map((file): ReadText =>
-      file === undefined ? { kind: 'missing' } : { kind: 'text', text: file.text },
-    ),
-    Effect.catchTag('SyncRefusal', (refusal) =>
-      Effect.succeed<ReadText>({ kind: 'unreadable', problems: refusalProblems(rule, refusal) }),
     ),
   );
 
@@ -160,20 +145,22 @@ const blockProblems = (
   record: SyncRecord | undefined,
 ): Files<readonly Problem[]> =>
   Effect.gen(function* () {
-    const read = yield* readText(root, agentsFile, 'agents-block');
+    const file = yield* readExistingText(root, agentsFile);
 
-    if (read.kind === 'missing') {
+    if (file === undefined) {
       return [];
     }
 
-    if (read.kind === 'unreadable') {
-      return read.problems;
-    }
+    const message = findBlockProblem(file.text, renderBlock({ layers, fullCheck }), record);
 
-    const message = findBlockProblem(read.text, renderBlock({ layers, fullCheck }), record);
-
-    return message === undefined ? [] : [{ rule: 'agents-block', path: agentsFile, message }];
-  });
+    return message === undefined
+      ? []
+      : [{ rule: 'agents-block', path: agentsFile, message } satisfies Problem];
+  }).pipe(
+    Effect.catchTag('SyncRefusal', (refusal) =>
+      Effect.succeed(refusalProblems('agents-block', refusal)),
+    ),
+  );
 
 // Reports what `stomme sync` would change or refuse in the synced folder and the managed block.
 // Without a readable record, the synced files are not compared: `stomme sync` writes the record
@@ -201,19 +188,19 @@ export const checkPackagePins = (
   packagePins: Readonly<Record<string, string>>,
 ): Effect.Effect<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
-    const read = yield* readText(root, manifestFile, 'package-pin');
+    const file = yield* readExistingText(root, manifestFile);
 
-    if (read.kind === 'missing') {
+    if (file === undefined) {
       return [];
     }
 
-    if (read.kind === 'unreadable') {
-      return [...read.problems];
-    }
-
-    return findPackagePinProblems(read.text, packagePins).map((message) => ({
+    return findPackagePinProblems(file.text, packagePins).map((message): Problem => ({
       rule: 'package-pin',
       path: manifestFile,
       message,
     }));
-  });
+  }).pipe(
+    Effect.catchTag('SyncRefusal', (refusal) =>
+      Effect.succeed(refusalProblems('package-pin', refusal)),
+    ),
+  );
