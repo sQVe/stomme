@@ -16,7 +16,7 @@ export interface PackRequest {
   readonly npm: string;
   readonly commit: string;
   readonly output: string;
-  // A release packs the versions npm lacks. A trial run packs every public package.
+  // A release packs the CLI and the other versions npm lacks. A trial packs every public package.
   readonly scope: { readonly kind: 'release'; readonly tag: string } | { readonly kind: 'all' };
 }
 
@@ -70,35 +70,34 @@ const refuse = (refusal: PackRefusal) => new PackRefused({ refusal });
 const tarballName = ({ name, version }: PackageManifest) =>
   `${name.replace(/^@/u, '').replaceAll('/', '-')}-${version}.tgz`;
 
-const unpublishedOf = (npm: string, manifests: readonly PackageManifest[]) =>
-  Effect.gen(function* () {
-    const unpublished: PackageManifest[] = [];
+type SelectedPackage = PackageManifest & Pick<PackedPackage, 'publish'>;
 
-    for (const manifest of manifests) {
-      if (!(yield* isPublished(npm, manifest))) {
-        unpublished.push(manifest);
-      }
-    }
-
-    return unpublished;
-  });
-
-// The public packages in the scope, with the CLI last. The CLI names the versions of the other
-// packages, so it is published after them.
+// The CLI names the versions of the other packages, so it is published after them.
 const packagesToPack = (manifests: readonly PackageManifest[], { npm, scope }: PackRequest) =>
   Effect.gen(function* () {
     const publicPackages = manifests.filter(({ isPrivate }) => !isPrivate);
+    const others = publicPackages.filter(({ name }) => name !== cliPackage);
+    const cli = publicPackages.filter(({ name }) => name === cliPackage);
+    const ordered = [...others, ...cli];
 
-    const selected =
-      scope.kind === 'all' ? publicPackages : yield* unpublishedOf(npm, publicPackages);
+    if (scope.kind === 'all') {
+      return ordered.map((manifest) => ({ ...manifest, publish: false }));
+    }
 
-    const others = selected.filter(({ name }) => name !== cliPackage);
-    const cli = selected.filter(({ name }) => name === cliPackage);
+    const selected: SelectedPackage[] = [];
 
-    return [...others, ...cli];
+    for (const manifest of ordered) {
+      const publish = !(yield* isPublished(npm, manifest));
+
+      if (publish || manifest.name === cliPackage) {
+        selected.push({ ...manifest, publish });
+      }
+    }
+
+    return selected;
   });
 
-const packPackage = (root: string, manifest: PackageManifest, output: string) =>
+const packPackage = (root: string, manifest: SelectedPackage, output: string) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const file = tarballName(manifest);
@@ -114,7 +113,7 @@ const packPackage = (root: string, manifest: PackageManifest, output: string) =>
       return yield* new PackFailed({ path: manifest.path, output: packed.output });
     }
 
-    return { name: manifest.name, version: manifest.version, file };
+    return { name: manifest.name, version: manifest.version, file, publish: manifest.publish };
   });
 
 // The release file is in the CLI folder only while the CLI is packed, so a checkout never reads
@@ -148,7 +147,7 @@ export const packRelease = (
     const { commit, output, scope } = request;
     const fileSystem = yield* FileSystem.FileSystem;
     const manifests = yield* readManifests(root);
-    const cli = manifests.find(({ name }) => name === cliPackage);
+    const cli = manifests.find(({ name, isPrivate }) => name === cliPackage && !isPrivate);
 
     if (cli === undefined) {
       return yield* refuse({ reason: 'no-cli-package' });

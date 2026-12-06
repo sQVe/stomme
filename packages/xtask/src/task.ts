@@ -16,13 +16,13 @@ const usage = [
   '',
   'rules         Write the rules table from the rule registry, with its synced copy and the',
   '              hash in the sync record.',
-  'release-pack  Pack each public package whose version npm lacks into the folder, with the',
-  '              commit in the CLI package. With `--all`, pack every',
-  '              public package without asking npm.',
+  'release-pack  Pack the CLI and the other public packages whose versions npm lacks. Mark',
+  '              the tarballs to publish and write the commit into the CLI package. With',
+  '              `--all`, pack every public package without asking npm.',
   'release-pin   Run `stomme init` from the packed CLI in the folder and require its workflow',
   '              calls to pin the commit.',
-  'release-gate  Install the packed packages in the project release-pin creates, then sync',
-  '              it and run its full check.',
+  'release-gate  Install the packed CLI and style in the project release-pin creates, then',
+  '              sync it and run its full check. Check the packed imports plugin separately.',
 ].join('\n');
 
 const failed = (reason: string): CommandResult => ({

@@ -137,13 +137,14 @@ that trails the version in the repository, and refuses a pin that is ahead of it
 
 The [Package release workflow](../.github/workflows/package-release.yml) then runs three jobs:
 
-- `Pack` packs each public package whose version npm lacks. It writes the tag's commit into the
-  CLI package as `release.json`.
+- `Pack` packs the CLI and the other public packages whose versions npm lacks. It marks the
+  tarballs to publish and writes the tag's commit into the CLI package as `release.json`.
 - `Gate` runs `release-pin` to install the packed CLI outside the checkout and run its `stomme
   init` in an empty folder. Then `release-gate` installs the packed CLI and style in that project,
   syncs it, and runs its full check. It installs and runs the packed imports plugin in a separate
   lint check.
-- `Publish` publishes the packed files to npm, the CLI last, and creates the GitHub Release.
+- `Publish` publishes the tarballs whose versions npm lacks, the CLI last. It then creates the
+  GitHub Release.
 
 A release that failed partway is run again from the same tag. It skips each version that npm has.
 On a pull request, the workflow runs `Pack` and `Gate` for every public package and publishes
@@ -167,4 +168,5 @@ pnpm xtask release-pin --tarballs "$tarballs" --commit "$commit" "$project"
 pnpm xtask release-gate --tarballs "$tarballs" "$project"
 ```
 
-With `--tag`, `release-pack` asks npm and packs only the packages whose version npm lacks.
+With `--tag`, `release-pack` asks npm and packs the CLI and the other packages whose versions
+npm lacks.

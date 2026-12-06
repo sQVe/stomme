@@ -19,8 +19,6 @@ jobs:
     name: Pack
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    outputs:
-      count: ${{ steps.pack.outputs.count }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,10 +29,9 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # A tag packs the packages whose version npm lacks. A pull request has no tag, so it packs
-      # every public package.
+      # A tag packs the CLI and the other versions npm lacks. A pull request packs every public
+      # package.
       - name: Pack the release
-        id: pack
         env:
           COMMIT: ${{ github.sha }}
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
@@ -44,8 +41,6 @@ jobs:
           else
             pnpm xtask release-pack --all --commit "$COMMIT" "$RUNNER_TEMP/tarballs"
           fi
-
-          echo "count=$(jq length "$RUNNER_TEMP/tarballs/packages.json")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tarballs
@@ -55,8 +50,6 @@ jobs:
   gate:
     name: Gate
     needs: pack
-    # A release whose versions npm already has packs nothing, so there is nothing to test.
-    if: needs.pack.outputs.count != '0'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -94,9 +87,7 @@ jobs:
   publish:
     name: Publish
     needs: [pack, gate]
-    # Only a tag publishes. A release with nothing left to publish skips the gate and still
-    # needs its GitHub Release.
-    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.pack.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -118,8 +109,12 @@ jobs:
         shell: bash
         working-directory: ${{ runner.temp }}/tarballs
         run: |
-          jq --raw-output '.[] | [.name, .version, .file] | @tsv' packages.json |
-            while IFS=$'\t' read -r name version file; do
+          jq --raw-output '.[] | [.name, .version, .file, .publish] | @tsv' packages.json |
+            while IFS=$'\t' read -r name version file publish; do
+              if [ "$publish" != true ]; then
+                continue
+              fi
+
               if view_output=$(npm view "$name@$version" version --json 2>&1); then
                 echo "$name $version is on npm already."
                 continue

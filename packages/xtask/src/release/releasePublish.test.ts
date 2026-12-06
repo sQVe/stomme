@@ -22,12 +22,13 @@ const publishScript = (workflow: string) => {
   return script;
 };
 
-const publish = (view: string) =>
+const publish = (view: string, publishes = true) =>
   runOnDisk(
     Effect.gen(function* () {
       const workflow = yield* readText(repositoryRoot, '.github/workflows/package-release.yml');
       const tarballs = yield* writeProject({});
-      const jq = yield* fakeTool("printf '@sqve/stomme\\t1.2.3\\tsqve-stomme-1.2.3.tgz\\n'", 'jq');
+      const row = `@sqve/stomme\\t1.2.3\\tsqve-stomme-1.2.3.tgz\\t${String(publishes)}`;
+      const jq = yield* fakeTool(`printf '${row}\\n'`, 'jq');
 
       const npm = yield* fakeTool(
         `case "$1" in
@@ -62,6 +63,13 @@ it('the publish job fails without publishing when npm view cannot reach the regi
 
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('npm error code ENOTFOUND');
+  expect(published).toBe(false);
+});
+
+it('the publish job skips the tarball marked for the gate alone', async () => {
+  const { result, published } = await publish('echo "npm error code E404" >&2; exit 1', false);
+
+  expect(result.exitCode).toBe(0);
   expect(published).toBe(false);
 });
 

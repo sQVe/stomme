@@ -22,8 +22,13 @@ interface Pinning {
 const commit = '0123456789abcdef0123456789abcdef01234567';
 const otherCommit = '89abcdef0123456789abcdef0123456789abcdef';
 const version = '1.2.3';
-const cliTarball = { name: '@sqve/stomme', version, file: 'sqve-stomme-1.2.3.tgz' };
-const styleTarball = { name: '@sqve/stomme-ts-style', version: '2.0.0', file: 'style-2.0.0.tgz' };
+const cliTarball = { name: '@sqve/stomme', version, file: 'sqve-stomme-1.2.3.tgz', publish: false };
+const styleTarball = {
+  name: '@sqve/stomme-ts-style',
+  version: '2.0.0',
+  file: 'style-2.0.0.tgz',
+  publish: true,
+};
 const syncWorkflow = '.github/workflows/sync-update.yml';
 const ocrWorkflow = '.github/workflows/ocr.yml';
 const skeletonFolder = join(repositoryRoot, 'foundation/common/skeleton/files');

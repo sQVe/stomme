@@ -106,7 +106,12 @@ const runRelease = Effect.fn('runRelease')(function* (
   const root = yield* writeProject(packages);
   const output = yield* writeProject({});
   const tarballs = yield* writeProject({});
-  const list = listed.map((name) => ({ name, version: '1.2.3', file: `${name}.tgz` }));
+  const list = listed.map((name) => ({
+    name,
+    version: '1.2.3',
+    file: `${name}.tgz`,
+    publish: true,
+  }));
 
   yield* writePackedPackages(tarballs, list);
 
@@ -151,13 +156,13 @@ it.effect('runTask release-pack packs the release, exits 0 and prints each tarba
 
 const publishedCli = ['@sqve/stomme@1.2.3'];
 
-it.effect('runTask release-pack packs no version that npm has', () =>
+it.effect('runTask release-pack packs the CLI even when npm has it', () =>
   Effect.gen(function* () {
     const taskArguments = ['release-pack', '--tag', 'v1.2.3', '--commit', commit, '{output}'];
     const { result, outputEntries } = yield* runRelease(taskArguments, [], publishedCli);
 
     expect(result.exitCode).toBe(0);
-    expect(outputEntries).toEqual(['packages.json']);
+    expect(outputEntries).toEqual(['packages.json', 'sqve-stomme-1.2.3.tgz']);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 

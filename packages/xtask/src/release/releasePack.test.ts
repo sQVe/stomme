@@ -70,8 +70,8 @@ it('packRelease packs each public package that npm lacks, the CLI last, and list
   const packed = await pack({});
 
   const expected = [
-    { name: style, version: '2.0.0', file: 'sqve-stomme-ts-style-2.0.0.tgz' },
-    { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz' },
+    { name: style, version: '2.0.0', file: 'sqve-stomme-ts-style-2.0.0.tgz', publish: true },
+    { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz', publish: true },
   ];
 
   expect(packed.result).toMatchObject({ _tag: 'Success', success: expected });
@@ -91,27 +91,33 @@ it('packRelease writes the release commit into the CLI tarball and leaves no rel
   expect(packed.hasReleaseFile).toBe(false);
 });
 
-it('packRelease leaves out a version that npm already has', async () => {
+it('packRelease keeps an already published CLI as a gate candidate', async () => {
   const packed = await pack({ published: [`${cli}@1.2.3`, `${style}@1.0.0`] });
 
   expect(packed.list).toEqual([
-    { name: style, version: '2.0.0', file: 'sqve-stomme-ts-style-2.0.0.tgz' },
+    { name: style, version: '2.0.0', file: 'sqve-stomme-ts-style-2.0.0.tgz', publish: true },
+    { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz', publish: false },
   ]);
 
   expect(packed.hasReleaseFile).toBe(false);
 });
 
-it('packRelease lists no package when npm has every version', async () => {
+it('packRelease lists only the gate candidate when npm has every version', async () => {
   const packed = await pack({ published: [`${cli}@1.2.3`, `${style}@2.0.0`] });
 
-  expect(packed.list).toEqual([]);
-  expect(packed.outputEntries).toEqual(['packages.json']);
+  expect(packed.list).toEqual([
+    { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz', publish: false },
+  ]);
+  expect(packed.outputEntries).toEqual(['packages.json', 'sqve-stomme-1.2.3.tgz']);
 });
 
 it('packRelease packs every public package without asking npm when the scope is all', async () => {
   const packed = await pack({ published: 'unreachable', scope: { kind: 'all' } });
 
-  expect(packed.list?.map(({ name }) => name)).toEqual([style, cli]);
+  expect(packed.list).toMatchObject([
+    { name: style, publish: false },
+    { name: cli, publish: false },
+  ]);
 });
 
 it('packRelease fails and lists nothing when npm cannot say whether it has a version', async () => {

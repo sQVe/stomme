@@ -45,8 +45,9 @@ version in the repository until a release moves it.
 
 ### Release gate
 
-The workflow packs each package once. The gate and the publish step use those files, so npm gets
-the bytes that the gate tested.
+The workflow packs the CLI and each other package whose version npm lacks. The gate runs even
+when npm already has the CLI version. The gate and the publish step use the same files, so npm
+gets the bytes that the gate tested.
 
 - `release-pin` installs the packed CLI outside the workspace and runs its `stomme init` in an
   empty folder.
