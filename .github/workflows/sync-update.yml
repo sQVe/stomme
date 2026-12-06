@@ -14,7 +14,8 @@ on:
 
 concurrency:
   # A push from the sync app must also leave pending Renovate runs in their group.
-  group: sync-update-${{ github.repository }}-${{ github.ref }}-${{ github.event_name }}-${{ github.actor_id }}
+  # A rerun must leave the runs started by new pushes in their group.
+  group: sync-update-${{ github.repository }}-${{ github.ref }}-${{ github.event_name }}-${{ github.actor_id }}-${{ github.run_attempt }}
   cancel-in-progress: true
 
 permissions:

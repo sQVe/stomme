@@ -9,9 +9,15 @@ import {
 
 const expression = (body: string) => `\${{ ${body} }}`;
 
-it('cancels older runs only within the same repository, ref, event and actor', async () => {
+it('cancels older runs only within the same repository, ref, event, actor and attempt', async () => {
   const workflow = await readSyncWorkflow();
-  const contexts = ['github.repository', 'github.ref', 'github.event_name', 'github.actor_id'];
+  const contexts = [
+    'github.repository',
+    'github.ref',
+    'github.event_name',
+    'github.actor_id',
+    'github.run_attempt',
+  ];
   const groupSuffix = contexts.map(expression).join('-');
 
   expect(workflow.concurrency, `${syncWorkflowPath}: concurrency`).toEqual({
