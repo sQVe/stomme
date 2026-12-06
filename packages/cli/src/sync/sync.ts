@@ -77,15 +77,26 @@ const unownedFiles = (root: string, owned: ReadonlySet<string>): Files<string[]>
 
         if (kind === 'directory') {
           folders.push(path);
-        } else if (kind === 'link') {
+          continue;
+        }
+
+        if (kind === 'link') {
           return yield* refuse({ reason: 'symbolic-link', path });
-        } else if (kind !== 'file') {
+        }
+
+        if (kind !== 'file') {
           return yield* refuse({ reason: 'not-a-file', path });
-        } else if (isStagingName(name)) {
-          stale.push(path);
-        } else if (!owned.has(key) && key !== recordFile) {
+        }
+
+        if (owned.has(key) || key === recordFile) {
+          continue;
+        }
+
+        if (!isStagingName(name)) {
           return yield* refuse({ reason: 'extra-file', path });
         }
+
+        stale.push(path);
       }
     }
 

@@ -3,10 +3,16 @@ import { dirname } from 'node:path';
 import { Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 
-import { pathKind } from '../pathKind.ts';
 import { bundleSet, readFoundation } from './foundation.ts';
 import type { Release } from './foundation.ts';
-import { planOwned, readRecordAt, removeFile, staleStagingIn, writeFile } from './ownedFiles.ts';
+import {
+  entryKind,
+  planOwned,
+  readRecordAt,
+  removeFile,
+  staleStagingIn,
+  writeFile,
+} from './ownedFiles.ts';
 import { brokenLink } from './syncedLinks.ts';
 import { recordFile, renderRecord } from './syncRecord.ts';
 import { refuse } from './syncRefusal.ts';
@@ -28,7 +34,11 @@ export const writeGuides = (
       yield* refuse({ reason: 'broken-link', path: broken.path, target: broken.target });
     }
 
-    const kind = yield* pathKind(directory);
+    const kind = yield* entryKind(directory);
+
+    if (kind === 'link') {
+      yield* refuse({ reason: 'symbolic-link', path: directory });
+    }
 
     if (kind !== 'missing' && kind !== 'directory') {
       yield* refuse({ reason: 'not-a-directory', path: directory });
@@ -38,6 +48,7 @@ export const writeGuides = (
     const plan = yield* planOwned(directory, '', files, record);
     const keys = [...Object.keys(plan.hashes), ...Object.keys(record?.files ?? {})];
     const folders = new Set(['.', ...keys.map((key) => dirname(key))]);
+    const owned = new Set(keys);
 
     const stale = yield* Effect.all(
       [...folders].map((folder) => staleStagingIn(directory, folder)),
@@ -46,7 +57,9 @@ export const writeGuides = (
     yield* fileSystem.makeDirectory(directory, { recursive: true });
 
     for (const path of stale.flat()) {
-      yield* removeFile(directory, path);
+      if (!owned.has(path)) {
+        yield* removeFile(directory, path);
+      }
     }
 
     for (const file of plan.writes) {
