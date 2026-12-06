@@ -379,3 +379,7 @@ it('sync and check report an entry with a non-UTF-8 name', async () => {
   expect(problems).toEqual([[path, 'synced-files']]);
   expect(synced).toEqual({ reason: 'not-a-file', path });
 });
+
+it('checkSynced reports a managed block that would link to a symbolic link', async () => {
+  expect(await checkedAfterSync(linkAway('docs/adr/README.md'))).toEqual(blockReported);
+});
