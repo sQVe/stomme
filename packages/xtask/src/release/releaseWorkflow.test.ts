@@ -243,14 +243,14 @@ it.effect(
 
         files[`${path}/package.json`] = JSON.stringify({
           name,
-          scripts: { format: 'echo formatted > CHANGELOG.md' },
+          scripts: { format: 'test -f ../../versioned && echo formatted > CHANGELOG.md' },
         });
 
         files[`${path}/CHANGELOG.md`] = 'unformatted\n';
       }
 
       const folder = yield* writeProject(files);
-      const changeset = yield* fakeTool('touch versioned', 'changeset');
+      const changeset = yield* fakeTool('[ "$1" = version ] && touch versioned', 'changeset');
       const toolPath = [dirname(changeset), process.env.PATH ?? ''].join(delimiter);
 
       const result = yield* runProcess('pnpm', ['run', 'changeset:version'], {
