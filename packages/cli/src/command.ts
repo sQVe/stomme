@@ -1,3 +1,5 @@
+import { posix } from 'node:path';
+
 import { Effect, FileSystem } from 'effect';
 import type { Config, PlatformError, Schema } from 'effect';
 
@@ -97,7 +99,7 @@ const check = (root: string) =>
   );
 
 const familyLine = ({ folder, noun, files }: NounFamily): string => {
-  const names = files.map((path) => path.slice(folder.length + 1)).join(', ');
+  const names = files.map((path) => posix.relative(folder, path)).join(', ');
 
   return escapedText(
     `${folder}: ${files.length} files share the noun \`${noun}\`: ${names} [noun-family]`,

@@ -178,6 +178,17 @@ it.effect('runCommand signals prints one line for each noun family and exits 0',
   }).pipe(Effect.provide(services)),
 );
 
+it.effect('runCommand signals names each file of a family at the project root', () =>
+  Effect.gen(function* () {
+    const rootPaths = Object.keys(tarballFamily).map((path) => path.replace('src/github/', ''));
+    const atRoot = Object.fromEntries(rootPaths.map((path) => [path, '']));
+
+    const result = yield* run(['signals'], atRoot);
+
+    expect(result.outputLines?.[0]).toContain(': tarball.ts, tarballBlocks.ts,');
+  }).pipe(Effect.provide(services)),
+);
+
 it.effect('runCommand signals prints nothing for a project without signals', () =>
   Effect.gen(function* () {
     const result = yield* run(['signals'], { 'src/report.ts': '' });
