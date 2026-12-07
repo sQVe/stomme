@@ -1,17 +1,19 @@
 import type { Problem } from '../problem.ts';
-import { headingTitle } from './file.ts';
-import type { AdrEntry, AdrFile, MisnamedAdr } from './file.ts';
+import { hasKebabSlug, headingTitle } from './file.ts';
+import type { AdrEntry, AdrFile } from './file.ts';
 import { readAdrIndex } from './indexEntries.ts';
 import type { AdrIndex } from './indexEntries.ts';
 
 export const indexFile = 'README.md';
 
-const fileNameProblems = (folder: string, misnamed: readonly MisnamedAdr[]): Problem[] =>
-  misnamed.map(({ name }) => ({
-    rule: 'adr-file-name',
-    path: `${folder}/${name}`,
-    message: `\`${name}\` is not named \`NNNN-slug.md\`: four digits, a dash, and a kebab-case slug`,
-  }));
+const fileNameProblems = (folder: string, entries: readonly AdrEntry[]): Problem[] =>
+  entries
+    .filter((entry) => entry.kind === 'misnamed' || !hasKebabSlug(entry.name))
+    .map(({ name }) => ({
+      rule: 'adr-file-name',
+      path: `${folder}/${name}`,
+      message: `\`${name}\` is not named \`NNNN-slug.md\`: four digits, a dash, and a kebab-case slug`,
+    }));
 
 const duplicateNumberProblems = (folder: string, files: readonly AdrFile[]): Problem[] => {
   const filesByNumber = Map.groupBy(files, (file) => file.number);
@@ -127,10 +129,9 @@ export const findAdrProblems = (
 ): Problem[] => {
   const index = readAdrIndex(indexText);
   const files = entries.filter((entry) => entry.kind === 'adr');
-  const misnamed = entries.filter((entry) => entry.kind === 'misnamed');
 
   return [
-    ...fileNameProblems(folder, misnamed),
+    ...fileNameProblems(folder, entries),
     ...duplicateNumberProblems(folder, files),
     ...files.flatMap((file) => fileProblems(folder, file, index)),
     ...missingFileProblems(folder, files, index),

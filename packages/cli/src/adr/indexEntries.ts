@@ -24,7 +24,7 @@ export interface AdrIndex {
 
 const currentFolder = './';
 // A retired cell may hold a prefix such as `ADR` before the four-digit number.
-const adrNumberInText = /\b\d{4}\b/u;
+const adrNumberInText = /(?<!\d)\d{4}(?!\d)/u;
 const fragmentOrQuery = /[#?]/u;
 
 const linkTags = new Set(['a', 'area', 'img', 'link']);

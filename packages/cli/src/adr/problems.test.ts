@@ -362,6 +362,32 @@ it('findAdrProblems reports every problem in one run', () => {
   ]);
 });
 
+it('findAdrProblems keeps checking the number of an ADR whose slug is not kebab-case', () => {
+  const oldName = adr('0002-Old_Name.md', '# ADR 0002: Old name\n');
+  const index = indexOf(`${scopeEntry}\n- [0002: Old name](./0002-Old_Name.md)`);
+
+  expect(found(findAdrProblems(folder, [scope, oldName], index))).toEqual([
+    ['docs/adr/0002-Old_Name.md', 'adr-file-name'],
+    ['docs/adr/0002-Old_Name.md', 'adr-retired-number'],
+  ]);
+});
+
+it.each(['10002', '00020', 'ADR0002'])(
+  'findAdrProblems reads only a four-digit run as a retired number: %s',
+  (cell) => {
+    const reused = adr('0002-reused.md', '# ADR 0002: Reused\n');
+
+    const index = indexOf(
+      `${scopeEntry}\n- [0002: Reused](./0002-reused.md)`,
+      retiredTable.replace('| 0002 |', `| ${cell} |`),
+    );
+
+    const expected = cell === 'ADR0002' ? [['docs/adr/0002-reused.md', 'adr-retired-number']] : [];
+
+    expect(found(findAdrProblems(folder, [scope, reused], index))).toEqual(expected);
+  },
+);
+
 it('findAdrProblems reports a misnamed ADR file at its path', () => {
   const misnamed = { kind: 'misnamed', name: '0002-.md' } satisfies MisnamedAdr;
 
