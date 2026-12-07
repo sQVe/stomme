@@ -176,8 +176,13 @@ it.effect(
 
       expect(packed.result).toMatchObject({
         _tag: 'Failure',
-        failure: { _tag: 'RegistryFailure' },
+        failure: { _tag: 'RegistryFailure', name: 'RegistryFailure' },
       });
+
+      expect(packed.result).toHaveProperty(
+        'failure.packageName',
+        expect.stringMatching(/^@sqve\//u),
+      );
 
       expect(packed.result).toHaveProperty(
         'failure.output',
