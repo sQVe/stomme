@@ -24,8 +24,8 @@ const isSkipped = (name: string): boolean => name.startsWith('.') || skippedFold
 const isPermissionDenied = ({ reason }: PlatformError.PlatformError): boolean =>
   Predicate.isTagged(reason, 'PermissionDenied');
 
-// A folder below the root that the user cannot read holds no source this check could read, such as
-// a database volume another user owns, so the walk leaves it out.
+// A folder below the root that the user cannot read or search holds no source this check could
+// read, such as a database volume another user owns, so the walk leaves it out.
 const readFolder = (root: string, folder: string) => {
   const names = FileSystem.FileSystem.use((fileSystem) =>
     fileSystem.readDirectory(posix.join(root, folder)),
@@ -49,7 +49,10 @@ export const readSourceFiles = Effect.fn('readSourceFiles')(function* (
 
     for (const name of names) {
       const path = folder === '' ? name : `${folder}/${name}`;
-      const kind = yield* entryKind(posix.join(root, path));
+
+      const kind = yield* entryKind(posix.join(root, path)).pipe(
+        Effect.catchIf(isPermissionDenied, () => Effect.succeed('other' as const)),
+      );
 
       if (kind === 'file') {
         files.push(path);

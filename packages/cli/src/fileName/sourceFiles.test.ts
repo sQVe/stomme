@@ -2,7 +2,7 @@ import { join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, FileSystem } from 'effect';
+import { Effect, FileSystem, PlatformError, Predicate } from 'effect';
 
 import { writeProject } from '../../tests/writeProject.ts';
 import { readSourceFiles } from './sourceFiles.ts';
@@ -37,17 +37,59 @@ it.effect('readSourceFiles does not follow a linked folder', () =>
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect('readSourceFiles skips a folder it cannot read', () =>
+const denied = (method: string, path: string) =>
+  PlatformError.systemError({
+    _tag: 'PermissionDenied',
+    module: 'FileSystem',
+    method,
+    pathOrDescriptor: path,
+  });
+
+// Fails one file system call for paths that end with `locked`, the way a folder without read or
+// search permission does for a user the mode bits apply to.
+const denyingLocked =
+  (method: 'readDirectory' | 'readLink') =>
+  (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+    ...fileSystem,
+    readDirectory: (path, options) =>
+      method === 'readDirectory' && path.endsWith('locked')
+        ? Effect.fail(denied(method, path))
+        : fileSystem.readDirectory(path, options),
+    readLink: (path) =>
+      method === 'readLink' && path.includes('/locked/')
+        ? Effect.fail(denied(method, path))
+        : fileSystem.readLink(path),
+  });
+
+it.effect.each(['readDirectory', 'readLink'] as const)(
+  'readSourceFiles skips a folder whose %s is denied',
+  (method) =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({ 'src/horse/horse.ts': '', 'data/locked/a.ts': '' });
+
+      const files = yield* Effect.updateService(
+        readSourceFiles(root),
+        FileSystem.FileSystem,
+        denyingLocked(method),
+      );
+
+      expect(files).toEqual(['src/horse/horse.ts']);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('readSourceFiles fails when it cannot read the root', () =>
   Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const root = yield* writeProject({ 'src/horse/horse.ts': '', 'data/locked/a.ts': '' });
+    const parent = yield* writeProject({ 'locked/src/horse.ts': '' });
+    const root = join(parent, 'locked');
 
-    yield* fileSystem.chmod(join(root, 'data/locked'), 0o000);
-
-    const files = yield* readSourceFiles(root).pipe(
-      Effect.ensuring(Effect.orDie(fileSystem.chmod(join(root, 'data/locked'), 0o755))),
+    const error = yield* Effect.flip(
+      Effect.updateService(
+        readSourceFiles(root),
+        FileSystem.FileSystem,
+        denyingLocked('readDirectory'),
+      ),
     );
 
-    expect(files).toEqual(['src/horse/horse.ts']);
+    expect(Predicate.isTagged(error.reason, 'PermissionDenied')).toBe(true);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
