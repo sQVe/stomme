@@ -86,6 +86,47 @@ it('mergeFragments refuses two different values at one key and names both owners
   });
 });
 
+it('mergeFragments lets a layer replace the typecheck script of the TypeScript base', () => {
+  const merged = mergeFragments('package.json', [
+    { owner: 'common', text: json({ scripts: { check: 'pnpm run typecheck' } }) },
+    { owner: 'typescript', text: json({ scripts: { typecheck: 'tsc --noEmit' } }) },
+    { owner: 'effect', text: json({ scripts: { typecheck: 'effect-tsgo tsc --noEmit' } }) },
+  ]);
+
+  const text = merged.kind === 'merged' ? merged.text : '';
+
+  expect(JSON.parse(text)).toEqual({
+    scripts: { check: 'pnpm run typecheck', typecheck: 'effect-tsgo tsc --noEmit' },
+  });
+});
+
+it('mergeFragments refuses two layers that both replace the typecheck script', () => {
+  const merged = mergeFragments('package.json', [
+    { owner: 'typescript', text: json({ scripts: { typecheck: 'tsc --noEmit' } }) },
+    { owner: 'effect', text: json({ scripts: { typecheck: 'effect-tsgo tsc --noEmit' } }) },
+    { owner: 'react', text: json({ scripts: { typecheck: 'tsc -b' } }) },
+  ]);
+
+  const refusal = merged.kind === 'refused' ? merged.refusal : undefined;
+
+  expect(refusal).toEqual({
+    reason: 'merge-clash',
+    path: 'package.json',
+    key: 'scripts.typecheck',
+    first: 'effect',
+    second: 'react',
+  });
+});
+
+it('mergeFragments refuses a layer that changes another script of the TypeScript base', () => {
+  const refusal = mergeFragments('package.json', [
+    { owner: 'typescript', text: json({ scripts: { test: 'vp test' } }) },
+    { owner: 'effect', text: json({ scripts: { test: 'vitest' } }) },
+  ]);
+
+  expect(refusal).toMatchObject({ kind: 'refused', refusal: { key: 'scripts.test' } });
+});
+
 it('mergeFragments refuses a TOML value that differs from an earlier one', () => {
   const refusal = refusalOf('mise.toml', ['[tools]\nnode = "24"\n', '[tools]\nnode = "22"\n']);
 

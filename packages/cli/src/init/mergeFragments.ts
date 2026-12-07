@@ -122,6 +122,41 @@ const sortedKeys = (value: unknown): unknown => {
 const valueAt = (document: unknown, keys: readonly string[]): unknown =>
   keys.reduce<unknown>((value, key) => (isTable(value) ? value[key] : undefined), document);
 
+// The TypeScript base's type-check script is the one value a layer may replace, so a layer with its
+// own type checker keeps one type-check pass before the tests.
+const replaceableTarget = 'package.json';
+const replaceableOwner = 'typescript';
+const replaceableKeys = ['scripts', 'typecheck'];
+
+const setsReplaceable = (target: string, value: unknown) =>
+  target === replaceableTarget && valueAt(value, replaceableKeys) !== undefined;
+
+const withoutReplaceable = (value: unknown): unknown => {
+  if (!isTable(value) || !isTable(value['scripts'])) {
+    return value;
+  }
+
+  const { typecheck: _replaced, ...scripts } = value['scripts'];
+
+  return { ...value, scripts };
+};
+
+// The owner whose value a clash at the keys meets: the replacing layer for the replaced script,
+// and otherwise the first earlier fragment that set the keys.
+const clashOwner = (
+  documents: readonly Document[],
+  keys: readonly string[],
+  replacer: string | undefined,
+) => {
+  const atReplaceable = keys.join('.') === replaceableKeys.join('.');
+
+  if (atReplaceable && replacer !== undefined) {
+    return replacer;
+  }
+
+  return documents.find((document) => valueAt(document.value, keys) !== undefined)?.owner ?? '';
+};
+
 const parseFragment = (target: string, format: Format, { owner, text }: Fragment) => {
   const parsed = format.parse(text);
 
@@ -158,8 +193,49 @@ const parseFragments = (
   return { kind: 'parsed' as const, documents };
 };
 
-// A later fragment never replaces a value an earlier one set, so the order of the fragments
-// changes no value.
+const mergeDocuments = (target: string, documents: readonly [Document, ...Document[]]) => {
+  const [first, ...rest] = documents;
+  let merged = first.value;
+
+  let baseSetsReplaceable =
+    first.owner === replaceableOwner && setsReplaceable(target, first.value);
+
+  let replacer: string | undefined;
+
+  for (const [index, { owner, value }] of rest.entries()) {
+    const replaces = baseSetsReplaceable && setsReplaceable(target, value);
+    const base = replaces ? withoutReplaceable(merged) : merged;
+    const merge = mergeValues(base, value, []);
+
+    if (merge.kind === 'clash') {
+      const earlier = documents.slice(0, index + 1);
+
+      return refused({
+        reason: 'merge-clash',
+        path: target,
+        key: merge.keys.join('.'),
+        first: clashOwner(earlier, merge.keys, replacer),
+        second: owner,
+      });
+    }
+
+    if (owner === replaceableOwner && setsReplaceable(target, value)) {
+      baseSetsReplaceable = true;
+    }
+
+    if (replaces) {
+      baseSetsReplaceable = false;
+      replacer = owner;
+    }
+
+    merged = merge.value;
+  }
+
+  return { kind: 'merged' as const, value: merged };
+};
+
+// A later fragment never replaces a value an earlier one set, except the one replaceable script, so
+// the order of the fragments changes no value.
 export const mergeFragments = (
   target: string,
   fragments: readonly [Fragment, ...Fragment[]],
@@ -176,28 +252,11 @@ export const mergeFragments = (
     return parsed;
   }
 
-  const [first, ...rest] = parsed.documents;
-  let merged = first.value;
+  const merged = mergeDocuments(target, parsed.documents);
 
-  for (const [index, { owner, value }] of rest.entries()) {
-    const merge = mergeValues(merged, value, []);
-
-    if (merge.kind === 'clash') {
-      const { keys } = merge;
-      const earlier = parsed.documents.slice(0, index + 1);
-      const setter = earlier.find((document) => valueAt(document.value, keys) !== undefined);
-
-      return refused({
-        reason: 'merge-clash',
-        path: target,
-        key: keys.join('.'),
-        first: setter?.owner ?? '',
-        second: owner,
-      });
-    }
-
-    merged = merge.value;
+  if (merged.kind === 'refused') {
+    return merged;
   }
 
-  return { kind: 'merged', text: format.render(sortedKeys(merged)) };
+  return { kind: 'merged', text: format.render(sortedKeys(merged.value)) };
 };
