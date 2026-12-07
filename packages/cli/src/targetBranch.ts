@@ -50,20 +50,34 @@ const resolveTracking = Effect.fn('resolveTracking')(function* (root: string, re
   return exitCode === 0 ? yield* resolveCommit(root, stdout.trim()) : undefined;
 });
 
-// The target's commit, or why it does not resolve.
-export const resolveTarget = (
+// The commit the change forked from: the merge base of `HEAD` and the target. Commits that the
+// target gained after the fork are not the change's, so a branch behind the target, or a release
+// tag checked after the target moved on, compares only its own work. Or why it does not resolve.
+export const resolveTarget = Effect.fn('resolveTarget')(function* (
   root: string,
   { kind, reference }: TargetBranch,
-): Spawned<Result.Result<string, string>> => {
-  const resolved =
-    kind === 'remoteTracking' ? resolveTracking(root, reference) : resolveCommit(root, reference);
+): Effect.fn.Return<
+  Result.Result<string, string>,
+  PlatformError.PlatformError,
+  ChildProcessSpawner.ChildProcessSpawner
+> {
+  const commit =
+    kind === 'remoteTracking'
+      ? yield* resolveTracking(root, reference)
+      : yield* resolveCommit(root, reference);
 
-  return Effect.map(resolved, (commit) =>
-    commit === undefined
-      ? Result.fail(`the ref \`${reference}\` does not resolve`)
-      : Result.succeed(commit),
-  );
-};
+  if (commit === undefined) {
+    return Result.fail(`the ref \`${reference}\` does not resolve`);
+  }
+
+  const mergeBase = yield* runGit(root, ['merge-base', 'HEAD', commit]);
+
+  if (mergeBase.exitCode !== 0) {
+    return Result.fail(`\`HEAD\` shares no commit with \`${reference}\``);
+  }
+
+  return Result.succeed(mergeBase.stdout.trim());
+});
 
 // `./` makes the path relative to the project folder, which may sit inside a larger repository.
 // `ls-tree` prints nothing for a path the tree lacks, and fails when Git cannot read the tree, so a

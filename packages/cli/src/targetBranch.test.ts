@@ -156,6 +156,50 @@ describe('readTargetFile', () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  it.effect('reads from the merge base when the target moved ahead of HEAD', () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* repositoryWithTarget({ 'stomme.toml': configText });
+      const base = yield* git(root, ['rev-parse', 'HEAD']);
+
+      yield* fileSystem.writeFileString(join(root, 'stomme.toml'), 'schema = 2\n');
+      const ahead = yield* commitAll(root, 'ahead');
+      yield* git(root, ['update-ref', 'refs/remotes/origin/main', ahead]);
+      yield* git(root, ['update-ref', 'refs/heads/main', base]);
+
+      expect(
+        yield* readTargetFile(root, targetBranch(undefined, undefined), 'stomme.toml'),
+      ).toEqual({ kind: 'text', text: configText });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('reports a target that shares no commit with HEAD', () =>
+    Effect.gen(function* () {
+      const root = yield* repositoryWithTarget({ 'stomme.toml': configText });
+      const tree = yield* git(root, ['rev-parse', 'HEAD^{tree}']);
+
+      const orphan = yield* git(root, [
+        '-c',
+        'user.name=stomme',
+        '-c',
+        'user.email=stomme@localhost',
+        'commit-tree',
+        tree,
+        '-m',
+        'orphan',
+      ]);
+
+      yield* git(root, ['update-ref', 'refs/remotes/origin/main', orphan]);
+
+      expect(
+        yield* readTargetFile(root, targetBranch(undefined, undefined), 'stomme.toml'),
+      ).toEqual({
+        kind: 'unavailable',
+        reason: '`HEAD` shares no commit with `refs/remotes/origin/main`',
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect('reports a folder outside a repository as unavailable', () =>
     Effect.gen(function* () {
       const root = yield* writeProject({ 'stomme.toml': configText });

@@ -19,8 +19,9 @@ a baseline outside the change, so the change cannot approve its own weakening.
 `stomme check` reports one rule, `weakened-test`, for a change that adds a test skip, adds a lint or
 type-check suppression, or deletes a test case against the target branch.
 
-The check compares the working tree with the resolved target ref, as [ADR
-0010](./0010-recorded-violations.md) does for recorded violations. The implicit remote-tracking ref
+The check compares the working tree with the merge base of `HEAD` and the resolved target ref, as
+[ADR 0010](./0010-recorded-violations.md) does for recorded violations. A test that the target
+gained after the change forked is not the change's to delete. The implicit remote-tracking ref
 stays strict, so a tag cannot stand in for the fetched branch. An explicit `--base` accepts any
 revision expression. A missing target ref fails the check, because a skipped gate would let a change
 pass unreviewed.
@@ -60,7 +61,6 @@ change reruns the check.
 
 - The check needs the target branch in the local Git repository, and CI must fetch it.
 - Text matching misses forms that a real parser would see, such as a test name on another line.
-- A local branch behind the target can report a target-only test as an apparent deletion.
 - The check cannot record an accepted skip or suppression, so a project must fix the change.
 - Anyone who can label the pull request can approve a deleted case, the author included.
 - A pull request that edits its own workflow can set `GITHUB_EVENT_PATH` and approve its deletions,

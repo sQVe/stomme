@@ -43,8 +43,14 @@ empty, and `refs/remotes/origin/main` otherwise. The full ref keeps a tag named 
 replacing the fetched target. GitHub Actions sets `GITHUB_BASE_REF` in pull request runs. An empty
 value counts as unset, because GitHub sets it to an empty string on push and schedule runs.
 
-If the ref does not resolve, or `git` cannot run, the check reports one `violation-growth` problem
-that names the ref and tells the reader to fetch it. It never skips this gate. If the target branch
+The check reads the file at the merge base of `HEAD` and the ref, the commit the change forked
+from. Entries that the target branch added or removed after that commit belong to other changes, so
+a branch behind the target, or a release tag checked after `main` moved on, compares only its own
+work.
+
+If the ref does not resolve, or shares no commit with `HEAD`, the check reports one
+`violation-growth` problem that names the ref and tells the reader to fetch it. A `git` that cannot
+run fails the run with its cause. It never skips this gate. If the target branch
 has no `stomme.toml`, the project is adopting the rules and the gate reports nothing.
 
 The check reads only the target `violations` array as `(path, rule, key)` strings. It ignores every

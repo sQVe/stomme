@@ -65,8 +65,9 @@ on:
 
 ## When the target does not resolve
 
-The check reports one problem and fails the run when the target ref does not resolve. The message
-names the ref and asks the reader to fetch it. A failure to run `git` fails the run with its own
+The check compares with the merge base of `HEAD` and the target ref, the commit the change forked
+from. It reports one problem and fails the run when the target ref does not resolve or shares no
+commit with `HEAD`. The message names the ref and asks the reader to fetch it. A failure to run `git` fails the run with its own
 cause. The check never skips this gate.
 
 A repository with no commit reports nothing, because a fresh project has no target branch yet. A CI
