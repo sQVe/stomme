@@ -21,7 +21,8 @@ const problemAt = (path: string, message: string): Problem => ({
 });
 
 // A folder outside a repository, or a repository with no commit, has no target branch yet. A
-// history that Git cannot read counts as one, so a damaged repository never passes the gate.
+// history that Git cannot read counts as one. Git reports a `.git` it cannot open the same way as no
+// repository, so that case reports nothing.
 const hasHistory = Effect.fn('hasHistory')(function* (root: string) {
   const repository = yield* runGit(root, ['rev-parse', '--git-dir']);
 
@@ -34,14 +35,20 @@ const hasHistory = Effect.fn('hasHistory')(function* (root: string) {
   return commits.exitCode !== 0 || commits.stdout.trim() !== '0';
 });
 
-// Only a regular file declares cases. A link would compare text from another file, which its own
-// diff never shows.
+// Only a regular file reached without a link declares cases. A link, in the path or at its end,
+// would compare text from another file, which the diff of this path never shows.
 const readCurrent = Effect.fn('readCurrent')(function* (root: string, path: string) {
   const fileSystem = yield* FileSystem.FileSystem;
   const absolute = join(root, path);
-  const kind = yield* entryKind(absolute);
 
-  return kind === 'file' ? yield* fileSystem.readFileString(absolute) : undefined;
+  if ((yield* entryKind(absolute)) !== 'file') {
+    return undefined;
+  }
+
+  const resolved = yield* fileSystem.realPath(absolute);
+  const unlinked = join(yield* fileSystem.realPath(root), path);
+
+  return resolved === unlinked ? yield* fileSystem.readFileString(absolute) : undefined;
 });
 
 const diffArguments = ['diff', '-M', '--no-color', '--no-ext-diff', '--relative'];
@@ -120,6 +127,13 @@ const compareChanges = Effect.fn('compareChanges')(function* (
 
   if (listed.exitCode !== 0) {
     const message = `cannot compare the working tree with \`${reference}\``;
+
+    return Result.fail(problemAt(reference, message));
+  }
+
+  // Decoding replaces bytes that are not UTF-8, so such a path names no file Git can read back.
+  if (listed.stdout.includes('\uFFFD')) {
+    const message = `cannot compare a path that is not valid UTF-8 with \`${reference}\``;
 
     return Result.fail(problemAt(reference, message));
   }

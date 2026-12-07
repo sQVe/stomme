@@ -1,11 +1,13 @@
-import { mkdir, symlink } from 'node:fs/promises';
+import { mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
 import { describe, expect, it } from '@effect/vitest';
 import { Effect, FileSystem } from 'effect';
 
+import { fixtureRepository } from '../../tests/fixtureRepository.ts';
 import { commitAll, git, initRepository } from '../../tests/gitRepository.ts';
+import { repositoryRoot } from '../../tests/repositoryRoot.ts';
 import { writeProject } from '../../tests/writeProject.ts';
 import { targetBranch } from '../targetBranch.ts';
 import { checkWeakenedTests } from './weakenedTest.ts';
@@ -153,6 +155,70 @@ describe('checkWeakenedTests', () => {
 
       expect(problems.map(({ path }) => path)).toEqual(['src/a.test.ts', 'src/a.test.ts']);
     }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('reports the cases of a test folder replaced by a link to another folder', () =>
+    Effect.gen(function* () {
+      const root = yield* changedRepository(
+        { 'src/tests/a.test.ts': testText, 'shadow/a.test.ts': testText },
+        {},
+      );
+
+      yield* Effect.promise(() => rm(join(root, 'src/tests'), { recursive: true }));
+      yield* Effect.promise(() => symlink('../shadow', join(root, 'src/tests')));
+
+      const problems = yield* checkWeakenedTests(root, target, false);
+
+      expect(problems.map(({ path }) => path)).toEqual([
+        'src/tests/a.test.ts',
+        'src/tests/a.test.ts',
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('stops at a changed path that is not UTF-8', () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({});
+
+      const name = Buffer.concat([
+        Buffer.from(`${root}/a`),
+        Buffer.from([0xff]),
+        Buffer.from('.test.ts'),
+      ]);
+
+      yield* Effect.promise(() => writeFile(name, testText));
+      yield* initRepository(root);
+      const commit = yield* commitAll(root, 'target');
+      yield* git(root, ['update-ref', 'refs/remotes/origin/main', commit]);
+      yield* Effect.promise(() => writeFile(name, ''));
+
+      const problems = yield* checkWeakenedTests(root, target, false);
+
+      expect(problems.map(({ message }) => message)).toEqual([
+        'cannot compare a path that is not valid UTF-8 with `refs/remotes/origin/main`',
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('reports every form in the rule fixture that fails', () =>
+    Effect.gen(function* () {
+      const fixture = join(repositoryRoot, 'packages/cli/tests/fixtures/rules/weakened-test/fail');
+      const root = yield* fixtureRepository(fixture);
+      const problems = yield* checkWeakenedTests(root, target, false);
+
+      expect(
+        problems.map(({ path, line, message }) => [path, line, message.split(';')[0]]),
+      ).toEqual([
+        ['src/app.test.ts', 1, 'adds the test skip `it.skip(`'],
+        ['src/helper.ts', 1, 'adds the suppression `// oxlint-disable`'],
+        ['src/lib.test.ts', 1, 'adds the test skip `it.skip(`'],
+        [
+          'src/lib.test.ts',
+          undefined,
+          'deletes the test case `removed case` that `refs/remotes/origin/main` declares on line 5',
+        ],
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
   );
 
   it.effect('reports nothing in a repository with no commit', () =>
