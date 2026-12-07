@@ -4,6 +4,9 @@ import { markedBlocks, withoutMarkedBlocks } from './roleBlocks.ts';
 
 const item = '- `app-lifetime`: Own the app lifetime.';
 const block = '`app-lifetime`: Own the app lifetime.';
+const nestedMarker = 'a marked block is a top-level list item, not a nested one';
+const misplacedMarker = 'a marked block is a list item whose marker ends its last line';
+const emptyBlock = 'a marked block must contain rule text';
 
 it('markedBlocks returns the list item a role marker ends, without its list marker', () => {
   const text = `# Roles\n\n- \`core\`: Hold the domain. <!-- role:core -->\n${item} <!-- role:app -->\n- Unmarked.\n`;
@@ -105,57 +108,57 @@ it('a block of a numbered item removes the indentation of its content column', (
 it.each([
   {
     name: 'a nested list item',
-    reason: 'nested-marker',
+    message: nestedMarker,
     text: '- parent\n  - child <!-- role:core -->\n',
   },
   {
     name: 'a list item nested by four spaces',
-    reason: 'nested-marker',
+    message: nestedMarker,
     text: '- parent\n    - child <!-- role:core -->\n',
   },
   {
     name: 'a continuation line of a nested list item',
-    reason: 'nested-marker',
+    message: nestedMarker,
     text: '- parent\n  - child\n    more <!-- role:core -->\n',
   },
   {
     name: 'a line before a fenced block of the item',
-    reason: 'misplaced-marker',
+    message: misplacedMarker,
     text: '- `core`: Text. <!-- role:core -->\n  ```markdown\n  code\n  ```\n',
   },
   {
     name: 'a line before a tab-indented line of the item',
-    reason: 'misplaced-marker',
+    message: misplacedMarker,
     text: '- `core`: Text. <!-- role:core -->\n\tMore.\n',
   },
   {
     name: 'a line before a lazy paragraph line',
-    reason: 'misplaced-marker',
+    message: misplacedMarker,
     text: '- `core`: Text. <!-- role:core -->\n More.\n',
   },
   {
     name: 'a line before a continuation line',
-    reason: 'misplaced-marker',
+    message: misplacedMarker,
     text: '- `core`: Text. <!-- role:core -->\n  More.\n',
   },
   {
     name: 'a line before a blank line and a paragraph of the item',
-    reason: 'misplaced-marker',
+    message: misplacedMarker,
     text: '- `core`: Text. <!-- role:core -->\n\n  More.\n',
   },
   {
     name: 'a line of its own outside a list',
-    reason: 'misplaced-marker',
+    message: misplacedMarker,
     text: 'Text.\n\n<!-- role:core -->\n',
   },
   {
     name: 'a paragraph outside a list',
-    reason: 'misplaced-marker',
+    message: misplacedMarker,
     text: 'Text. <!-- role:core -->\n',
   },
-])('markedBlocks and withoutMarkedBlocks throw for a marker on $name', ({ text, reason }) => {
-  expect(() => markedBlocks(text, 'core')).toThrow(expect.objectContaining({ reason }));
-  expect(() => withoutMarkedBlocks(text)).toThrow(expect.objectContaining({ reason }));
+])('markedBlocks and withoutMarkedBlocks throw for a marker on $name', ({ text, message }) => {
+  expect(() => markedBlocks(text, 'core')).toThrow(message);
+  expect(() => withoutMarkedBlocks(text)).toThrow(message);
 });
 
 it.each(['clii', 'server', ' app', ''])(
@@ -164,11 +167,11 @@ it.each(['clii', 'server', ' app', ''])(
     const text = `- \`x\`: Text. <!-- role:${role} -->\n`;
 
     expect(() => markedBlocks(text, 'core')).toThrow(
-      expect.objectContaining({ reason: 'unknown-role' }),
+      `a block is marked for the unknown role \`${role}\``,
     );
 
     expect(() => withoutMarkedBlocks(text)).toThrow(
-      expect.objectContaining({ reason: 'unknown-role' }),
+      `a block is marked for the unknown role \`${role}\``,
     );
   },
 );
@@ -176,23 +179,17 @@ it.each(['clii', 'server', ' app', ''])(
 it('markedBlocks refuses a marker inside a block quote', () => {
   const text = '> - quoted rule <!-- role:core -->\n';
 
-  expect(() => markedBlocks(text, 'core')).toThrow(
-    expect.objectContaining({ reason: 'nested-marker' }),
-  );
+  expect(() => markedBlocks(text, 'core')).toThrow(nestedMarker);
 });
 
 it('markedBlocks refuses a marked item without rule text', () => {
   const text = '- <!-- role:core -->\n';
 
-  expect(() => markedBlocks(text, 'core')).toThrow(
-    expect.objectContaining({ reason: 'empty-block' }),
-  );
+  expect(() => markedBlocks(text, 'core')).toThrow(emptyBlock);
 });
 
 it('markedBlocks refuses a standalone quoted marker as nested', () => {
   const text = '> <!-- role:core -->\n';
 
-  expect(() => markedBlocks(text, 'core')).toThrow(
-    expect.objectContaining({ reason: 'nested-marker' }),
-  );
+  expect(() => markedBlocks(text, 'core')).toThrow(nestedMarker);
 });
