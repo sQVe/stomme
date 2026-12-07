@@ -6,6 +6,16 @@
       "command": "/home/sqve/scripts/worktree-setup.sh",
       "icon": "configure",
       "runOnWorktreeCreate": true
+    },
+    {
+      "name": "Check",
+      "command": "pnpm run check",
+      "icon": "test"
+    },
+    {
+      "name": "Format",
+      "command": "pnpm run format",
+      "icon": "lint"
     }
   ]
 }
