@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { Effect, FileSystem, Result } from 'effect';
+import { Effect, FileSystem, Schema } from 'effect';
 import type { PlatformError } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process';
 
@@ -8,11 +8,17 @@ import { runGit } from '../git.ts';
 import { entryKind } from '../pathKind.ts';
 import type { Problem } from '../problem.ts';
 import { readFileAt, resolveTarget } from '../targetBranch.ts';
-import type { TargetBranch } from '../targetBranch.ts';
+import type { TargetBranch, TargetUnresolved } from '../targetBranch.ts';
 import { addedLines, changedPaths } from './changes.ts';
 import type { ChangedPath } from './changes.ts';
 import { weakenedTestProblems } from './problems.ts';
 import type { ComparedFile } from './problems.ts';
+
+// The one problem that stops the comparison, so the check reports it instead of the changes.
+class ComparisonStopped extends Schema.TaggedError<
+  ComparisonStopped,
+  { readonly brand: unique symbol }
+>()('ComparisonStopped', { path: Schema.String, message: Schema.String }) {}
 
 const problemAt = (path: string, message: string): Problem => ({
   rule: 'weakened-test',
@@ -79,18 +85,28 @@ const compareFile = Effect.fn('compareFile')(function* (
   reference: string,
   changed: ChangedPath,
 ) {
+  // Decoding replaces bytes that are not UTF-8, so such a path may name no file Git can read back.
+  // A checked source with U+FFFD stops the comparison rather than pass unread.
+  if (`${changed.base}${changed.current}`.includes('\uFFFD')) {
+    return yield* new ComparisonStopped({
+      path: reference,
+      message: `cannot compare a path that is not valid UTF-8 with \`${reference}\``,
+    });
+  }
+
   const baseFile = yield* readFileAt(root, commit, changed.base, reference);
 
   if (baseFile.kind === 'unavailable') {
-    return Result.fail(problemAt(changed.base, baseFile.reason));
+    return yield* new ComparisonStopped({ path: changed.base, message: baseFile.reason });
   }
 
   const added = yield* readAdded(root, commit, changed);
 
   if (added === undefined) {
-    const message = `cannot compare \`${changed.current}\` with \`${reference}\``;
-
-    return Result.fail(problemAt(changed.current, message));
+    return yield* new ComparisonStopped({
+      path: changed.current,
+      message: `cannot compare \`${changed.current}\` with \`${reference}\``,
+    });
   }
 
   const file: ComparedFile = {
@@ -100,59 +116,64 @@ const compareFile = Effect.fn('compareFile')(function* (
     added,
   };
 
-  return Result.succeed(file);
+  return file;
 });
 
-// The changed files, or the one problem that stops the comparison.
-const compareChanges = Effect.fn('compareChanges')(function* (
+const listChanges = Effect.fn('listChanges')(function* (
   root: string,
-  target: TargetBranch,
-): Effect.fn.Return<
-  Result.Result<ComparedFile[], Problem>,
-  PlatformError.PlatformError,
-  FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner
-> {
-  const { reference } = target;
-  const commit = yield* resolveTarget(root, target);
-
-  if (Result.isFailure(commit)) {
-    const message = `${commit.failure}; fetch \`${reference}\` and try again`;
-
-    return (yield* hasHistory(root))
-      ? Result.fail(problemAt(reference, message))
-      : Result.succeed([]);
-  }
-
-  const listed = yield* runGit(root, [...diffArguments, '--name-status', '-z', commit.success]);
+  commit: string,
+  reference: string,
+) {
+  const listed = yield* runGit(root, [...diffArguments, '--name-status', '-z', commit]);
 
   if (listed.exitCode !== 0) {
-    const message = `cannot compare the working tree with \`${reference}\``;
-
-    return Result.fail(problemAt(reference, message));
+    return yield* new ComparisonStopped({
+      path: reference,
+      message: `cannot compare the working tree with \`${reference}\``,
+    });
   }
 
-  const files: ComparedFile[] = [];
-
-  for (const changed of changedPaths(listed.stdout)) {
-    // Decoding replaces bytes that are not UTF-8, so such a path may name no file Git can read
-    // back. A checked source with U+FFFD stops the comparison rather than pass unread.
-    if (`${changed.base}${changed.current}`.includes('\uFFFD')) {
-      const message = `cannot compare a path that is not valid UTF-8 with \`${reference}\``;
-
-      return Result.fail(problemAt(reference, message));
-    }
-
-    const compared = yield* compareFile(root, commit.success, reference, changed);
-
-    if (Result.isFailure(compared)) {
-      return Result.fail(compared.failure);
-    }
-
-    files.push(compared.success);
-  }
-
-  return Result.succeed(files);
+  return changedPaths(listed.stdout);
 });
+
+// A target that does not resolve stops the comparison, except in a project with no history yet.
+const unresolvedTarget = Effect.fn('unresolvedTarget')(function* (
+  root: string,
+  reference: string,
+  { reason }: TargetUnresolved,
+) {
+  if (!(yield* hasHistory(root))) {
+    return [];
+  }
+
+  return yield* new ComparisonStopped({
+    path: reference,
+    message: `${reason}; fetch \`${reference}\` and try again`,
+  });
+});
+
+const compareChanges = Effect.fn('compareChanges')(
+  function* (
+    root: string,
+    target: TargetBranch,
+  ): Effect.fn.Return<
+    ComparedFile[],
+    TargetUnresolved | ComparisonStopped | PlatformError.PlatformError,
+    FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner
+  > {
+    const { reference } = target;
+    const commit = yield* resolveTarget(root, target);
+    const changes = yield* listChanges(root, commit, reference);
+
+    return yield* Effect.forEach(changes, (changed) =>
+      compareFile(root, commit, reference, changed),
+    );
+  },
+  (effect, root, target) =>
+    Effect.catchTag(effect, 'TargetUnresolved', (unresolved) =>
+      unresolvedTarget(root, target.reference, unresolved),
+    ),
+);
 
 // Compares the working tree of the project with the target branch. A `git` that cannot run fails
 // the check, so the gate never passes without a comparison.
@@ -166,10 +187,8 @@ export const checkWeakenedTests = (
   FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner
 > =>
   compareChanges(root, target).pipe(
-    Effect.map(
-      Result.match({
-        onFailure: (problem) => [problem],
-        onSuccess: (files) => weakenedTestProblems(files, target.reference, deletionsApproved),
-      }),
+    Effect.map((files) => weakenedTestProblems(files, target.reference, deletionsApproved)),
+    Effect.catchTag('ComparisonStopped', ({ path, message }) =>
+      Effect.succeed([problemAt(path, message)]),
     ),
   );
