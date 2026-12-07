@@ -22,6 +22,8 @@ export interface AdrIndex {
 }
 
 const currentFolder = './';
+// A retired cell may hold a prefix such as `ADR` before the four-digit number.
+const adrNumberInText = /\b\d{4}\b/u;
 const fragmentOrQuery = /[#?]/u;
 
 const linkTags = new Set(['a', 'area', 'img', 'link']);
@@ -127,7 +129,9 @@ const retiredNumbers = (document: MarkdownDocument): Set<string> => {
   const rows = tables.flatMap((table) => table.children.slice(1));
   const numbers = rows.flatMap((row) => row.children.slice(0, 1));
 
-  return new Set(numbers.map((cell) => plainText(cell).trim()));
+  const found = numbers.map((cell) => adrNumberInText.exec(plainText(cell))?.[0]);
+
+  return new Set(found.filter((number) => number !== undefined));
 };
 
 export const readAdrIndex = (text: string): AdrIndex => {

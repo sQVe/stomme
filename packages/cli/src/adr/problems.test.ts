@@ -91,6 +91,22 @@ it('findAdrProblems reports each file that shares a number', () => {
   ]);
 });
 
+it.each(['ADR 0002', '[0002](./0002-old-choice.md)', '**0002**'])(
+  'findAdrProblems reads the retired number from a cell written as %s',
+  (cell) => {
+    const reused = adr('0002-reused.md', '# ADR 0002: Reused\n');
+
+    const index = indexOf(
+      `${scopeEntry}\n- [0002: Reused](./0002-reused.md)`,
+      retiredTable.replace('| 0002 |', `| ${cell} |`),
+    );
+
+    expect(found(findAdrProblems(folder, [scope, reused], index))).toEqual([
+      ['docs/adr/0002-reused.md', 'adr-retired-number'],
+    ]);
+  },
+);
+
 it('findAdrProblems reports a file that uses a retired number', () => {
   const reused = adr('0002-reused.md', '# ADR 0002: Reused\n');
   const index = indexOf(`${scopeEntry}\n- [0002: Reused](./0002-reused.md)`);
