@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { Data, Effect, FileSystem, Schema } from 'effect';
+import { Effect, FileSystem, Schema } from 'effect';
 import type { PlatformError } from 'effect';
 
 import { pathKind } from '../../../cli/src/pathKind.ts';
@@ -22,10 +22,10 @@ export interface PinDisagreement {
   readonly path: string;
 }
 
-export class InvalidManifest extends Data.TaggedError('InvalidManifest')<{
-  readonly path: string;
-  readonly message: string;
-}> {}
+export class InvalidManifest extends Schema.TaggedError<InvalidManifest>()('InvalidManifest', {
+  path: Schema.String,
+  message: Schema.String,
+}) {}
 
 const pinFile = 'packages.toml';
 const packagesFolder = 'packages';
@@ -86,51 +86,48 @@ export const pinDisagreements = (
   return disagreements;
 };
 
-const readManifest = (root: string, path: string) =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const text = yield* fileSystem.readFileString(join(root, path));
+const readManifest = Effect.fn('readManifest')(function* (root: string, path: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const text = yield* fileSystem.readFileString(join(root, path));
 
-    const manifest = yield* Schema.decodeUnknownEffect(manifestSchema)(text).pipe(
-      Effect.mapError(({ message }) => new InvalidManifest({ path, message })),
-    );
+  const manifest = yield* Schema.decodeUnknownEffect(manifestSchema)(text).pipe(
+    Effect.mapError(({ message }) => new InvalidManifest({ path, message })),
+  );
 
-    return {
-      name: manifest.name,
-      version: manifest.version,
-      isPrivate: manifest.private === true,
-      path,
-    };
-  });
+  return {
+    name: manifest.name,
+    version: manifest.version,
+    isPrivate: manifest.private === true,
+    path,
+  };
+});
 
 // The manifest of every package in the repository, in the order of the folder names.
-export const readManifests = (
+export const readManifests = Effect.fn('readManifests')(function* (
   root: string,
-): Effect.Effect<
+): Effect.fn.Return<
   PackageManifest[],
   InvalidManifest | PlatformError.PlatformError,
   FileSystem.FileSystem
-> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const names = yield* fileSystem.readDirectory(join(root, packagesFolder));
-    const paths = names.toSorted().map((name) => `${packagesFolder}/${name}/${manifestFile}`);
-    const kinds = yield* Effect.all(paths.map((path) => pathKind(join(root, path))));
-    const manifestPaths = paths.filter((_path, index) => kinds[index] === 'file');
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const names = yield* fileSystem.readDirectory(join(root, packagesFolder));
+  const paths = names.toSorted().map((name) => `${packagesFolder}/${name}/${manifestFile}`);
+  const kinds = yield* Effect.all(paths.map((path) => pathKind(join(root, path))));
+  const manifestPaths = paths.filter((_path, index) => kinds[index] === 'file');
 
-    return yield* Effect.all(manifestPaths.map((path) => readManifest(root, path)));
-  });
+  return yield* Effect.all(manifestPaths.map((path) => readManifest(root, path)));
+});
 
-export const checkPackageVersions = (
+export const checkPackageVersions = Effect.fn('checkPackageVersions')(function* (
   root: string,
-): Effect.Effect<
+): Effect.fn.Return<
   PinDisagreement[],
   InvalidManifest | InvalidPackagePins | PlatformError.PlatformError | Schema.SchemaError,
   FileSystem.FileSystem
-> =>
-  Effect.gen(function* () {
-    const pins = yield* readPackagePins(join(root, pinFile));
-    const manifests = yield* readManifests(root);
+> {
+  const pins = yield* readPackagePins(join(root, pinFile));
+  const manifests = yield* readManifests(root);
 
-    return pinDisagreements(pins, manifests);
-  });
+  return pinDisagreements(pins, manifests);
+});

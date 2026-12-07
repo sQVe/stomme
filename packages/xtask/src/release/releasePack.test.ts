@@ -1,10 +1,10 @@
 import { join } from 'node:path';
 
+import { NodeServices } from '@effect/platform-node';
+import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem } from 'effect';
-import { expect, it } from 'vitest';
 
 import { fileExists } from '../../../cli/tests/fileTree.ts';
-import { runOnDisk } from '../../../cli/tests/runOnDisk.ts';
 import { writeProject } from '../../../cli/tests/writeProject.ts';
 import { fakeNpm } from '../../tests/fakeNpm.ts';
 import { readPackedPackages } from './packedPackages.ts';
@@ -35,206 +35,243 @@ const repository = {
 };
 
 // Packs a repository with the files and returns the result with what the run left behind.
-const pack = ({
+const pack = Effect.fn('pack')(function* ({
   files = repository,
   published = [],
   scope = { kind: 'release', tag: 'v1.2.3' },
   outputFiles = {},
-}: Packing) =>
-  runOnDisk(
+}: Packing) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const root = yield* writeProject(files);
+  const output = yield* writeProject(outputFiles);
+  const npm = yield* fakeNpm(published);
+  const result = yield* Effect.result(packRelease(root, { commit, output, scope, npm }));
+  const hasList = yield* fileExists(output, 'packages.json');
+
+  return {
+    result,
+    output,
+    list: hasList ? yield* readPackedPackages(output) : undefined,
+    outputEntries: (yield* fileSystem.readDirectory(output)).toSorted(),
+    hasReleaseFile: yield* fileExists(root, releaseFile),
+    releaseFileInTarball: (yield* fileExists(output, 'sqve-stomme-1.2.3.tgz'))
+      ? (yield* runProcess(
+          'tar',
+          ['-xOzf', join(output, 'sqve-stomme-1.2.3.tgz'), 'package/release.json'],
+          { cwd: output },
+        )).output
+      : undefined,
+  };
+});
+
+it.effect(
+  'packRelease packs each public package that npm lacks, the CLI last, and lists them',
+  () =>
     Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const root = yield* writeProject(files);
-      const output = yield* writeProject(outputFiles);
-      const npm = yield* fakeNpm(published);
-      const result = yield* Effect.result(packRelease(root, { commit, output, scope, npm }));
-      const hasList = yield* fileExists(output, 'packages.json');
+      const packed = yield* pack({});
 
-      return {
-        result,
-        output,
-        list: hasList ? yield* readPackedPackages(output) : undefined,
-        outputEntries: (yield* fileSystem.readDirectory(output)).toSorted(),
-        hasReleaseFile: yield* fileExists(root, releaseFile),
-        releaseFileInTarball: (yield* fileExists(output, 'sqve-stomme-1.2.3.tgz'))
-          ? (yield* runProcess(
-              'tar',
-              ['-xOzf', join(output, 'sqve-stomme-1.2.3.tgz'), 'package/release.json'],
-              { cwd: output },
-            )).output
-          : undefined,
-      };
-    }),
-  );
+      const expected = [
+        { name: style, version: '2.0.0', file: 'sqve-stomme-ts-style-2.0.0.tgz', publish: true },
+        { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz', publish: true },
+      ];
 
-it('packRelease packs each public package that npm lacks, the CLI last, and lists them', async () => {
-  const packed = await pack({});
+      expect(packed.result).toMatchObject({ _tag: 'Success', success: expected });
+      expect(packed.list).toEqual(expected);
 
-  const expected = [
-    { name: style, version: '2.0.0', file: 'sqve-stomme-ts-style-2.0.0.tgz', publish: true },
-    { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz', publish: true },
-  ];
+      expect(packed.outputEntries).toEqual([
+        'packages.json',
+        'sqve-stomme-1.2.3.tgz',
+        'sqve-stomme-ts-style-2.0.0.tgz',
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(packed.result).toMatchObject({ _tag: 'Success', success: expected });
-  expect(packed.list).toEqual(expected);
+it.effect(
+  'packRelease writes the release commit into the CLI tarball and leaves no release file behind',
+  () =>
+    Effect.gen(function* () {
+      const packed = yield* pack({});
 
-  expect(packed.outputEntries).toEqual([
-    'packages.json',
-    'sqve-stomme-1.2.3.tgz',
-    'sqve-stomme-ts-style-2.0.0.tgz',
-  ]);
-});
+      expect(packed.releaseFileInTarball).toBe(`{ "commit": "${commit}" }\n`);
+      expect(packed.hasReleaseFile).toBe(false);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('packRelease writes the release commit into the CLI tarball and leaves no release file behind', async () => {
-  const packed = await pack({});
+it.effect('packRelease keeps an already published CLI as a gate candidate', () =>
+  Effect.gen(function* () {
+    const packed = yield* pack({ published: [`${cli}@1.2.3`, `${style}@1.0.0`] });
 
-  expect(packed.releaseFileInTarball).toBe(`{ "commit": "${commit}" }\n`);
-  expect(packed.hasReleaseFile).toBe(false);
-});
+    expect(packed.list).toEqual([
+      { name: style, version: '2.0.0', file: 'sqve-stomme-ts-style-2.0.0.tgz', publish: true },
+      { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz', publish: false },
+    ]);
 
-it('packRelease keeps an already published CLI as a gate candidate', async () => {
-  const packed = await pack({ published: [`${cli}@1.2.3`, `${style}@1.0.0`] });
+    expect(packed.hasReleaseFile).toBe(false);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(packed.list).toEqual([
-    { name: style, version: '2.0.0', file: 'sqve-stomme-ts-style-2.0.0.tgz', publish: true },
-    { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz', publish: false },
-  ]);
+it.effect(
+  'packRelease refuses an unpublished version that differs from its pin before packing',
+  () =>
+    Effect.gen(function* () {
+      const pin = '1.0.0';
+      const files = { ...repository, 'packages.toml': `"${style}" = "${pin}"\n` };
+      const packed = yield* pack({ files });
 
-  expect(packed.hasReleaseFile).toBe(false);
-});
+      expect(packed.result).toMatchObject({
+        _tag: 'Failure',
+        failure: {
+          _tag: 'PackRefused',
+          refusal: { reason: 'release-pin-mismatch', name: style, pin, version: '2.0.0' },
+        },
+      });
 
-it('packRelease refuses an unpublished version that differs from its pin before packing', async () => {
-  const pin = '1.0.0';
-  const files = { ...repository, 'packages.toml': `"${style}" = "${pin}"\n` };
-  const packed = await pack({ files });
+      expect(packed.outputEntries).toEqual([]);
+      expect(packed.hasReleaseFile).toBe(false);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(packed.result).toMatchObject({
-    _tag: 'Failure',
-    failure: {
-      _tag: 'PackRefused',
-      refusal: { reason: 'release-pin-mismatch', name: style, pin, version: '2.0.0' },
-    },
-  });
+it.effect('packRelease lists only the gate candidate when npm has every version', () =>
+  Effect.gen(function* () {
+    const files = { ...repository, 'packages.toml': `"${style}" = "1.0.0"\n` };
+    const packed = yield* pack({ files, published: [`${cli}@1.2.3`, `${style}@2.0.0`] });
 
-  expect(packed.outputEntries).toEqual([]);
-  expect(packed.hasReleaseFile).toBe(false);
-});
+    expect(packed.list).toEqual([
+      { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz', publish: false },
+    ]);
 
-it('packRelease lists only the gate candidate when npm has every version', async () => {
-  const files = { ...repository, 'packages.toml': `"${style}" = "1.0.0"\n` };
-  const packed = await pack({ files, published: [`${cli}@1.2.3`, `${style}@2.0.0`] });
+    expect(packed.outputEntries).toEqual(['packages.json', 'sqve-stomme-1.2.3.tgz']);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(packed.list).toEqual([
-    { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz', publish: false },
-  ]);
+it.effect('packRelease packs every public package without asking npm when the scope is all', () =>
+  Effect.gen(function* () {
+    const packed = yield* pack({ published: 'unreachable', scope: { kind: 'all' } });
 
-  expect(packed.outputEntries).toEqual(['packages.json', 'sqve-stomme-1.2.3.tgz']);
-});
+    expect(packed.list).toMatchObject([
+      { name: style, publish: false },
+      { name: cli, publish: false },
+    ]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('packRelease packs every public package without asking npm when the scope is all', async () => {
-  const packed = await pack({ published: 'unreachable', scope: { kind: 'all' } });
+it.effect('packRelease fails and lists nothing when npm cannot say whether it has a version', () =>
+  Effect.gen(function* () {
+    const packed = yield* pack({ published: 'unreachable' });
 
-  expect(packed.list).toMatchObject([
-    { name: style, publish: false },
-    { name: cli, publish: false },
-  ]);
-});
+    expect(packed.result).toMatchObject({
+      _tag: 'Failure',
+      failure: { _tag: 'RegistryFailure' },
+    });
 
-it('packRelease fails and lists nothing when npm cannot say whether it has a version', async () => {
-  const packed = await pack({ published: 'unreachable' });
+    expect(packed.result).toHaveProperty(
+      'failure.output',
+      expect.stringMatching(/^npm error code ENOTFOUND: view .+@.+ version --json\n$/u),
+    );
 
-  expect(packed.result).toMatchObject({ _tag: 'Failure', failure: { _tag: 'RegistryFailure' } });
+    expect(packed.outputEntries).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(packed.result).toHaveProperty(
-    'failure.output',
-    expect.stringMatching(/^npm error code ENOTFOUND: view .+@.+ version --json\n$/u),
-  );
-
-  expect(packed.outputEntries).toEqual([]);
-});
-
-it.each([
+it.effect.each([
   { name: 'another version', tag: 'v1.2.4' },
   { name: 'the version without the prefix', tag: '1.2.3' },
-])('packRelease refuses a tag that names $name and packs nothing', async ({ tag }) => {
-  const packed = await pack({ scope: { kind: 'release', tag } });
+])('packRelease refuses a tag that names $name and packs nothing', ({ tag }) =>
+  Effect.gen(function* () {
+    const packed = yield* pack({ scope: { kind: 'release', tag } });
 
-  expect(packed.result).toMatchObject({
-    _tag: 'Failure',
-    failure: {
-      _tag: 'PackRefused',
-      refusal: { reason: 'tag-version-mismatch', tag, version: '1.2.3' },
-    },
-  });
+    expect(packed.result).toMatchObject({
+      _tag: 'Failure',
+      failure: {
+        _tag: 'PackRefused',
+        refusal: { reason: 'tag-version-mismatch', tag, version: '1.2.3' },
+      },
+    });
 
-  expect(packed.outputEntries).toEqual([]);
-});
+    expect(packed.outputEntries).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('packRelease refuses an output folder that holds a file and packs nothing', async () => {
-  const packed = await pack({ outputFiles: { 'old.tgz': 'previous run' } });
+it.effect('packRelease refuses an output folder that holds a file and packs nothing', () =>
+  Effect.gen(function* () {
+    const packed = yield* pack({ outputFiles: { 'old.tgz': 'previous run' } });
 
-  expect(packed.result).toMatchObject({
-    _tag: 'Failure',
-    failure: { _tag: 'PackRefused', refusal: { reason: 'output-not-empty', path: packed.output } },
-  });
+    expect(packed.result).toMatchObject({
+      _tag: 'Failure',
+      failure: {
+        _tag: 'PackRefused',
+        refusal: { reason: 'output-not-empty', path: packed.output },
+      },
+    });
 
-  expect(packed.outputEntries).toEqual(['old.tgz']);
-});
+    expect(packed.outputEntries).toEqual(['old.tgz']);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('packRelease refuses a prerelease package before packing any tarball', async () => {
-  const version = '2.0.0-rc.1';
+it.effect('packRelease refuses a prerelease package before packing any tarball', () =>
+  Effect.gen(function* () {
+    const version = '2.0.0-rc.1';
 
-  const files = {
-    ...repository,
-    'packages/imports/package.json': manifest({
-      name: '@sqve/stomme-ts-imports',
-      version: '2.0.0',
-    }),
-    'packages/style/package.json': manifest({ name: style, version }),
-  };
+    const files = {
+      ...repository,
+      'packages/imports/package.json': manifest({
+        name: '@sqve/stomme-ts-imports',
+        version: '2.0.0',
+      }),
+      'packages/style/package.json': manifest({ name: style, version }),
+    };
 
-  const packed = await pack({ files });
+    const packed = yield* pack({ files });
 
-  expect(packed.result).toMatchObject({
-    _tag: 'Failure',
-    failure: {
-      _tag: 'PackRefused',
-      refusal: { reason: 'prerelease-version', name: style, version },
-    },
-  });
+    expect(packed.result).toMatchObject({
+      _tag: 'Failure',
+      failure: {
+        _tag: 'PackRefused',
+        refusal: { reason: 'prerelease-version', name: style, version },
+      },
+    });
 
-  expect(packed.outputEntries).toEqual([]);
-  expect(packed.hasReleaseFile).toBe(false);
-});
+    expect(packed.outputEntries).toEqual([]);
+    expect(packed.hasReleaseFile).toBe(false);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('packRelease refuses a repository without the CLI package', async () => {
-  const { 'packages/cli/package.json': _removed, ...files } = repository;
-  const packed = await pack({ files });
+it.effect('packRelease refuses a repository without the CLI package', () =>
+  Effect.gen(function* () {
+    const { 'packages/cli/package.json': _removed, ...files } = repository;
+    const packed = yield* pack({ files });
 
-  expect(packed.result).toMatchObject({
-    _tag: 'Failure',
-    failure: { _tag: 'PackRefused', refusal: { reason: 'no-cli-package' } },
-  });
-});
+    expect(packed.result).toMatchObject({
+      _tag: 'Failure',
+      failure: { _tag: 'PackRefused', refusal: { reason: 'no-cli-package' } },
+    });
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('packRelease fails with the package that cannot be packed, lists nothing and leaves no release file behind', async () => {
-  const failing = manifest({
-    name: cli,
-    version: '1.2.3',
-    files: ['release.json'],
-    scripts: { prepack: 'echo "build failed" && exit 1' },
-  });
+it.effect(
+  'packRelease fails with the package that cannot be packed, lists nothing and leaves no release file behind',
+  () =>
+    Effect.gen(function* () {
+      const failing = manifest({
+        name: cli,
+        version: '1.2.3',
+        files: ['release.json'],
+        scripts: { prepack: 'echo "build failed" && exit 1' },
+      });
 
-  const packed = await pack({ files: { ...repository, 'packages/cli/package.json': failing } });
+      const packed = yield* pack({
+        files: { ...repository, 'packages/cli/package.json': failing },
+      });
 
-  expect(packed.result).toMatchObject({
-    _tag: 'Failure',
-    failure: { _tag: 'PackFailed', path: 'packages/cli/package.json' },
-  });
+      expect(packed.result).toMatchObject({
+        _tag: 'Failure',
+        failure: { _tag: 'PackFailed', path: 'packages/cli/package.json' },
+      });
 
-  expect(packed.list).toBeUndefined();
-  expect(packed.hasReleaseFile).toBe(false);
-});
+      expect(packed.list).toBeUndefined();
+      expect(packed.hasReleaseFile).toBe(false);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 it.each([
   {

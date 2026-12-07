@@ -36,82 +36,88 @@ const workflows = ['.github/workflows/sync-update.yml', '.github/workflows/ocr.y
 const initArguments = ['init', '--name', 'gate'];
 
 // A folder with files could hold a workflow that this release did not write.
-const folderProblem = (folder: string) =>
-  Effect.gen(function* () {
+const folderProblem = Effect.fn('folderProblem')(
+  function* (folder: string) {
     const fileSystem = yield* FileSystem.FileSystem;
     const entries = yield* fileSystem.readDirectory(folder);
 
     return entries.length === 0
       ? undefined
       : `${folder} must be empty; remove its contents before running the check.`;
-  }).pipe(Effect.catch((error) => Effect.succeed(`Could not read ${folder}: ${error.message}`)));
+  },
+  (effect, folder) =>
+    effect.pipe(
+      Effect.catch((error) => Effect.succeed(`Could not read ${folder}: ${error.message}`)),
+    ),
+);
 
-const workflowProblem = (root: string, workflow: string, request: PinRequest) =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const skeleton = yield* fileSystem.readFileString(join(root, skeletonFolder, workflow));
-    const expected = renderWorkflow(skeleton, request.version, request.commit);
-    const path = join(request.folder, workflow);
-    const read = yield* Effect.result(fileSystem.readFileString(path));
+const workflowProblem = Effect.fn('workflowProblem')(function* (
+  root: string,
+  workflow: string,
+  request: PinRequest,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const skeleton = yield* fileSystem.readFileString(join(root, skeletonFolder, workflow));
+  const expected = renderWorkflow(skeleton, request.version, request.commit);
+  const path = join(request.folder, workflow);
+  const read = yield* Effect.result(fileSystem.readFileString(path));
 
-    if (Result.isFailure(read)) {
-      return `Could not read ${path}: ${read.failure.message}`;
-    }
+  if (Result.isFailure(read)) {
+    return `Could not read ${path}: ${read.failure.message}`;
+  }
 
-    const difference = workflowDifference(expected, read.success);
+  const difference = workflowDifference(expected, read.success);
 
-    return difference === undefined
-      ? undefined
-      : `${path} differs.\n${describeDifference(difference)}`;
-  });
+  return difference === undefined
+    ? undefined
+    : `${path} differs.\n${describeDifference(difference)}`;
+});
 
 // Runs the release's `stomme init` in an empty folder and requires each workflow it writes to
 // equal its skeleton with the release commit and the version. The commit override is removed,
 // so only the commit that the release holds can pass.
-export const checkPin = (
+export const checkPin = Effect.fn('checkPin')(function* (
   root: string,
   request: PinRequest,
-): Effect.Effect<
+): Effect.fn.Return<
   Outcome,
   PlatformError.PlatformError,
   FileSystem.FileSystem | ChildProcessSpawner
-> =>
-  Effect.gen(function* () {
-    const unusableFolder = yield* folderProblem(request.folder);
+> {
+  const unusableFolder = yield* folderProblem(request.folder);
 
-    if (unusableFolder !== undefined) {
-      return failedAt('folder', unusableFolder);
-    }
+  if (unusableFolder !== undefined) {
+    return failedAt('folder', unusableFolder);
+  }
 
-    const init = yield* runProcess(request.stomme, initArguments, {
-      cwd: request.folder,
-      env: { [overrideVariable]: undefined },
-    });
-
-    if (init.exitCode !== 0) {
-      return failedAt('init', init.output);
-    }
-
-    const checks = workflows.map((workflow) => workflowProblem(root, workflow, request));
-    const problems = (yield* Effect.all(checks)).filter((problem) => problem !== undefined);
-
-    return problems.length === 0 ? passed : failedAt('pin', problems.join('\n'));
+  const init = yield* runProcess(request.stomme, initArguments, {
+    cwd: request.folder,
+    env: { [overrideVariable]: undefined },
   });
 
+  if (init.exitCode !== 0) {
+    return failedAt('init', init.output);
+  }
+
+  const checks = workflows.map((workflow) => workflowProblem(root, workflow, request));
+  const problems = (yield* Effect.all(checks)).filter((problem) => problem !== undefined);
+
+  return problems.length === 0 ? passed : failedAt('pin', problems.join('\n'));
+});
+
 // The tarballs of the release and the CLI among them, whose version is the release's version.
-export const readCandidate = (
+export const readCandidate = Effect.fn('readCandidate')(function* (
   tarballs: string,
-): Effect.Effect<
+): Effect.fn.Return<
   { readonly packages: readonly PackedPackage[]; readonly cli: PackedPackage } | undefined,
   PlatformError.PlatformError | Schema.SchemaError,
   FileSystem.FileSystem
-> =>
-  Effect.gen(function* () {
-    const packages = yield* readPackedPackages(tarballs);
-    const cli = packages.find(({ name }) => name === cliPackage);
+> {
+  const packages = yield* readPackedPackages(tarballs);
+  const cli = packages.find(({ name }) => name === cliPackage);
 
-    return cli === undefined ? undefined : { packages, cli };
-  });
+  return cli === undefined ? undefined : { packages, cli };
+});
 
 export const noCandidate = (tarballs: string): Outcome =>
   failedAt('candidate', `${tarballs} lists no ${cliPackage} tarball.`);

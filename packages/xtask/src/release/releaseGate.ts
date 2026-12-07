@@ -18,20 +18,22 @@ const tarballOverrides = (tarballs: string, packages: readonly PackedPackage[]) 
     ]),
   );
 
-const install = (request: ReleaseRequest, packages: readonly PackedPackage[]) =>
-  Effect.gen(function* () {
-    const options = { cwd: request.folder };
-    const overrides = JSON.stringify(tarballOverrides(request.tarballs, packages));
-    const setArguments = ['config', 'set', '--location', 'project', '--json', 'overrides'];
-    const overridden = yield* runProcess(request.pnpm, [...setArguments, overrides], options);
+const install = Effect.fn('install')(function* (
+  request: ReleaseRequest,
+  packages: readonly PackedPackage[],
+) {
+  const options = { cwd: request.folder };
+  const overrides = JSON.stringify(tarballOverrides(request.tarballs, packages));
+  const setArguments = ['config', 'set', '--location', 'project', '--json', 'overrides'];
+  const overridden = yield* runProcess(request.pnpm, [...setArguments, overrides], options);
 
-    if (overridden.exitCode !== 0) {
-      return overridden;
-    }
+  if (overridden.exitCode !== 0) {
+    return overridden;
+  }
 
-    // A changed override changes the lockfile, which pnpm refuses by default in CI.
-    return yield* runProcess(request.pnpm, ['install', '--no-frozen-lockfile'], options);
-  });
+  // A changed override changes the lockfile, which pnpm refuses by default in CI.
+  return yield* runProcess(request.pnpm, ['install', '--no-frozen-lockfile'], options);
+});
 
 const importsPackage = '@sqve/stomme-ts-imports';
 const importsRule = 'stomme-imports/module-boundaries';

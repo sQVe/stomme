@@ -18,27 +18,25 @@ export type PackedPackage = typeof packedPackageSchema.Type;
 
 const listSchema = Schema.fromJsonString(Schema.Array(packedPackageSchema));
 
-export const writePackedPackages = (
+export const writePackedPackages = Effect.fn('writePackedPackages')(function* (
   folder: string,
   packages: readonly PackedPackage[],
-): Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const text = `${JSON.stringify(packages, undefined, 2)}\n`;
+): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const text = `${JSON.stringify(packages, undefined, 2)}\n`;
 
-    yield* fileSystem.writeFileString(join(folder, listFile), text);
-  });
+  yield* fileSystem.writeFileString(join(folder, listFile), text);
+});
 
-export const readPackedPackages = (
+export const readPackedPackages = Effect.fn('readPackedPackages')(function* (
   folder: string,
-): Effect.Effect<
+): Effect.fn.Return<
   readonly PackedPackage[],
   PlatformError.PlatformError | Schema.SchemaError,
   FileSystem.FileSystem
-> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const text = yield* fileSystem.readFileString(join(folder, listFile));
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const text = yield* fileSystem.readFileString(join(folder, listFile));
 
-    return yield* Schema.decodeUnknownEffect(listSchema)(text);
-  });
+  return yield* Schema.decodeUnknownEffect(listSchema)(text);
+});

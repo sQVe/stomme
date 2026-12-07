@@ -44,49 +44,46 @@ const parsePackagePins = (file: string, text: string) =>
   });
 
 // The npm packages of a release, each with the version a project selects.
-export const readPackagePins = (
+export const readPackagePins = Effect.fn('readPackagePins')(function* (
   file: string,
-): Effect.Effect<
+): Effect.fn.Return<
   Record<string, string>,
   InvalidPackagePins | PlatformError.PlatformError | Schema.SchemaError,
   FileSystem.FileSystem
-> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const text = yield* fileSystem.readFileString(file);
-    const table = yield* parsePackagePins(file, text);
-    const pins = yield* Schema.decodeUnknownEffect(packagePinsSchema)(table);
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const text = yield* fileSystem.readFileString(file);
+  const table = yield* parsePackagePins(file, text);
+  const pins = yield* Schema.decodeUnknownEffect(packagePinsSchema)(table);
 
-    return { ...pins };
-  });
+  return { ...pins };
+});
 
 // The build copies the foundation and the package pins beside the built code, so an installed
 // package holds them. Source code has no copy and reads the repository's, three folders up.
-const releaseFilesFolder = (codeFolder: string) =>
-  Effect.gen(function* () {
-    const hasCopy = (yield* pathKind(join(codeFolder, 'foundation'))) === 'directory';
+const releaseFilesFolder = Effect.fn('releaseFilesFolder')(function* (codeFolder: string) {
+  const hasCopy = (yield* pathKind(join(codeFolder, 'foundation'))) === 'directory';
 
-    return hasCopy ? codeFolder : join(codeFolder, '../../..');
-  });
+  return hasCopy ? codeFolder : join(codeFolder, '../../..');
+});
 
 // The package that holds the code folder is the release: its version, its foundation and its
 // package pins.
-export const readReleaseFrom = (
+export const readReleaseFrom = Effect.fn('readReleaseFrom')(function* (
   codeFolder: string,
-): Effect.Effect<
+): Effect.fn.Return<
   Release,
   InvalidPackagePins | PlatformError.PlatformError | Schema.SchemaError,
   FileSystem.FileSystem
-> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const packageText = yield* fileSystem.readFileString(join(codeFolder, '../package.json'));
-    const manifest = yield* Schema.decodeUnknownEffect(packageSchema)(packageText);
-    const folder = yield* releaseFilesFolder(codeFolder);
-    const packagePins = yield* readPackagePins(join(folder, 'packages.toml'));
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const packageText = yield* fileSystem.readFileString(join(codeFolder, '../package.json'));
+  const manifest = yield* Schema.decodeUnknownEffect(packageSchema)(packageText);
+  const folder = yield* releaseFilesFolder(codeFolder);
+  const packagePins = yield* readPackagePins(join(folder, 'packages.toml'));
 
-    return { foundation: join(folder, 'foundation'), version: manifest.version, packagePins };
-  });
+  return { foundation: join(folder, 'foundation'), version: manifest.version, packagePins };
+});
 
 // `src/` in a checkout and `dist/` in a built package sit at the same depth.
 const ownCodeFolder = fileURLToPath(new URL('../', import.meta.url));
