@@ -1,5 +1,6 @@
 import type { Heading, Link, Nodes, Root, RootContent, TableCell } from 'mdast';
 import { fromMarkdown } from 'mdast-util-from-markdown';
+import type { Extension } from 'mdast-util-from-markdown';
 import { gfmTableFromMarkdown } from 'mdast-util-gfm-table';
 import { gfmTable } from 'micromark-extension-gfm-table';
 
@@ -10,11 +11,11 @@ export interface MarkdownDocument {
 
 const sectionDepth = 2;
 
-export const parseMarkdown = (source: string): MarkdownDocument => ({
+export const parseMarkdown = (source: string, extension?: Extension): MarkdownDocument => ({
   source,
   tree: fromMarkdown(source, {
     extensions: [gfmTable()],
-    mdastExtensions: [gfmTableFromMarkdown()],
+    mdastExtensions: [gfmTableFromMarkdown(), extension ?? {}],
   }),
 });
 

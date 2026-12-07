@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 
 import type { Nodes } from 'mdast';
+import type { Extension } from 'mdast-util-from-markdown';
 
 import { parseMarkdown, plainText } from '../markdown.ts';
 
@@ -98,6 +99,69 @@ export const relativeLink = (target: string): RelativeLink | undefined => {
   const anchor = anchorParts.join('#');
 
   return { path, anchor: anchor === '' ? undefined : anchor };
+};
+
+const leadingDirectorySteps = /^(?:\.{1,2}\/)+/u;
+const byteOrderMark = '\uFEFF';
+
+// encodeURIComponent leaves parentheses, which would close a Markdown destination. It throws on a
+// lone surrogate, which the file system already reads as U+FFFD.
+const urlSegment = (segment: string) =>
+  segment === '..'
+    ? segment
+    : encodeURIComponent(segment.toWellFormed()).replaceAll('(', '%28').replaceAll(')', '%29');
+
+// Move the URL's base while keeping the spelling of the rest of the destination.
+const rebaseTarget = (target: string, from: string, to: string) => {
+  const steps = leadingDirectorySteps.exec(target)?.[0] ?? '';
+  const base = posix.join(from, steps);
+  const folder = posix.relative(to, base) || '.';
+  const urlFolder = folder.split('/').map(urlSegment).join('/');
+
+  return `${urlFolder}/${target.slice(steps.length)}`;
+};
+
+const rebaseLinksInText = (source: string, from: string, to: string): string => {
+  const chunks: string[] = [];
+  let copied = 0;
+
+  const extension: Extension = {
+    afterExit(token) {
+      const isDestination =
+        token.type === 'resourceDestinationString' || token.type === 'definitionDestinationString';
+
+      if (!isDestination) {
+        return;
+      }
+
+      const node = this.stack.at(-1);
+
+      if (node === undefined || !('url' in node) || relativeLink(node.url) === undefined) {
+        return;
+      }
+
+      const start = token.start.offset;
+      const end = token.end.offset;
+      const target = source.slice(start, end);
+
+      chunks.push(source.slice(copied, start), rebaseTarget(target, from, to));
+      copied = end;
+    },
+  };
+
+  parseMarkdown(source, extension);
+  chunks.push(source.slice(copied));
+
+  return chunks.join('');
+};
+
+const leadingByteOrderMarks = new RegExp(`^${byteOrderMark}+`, 'u');
+
+// The Markdown parser skips a byte order mark, so its token offsets start after it.
+export const rebaseMarkdownLinks = (source: string, from: string, to: string): string => {
+  const marks = leadingByteOrderMarks.exec(source)?.[0] ?? '';
+
+  return marks + rebaseLinksInText(source.slice(marks.length), from, to);
 };
 
 // Returns undefined for a path that climbs above the folder it starts from.

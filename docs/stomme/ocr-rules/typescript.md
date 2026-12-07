@@ -1,4 +1,4 @@
-Apply stomme's coding guides below. Each guide starts with its repository path. Resolve its relative links from that path, and read linked files with file_read.
+Apply stomme's coding guides below. Each guide starts with its repository path. Resolve relative links from docs/stomme/ocr-rules/, and read linked files with file_read.
 
 File: docs/stomme/shared/coding.md
 
@@ -20,13 +20,13 @@ defaults.
 - Fix a bug once at its root cause, in the function all callers share, not only the caller the
   report names.
 - Parse untrusted values once at the boundary and pass trusted types inward. Follow
-  [ADR 0005](./adr/0005-results-and-parse-once.md) for results and parsing.
+  [ADR 0005](../shared/adr/0005-results-and-parse-once.md) for results and parsing.
 - Reject invalid states where they enter the system, and report the error there.
 - Check each reason to reject in its own guard, with its own error message.
 
 ## Drop backwards compatibility by default
 
-Follow [ADR 0008](./adr/0008-backwards-compatibility.md) for compatibility and saved formats.
+Follow [ADR 0008](../shared/adr/0008-backwards-compatibility.md) for compatibility and saved formats.
 
 - On an interface change, update its callers in the repository and delete the old path.
 - Do not keep deprecated aliases, optional parameters for the old call shape, branches for old
@@ -37,7 +37,7 @@ Follow [ADR 0008](./adr/0008-backwards-compatibility.md) for compatibility and s
 
 ## Keep functions small
 
-Follow [ADR 0009](./adr/0009-advisory-review-signals.md) for size review signals.
+Follow [ADR 0009](../shared/adr/0009-advisory-review-signals.md) for size review signals.
 
 - One function, one job. Split anything that does two.
 - Review functions over 60 lines, files over 500 lines, and functions with more than 4 parameters.
@@ -46,7 +46,7 @@ Follow [ADR 0009](./adr/0009-advisory-review-signals.md) for size review signals
 - Extract a phase or callback when its name and boundary make the caller clearer.
 - Declare a helper before the function that uses it. Do not define one in the middle of unrelated
   steps.
-- When a linter flags complexity, simplify the code. The [weakened-test ratchet](./ratchet.md)
+- When a linter flags complexity, simplify the code. The [weakened-test ratchet](../shared/ratchet.md)
   rejects new lint and type-check suppressions.
 
 ## Separate logical steps
@@ -84,8 +84,8 @@ Follow [ADR 0009](./adr/0009-advisory-review-signals.md) for size review signals
 
 ## Write tests that can fail
 
-Follow [ADR 0007](./adr/0007-test-placement-and-fakes.md) for test placement and fakes, and
-[ADR 0006](./adr/0006-side-effect-records.md) for side effects.
+Follow [ADR 0007](../shared/adr/0007-test-placement-and-fakes.md) for test placement and fakes, and
+[ADR 0006](../shared/adr/0006-side-effect-records.md) for side effects.
 
 - Make each test defend one observable behavior: an output, a state change, or an error. If you
   cannot say what breaks for the caller, do not write it.
@@ -112,12 +112,12 @@ File: docs/stomme/languages/typescript/guide.md
 
 # TypeScript coding guide
 
-Apply these rules with the [general coding guide](../../shared/coding.md) to every TypeScript file,
+Apply these rules with the [general coding guide](../shared/coding.md) to every TypeScript file,
 tests included.
 
 ## Types
 
-Follow [ADR 0005](../../shared/adr/0005-results-and-parse-once.md) for results, errors, and parsing.
+Follow [ADR 0005](../shared/adr/0005-results-and-parse-once.md) for results, errors, and parsing.
 
 - Model variants as a discriminated union, not as a bag of optional fields or a second boolean that
   must stay in sync with the first.
@@ -134,7 +134,7 @@ Follow [ADR 0005](../../shared/adr/0005-results-and-parse-once.md) for results, 
 ## Test placement
 
 A unit test sits beside its owner as `<owner>.test.ts` or `<owner><Behavior>.test.ts`, following
-[ADR 0007](../../shared/adr/0007-test-placement-and-fakes.md).
+[ADR 0007](../shared/adr/0007-test-placement-and-fakes.md).
 
 A layer guide may narrow this rule.
 
@@ -142,14 +142,14 @@ File: docs/stomme/layers/effect/guide.md
 
 # Effect guide
 
-Apply these rules with the [TypeScript coding guide](../../languages/typescript/guide.md) to every
+Apply these rules with the [TypeScript coding guide](../languages/typescript/guide.md) to every
 package whose source imports `effect` or an `effect/*` module. Other packages of the project keep
-the default mechanisms. Each rule starts with its ID in the [rules table](../../shared/rules.md).
+the default mechanisms. Each rule starts with its ID in the [rules table](../shared/rules.md).
 
 These rules replace the default mechanism of
-[ADR 0005](../../shared/adr/0005-results-and-parse-once.md) and of
-[ADR 0006](../../shared/adr/0006-side-effect-records.md). The principles of both ADRs still apply.
-[ADR 0012](../../shared/adr/0012-effect-mechanism.md) gives the reasons.
+[ADR 0005](../shared/adr/0005-results-and-parse-once.md) and of
+[ADR 0006](../shared/adr/0006-side-effect-records.md). The principles of both ADRs still apply.
+[ADR 0012](../shared/adr/0012-effect-mechanism.md) gives the reasons.
 
 The `effect` package ships its own docs for agents: `node_modules/effect/AGENTS.md` and the examples
 in `node_modules/effect/ai-docs/`. Read them at the version the project pins, not on the web. Where

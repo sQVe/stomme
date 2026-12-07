@@ -32,7 +32,7 @@ export const checkProject = Effect.fn('checkProject')(function* (
   const moduleRowProblems =
     config === undefined ? [] : yield* checkModuleRowPaths(root, config.modules);
 
-  return [
+  const problems = [
     ...installationProblems(installation),
     ...syncedProblems,
     ...requiredPartProblems,
@@ -42,4 +42,14 @@ export const checkProject = Effect.fn('checkProject')(function* (
     ...moduleRowProblems,
     ...workflowPinProblems,
   ];
+
+  const violations = config?.violations ?? [];
+
+  return problems.filter(
+    (problem) =>
+      !violations.some(
+        ({ path, rule, key }) =>
+          path === problem.path && rule === problem.rule && key === problem.key,
+      ),
+  );
 });

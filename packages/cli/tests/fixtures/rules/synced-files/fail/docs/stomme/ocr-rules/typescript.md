@@ -1,10 +1,10 @@
-Apply stomme's coding guides below. Each guide starts with its repository path. Resolve its relative links from that path, and read linked files with file_read.
+Apply stomme's coding guides below. Each guide starts with its repository path. Resolve relative links from docs/stomme/ocr-rules/, and read linked files with file_read.
 
 File: docs/stomme/shared/coding.md
 
 # Coding
 
-See [the rules](rules.md).
+See [the rules](../shared/rules.md).
 
 File: docs/stomme/languages/typescript/guide.md
 

@@ -8,23 +8,35 @@ import { fixtureRelease } from '../tests/fixtureRelease.ts';
 import { pathsAndRules } from '../tests/pathsAndRules.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import { checkProject } from './checkProject.ts';
+import { readRelease } from './sync/foundation.ts';
+import type { Release } from './sync/foundation.ts';
 import { syncProject } from './sync/sync.ts';
 
 type Files = Readonly<Record<string, string>>;
 
 // Syncs a project with a valid `stomme.toml` first, then writes the files that drift from it.
-const check = Effect.fn('check')(function* (files: Files, drift: Files = {}) {
+const checkedProblems = Effect.fn('checkedProblems')(function* (
+  files: Files,
+  drift: Files = {},
+  release: Release = fixtureRelease,
+) {
   const root = yield* writeProject(files);
 
-  yield* syncProject(root, fixtureRelease).pipe(
-    Effect.catchTag('InstallationRefusal', () => Effect.void),
-  );
+  yield* syncProject(root, release).pipe(Effect.catchTag('InstallationRefusal', () => Effect.void));
 
   for (const [path, text] of Object.entries(drift)) {
     yield* writeText(root, path, text);
   }
 
-  return pathsAndRules(yield* checkProject(root, fixtureRelease));
+  return yield* checkProject(root, release);
+});
+
+const check = Effect.fn('check')(function* (
+  files: Files,
+  drift: Files = {},
+  release: Release = fixtureRelease,
+) {
+  return pathsAndRules(yield* checkedProblems(files, drift, release));
 });
 
 const movingCall =
@@ -68,6 +80,49 @@ it.effect('checkProject reports the problems of every check in one run', () =>
       ['stomme.toml', 'role-name'],
       ['stomme.toml', 'module-row-path'],
       ['.github/workflows/review.yml', 'workflow-pin'],
+    ]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('checkProject skips only problems that match a recorded violation', () =>
+  Effect.gen(function* () {
+    const files = {
+      ...completeProject,
+      'stomme.toml': `${minimalConfigText}
+[[violations]]
+path = "stomme.toml"
+rule = "module-row-path"
+key = "a:src/a.ts"
+
+[[violations]]
+path = "stomme.toml"
+rule = "folder-module-entry"
+key = "b:src/b.ts"
+
+[[violations]]
+path = "other/stomme.toml"
+rule = "module-row-path"
+key = "c:src/c.ts"
+
+[modules.a]
+path = "src/a.ts"
+
+[modules.b]
+path = "src/b.ts"
+
+[modules.c]
+path = "src/c.ts"
+`,
+    };
+
+    const release = yield* readRelease;
+
+    const problems = yield* checkedProblems(files, {}, release);
+    const identities = problems.map(({ path, rule, key }) => [path, rule, key]);
+
+    expect(identities).toEqual([
+      ['stomme.toml', 'module-row-path', 'b:src/b.ts'],
+      ['stomme.toml', 'module-row-path', 'c:src/c.ts'],
     ]);
   }).pipe(Effect.provide(NodeServices.layer)),
 );

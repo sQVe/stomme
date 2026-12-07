@@ -178,7 +178,6 @@ export const syncProject = Effect.fn('syncProject')(function* (
     return yield* refuse({ reason: 'broken-link', path, target: broken.target });
   }
 
-  // Rule text quotes each guide under the guide's own path, so its links are not checked here.
   const ruleFiles = renderOcrRules(foundation, config, yield* readProjectRules(root));
   const record = yield* readRecordAt(root, recordPath);
   const plan = yield* planOwned(root, syncedFolder, [...files, ...ruleFiles], record);

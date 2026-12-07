@@ -109,6 +109,24 @@ it.effect('readProjectRules reads a rule that names a file from the folder of th
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect('readProjectRules rebases links from a project rule text file', () =>
+  Effect.gen(function* () {
+    const rules = yield* rulesOf({
+      [ruleFile]: oneRule('rules/review.md'),
+      '.opencodereview/rules/review.md': '[Policy](./policy.md#naming)\n',
+      '.opencodereview/rules/policy.md': '# Naming\n',
+    });
+
+    expect(rules?.rules).toEqual([
+      {
+        name: 'web',
+        path: 'src/**',
+        rule: '[Policy](../../../.opencodereview/rules/policy.md#naming)',
+      },
+    ]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect.each(['review.MD', 'review.markdown', 'review.txt', 'review.TxT'])(
   'readProjectRules reads the rule text file %s',
   (file) =>
