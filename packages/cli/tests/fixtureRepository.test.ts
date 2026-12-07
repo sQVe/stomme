@@ -20,3 +20,13 @@ it.effect('copies a fixture without a target branch out of the stomme repository
     expect(yield* fileSystem.readDirectory(root)).toEqual(yield* fileSystem.readDirectory(fixture));
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
+
+it.effect('tracks the files a fixture adds to its target branch', () =>
+  Effect.gen(function* () {
+    const withBase = join(repositoryRoot, 'packages/cli/tests/fixtures/rules/weakened-test/fail');
+    const root = yield* fixtureRepository(withBase);
+    const listed = yield* runGit(root, ['ls-files', '--error-unmatch', 'src/helper.ts']);
+
+    expect(listed.exitCode).toBe(0);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);

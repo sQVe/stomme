@@ -27,7 +27,8 @@ const commitTarget = Effect.fn('commitTarget')(function* (root: string, base: st
 // Copies a rule fixture to a temporary folder, so the checks that compare with a target branch
 // never read the stomme repository around it. A fixture that compares with a target branch keeps
 // that branch's files in `.git-base/`, and its copy is a repository whose `refs/remotes/origin/main`
-// holds those files. Any other copy sits outside a repository.
+// holds those files, with the fixture's files staged as a change would commit them. Any other copy
+// sits outside a repository.
 export const fixtureRepository = Effect.fn('fixtureRepository')(function* (
   fixture: string,
 ): Effect.fn.Return<
@@ -39,7 +40,9 @@ export const fixtureRepository = Effect.fn('fixtureRepository')(function* (
   const root = yield* fileSystem.makeTempDirectoryScoped();
   const base = join(fixture, baseFolder);
 
-  if (yield* fileSystem.exists(base)) {
+  const hasBase = yield* fileSystem.exists(base);
+
+  if (hasBase) {
     yield* commitTarget(root, base);
   }
 
@@ -47,6 +50,10 @@ export const fixtureRepository = Effect.fn('fixtureRepository')(function* (
     if (name !== baseFolder) {
       yield* fileSystem.copy(join(fixture, name), join(root, name));
     }
+  }
+
+  if (hasBase) {
+    yield* git(root, ['add', '--all']);
   }
 
   return root;
