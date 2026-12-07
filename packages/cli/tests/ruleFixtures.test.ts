@@ -89,6 +89,10 @@ const usesUnlistedFramework = (root: string) =>
     ),
   );
 
+// Outside a repository `weakened-test` compares nothing, so its pass fixture needs a target branch.
+const hasTargetBranch = (root: string) =>
+  Effect.flatMap(FileSystem.FileSystem, (fileSystem) => fileSystem.exists(join(root, '.git-base')));
+
 // Shows that a pass fixture meets the condition its rule applies under, where a needed file alone
 // does not show it.
 const meetsCondition: Partial<
@@ -99,6 +103,7 @@ const meetsCondition: Partial<
 > = {
   'violation-growth': hasRecordedViolations,
   'layer-declared': usesUnlistedFramework,
+  'weakened-test': hasTargetBranch,
 };
 
 const fixture = (rule: Rule, kind: 'fail' | 'pass') =>
