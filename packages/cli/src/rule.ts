@@ -182,7 +182,7 @@ export const rules = {
   },
   'adr-index-entry': {
     summary:
-      "Every link in the ADR index's Index section, and every item without nested items in a list there that no other block holds, is a list item that holds only `[NNNN: Title](./NNNN-slug.md)`.",
+      "Every link in the ADR index's Index section is a list item that holds only `[NNNN: Title](./NNNN-slug.md)`, and every item of the section's own lists has a link or a nested list.",
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
