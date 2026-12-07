@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { isLossyPath, parseFlagged } from './releaseArguments.ts';
+import { isLossyPath, parseFlagged } from './arguments.ts';
 
 const commit = '0123456789abcdef0123456789abcdef01234567';
 const flags = ['--stomme', '--version', '--commit'];

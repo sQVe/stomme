@@ -3,11 +3,11 @@ import { join } from 'node:path';
 import { Effect, FileSystem } from 'effect';
 
 import { configFile, readInstallation } from '../../../cli/src/config/config.ts';
+import { failedAt, passed } from './outcome.ts';
+import type { Gate } from './outcome.ts';
 import type { PackedPackage } from './packedPackages.ts';
-import { failedAt, passed } from './releaseOutcome.ts';
-import type { Gate } from './releaseOutcome.ts';
-import { noCandidate, readCandidate } from './releasePin.ts';
-import type { ReleaseRequest } from './releasePin.ts';
+import { noCandidate, readCandidate } from './pin.ts';
+import type { ReleaseRequest } from './pin.ts';
 import { runProcess } from './runProcess.ts';
 
 const tarballOverrides = (tarballs: string, packages: readonly PackedPackage[]) =>

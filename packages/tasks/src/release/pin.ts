@@ -5,10 +5,10 @@ import type { PlatformError, Schema } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
 import { overrideVariable } from '../../../cli/src/init/releaseCommit.ts';
+import { failedAt, passed } from './outcome.ts';
+import type { Gate, Outcome } from './outcome.ts';
 import { cliPackage, readPackedPackages } from './packedPackages.ts';
 import type { PackedPackage } from './packedPackages.ts';
-import { failedAt, passed } from './releaseOutcome.ts';
-import type { Gate, Outcome } from './releaseOutcome.ts';
 import { runProcess } from './runProcess.ts';
 import { describeDifference, renderWorkflow, workflowDifference } from './workflowDifference.ts';
 

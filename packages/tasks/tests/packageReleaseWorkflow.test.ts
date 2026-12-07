@@ -4,12 +4,12 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect, Schema } from 'effect';
 
-import { fileExists, readText } from '../../../cli/tests/fileTree.ts';
-import { spawnedTestTimeout } from '../../../cli/tests/spawnedTestTimeout.ts';
-import { writeProject } from '../../../cli/tests/writeProject.ts';
-import { fakeTool } from '../../tests/fakeTool.ts';
-import { repositoryRoot } from '../repositoryRoot.ts';
-import { runProcess } from './runProcess.ts';
+import { fileExists, readText } from '../../cli/tests/fileTree.ts';
+import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
+import { writeProject } from '../../cli/tests/writeProject.ts';
+import { runProcess } from '../src/release/runProcess.ts';
+import { repositoryRoot } from '../src/repositoryRoot.ts';
+import { fakeTool } from './fakeTool.ts';
 
 const workflowFile = '.github/workflows/package-release.yml';
 

@@ -8,9 +8,9 @@ import { fileExists } from '../../../cli/tests/fileTree.ts';
 import { spawnedTestTimeout } from '../../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../../cli/tests/writeProject.ts';
 import { fakeNpm } from '../../tests/fakeNpm.ts';
+import { packRelease, publicationOf } from './pack.ts';
+import type { PackRequest } from './pack.ts';
 import { readPackedPackages } from './packedPackages.ts';
-import { packRelease, publicationOf } from './releasePack.ts';
-import type { PackRequest } from './releasePack.ts';
 import { runProcess } from './runProcess.ts';
 
 interface Packing {

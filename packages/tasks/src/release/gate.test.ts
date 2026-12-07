@@ -8,9 +8,9 @@ import { fileExists, readText } from '../../../cli/tests/fileTree.ts';
 import { spawnedTestTimeout } from '../../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../../cli/tests/writeProject.ts';
 import { fakeTool } from '../../tests/fakeTool.ts';
+import { gateProject } from './gate.ts';
 import { writePackedPackages } from './packedPackages.ts';
 import type { PackedPackage } from './packedPackages.ts';
-import { gateProject } from './releaseGate.ts';
 
 interface FakePnpm {
   // Shell lines that run for `pnpm install` and `pnpm exec`.

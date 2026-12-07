@@ -6,13 +6,13 @@ import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
 import type { CommandResult } from '../../../cli/src/command.ts';
 import { isCommit } from '../../../cli/src/commit.ts';
-import { isLossyPath, parseFlagged } from './releaseArguments.ts';
-import { gateProject } from './releaseGate.ts';
-import { exitCodeOf, reportLines } from './releaseOutcome.ts';
-import type { Gate } from './releaseOutcome.ts';
-import { packRelease } from './releasePack.ts';
-import type { PackRefusal, PackRequest } from './releasePack.ts';
-import { pinRelease } from './releasePin.ts';
+import { isLossyPath, parseFlagged } from './arguments.ts';
+import { gateProject } from './gate.ts';
+import { exitCodeOf, reportLines } from './outcome.ts';
+import type { Gate } from './outcome.ts';
+import { packRelease } from './pack.ts';
+import type { PackRefusal, PackRequest } from './pack.ts';
+import { pinRelease } from './pin.ts';
 
 type TaskResult = Effect.Effect<CommandResult, never, FileSystem.FileSystem | ChildProcessSpawner>;
 

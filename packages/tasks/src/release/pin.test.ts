@@ -12,7 +12,7 @@ import { fakeTool } from '../../tests/fakeTool.ts';
 import { repositoryRoot } from '../repositoryRoot.ts';
 import { writePackedPackages } from './packedPackages.ts';
 import type { PackedPackage } from './packedPackages.ts';
-import { checkPin, pinRelease } from './releasePin.ts';
+import { checkPin, pinRelease } from './pin.ts';
 import { renderWorkflow } from './workflowDifference.ts';
 
 interface Pinning {

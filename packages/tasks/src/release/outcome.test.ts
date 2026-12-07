@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { exitCodeOf, failedAt, passed, reportLines } from './releaseOutcome.ts';
+import { exitCodeOf, failedAt, passed, reportLines } from './outcome.ts';
 
 it('reportLines names the folder and a passed outcome', () => {
   expect(reportLines('/projects/example', passed)).toEqual(['### example', 'Passed']);
