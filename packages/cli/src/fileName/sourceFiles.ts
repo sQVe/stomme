@@ -18,7 +18,14 @@ export const isProduction = (path: string): boolean =>
 
 // Folders that hold dependencies, build output, test data or starter templates, never a project's
 // own source.
-const skippedFolders = new Set(['node_modules', 'dist', 'fixtures', 'skeleton']);
+const skippedFolders = new Set([
+  'node_modules',
+  'vendor',
+  'target',
+  'dist',
+  'fixtures',
+  'skeleton',
+]);
 
 const isSkipped = (name: string): boolean => name.startsWith('.') || skippedFolders.has(name);
 

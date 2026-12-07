@@ -21,6 +21,8 @@ it.effect('readSourceFiles lists files, skipping folders no source lives in', ()
       'packages/cli/dist/foundation/a.ts': '',
       'tests/fixtures/rules/a/index.ts': '',
       'foundation/layers/react/skeleton/files/src/App.tsx': '',
+      'vendor/library/utils.ts': '',
+      'target/debug/build.ts': '',
     });
 
     const files = yield* readSourceFiles(root);
