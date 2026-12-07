@@ -3,14 +3,14 @@ import type { Config, FileSystem, PlatformError, Schema } from 'effect';
 
 import type { Release } from '../sync/foundation.ts';
 import { writeFile } from '../sync/ownedFiles.ts';
+import type { InstallationRefusal, SyncRefusal } from '../sync/refusal.ts';
 import { syncProject } from '../sync/sync.ts';
-import type { InstallationRefusal, SyncRefusal } from '../sync/syncRefusal.ts';
 import { DirectoryEntries } from './directoryEntries.ts';
 import { planInit } from './plan.ts';
 import { refuseInit } from './refusal.ts';
 import type { InitRefusal } from './refusal.ts';
-import type { InitRequest } from './request.ts';
 import { resolveReleaseCommit } from './releaseCommit.ts';
+import type { InitRequest } from './request.ts';
 import { readStarters } from './starter.ts';
 
 const keptEntry = '.git';

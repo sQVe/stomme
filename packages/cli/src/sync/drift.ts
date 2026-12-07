@@ -1,10 +1,10 @@
 import type { Problem } from '../problem.ts';
 import { agentsFile, findBlock } from './agentsBlock.ts';
-import { contentHash, recordFile, syncedPath } from './syncRecord.ts';
-import type { SyncRecord } from './syncRecord.ts';
-import { refusalMessage } from './syncRefusal.ts';
-import type { Refusal } from './syncRefusal.ts';
-import { classifyContent } from './syncState.ts';
+import { contentHash, recordFile, syncedPath } from './record.ts';
+import type { SyncRecord } from './record.ts';
+import { refusalMessage } from './refusal.ts';
+import type { Refusal } from './refusal.ts';
+import { classifyContent } from './state.ts';
 
 export type FileState =
   | { readonly kind: 'unreachable'; readonly refusal: Refusal }

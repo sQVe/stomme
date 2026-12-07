@@ -2,10 +2,10 @@ import { expect, it } from 'vitest';
 
 import { pathsAndRules } from '../../tests/pathsAndRules.ts';
 import { renderBlock } from './agentsBlock.ts';
-import { findBlockProblem, findSyncedFileProblems, reportSyncedFileFinding } from './syncDrift.ts';
-import type { FileState, SyncedFolder } from './syncDrift.ts';
-import { contentHash } from './syncRecord.ts';
-import type { SyncRecord } from './syncRecord.ts';
+import { findBlockProblem, findSyncedFileProblems, reportSyncedFileFinding } from './drift.ts';
+import type { FileState, SyncedFolder } from './drift.ts';
+import { contentHash } from './record.ts';
+import type { SyncRecord } from './record.ts';
 
 const hashOf = (digit: string) => digit.repeat(64);
 const synced = (digit: string): FileState => ({ kind: 'file', hash: hashOf(digit) });

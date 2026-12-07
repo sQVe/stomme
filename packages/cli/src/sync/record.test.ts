@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
-import { contentHash, parseRecord, renderRecord } from './syncRecord.ts';
-import type { SyncRecord } from './syncRecord.ts';
+import { contentHash, parseRecord, renderRecord } from './record.ts';
+import type { SyncRecord } from './record.ts';
 
 const digest = 'a'.repeat(64);
 

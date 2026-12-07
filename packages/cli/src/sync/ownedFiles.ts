@@ -5,12 +5,12 @@ import type { PlatformError } from 'effect';
 
 import { decodeUtf8 } from '../decodeUtf8.ts';
 import { entryKind, pathFrom, pathKind } from '../pathKind.ts';
+import { contentHash, parseRecord } from './record.ts';
+import type { SyncRecord } from './record.ts';
+import { refuse } from './refusal.ts';
+import type { SyncRefusal } from './refusal.ts';
+import { classifyContent } from './state.ts';
 import type { SyncedFile } from './syncedLinks.ts';
-import { contentHash, parseRecord } from './syncRecord.ts';
-import type { SyncRecord } from './syncRecord.ts';
-import { refuse } from './syncRefusal.ts';
-import type { SyncRefusal } from './syncRefusal.ts';
-import { classifyContent } from './syncState.ts';
 
 export interface OwnedPlan {
   readonly writes: readonly SyncedFile[];

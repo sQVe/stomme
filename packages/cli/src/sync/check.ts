@@ -10,6 +10,8 @@ import type { Problem } from '../problem.ts';
 import type { Rule } from '../rule.ts';
 import { agentsFile, findBlock, renderBlock } from './agentsBlock.ts';
 import { checkBlockLinks } from './agentsBlockLinks.ts';
+import { findBlockProblem, findSyncedFileProblems, reportSyncedFileFinding } from './drift.ts';
+import type { FileState, OwnedState } from './drift.ts';
 import { readFoundation, syncedSet } from './foundation.ts';
 import type { Foundation, Release } from './foundation.ts';
 import { ocrRuleFile, renderOcrRules, ruleTextFolder } from './ocrRules.ts';
@@ -22,13 +24,11 @@ import {
 } from './ownedFiles.ts';
 import { findPackagePinProblems, manifestFile } from './packagePins.ts';
 import { readProjectRules } from './projectRulesFile.ts';
-import { findBlockProblem, findSyncedFileProblems, reportSyncedFileFinding } from './syncDrift.ts';
-import type { FileState, OwnedState } from './syncDrift.ts';
+import { contentHash, recordPath, syncedPath } from './record.ts';
+import type { SyncRecord } from './record.ts';
+import { refusalMessage } from './refusal.ts';
+import type { SyncRefusal } from './refusal.ts';
 import type { SyncedFile } from './syncedLinks.ts';
-import { contentHash, recordPath, syncedPath } from './syncRecord.ts';
-import type { SyncRecord } from './syncRecord.ts';
-import { refusalMessage } from './syncRefusal.ts';
-import type { SyncRefusal } from './syncRefusal.ts';
 
 type Files<Value> = Effect.Effect<Value, PlatformError.PlatformError, FileSystem.FileSystem>;
 

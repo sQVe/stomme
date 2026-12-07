@@ -96,7 +96,7 @@ export const rules = {
     owner: 'common',
     applies: '`stomme.toml` is valid',
     fields: ['layers'],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/sync/syncDrift.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/sync/drift.ts' },
   },
   'agents-block': {
     summary:
@@ -104,7 +104,7 @@ export const rules = {
     owner: 'common',
     applies: '`stomme.toml` is valid and `AGENTS.md` exists',
     fields: ['full_check', 'layers'],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/sync/syncDrift.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/sync/drift.ts' },
   },
   'package-pin': {
     summary:

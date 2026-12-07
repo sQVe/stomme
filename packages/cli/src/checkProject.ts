@@ -7,8 +7,8 @@ import { checkModuleRowPaths } from './moduleRowPath.ts';
 import type { Problem } from './problem.ts';
 import { checkRequiredParts } from './requiredParts.ts';
 import { checkRoles } from './role.ts';
+import { checkPackagePins, checkSynced } from './sync/check.ts';
 import type { Release } from './sync/foundation.ts';
-import { checkPackagePins, checkSynced } from './sync/syncCheck.ts';
 import { checkWorkflowPins } from './workflowPin.ts';
 
 const adrFolder = 'docs/adr';

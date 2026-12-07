@@ -20,9 +20,9 @@ import type { Problem } from './problem.ts';
 import { readRelease } from './sync/foundation.ts';
 import type { InvalidPackagePins } from './sync/foundation.ts';
 import { writeGuides } from './sync/guides.ts';
+import { refusalMessage } from './sync/refusal.ts';
+import type { InstallationRefusal, SyncRefusal } from './sync/refusal.ts';
 import { syncProject } from './sync/sync.ts';
-import { refusalMessage } from './sync/syncRefusal.ts';
-import type { InstallationRefusal, SyncRefusal } from './sync/syncRefusal.ts';
 
 export interface CommandResult {
   readonly exitCode: number;

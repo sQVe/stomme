@@ -11,9 +11,9 @@ import { fixtureRelease } from '../../tests/fixtureRelease.ts';
 import { pathsAndRules } from '../../tests/pathsAndRules.ts';
 import { writeProject } from '../../tests/writeProject.ts';
 import { parseConfig } from '../config/text.ts';
+import { checkPackagePins, checkSynced } from './check.ts';
 import type { Release } from './foundation.ts';
 import { syncProject } from './sync.ts';
-import { checkPackagePins, checkSynced } from './syncCheck.ts';
 
 type Step = (root: string) => Effect.Effect<unknown, unknown, FileSystem.FileSystem>;
 
