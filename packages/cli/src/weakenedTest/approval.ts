@@ -14,9 +14,7 @@ const decodePullRequestEvent = Schema.decodeUnknownResult(pullRequestEventSchema
 // Reads the GitHub event payload. Anything but a pull request event that carries the label leaves
 // deleted test cases reported.
 export const approvesDeletedTests = (eventText: string): boolean => {
-  const decoded = Result.flatMap(readJson(eventText), (json) =>
-    Result.mapError(decodePullRequestEvent(json), (error) => error.message),
-  );
+  const decoded = Result.flatMap(readJson(eventText), decodePullRequestEvent);
 
   return Result.match(decoded, {
     onFailure: () => false,
