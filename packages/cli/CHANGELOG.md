@@ -1,5 +1,14 @@
 # @sqve/stomme
 
+## 0.5.1
+
+### Patch Changes
+
+- [#177](https://github.com/sQVe/stomme/pull/177)
+  [`38882f8`](https://github.com/sQVe/stomme/commit/38882f894646623ccf66167135c1fe04cc3e966f) Thanks
+  [@sQVe](https://github.com/sQVe)! - `stomme init` starts a TypeScript project on `vite-plus` 1.8.0
+  and `vitest` 5.1.1.
+
 ## 0.5.0
 
 ### Minor Changes
