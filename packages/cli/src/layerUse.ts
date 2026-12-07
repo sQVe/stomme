@@ -5,6 +5,7 @@ import type { PlatformError } from 'effect';
 
 import { layerDetections, layers } from './layer.ts';
 import type { LayerDetection, LayerName } from './layer.ts';
+import { entryKind } from './pathKind.ts';
 import type { Problem } from './problem.ts';
 import { readJson } from './readJson.ts';
 
@@ -27,7 +28,8 @@ const dependencyFields = [
 const isRecord = (value: unknown): value is Manifest =>
   Predicate.isObject(value) && !Array.isArray(value);
 
-// A manifest that is not a JSON object shows no layer. The `package-pin` rule reports it.
+// A manifest that is not a JSON object, or not a regular file, shows no layer. The `package-pin`
+// rule reports it.
 const parseManifest = (text: string | undefined): Manifest | undefined => {
   if (text === undefined) {
     return undefined;
@@ -130,8 +132,8 @@ export const checkLayerUse = Effect.fn('checkLayerUse')(function* (
 ): Effect.fn.Return<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> {
   const fileSystem = yield* FileSystem.FileSystem;
   const manifestPath = posix.join(root, manifestFile);
-  const hasManifest = yield* fileSystem.exists(manifestPath);
-  const manifestText = hasManifest ? yield* fileSystem.readFileString(manifestPath) : undefined;
+  const isFile = (yield* entryKind(manifestPath)) === 'file';
+  const manifestText = isFile ? yield* fileSystem.readFileString(manifestPath) : undefined;
 
   return layerUseProblems(selected, manifestText, files);
 });

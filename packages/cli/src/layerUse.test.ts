@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { join } from 'node:path';
 
-import { layerUseProblems } from './layerUse.ts';
+import { NodeServices } from '@effect/platform-node';
+import { describe, expect, it } from '@effect/vitest';
+import { Effect, FileSystem } from 'effect';
+
+import { writeProject } from '../tests/writeProject.ts';
+import { checkLayerUse, layerUseProblems } from './layerUse.ts';
 import type { Problem } from './problem.ts';
 
 const found = (problems: readonly Problem[]) =>
@@ -89,3 +94,33 @@ describe('layerUseProblems', () => {
     expect(layerUseProblems([], text, files)).toEqual([]);
   });
 });
+
+const reactManifest = JSON.stringify({ dependencies: { react: '19.0.0' } });
+
+it.effect('checkLayerUse reads no package.json that is a folder', () =>
+  Effect.gen(function* () {
+    const root = yield* writeProject({ 'package.json/inner.txt': '' });
+
+    expect(yield* checkLayerUse(root, [], [])).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('checkLayerUse does not follow a linked package.json', () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const root = yield* writeProject({ 'other.json': reactManifest });
+
+    yield* fileSystem.symlink(join(root, 'other.json'), join(root, 'package.json'));
+
+    expect(yield* checkLayerUse(root, [], [])).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('checkLayerUse reads a package.json file', () =>
+  Effect.gen(function* () {
+    const root = yield* writeProject({ 'package.json': reactManifest });
+    const problems = yield* checkLayerUse(root, [], []);
+
+    expect(problems.map(({ key }) => key)).toEqual(['react']);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
