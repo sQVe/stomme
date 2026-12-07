@@ -1,18 +1,18 @@
 import { basename } from 'node:path';
 
-import { ConfigProvider, Effect, FileSystem, PlatformError, Result, Stream } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { expect, it } from '@effect/vitest';
+import { ConfigProvider, Effect, FileSystem, Layer, PlatformError, Result, Stream } from 'effect';
 import type { Scope } from 'effect';
-import { expect, it } from 'vitest';
 
 import { fileExists, snapshot } from '../../tests/fileTree.ts';
-import { runOnDisk } from '../../tests/runOnDisk.ts';
 import { writeProject } from '../../tests/writeProject.ts';
 import { checkProject } from '../checkProject.ts';
 import { layerRequires, layers } from '../layer.ts';
 import { readRelease } from '../sync/foundation.ts';
 import type { Release } from '../sync/foundation.ts';
 import { recordPath } from '../sync/syncRecord.ts';
-import { DirectoryEntries } from './directoryEntries.ts';
+import { DirectoryEntries, directoryEntriesLayer } from './directoryEntries.ts';
 import { initProject } from './init.ts';
 import { InitRefusal } from './initRefusal.ts';
 
@@ -21,23 +21,25 @@ type Step<Value> = (
   release: Release,
 ) => Effect.Effect<Value, unknown, DirectoryEntries | FileSystem.FileSystem | Scope.Scope>;
 
+const services = Layer.merge(NodeServices.layer, directoryEntriesLayer);
+
 const commit = '0123456789abcdef0123456789abcdef01234567';
 const withCommit = ConfigProvider.fromEnvRecord({ STOMME_RELEASE_COMMIT: commit });
 
 // Runs the step in a folder with the given files, against the package's own starters.
-const inFolder = <Value>(files: Readonly<Record<string, string>>, step: Step<Value>) =>
-  runOnDisk(
-    Effect.gen(function* () {
-      const root = yield* writeProject(files);
-      const release = yield* readRelease;
+const inFolder = Effect.fn('inFolder')(function* <Value>(
+  files: Readonly<Record<string, string>>,
+  step: Step<Value>,
+) {
+  const root = yield* writeProject(files);
+  const release = yield* readRelease;
 
-      return yield* Effect.provideService(
-        step(root, release),
-        ConfigProvider.ConfigProvider,
-        withCommit,
-      );
-    }),
+  return yield* Effect.provideService(
+    step(root, release),
+    ConfigProvider.ConfigProvider,
+    withCommit,
   );
+});
 
 const refusalOf = (result: Result.Result<unknown, unknown>) =>
   Result.isFailure(result) && result.failure instanceof InitRefusal
@@ -59,189 +61,208 @@ const textsIn = (folder: string) =>
 const withRequired = layers.map((layer) => [...layerRequires[layer], layer]);
 const selections = [[], ...withRequired, [...layers]].map((selected) => ({ selected }));
 
-it.each(selections)(
+it.effect.each(selections)(
   'initProject with the layers $selected writes a project that passes stomme check',
-  async ({ selected }) => {
-    const result = await inFolder({}, (root, release) =>
-      Effect.gen(function* () {
-        yield* initProject(root, { name: 'demo', layers: selected }, release);
+  ({ selected }) =>
+    Effect.gen(function* () {
+      const result = yield* inFolder({}, (root, release) =>
+        Effect.gen(function* () {
+          yield* initProject(root, { name: 'demo', layers: selected }, release);
 
-        return { problems: yield* checkProject(root, release), files: yield* textsIn(root) };
+          return { problems: yield* checkProject(root, release), files: yield* textsIn(root) };
+        }),
+      );
+
+      expect(result.problems).toEqual([]);
+      expect(result.files['stomme.toml']).toContain('full_check = ["pnpm", "run", "check"]');
+    }).pipe(Effect.provide(services)),
+);
+
+it.effect(
+  'initProject pins the sync and the OCR workflow to the release commit with the version',
+  () =>
+    Effect.gen(function* () {
+      const { files, version } = yield* inFolder({}, (root, release) =>
+        Effect.gen(function* () {
+          yield* initProject(root, { name: 'demo', layers: [] }, release);
+
+          return { files: yield* textsIn(root), version: release.version };
+        }),
+      );
+
+      const workflows = 'uses: sQVe/stomme/.github/workflows';
+      const sync = `${workflows}/sync-update.yml@${commit} # v${version}\n`;
+      const ocr = `${workflows}/ocr-review.yml@${commit} # v${version}\n`;
+
+      expect(files['.github/workflows/sync-update.yml']).toContain(sync);
+      expect(files['.github/workflows/ocr.yml']).toContain(ocr);
+    }).pipe(Effect.provide(services)),
+);
+
+it.effect('initProject installs stomme as an exact devDependency and through no other tool', () =>
+  Effect.gen(function* () {
+    const { files, version } = yield* inFolder({}, (root, release) =>
+      Effect.gen(function* () {
+        yield* initProject(root, { name: 'demo', layers }, release);
+
+        return { files: yield* textsIn(root), version: release.version };
       }),
     );
 
-    expect(result.problems).toEqual([]);
-    expect(result.files['stomme.toml']).toContain('full_check = ["pnpm", "run", "check"]');
-  },
+    const manifest: unknown = JSON.parse(files['package.json'] ?? 'null');
+
+    expect(manifest).toMatchObject({ devDependencies: { '@sqve/stomme': version } });
+    expect(files['mise.toml']).toContain('node =');
+    expect(files['mise.toml']).not.toContain('sQVe/stomme');
+    expect(files['docs/development.md']).not.toContain('`stomme` binary');
+  }).pipe(Effect.provide(services)),
 );
 
-it('initProject pins the sync and the OCR workflow to the release commit with the version', async () => {
-  const { files, version } = await inFolder({}, (root, release) =>
-    Effect.gen(function* () {
-      yield* initProject(root, { name: 'demo', layers: [] }, release);
-
-      return { files: yield* textsIn(root), version: release.version };
-    }),
-  );
-
-  const workflows = 'uses: sQVe/stomme/.github/workflows';
-  const sync = `${workflows}/sync-update.yml@${commit} # v${version}\n`;
-  const ocr = `${workflows}/ocr-review.yml@${commit} # v${version}\n`;
-
-  expect(files['.github/workflows/sync-update.yml']).toContain(sync);
-  expect(files['.github/workflows/ocr.yml']).toContain(ocr);
-});
-
-it('initProject installs stomme as an exact devDependency and through no other tool', async () => {
-  const { files, version } = await inFolder({}, (root, release) =>
-    Effect.gen(function* () {
-      yield* initProject(root, { name: 'demo', layers }, release);
-
-      return { files: yield* textsIn(root), version: release.version };
-    }),
-  );
-
-  const manifest: unknown = JSON.parse(files['package.json'] ?? 'null');
-
-  expect(manifest).toMatchObject({ devDependencies: { '@sqve/stomme': version } });
-  expect(files['mise.toml']).toContain('node =');
-  expect(files['mise.toml']).not.toContain('sQVe/stomme');
-  expect(files['docs/development.md']).not.toContain('`stomme` binary');
-});
-
-it('initProject writes no .pi file and leaves no placeholder, for every layer', async () => {
-  const files = await inFolder({}, (root, release) =>
-    Effect.gen(function* () {
-      yield* initProject(root, { name: 'demo', layers }, release);
-
-      return yield* snapshot(root);
-    }),
-  );
-
-  const paths = Object.keys(files);
-  const placeholder = /\{\{(?:name|version|commit)\}\}/u;
-  const unfilled = paths.filter((path) => placeholder.test(`${path} ${files[path]}`));
-
-  expect(paths).toContain('mods/demo/main.ts');
-  expect(paths.filter((path) => path.startsWith('.pi'))).toEqual([]);
-  expect(unfilled).toEqual([]);
-});
-
-it('initProject refuses a folder with an entry other than .git and writes nothing', async () => {
-  const { refusal, before, after } = await inFolder(
-    { '.git/HEAD': 'ref: refs/heads/main\n', 'notes.txt': 'keep\n' },
-    (root, release) =>
+it.effect('initProject writes no .pi file and leaves no placeholder, for every layer', () =>
+  Effect.gen(function* () {
+    const files = yield* inFolder({}, (root, release) =>
       Effect.gen(function* () {
-        const untouched = yield* snapshot(root);
-        const run = initProject(root, { name: 'demo', layers: [] }, release);
-        const outcome = yield* Effect.result(run);
+        yield* initProject(root, { name: 'demo', layers }, release);
 
-        return { refusal: refusalOf(outcome), before: untouched, after: yield* snapshot(root) };
+        return yield* snapshot(root);
       }),
-  );
+    );
 
-  expect(refusal).toEqual({ reason: 'not-empty', path: 'notes.txt' });
-  expect(after).toEqual(before);
-});
+    const paths = Object.keys(files);
+    const placeholder = /\{\{(?:name|version|commit)\}\}/u;
+    const unfilled = paths.filter((path) => placeholder.test(`${path} ${files[path]}`));
 
-it('initProject stops reading the folder at the first entry other than .git', async () => {
-  const entries = ['.git', 'notes.txt', 'later.txt'];
-  const read: string[] = [];
+    expect(paths).toContain('mods/demo/main.ts');
+    expect(paths.filter((path) => path.startsWith('.pi'))).toEqual([]);
+    expect(unfilled).toEqual([]);
+  }).pipe(Effect.provide(services)),
+);
 
-  const names = function* () {
-    for (const entry of entries) {
-      read.push(entry);
-      yield entry;
-    }
-  };
+it.effect('initProject refuses a folder with an entry other than .git and writes nothing', () =>
+  Effect.gen(function* () {
+    const { refusal, before, after } = yield* inFolder(
+      { '.git/HEAD': 'ref: refs/heads/main\n', 'notes.txt': 'keep\n' },
+      (root, release) =>
+        Effect.gen(function* () {
+          const untouched = yield* snapshot(root);
+          const run = initProject(root, { name: 'demo', layers: [] }, release);
+          const outcome = yield* Effect.result(run);
 
-  const { refusal, before, after } = await inFolder(
-    { '.git/HEAD': 'ref: refs/heads/main\n', 'notes.txt': 'keep', 'later.txt': 'keep' },
-    (root, release) =>
+          return { refusal: refusalOf(outcome), before: untouched, after: yield* snapshot(root) };
+        }),
+    );
+
+    expect(refusal).toEqual({ reason: 'not-empty', path: 'notes.txt' });
+    expect(after).toEqual(before);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('initProject stops reading the folder at the first entry other than .git', () =>
+  Effect.gen(function* () {
+    const entries = ['.git', 'notes.txt', 'later.txt'];
+    const read: string[] = [];
+
+    const names = function* () {
+      for (const entry of entries) {
+        read.push(entry);
+        yield entry;
+      }
+    };
+
+    const { refusal, before, after } = yield* inFolder(
+      { '.git/HEAD': 'ref: refs/heads/main\n', 'notes.txt': 'keep', 'later.txt': 'keep' },
+      (root, release) =>
+        Effect.gen(function* () {
+          const untouched = yield* snapshot(root);
+          const run = initProject(root, { name: 'demo', layers: [] }, release);
+
+          const limited = Effect.updateService(run, DirectoryEntries, (directory) => ({
+            ...directory,
+            readNames: () => Stream.fromIteratorSucceed(names(), 1),
+          }));
+
+          const outcome = yield* Effect.result(limited);
+
+          return { refusal: refusalOf(outcome), before: untouched, after: yield* snapshot(root) };
+        }),
+    );
+
+    expect(refusal).toEqual({ reason: 'not-empty', path: 'notes.txt' });
+    expect(read).toEqual(['.git', 'notes.txt']);
+    expect(after).toEqual(before);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('initProject accepts a folder that holds only .git', () =>
+  Effect.gen(function* () {
+    const hasConfig = yield* inFolder({ '.git/HEAD': 'ref: refs/heads/main\n' }, (root, release) =>
       Effect.gen(function* () {
-        const untouched = yield* snapshot(root);
+        yield* initProject(root, { name: 'demo', layers: [] }, release);
+
+        return yield* fileExists(root, 'stomme.toml');
+      }),
+    );
+
+    expect(hasConfig).toBe(true);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('initProject fails with the error of a starter write that fails, and does not sync', () =>
+  Effect.gen(function* () {
+    const denied = PlatformError.systemError({
+      _tag: 'PermissionDenied',
+      module: 'FileSystem',
+      method: 'writeFile',
+      pathOrDescriptor: 'LICENSE',
+    });
+
+    const denyingLicense = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+      ...fileSystem,
+      writeFileString: (path, data, options) =>
+        basename(path).endsWith('LICENSE')
+          ? Effect.fail(denied)
+          : fileSystem.writeFileString(path, data, options),
+    });
+
+    const { result, hasLicense, hasRecord } = yield* inFolder({}, (root, release) =>
+      Effect.gen(function* () {
+        const run = initProject(root, { name: 'demo', layers: [] }, release);
+        const denying = Effect.updateService(run, FileSystem.FileSystem, denyingLicense);
+
+        return {
+          result: yield* Effect.result(denying),
+          hasLicense: yield* fileExists(root, 'LICENSE'),
+          hasRecord: yield* fileExists(root, recordPath),
+        };
+      }),
+    );
+
+    expect(result).toEqual(Result.fail(denied));
+    expect(hasLicense).toBe(false);
+    expect(hasRecord).toBe(false);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('initProject refuses without a release commit and writes nothing', () =>
+  Effect.gen(function* () {
+    const noVariables = ConfigProvider.fromEnvRecord({});
+
+    const { refusal, files } = yield* inFolder({}, (root, release) =>
+      Effect.gen(function* () {
         const run = initProject(root, { name: 'demo', layers: [] }, release);
 
-        const limited = Effect.updateService(run, DirectoryEntries, (directory) => ({
-          ...directory,
-          readNames: () => Stream.fromIteratorSucceed(names(), 1),
-        }));
+        const result = yield* Effect.result(
+          Effect.provideService(run, ConfigProvider.ConfigProvider, noVariables),
+        );
 
-        const outcome = yield* Effect.result(limited);
-
-        return { refusal: refusalOf(outcome), before: untouched, after: yield* snapshot(root) };
+        return { refusal: refusalOf(result), files: yield* snapshot(root) };
       }),
-  );
+    );
 
-  expect(refusal).toEqual({ reason: 'not-empty', path: 'notes.txt' });
-  expect(read).toEqual(['.git', 'notes.txt']);
-  expect(after).toEqual(before);
-});
-
-it('initProject accepts a folder that holds only .git', async () => {
-  const hasConfig = await inFolder({ '.git/HEAD': 'ref: refs/heads/main\n' }, (root, release) =>
-    Effect.gen(function* () {
-      yield* initProject(root, { name: 'demo', layers: [] }, release);
-
-      return yield* fileExists(root, 'stomme.toml');
-    }),
-  );
-
-  expect(hasConfig).toBe(true);
-});
-
-it('initProject fails with the error of a starter write that fails, and does not sync', async () => {
-  const denied = PlatformError.systemError({
-    _tag: 'PermissionDenied',
-    module: 'FileSystem',
-    method: 'writeFile',
-    pathOrDescriptor: 'LICENSE',
-  });
-
-  const denyingLicense = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
-    ...fileSystem,
-    writeFileString: (path, data, options) =>
-      basename(path).endsWith('LICENSE')
-        ? Effect.fail(denied)
-        : fileSystem.writeFileString(path, data, options),
-  });
-
-  const { result, hasLicense, hasRecord } = await inFolder({}, (root, release) =>
-    Effect.gen(function* () {
-      const run = initProject(root, { name: 'demo', layers: [] }, release);
-      const denying = Effect.updateService(run, FileSystem.FileSystem, denyingLicense);
-
-      return {
-        result: yield* Effect.result(denying),
-        hasLicense: yield* fileExists(root, 'LICENSE'),
-        hasRecord: yield* fileExists(root, recordPath),
-      };
-    }),
-  );
-
-  expect(result).toEqual(Result.fail(denied));
-  expect(hasLicense).toBe(false);
-  expect(hasRecord).toBe(false);
-});
-
-it('initProject refuses without a release commit and writes nothing', async () => {
-  const noVariables = ConfigProvider.fromEnvRecord({});
-
-  const { refusal, files } = await inFolder({}, (root, release) =>
-    Effect.gen(function* () {
-      const run = initProject(root, { name: 'demo', layers: [] }, release);
-
-      const result = yield* Effect.result(
-        Effect.provideService(run, ConfigProvider.ConfigProvider, noVariables),
-      );
-
-      return { refusal: refusalOf(result), files: yield* snapshot(root) };
-    }),
-  );
-
-  expect(refusal).toMatchObject({ reason: 'unknown-release-commit' });
-  expect(files).toEqual({});
-});
+    expect(refusal).toMatchObject({ reason: 'unknown-release-commit' });
+    expect(files).toEqual({});
+  }).pipe(Effect.provide(services)),
+);
 
 const clashingFoundation = {
   'common/skeleton/files/AGENTS.md': '# {{name}}\n',
@@ -249,17 +270,19 @@ const clashingFoundation = {
   'layers/pi/skeleton/merge/package.json': '{ "scripts": { "check": "two" } }',
 };
 
-it('initProject refuses starters that clash and writes nothing', async () => {
-  const { refusal, files } = await inFolder({}, (root, release) =>
-    Effect.gen(function* () {
-      const foundation = yield* writeProject(clashingFoundation);
-      const run = initProject(root, { name: 'demo', layers: ['pi'] }, { ...release, foundation });
-      const result = yield* Effect.result(run);
+it.effect('initProject refuses starters that clash and writes nothing', () =>
+  Effect.gen(function* () {
+    const { refusal, files } = yield* inFolder({}, (root, release) =>
+      Effect.gen(function* () {
+        const foundation = yield* writeProject(clashingFoundation);
+        const run = initProject(root, { name: 'demo', layers: ['pi'] }, { ...release, foundation });
+        const result = yield* Effect.result(run);
 
-      return { refusal: refusalOf(result), files: yield* snapshot(root) };
-    }),
-  );
+        return { refusal: refusalOf(result), files: yield* snapshot(root) };
+      }),
+    );
 
-  expect(refusal).toMatchObject({ reason: 'merge-clash', path: 'package.json', second: 'pi' });
-  expect(files).toEqual({});
-});
+    expect(refusal).toMatchObject({ reason: 'merge-clash', path: 'package.json', second: 'pi' });
+    expect(files).toEqual({});
+  }).pipe(Effect.provide(services)),
+);

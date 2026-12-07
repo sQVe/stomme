@@ -1,9 +1,9 @@
 import { join } from 'node:path';
 
+import { NodeServices } from '@effect/platform-node';
+import { expect, it } from '@effect/vitest';
 import { ConfigProvider, Effect, Result } from 'effect';
-import { expect, it } from 'vitest';
 
-import { runOnDisk } from '../../tests/runOnDisk.ts';
 import { writeProject } from '../../tests/writeProject.ts';
 import { InitRefusal } from './initRefusal.ts';
 import { chooseReleaseCommit, readReleaseCommit, resolveReleaseCommit } from './releaseCommit.ts';
@@ -49,46 +49,56 @@ const resolveWith = (environment: Readonly<Record<string, string>>) => {
   const resolved = resolveReleaseCommit('1.2.3');
   const provided = Effect.provideService(resolved, ConfigProvider.ConfigProvider, variables);
 
-  return runOnDisk(Effect.result(provided));
+  return Effect.result(provided);
 };
 
-it('resolveReleaseCommit reads the override from STOMME_RELEASE_COMMIT', async () => {
-  const result = await resolveWith({ STOMME_RELEASE_COMMIT: otherCommit });
+it.effect('resolveReleaseCommit reads the override from STOMME_RELEASE_COMMIT', () =>
+  Effect.gen(function* () {
+    const result = yield* resolveWith({ STOMME_RELEASE_COMMIT: otherCommit });
 
-  expect(result).toEqual(Result.succeed(otherCommit));
-});
+    expect(result).toEqual(Result.succeed(otherCommit));
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('resolveReleaseCommit fails with a refusal when the variable is not set', async () => {
-  const result = await resolveWith({ OTHER_VARIABLE: otherCommit });
-  const failure = Result.isFailure(result) ? result.failure : undefined;
+it.effect('resolveReleaseCommit fails with a refusal when the variable is not set', () =>
+  Effect.gen(function* () {
+    const result = yield* resolveWith({ OTHER_VARIABLE: otherCommit });
+    const failure = Result.isFailure(result) ? result.failure : undefined;
 
-  expect(failure).toBeInstanceOf(InitRefusal);
-  expect(failure).toMatchObject({ refusal: { reason: 'unknown-release-commit' } });
-});
+    expect(failure).toBeInstanceOf(InitRefusal);
+    expect(failure).toMatchObject({ refusal: { reason: 'unknown-release-commit' } });
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 const readCommit = (files: Readonly<Record<string, string>>) =>
-  runOnDisk(
-    Effect.flatMap(writeProject(files), (folder) =>
-      Effect.result(readReleaseCommit(join(folder, 'release.json'))),
-    ),
+  Effect.flatMap(writeProject(files), (folder) =>
+    Effect.result(readReleaseCommit(join(folder, 'release.json'))),
   );
 
-it('readReleaseCommit returns no commit when the release file is missing', async () => {
-  expect(await readCommit({})).toEqual(Result.succeed(undefined));
-});
+it.effect('readReleaseCommit returns no commit when the release file is missing', () =>
+  Effect.gen(function* () {
+    const result = yield* readCommit({});
 
-it('readReleaseCommit returns the commit that the release file records', async () => {
-  const result = await readCommit({ 'release.json': JSON.stringify({ commit: releaseCommit }) });
+    expect(result).toEqual(Result.succeed(undefined));
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(result).toEqual(Result.succeed(releaseCommit));
-});
+it.effect('readReleaseCommit returns the commit that the release file records', () =>
+  Effect.gen(function* () {
+    const result = yield* readCommit({ 'release.json': JSON.stringify({ commit: releaseCommit }) });
 
-it.each([
+    expect(result).toEqual(Result.succeed(releaseCommit));
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each([
   { name: 'a tag in place of the commit', text: JSON.stringify({ commit: 'v1.2.3' }) },
   { name: 'no commit', text: '{}' },
   { name: 'text that is not JSON', text: releaseCommit },
-])('readReleaseCommit fails for a release file with $name', async ({ text }) => {
-  const result = await readCommit({ 'release.json': text });
+])('readReleaseCommit fails for a release file with $name', ({ text }) =>
+  Effect.gen(function* () {
+    const result = yield* readCommit({ 'release.json': text });
 
-  expect(Result.isFailure(result)).toBe(true);
-});
+    expect(Result.isFailure(result)).toBe(true);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);

@@ -9,32 +9,30 @@ import type { StarterSource } from './initPlan.ts';
 
 // The text of every file below the folder, keyed by its path from the folder. A starter may
 // leave the folder out.
-const readTexts = (folder: string) =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
+const readTexts = Effect.fn('readTexts')(function* (folder: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
 
-    if ((yield* pathKind(folder)) !== 'directory') {
-      return {};
-    }
+  if ((yield* pathKind(folder)) !== 'directory') {
+    return {};
+  }
 
-    const paths = (yield* filePathsBelow(folder)).toSorted();
+  const paths = (yield* filePathsBelow(folder)).toSorted();
 
-    const entries = yield* Effect.all(
-      paths.map((path) =>
-        Effect.map(fileSystem.readFileString(join(folder, path)), (text) => [path, text] as const),
-      ),
-    );
+  const entries = yield* Effect.all(
+    paths.map((path) =>
+      Effect.map(fileSystem.readFileString(join(folder, path)), (text) => [path, text] as const),
+    ),
+  );
 
-    return Object.fromEntries(entries);
-  });
+  return Object.fromEntries(entries);
+});
 
-const readStarter = (owner: string, skeleton: string) =>
-  Effect.gen(function* () {
-    const files = yield* readTexts(join(skeleton, 'files'));
-    const merges = yield* readTexts(join(skeleton, 'merge'));
+const readStarter = Effect.fn('readStarter')(function* (owner: string, skeleton: string) {
+  const files = yield* readTexts(join(skeleton, 'files'));
+  const merges = yield* readTexts(join(skeleton, 'merge'));
 
-    return { owner, files, merges };
-  });
+  return { owner, files, merges };
+});
 
 // The sources in the order they apply: the common base, TypeScript, then the layers by name.
 export const readStarters = (

@@ -1,35 +1,4 @@
-import { Data, Effect } from 'effect';
-
-export type InitRefusalDetail =
-  | {
-      readonly reason: 'missing-flag' | 'missing-value' | 'repeated-flag' | 'unknown-flag';
-      readonly flag: string;
-    }
-  | { readonly reason: 'invalid-name' | 'long-name'; readonly name: string }
-  | { readonly reason: 'invalid-layers'; readonly problem: string }
-  | { readonly reason: 'not-empty'; readonly path: string }
-  | {
-      readonly reason: 'owner-clash';
-      readonly path: string;
-      readonly first: string;
-      readonly second: string;
-    }
-  | {
-      readonly reason: 'merge-clash';
-      readonly path: string;
-      readonly key: string;
-      readonly first: string;
-      readonly second: string;
-    }
-  | { readonly reason: 'merge-target'; readonly path: string }
-  | {
-      readonly reason: 'invalid-fragment';
-      readonly path: string;
-      readonly owner: string;
-      readonly problem: string;
-    }
-  | { readonly reason: 'unknown-release-commit'; readonly version: string }
-  | { readonly reason: 'invalid-release-commit'; readonly value: string };
+import { Effect, Schema } from 'effect';
 
 export interface Refused {
   readonly kind: 'refused';
@@ -38,12 +7,50 @@ export interface Refused {
 
 type Clash = Extract<InitRefusalDetail, { readonly first: string }>;
 
+const flagReasons = Schema.Literals([
+  'missing-flag',
+  'missing-value',
+  'repeated-flag',
+  'unknown-flag',
+]);
+
+const initRefusalDetailSchema = Schema.Union([
+  Schema.Struct({ reason: flagReasons, flag: Schema.String }),
+  Schema.Struct({ reason: Schema.Literals(['invalid-name', 'long-name']), name: Schema.String }),
+  Schema.Struct({ reason: Schema.Literal('invalid-layers'), problem: Schema.String }),
+  Schema.Struct({ reason: Schema.Literal('not-empty'), path: Schema.String }),
+  Schema.Struct({
+    reason: Schema.Literal('owner-clash'),
+    path: Schema.String,
+    first: Schema.String,
+    second: Schema.String,
+  }),
+  Schema.Struct({
+    reason: Schema.Literal('merge-clash'),
+    path: Schema.String,
+    key: Schema.String,
+    first: Schema.String,
+    second: Schema.String,
+  }),
+  Schema.Struct({ reason: Schema.Literal('merge-target'), path: Schema.String }),
+  Schema.Struct({
+    reason: Schema.Literal('invalid-fragment'),
+    path: Schema.String,
+    owner: Schema.String,
+    problem: Schema.String,
+  }),
+  Schema.Struct({ reason: Schema.Literal('unknown-release-commit'), version: Schema.String }),
+  Schema.Struct({ reason: Schema.Literal('invalid-release-commit'), value: Schema.String }),
+]);
+
+export type InitRefusalDetail = typeof initRefusalDetailSchema.Type;
+
 export const refused = (refusal: InitRefusalDetail): Refused => ({ kind: 'refused', refusal });
 
 // Init refuses before it writes, so a refusal leaves the folder as it was.
-export class InitRefusal extends Data.TaggedError('InitRefusal')<{
-  readonly refusal: InitRefusalDetail;
-}> {}
+export class InitRefusal extends Schema.TaggedError<InitRefusal>()('InitRefusal', {
+  refusal: initRefusalDetailSchema,
+}) {}
 
 export const refuseInit = (refusal: InitRefusalDetail): Effect.Effect<never, InitRefusal> =>
   Effect.fail(new InitRefusal({ refusal }));

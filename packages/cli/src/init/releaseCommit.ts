@@ -20,25 +20,24 @@ const commitSchema = Schema.String.check(
 const releaseFileSchema = Schema.fromJsonString(Schema.Struct({ commit: commitSchema }));
 
 // A checkout has no release file, so it knows no commit.
-export const readReleaseCommit = (
+export const readReleaseCommit = Effect.fn('readReleaseCommit')(function* (
   file: string,
-): Effect.Effect<
+): Effect.fn.Return<
   string | undefined,
   PlatformError.PlatformError | Schema.SchemaError,
   FileSystem.FileSystem
-> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
 
-    if ((yield* pathKind(file)) === 'missing') {
-      return undefined;
-    }
+  if ((yield* pathKind(file)) === 'missing') {
+    return undefined;
+  }
 
-    const text = yield* fileSystem.readFileString(file);
-    const { commit } = yield* Schema.decodeUnknownEffect(releaseFileSchema)(text);
+  const text = yield* fileSystem.readFileString(file);
+  const { commit } = yield* Schema.decodeUnknownEffect(releaseFileSchema)(text);
 
-    return commit;
-  });
+  return commit;
+});
 
 export const overrideVariable = 'STOMME_RELEASE_COMMIT';
 
@@ -64,17 +63,16 @@ export const chooseReleaseCommit = (
   return { kind: 'commit', commit: override };
 };
 
-export const resolveReleaseCommit = (
+export const resolveReleaseCommit = Effect.fn('resolveReleaseCommit')(function* (
   version: string,
-): Effect.Effect<
+): Effect.fn.Return<
   string,
   InitRefusal | Config.ConfigError | PlatformError.PlatformError | Schema.SchemaError,
   FileSystem.FileSystem
-> =>
-  Effect.gen(function* () {
-    const recorded = yield* readReleaseCommit(releaseFile);
-    const override = yield* Config.option(Config.String(overrideVariable));
-    const chosen = chooseReleaseCommit(version, recorded, Option.getOrUndefined(override));
+> {
+  const recorded = yield* readReleaseCommit(releaseFile);
+  const override = yield* Config.option(Config.String(overrideVariable));
+  const chosen = chooseReleaseCommit(version, recorded, Option.getOrUndefined(override));
 
-    return chosen.kind === 'commit' ? chosen.commit : yield* refuseInit(chosen.refusal);
-  });
+  return chosen.kind === 'commit' ? chosen.commit : yield* refuseInit(chosen.refusal);
+});
