@@ -11,13 +11,10 @@ import {
 const found = (problems: readonly Problem[]) =>
   problems.map(({ path, rule, key }) => [path, rule, key]);
 
-// The file name rules read the files only.
-const treeOf = (files: readonly string[]) => ({ files, folders: [] });
-
 describe('folderNounProblems', () => {
   it('reports a production file that repeats its folder name before a capital', () => {
-    const tree = treeOf(['src/horse/horse.ts', 'src/horse/horseSaddle.ts']);
-    const problems = folderNounProblems(tree);
+    const files = ['src/horse/horse.ts', 'src/horse/horseSaddle.ts'];
+    const problems = folderNounProblems(files);
 
     expect(found(problems)).toEqual([
       ['src/horse/horseSaddle.ts', 'folder-noun-repeat', 'horseSaddle.ts'],
@@ -34,13 +31,13 @@ describe('folderNounProblems', () => {
     { name: 'a helper in a tests folder', file: 'tests/tests/testsHelper.ts' },
     { name: 'a file at the root', file: 'rootFile.ts' },
   ])('accepts $name', ({ file }) => {
-    expect(folderNounProblems(treeOf([file]))).toEqual([]);
+    expect(folderNounProblems([file])).toEqual([]);
   });
 });
 
 describe('entryOutsideProblems', () => {
   it('reports a file beside its folder when the folder has no entry file', () => {
-    const problems = entryOutsideProblems(treeOf(['src/host.ts', 'src/host/timing.ts']));
+    const problems = entryOutsideProblems(['src/host.ts', 'src/host/timing.ts']);
 
     expect(found(problems)).toEqual([['src/host.ts', 'entry-outside-folder', 'host.ts']]);
   });
@@ -56,7 +53,7 @@ describe('entryOutsideProblems', () => {
     { name: 'a test beside the folder', files: ['src/host.test.ts', 'src/host/timing.ts'] },
     { name: 'a file with another name', files: ['src/guest.ts', 'src/host/timing.ts'] },
   ])('accepts $name', ({ files }) => {
-    expect(entryOutsideProblems(treeOf(files))).toEqual([]);
+    expect(entryOutsideProblems(files)).toEqual([]);
   });
 });
 
@@ -64,17 +61,17 @@ describe('indexFileProblems', () => {
   it.each(['src/kit/index.ts', 'src/index.tsx'])('reports %s', (path) => {
     const name = path.split('/').at(-1);
 
-    expect(found(indexFileProblems(treeOf([path])))).toEqual([[path, 'no-index-file', name]]);
+    expect(found(indexFileProblems([path]))).toEqual([[path, 'no-index-file', name]]);
   });
 
   it.each(['src/indexes.ts', 'src/index.test.ts', 'src/index.md'])('accepts %s', (path) => {
-    expect(indexFileProblems(treeOf([path]))).toEqual([]);
+    expect(indexFileProblems([path])).toEqual([]);
   });
 });
 
 describe('testFileNameProblems', () => {
   it('reports a test whose owner is not beside it', () => {
-    const problems = testFileNameProblems(treeOf(['src/report.ts', 'src/missing.test.ts']));
+    const problems = testFileNameProblems(['src/report.ts', 'src/missing.test.ts']);
 
     expect(found(problems)).toEqual([['src/missing.test.ts', 'test-file-name', 'missing.test.ts']]);
   });
@@ -90,7 +87,7 @@ describe('testFileNameProblems', () => {
     },
     { name: 'a test in a tests folder', files: ['tests/flow.test.ts'] },
   ])('accepts $name', ({ files }) => {
-    expect(testFileNameProblems(treeOf(files))).toEqual([]);
+    expect(testFileNameProblems(files)).toEqual([]);
   });
 
   it.each([
@@ -98,7 +95,7 @@ describe('testFileNameProblems', () => {
     { name: 'another test as owner', files: ['src/report.test.ts', 'src/reportX.test.ts'] },
     { name: 'an owner in another folder', files: ['lib/report.ts', 'src/report.test.ts'] },
   ])('reports $name', ({ files }) => {
-    const rules = testFileNameProblems(treeOf(files)).map(({ rule }) => rule);
+    const rules = testFileNameProblems(files).map(({ rule }) => rule);
 
     expect(rules).toContain('test-file-name');
   });

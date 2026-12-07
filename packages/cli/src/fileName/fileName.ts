@@ -10,21 +10,21 @@ import {
   indexFileProblems,
   testFileNameProblems,
 } from './problems.ts';
-import { readSourceTree } from './sourceTree.ts';
+import { readSourceFiles } from './sourceFiles.ts';
 
 export type { NounFamily } from './nounFamilies.ts';
 
 export const checkFileNames = (
   root: string,
 ): Effect.Effect<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.map(readSourceTree(root), (tree) => [
-    ...folderNounProblems(tree),
-    ...entryOutsideProblems(tree),
-    ...indexFileProblems(tree),
-    ...testFileNameProblems(tree),
+  Effect.map(readSourceFiles(root), (files) => [
+    ...folderNounProblems(files),
+    ...entryOutsideProblems(files),
+    ...indexFileProblems(files),
+    ...testFileNameProblems(files),
   ]);
 
 export const findNounFamilies = (
   root: string,
 ): Effect.Effect<NounFamily[], PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.map(readSourceTree(root), nounFamilies);
+  Effect.map(readSourceFiles(root), nounFamilies);

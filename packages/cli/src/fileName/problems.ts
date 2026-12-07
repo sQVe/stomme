@@ -2,8 +2,7 @@ import { posix } from 'node:path';
 
 import { sourceExtensions } from '../config/text.ts';
 import type { Problem } from '../problem.ts';
-import { isInTestsFolder, isProduction, stemOf } from './sourceTree.ts';
-import type { SourceTree } from './sourceTree.ts';
+import { isInTestsFolder, isProduction, stemOf } from './sourceFiles.ts';
 
 const startsWithCapital = /^[A-Z]/u;
 
@@ -39,7 +38,7 @@ const folderNounProblem = (path: string): Problem => {
   );
 };
 
-export const folderNounProblems = ({ files }: SourceTree): Problem[] =>
+export const folderNounProblems = (files: readonly string[]): Problem[] =>
   files
     .filter((path) => isProduction(path) && repeatsFolderNoun(path))
     .map((path) => folderNounProblem(path));
@@ -51,7 +50,7 @@ const entryOutsideProblem = (path: string): Problem =>
     `sits beside its folder \`${stemOf(path)}/\`; move it into the folder as its entry file`,
   );
 
-export const entryOutsideProblems = ({ files }: SourceTree): Problem[] => {
+export const entryOutsideProblems = (files: readonly string[]): Problem[] => {
   const production = files.filter((path) => isProduction(path));
   const productionFolders = new Set(production.map((path) => posix.dirname(path)));
   const entries = files.filter((path) => isEntry(path));
@@ -68,7 +67,7 @@ export const entryOutsideProblems = ({ files }: SourceTree): Problem[] => {
 
 const indexFile = /^index\.tsx?$/u;
 
-export const indexFileProblems = ({ files }: SourceTree): Problem[] =>
+export const indexFileProblems = (files: readonly string[]): Problem[] =>
   files
     .filter((path) => indexFile.test(posix.basename(path)))
     .map((path) =>
@@ -84,7 +83,7 @@ const isUnitTest = (path: string): boolean =>
 const isOwnedBy = (testStem: string, ownerStem: string): boolean =>
   testStem === ownerStem || extendsName(testStem, ownerStem);
 
-export const testFileNameProblems = ({ files }: SourceTree): Problem[] => {
+export const testFileNameProblems = (files: readonly string[]): Problem[] => {
   const owners = files.filter((path) => !testFile.test(posix.basename(path)));
 
   const hasOwner = (path: string) =>

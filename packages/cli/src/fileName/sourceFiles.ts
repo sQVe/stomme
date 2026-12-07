@@ -5,12 +5,6 @@ import type { PlatformError } from 'effect';
 
 import { entryKind } from '../pathKind.ts';
 
-// Paths are relative to the project root and use `/`.
-export interface SourceTree {
-  readonly files: readonly string[];
-  readonly folders: readonly string[];
-}
-
 const typeScriptName = /^[^.]+\.tsx?$/u;
 
 // The part of a file name before its first dot.
@@ -27,13 +21,13 @@ const skippedFolders = new Set(['node_modules', 'dist', 'fixtures']);
 
 const isSkipped = (name: string): boolean => name.startsWith('.') || skippedFolders.has(name);
 
-// Lists every file and folder under the root without following links.
-export const readSourceTree = Effect.fn('readSourceTree')(function* (
+// Lists every file under the root without following links. Paths are relative to the root and
+// use `/`.
+export const readSourceFiles = Effect.fn('readSourceFiles')(function* (
   root: string,
-): Effect.fn.Return<SourceTree, PlatformError.PlatformError, FileSystem.FileSystem> {
+): Effect.fn.Return<string[], PlatformError.PlatformError, FileSystem.FileSystem> {
   const fileSystem = yield* FileSystem.FileSystem;
   const files: string[] = [];
-  const folders: string[] = [];
   const pending = [''];
 
   for (let folder = pending.pop(); folder !== undefined; folder = pending.pop()) {
@@ -48,11 +42,10 @@ export const readSourceTree = Effect.fn('readSourceTree')(function* (
       }
 
       if (kind === 'directory' && !isSkipped(name)) {
-        folders.push(path);
         pending.push(path);
       }
     }
   }
 
-  return { files: files.toSorted(), folders: folders.toSorted() };
+  return files.toSorted();
 });

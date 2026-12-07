@@ -1,7 +1,6 @@
 import { posix } from 'node:path';
 
-import { isProduction, stemOf } from './sourceTree.ts';
-import type { SourceTree } from './sourceTree.ts';
+import { isProduction, stemOf } from './sourceFiles.ts';
 
 export interface NounFamily {
   readonly folder: string;
@@ -18,8 +17,21 @@ const nounOf = (path: string): string => (firstWord.exec(stemOf(path))?.[0] ?? '
 
 const familyKey = (path: string): string => posix.join(posix.dirname(path), nounOf(path));
 
-export const nounFamilies = ({ files, folders }: SourceTree): NounFamily[] => {
-  const folderNames = new Set(folders.map((folder) => folder.toLowerCase()));
+// Every folder that holds a file, at any depth, in lower case.
+const folderNamesOf = (files: readonly string[]): Set<string> => {
+  const folders = new Set<string>();
+
+  for (const path of files) {
+    for (let folder = posix.dirname(path); folder !== '.'; folder = posix.dirname(folder)) {
+      folders.add(folder.toLowerCase());
+    }
+  }
+
+  return folders;
+};
+
+export const nounFamilies = (files: readonly string[]): NounFamily[] => {
+  const folderNames = folderNamesOf(files);
   const named = files.filter((path) => isProduction(path) && nounOf(path) !== '');
   const groups = Map.groupBy(named, familyKey);
   const families: NounFamily[] = [];
