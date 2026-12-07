@@ -42,8 +42,11 @@ describe('readTargetFile', () => {
 
   it.effect('reads stomme.toml from the remote-tracking ref', () =>
     Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
       const root = yield* repositoryWithTarget({ 'stomme.toml': configText });
       const target = targetBranch(undefined, undefined);
+
+      yield* fileSystem.writeFileString(join(root, 'stomme.toml'), 'schema = 2\n');
 
       expect(yield* readTargetFile(root, target, 'stomme.toml')).toEqual({
         kind: 'text',
@@ -77,6 +80,24 @@ describe('readTargetFile', () => {
       ).toEqual({
         kind: 'missing',
       });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('reports stomme.toml of a project folder the target does not have as missing', () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* repositoryWithTarget({ 'README.md': '' });
+
+      yield* fileSystem.makeDirectory(join(root, 'app'));
+      yield* fileSystem.writeFileString(join(root, 'app/stomme.toml'), configText);
+
+      const read = yield* readTargetFile(
+        join(root, 'app'),
+        targetBranch(undefined, undefined),
+        'stomme.toml',
+      );
+
+      expect(read).toEqual({ kind: 'missing' });
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
