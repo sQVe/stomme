@@ -200,6 +200,29 @@ describe('readTargetFile', () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  it.effect('reports a merge base that Git cannot compute apart from unrelated history', () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* repositoryWithTarget({ 'stomme.toml': configText });
+      const fork = yield* git(root, ['rev-parse', 'HEAD']);
+
+      yield* fileSystem.writeFileString(join(root, 'stomme.toml'), 'schema = 2\n');
+      const ahead = yield* commitAll(root, 'ahead');
+      yield* git(root, ['update-ref', 'refs/remotes/origin/main', ahead]);
+      yield* git(root, ['update-ref', 'refs/heads/main', fork]);
+      yield* fileSystem.writeFileString(join(root, 'stomme.toml'), 'schema = 3\n');
+      yield* commitAll(root, 'local');
+      yield* fileSystem.remove(join(root, '.git/objects', fork.slice(0, 2), fork.slice(2)));
+
+      expect(
+        yield* readTargetFile(root, targetBranch(undefined, undefined), 'stomme.toml'),
+      ).toEqual({
+        kind: 'unavailable',
+        reason: 'Git cannot find the merge base of `HEAD` and `refs/remotes/origin/main`',
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect('reports a folder outside a repository as unavailable', () =>
     Effect.gen(function* () {
       const root = yield* writeProject({ 'stomme.toml': configText });

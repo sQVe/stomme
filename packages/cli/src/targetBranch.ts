@@ -72,8 +72,13 @@ export const resolveTarget = Effect.fn('resolveTarget')(function* (
 
   const mergeBase = yield* runGit(root, ['merge-base', 'HEAD', commit]);
 
-  if (mergeBase.exitCode !== 0) {
+  // `git merge-base` exits 1 only when the histories share no commit.
+  if (mergeBase.exitCode === 1) {
     return Result.fail(`\`HEAD\` shares no commit with \`${reference}\``);
+  }
+
+  if (mergeBase.exitCode !== 0) {
+    return Result.fail(`Git cannot find the merge base of \`HEAD\` and \`${reference}\``);
   }
 
   return Result.succeed(mergeBase.stdout.trim());
