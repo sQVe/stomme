@@ -207,12 +207,13 @@ describe('checkWeakenedTests', () => {
       const problems = yield* checkWeakenedTests(root, target, false);
 
       expect(
-        problems.map(({ path, line, message }) => [path, line, message.split(';')[0]]),
+        problems.map(({ rule, path, line, message }) => [rule, path, line, message.split(';')[0]]),
       ).toEqual([
-        ['src/app.test.ts', 1, 'adds the test skip `it.skip(`'],
-        ['src/helper.ts', 1, 'adds the suppression `// oxlint-disable`'],
-        ['src/lib.test.ts', 1, 'adds the test skip `it.skip(`'],
+        ['weakened-test', 'src/app.test.ts', 1, 'adds the test skip `it.skip(`'],
+        ['weakened-test', 'src/helper.ts', 1, 'adds the suppression `// oxlint-disable`'],
+        ['weakened-test', 'src/lib.test.ts', 1, 'adds the test skip `it.skip(`'],
         [
+          'weakened-test',
           'src/lib.test.ts',
           undefined,
           'deletes the test case `removed case` declared on line 5 where the change forked from `refs/remotes/origin/main`',
