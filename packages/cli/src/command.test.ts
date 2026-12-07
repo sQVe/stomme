@@ -843,6 +843,9 @@ it.effect('runCommand check reports a deleted test case when the event file is m
     const check = runCommand(['check'], root);
     const result = yield* Effect.provideService(check, ConfigProvider.ConfigProvider, variables);
 
-    expect(weakenedLines(result.lines)).toHaveLength(3);
+    expect(weakenedLines(result.lines)).toEqual([
+      ...markerLines,
+      'stomme: src/a.test.ts: deletes the test case `gone` declared on line 1 where the change forked from `refs/remotes/origin/main`; keep the case, or label the pull request `stomme:deleted-tests` when its behavior is gone [weakened-test]',
+    ]);
   }).pipe(Effect.provide(services)),
 );
