@@ -12,7 +12,7 @@ import { checkRequiredParts } from './requiredParts.ts';
 import { checkRoles } from './role.ts';
 import { checkPackagePins, checkSynced } from './sync/check.ts';
 import type { Release } from './sync/foundation.ts';
-import { readTargetConfig } from './targetBranch.ts';
+import { readTargetFile } from './targetBranch.ts';
 import type { TargetBranch } from './targetBranch.ts';
 import type { Violation } from './violation.ts';
 import { applyViolations, growthProblems } from './violation.ts';
@@ -31,7 +31,7 @@ const checkGrowth = Effect.fn('checkGrowth')(function* (
     return [];
   }
 
-  const targetConfig = yield* readTargetConfig(root, target);
+  const targetConfig = yield* readTargetFile(root, target, 'stomme.toml');
 
   return growthProblems(violations, targetConfig, target.reference);
 });

@@ -58,7 +58,7 @@ describe('growthProblems', () => {
   const reference = 'refs/remotes/origin/main';
 
   it('reports an entry the target branch does not record', () => {
-    const problems = growthProblems([entry], { kind: 'config', text: targetText('b') }, reference);
+    const problems = growthProblems([entry], { kind: 'text', text: targetText('b') }, reference);
 
     expect(messages(problems)).toEqual([
       [
@@ -72,7 +72,7 @@ describe('growthProblems', () => {
   it('accepts entries the target branch records', () => {
     const problems = growthProblems(
       [entry],
-      { kind: 'config', text: targetText('a:src/a.ts') },
+      { kind: 'text', text: targetText('a:src/a.ts') },
       reference,
     );
 
@@ -80,7 +80,7 @@ describe('growthProblems', () => {
   });
 
   it('accepts any entries when the target branch has no stomme.toml', () => {
-    expect(growthProblems([entry], { kind: 'noConfig' }, reference)).toEqual([]);
+    expect(growthProblems([entry], { kind: 'missing' }, reference)).toEqual([]);
   });
 
   it('accepts no entries without reading the target', () => {
@@ -107,7 +107,7 @@ describe('growthProblems', () => {
     { name: 'an entry without a key', text: '[[violations]]\npath = "a"\nrule = "b"\n' },
     { name: 'an entry with a number', text: '[[violations]]\npath = "a"\nrule = "b"\nkey = 1\n' },
   ])('reports a target list it cannot read: $name', ({ text }) => {
-    expect(messages(growthProblems([entry], { kind: 'config', text }, reference))).toEqual([
+    expect(messages(growthProblems([entry], { kind: 'text', text }, reference))).toEqual([
       [
         'violation-growth',
         'stomme.toml',

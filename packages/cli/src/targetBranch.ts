@@ -1,20 +1,27 @@
-import { Effect, Result } from 'effect';
+import { Effect } from 'effect';
+import type { PlatformError } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process';
 
 import { runGit } from './git.ts';
-import type { GitOutput } from './git.ts';
-import type { TargetConfig } from './violation.ts';
 
-type GitRun = Result.Result<GitOutput, string>;
-
-type Resolved = Result.Result<string, string>;
-
-// A remote-tracking target resolves only as that full ref, so a tag named `origin/<branch>` cannot
-// stand in for the fetched branch. An expression from `--base` resolves as any revision.
+// A remote-tracking target must exist under exactly that full ref, so no ref of another kind that
+// Git would also accept for the name, such as a tag named `refs/remotes/origin/<branch>`, can stand
+// in for the fetched branch. An expression from `--base` resolves as any revision.
 export interface TargetBranch {
   readonly kind: 'remoteTracking' | 'expression';
   readonly reference: string;
 }
+
+export type TargetFile =
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'unavailable'; readonly reason: string };
+
+type Spawned<Value> = Effect.Effect<
+  Value,
+  PlatformError.PlatformError,
+  ChildProcessSpawner.ChildProcessSpawner
+>;
 
 // GitHub sets `GITHUB_BASE_REF` to an empty string outside pull request runs.
 export const targetBranch = (
@@ -30,92 +37,75 @@ export const targetBranch = (
   return { kind: 'remoteTracking', reference: `refs/remotes/origin/${branch}` };
 };
 
-const git = (root: string, gitArguments: readonly string[]) =>
-  runGit(root, gitArguments).pipe(
-    Effect.map((output): GitRun => Result.succeed(output)),
-    Effect.catch((error) =>
-      Effect.succeed<GitRun>(Result.fail(`could not run \`git\`: ${error.message}`)),
-    ),
+// The commit, or `undefined` when the revision does not name one.
+const resolveCommit = (root: string, revision: string): Spawned<string | undefined> =>
+  Effect.map(
+    runGit(root, ['rev-parse', '--verify', '--quiet', `${revision}^{commit}`]),
+    ({ exitCode, stdout }) => (exitCode === 0 ? stdout.trim() : undefined),
   );
-
-const unresolved = (reference: string): string => `the ref \`${reference}\` does not resolve`;
-
-const resolveCommit = Effect.fn('resolveCommit')(function* (
-  root: string,
-  revision: string,
-  reference: string,
-) {
-  const run = yield* git(root, ['rev-parse', '--verify', '--quiet', `${revision}^{commit}`]);
-
-  return Result.flatMap(run, ({ exitCode, stdout }): Resolved =>
-    exitCode === 0 ? Result.succeed(stdout.trim()) : Result.fail(unresolved(reference)),
-  );
-});
 
 const resolveTracking = Effect.fn('resolveTracking')(function* (root: string, reference: string) {
-  const run = yield* git(root, ['show-ref', '--verify', '--hash', reference]);
+  const { exitCode, stdout } = yield* runGit(root, ['show-ref', '--verify', '--hash', reference]);
 
-  if (Result.isFailure(run)) {
-    return Result.fail(run.failure);
-  }
-
-  if (run.success.exitCode !== 0) {
-    return Result.fail(unresolved(reference));
-  }
-
-  return yield* resolveCommit(root, run.success.stdout.trim(), reference);
+  return exitCode === 0 ? yield* resolveCommit(root, stdout.trim()) : undefined;
 });
 
-// Resolves the target to a commit, or gives the reason it does not resolve.
-export const resolveTarget = (
-  root: string,
-  { kind, reference }: TargetBranch,
-): Effect.Effect<Resolved, never, ChildProcessSpawner.ChildProcessSpawner> =>
-  kind === 'remoteTracking'
-    ? resolveTracking(root, reference)
-    : resolveCommit(root, reference, reference);
+const resolveTarget = (root: string, { kind, reference }: TargetBranch) =>
+  kind === 'remoteTracking' ? resolveTracking(root, reference) : resolveCommit(root, reference);
 
 // `./` makes the path relative to the project folder, which may sit inside a larger repository.
-const readConfigAt = Effect.fn('readConfigAt')(function* (
+const readFileAt = Effect.fn('readFileAt')(function* (
   root: string,
   commit: string,
+  path: string,
   reference: string,
 ) {
-  const object = `${commit}:./stomme.toml`;
-  const present = yield* git(root, ['cat-file', '-e', object]);
+  const object = `${commit}:./${path}`;
+  const present = yield* runGit(root, ['cat-file', '-e', object]);
 
-  if (Result.isFailure(present)) {
-    return { kind: 'unavailable', reason: present.failure } satisfies TargetConfig;
+  if (present.exitCode !== 0) {
+    return { kind: 'missing' } satisfies TargetFile;
   }
 
-  if (present.success.exitCode !== 0) {
-    return { kind: 'noConfig' } satisfies TargetConfig;
+  const shown = yield* runGit(root, ['show', object]);
+
+  if (shown.exitCode !== 0) {
+    const reason = `cannot read \`${path}\` from \`${reference}\``;
+
+    return { kind: 'unavailable', reason } satisfies TargetFile;
   }
 
-  const shown = yield* git(root, ['show', object]);
-
-  if (Result.isFailure(shown)) {
-    return { kind: 'unavailable', reason: shown.failure } satisfies TargetConfig;
-  }
-
-  if (shown.success.exitCode !== 0) {
-    const reason = `cannot read \`stomme.toml\` from \`${reference}\``;
-
-    return { kind: 'unavailable', reason } satisfies TargetConfig;
-  }
-
-  return { kind: 'config', text: shown.success.stdout } satisfies TargetConfig;
+  return { kind: 'text', text: shown.stdout } satisfies TargetFile;
 });
 
-export const readTargetConfig = Effect.fn('readTargetConfig')(function* (
+const readResolved = Effect.fn('readResolved')(function* (
   root: string,
   target: TargetBranch,
-): Effect.fn.Return<TargetConfig, never, ChildProcessSpawner.ChildProcessSpawner> {
+  path: string,
+) {
   const commit = yield* resolveTarget(root, target);
 
-  if (Result.isFailure(commit)) {
-    return { kind: 'unavailable', reason: commit.failure };
+  if (commit === undefined) {
+    const reason = `the ref \`${target.reference}\` does not resolve`;
+
+    return { kind: 'unavailable', reason } satisfies TargetFile;
   }
 
-  return yield* readConfigAt(root, commit.success, target.reference);
+  return yield* readFileAt(root, commit, path, target.reference);
 });
+
+// Reads a file of the project from the target branch. A target that does not resolve, or a `git`
+// that cannot run, makes the file unavailable, so the caller reports it instead of failing.
+export const readTargetFile = (
+  root: string,
+  target: TargetBranch,
+  path: string,
+): Effect.Effect<TargetFile, never, ChildProcessSpawner.ChildProcessSpawner> =>
+  readResolved(root, target, path).pipe(
+    Effect.catch((error) =>
+      Effect.succeed<TargetFile>({
+        kind: 'unavailable',
+        reason: `could not run \`git\`: ${error.message}`,
+      }),
+    ),
+  );

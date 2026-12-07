@@ -4,7 +4,7 @@ import { Effect } from 'effect';
 
 import { commitAll, git, initRepository } from '../tests/gitRepository.ts';
 import { writeProject } from '../tests/writeProject.ts';
-import { readTargetConfig, targetBranch } from './targetBranch.ts';
+import { readTargetFile, targetBranch } from './targetBranch.ts';
 
 const configText = 'schema = 1\n';
 
@@ -25,7 +25,7 @@ describe('targetBranch', () => {
   });
 });
 
-describe('readTargetConfig', () => {
+describe('readTargetFile', () => {
   const repositoryWithTarget = Effect.fn('repositoryWithTarget')(function* (
     files: Readonly<Record<string, string>>,
   ) {
@@ -43,7 +43,10 @@ describe('readTargetConfig', () => {
       const root = yield* repositoryWithTarget({ 'stomme.toml': configText });
       const target = targetBranch(undefined, undefined);
 
-      expect(yield* readTargetConfig(root, target)).toEqual({ kind: 'config', text: configText });
+      expect(yield* readTargetFile(root, target, 'stomme.toml')).toEqual({
+        kind: 'text',
+        text: configText,
+      });
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
@@ -56,8 +59,8 @@ describe('readTargetConfig', () => {
 
       const target = targetBranch(undefined, undefined);
 
-      expect(yield* readTargetConfig(`${root}/app`, target)).toEqual({
-        kind: 'config',
+      expect(yield* readTargetFile(`${root}/app`, target, 'stomme.toml')).toEqual({
+        kind: 'text',
         text: configText,
       });
     }).pipe(Effect.provide(NodeServices.layer)),
@@ -67,8 +70,10 @@ describe('readTargetConfig', () => {
     Effect.gen(function* () {
       const root = yield* repositoryWithTarget({ 'README.md': '' });
 
-      expect(yield* readTargetConfig(root, targetBranch(undefined, undefined))).toEqual({
-        kind: 'noConfig',
+      expect(
+        yield* readTargetFile(root, targetBranch(undefined, undefined), 'stomme.toml'),
+      ).toEqual({
+        kind: 'missing',
       });
     }).pipe(Effect.provide(NodeServices.layer)),
   );
@@ -77,20 +82,24 @@ describe('readTargetConfig', () => {
     Effect.gen(function* () {
       const root = yield* repositoryWithTarget({ 'stomme.toml': configText });
 
-      expect(yield* readTargetConfig(root, targetBranch(undefined, 'release'))).toEqual({
+      expect(
+        yield* readTargetFile(root, targetBranch(undefined, 'release'), 'stomme.toml'),
+      ).toEqual({
         kind: 'unavailable',
         reason: 'the ref `refs/remotes/origin/release` does not resolve',
       });
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect('does not take a tag named like the branch for the remote-tracking ref', () =>
+  it.effect('does not take a tag named like the full remote-tracking ref', () =>
     Effect.gen(function* () {
       const root = yield* repositoryWithTarget({ 'stomme.toml': configText });
 
-      yield* git(root, ['update-ref', 'refs/tags/origin/release', 'HEAD']);
+      yield* git(root, ['update-ref', 'refs/tags/refs/remotes/origin/release', 'HEAD']);
 
-      expect(yield* readTargetConfig(root, targetBranch(undefined, 'release'))).toEqual({
+      expect(
+        yield* readTargetFile(root, targetBranch(undefined, 'release'), 'stomme.toml'),
+      ).toEqual({
         kind: 'unavailable',
         reason: 'the ref `refs/remotes/origin/release` does not resolve',
       });
@@ -103,8 +112,8 @@ describe('readTargetConfig', () => {
 
       yield* git(root, ['update-ref', 'refs/tags/base', 'HEAD']);
 
-      expect(yield* readTargetConfig(root, targetBranch('base', undefined))).toEqual({
-        kind: 'config',
+      expect(yield* readTargetFile(root, targetBranch('base', undefined), 'stomme.toml')).toEqual({
+        kind: 'text',
         text: configText,
       });
     }).pipe(Effect.provide(NodeServices.layer)),
@@ -113,7 +122,7 @@ describe('readTargetConfig', () => {
   it.effect('reports a folder outside a repository as unavailable', () =>
     Effect.gen(function* () {
       const root = yield* writeProject({ 'stomme.toml': configText });
-      const read = yield* readTargetConfig(root, targetBranch(undefined, undefined));
+      const read = yield* readTargetFile(root, targetBranch(undefined, undefined), 'stomme.toml');
 
       expect(read.kind).toBe('unavailable');
     }).pipe(Effect.provide(NodeServices.layer)),

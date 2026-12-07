@@ -3,13 +3,9 @@ import { parse as parseToml } from 'smol-toml';
 
 import type { ConfigFile } from './config/schema.ts';
 import type { Problem } from './problem.ts';
+import type { TargetFile } from './targetBranch.ts';
 
 export type Violation = NonNullable<ConfigFile['violations']>[number];
-
-export type TargetConfig =
-  | { readonly kind: 'unavailable'; readonly reason: string }
-  | { readonly kind: 'noConfig' }
-  | { readonly kind: 'config'; readonly text: string };
 
 const records = (violation: Violation, problem: Problem): boolean =>
   violation.path === problem.path &&
@@ -100,10 +96,10 @@ const growthAgainst = (
 // recording it. A target without `stomme.toml` is a project that adopts the rules.
 export const growthProblems = (
   violations: readonly Violation[],
-  target: TargetConfig,
+  target: TargetFile,
   reference: string,
 ): Problem[] => {
-  if (violations.length === 0 || target.kind === 'noConfig') {
+  if (violations.length === 0 || target.kind === 'missing') {
     return [];
   }
 
