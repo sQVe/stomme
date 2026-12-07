@@ -1,3 +1,6 @@
+import { chmod } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
@@ -36,5 +39,19 @@ it.effect('checkFileNames leaves .tsx files to the react layer when it is select
     const withoutReact = yield* caseProblemPaths(root, ['effect']);
 
     expect({ withReact, withoutReact }).toEqual({ withReact: [], withoutReact: ['src/List.tsx'] });
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('checkFileNames reports a PascalCase file it cannot read as one with no class', () =>
+  Effect.gen(function* () {
+    const root = yield* writeProject({ 'src/Report.ts': 'export class Report {}\n' });
+
+    yield* Effect.promise(() => chmod(join(root, 'src/Report.ts'), 0o000));
+
+    const paths = yield* caseProblemPaths(root, []);
+
+    yield* Effect.promise(() => chmod(join(root, 'src/Report.ts'), 0o644));
+
+    expect(paths).toEqual(['src/Report.ts']);
   }).pipe(Effect.provide(NodeServices.layer)),
 );

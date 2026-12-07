@@ -17,7 +17,7 @@ import {
   indexFileProblems,
   testFileNameProblems,
 } from './problems.ts';
-import { readSourceFiles } from './sourceFiles.ts';
+import { isSkippedError, readSourceFiles } from './sourceFiles.ts';
 
 export type { NounFamily } from './nounFamilies.ts';
 export { readSourceFiles } from './sourceFiles.ts';
@@ -30,8 +30,11 @@ const readClassFiles = Effect.fn('readClassFiles')(function* (
   const fileSystem = yield* FileSystem.FileSystem;
   const classFiles = new Set<string>();
 
+  // A file the user cannot read, or one removed since the walk, exports no class this check can see.
   for (const path of classCandidates(files, componentLayer)) {
-    const text = yield* fileSystem.readFileString(posix.join(root, path));
+    const text = yield* fileSystem
+      .readFileString(posix.join(root, path))
+      .pipe(Effect.catchIf(isSkippedError, () => Effect.succeed('')));
 
     if (exportsOwnClass(path, text)) {
       classFiles.add(path);

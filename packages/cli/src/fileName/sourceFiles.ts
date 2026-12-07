@@ -32,7 +32,7 @@ const isSkipped = (name: string): boolean => name.startsWith('.') || skippedFold
 // A folder below the root that the user cannot read or search holds no source this check could
 // read, such as a database volume another user owns. A folder that another process removes during
 // the walk holds none either. The walk leaves both out, but fails when the root itself fails.
-const isSkippedError = ({ reason }: PlatformError.PlatformError): boolean =>
+export const isSkippedError = ({ reason }: PlatformError.PlatformError): boolean =>
   Predicate.isTagged(reason, 'PermissionDenied') || Predicate.isTagged(reason, 'NotFound');
 
 const belowRoot = <A, R>(
