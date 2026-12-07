@@ -99,11 +99,9 @@ const droppedStates = (
     .filter(([key]) => !owned.has(key))
     .toSorted(([left], [right]) => (left < right ? -1 : 1));
 
-  const states = dropped.map(([key, recorded]) =>
+  return Effect.forEach(dropped, ([key, recorded]) =>
     Effect.map(fileState(root, key), (state) => ({ key, state, recorded })),
   );
-
-  return Effect.all(states);
 };
 
 const readRulesForCheck = (root: string) =>

@@ -99,8 +99,11 @@ export const checkPin = Effect.fn('checkPin')(function* (
     return failedAt('init', init.output);
   }
 
-  const checks = workflows.map((workflow) => workflowProblem(root, workflow, request));
-  const problems = (yield* Effect.all(checks)).filter((problem) => problem !== undefined);
+  const checked = yield* Effect.forEach(workflows, (workflow) =>
+    workflowProblem(root, workflow, request),
+  );
+
+  const problems = checked.filter((problem) => problem !== undefined);
 
   return problems.length === 0 ? passed : failedAt('pin', problems.join('\n'));
 });

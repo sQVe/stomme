@@ -38,8 +38,7 @@ const extraDocProblem = Effect.fn('extraDocProblem')(function* (root: string, pa
 });
 
 const checkExtraDocs = Effect.fn('checkExtraDocs')(function* (root: string, config: Config) {
-  const checks = config.extraDocs.map((path) => extraDocProblem(root, path));
-  const problems = yield* Effect.all(checks);
+  const problems = yield* Effect.forEach(config.extraDocs, (path) => extraDocProblem(root, path));
   const reasons = problems.filter((problem) => problem !== undefined);
 
   const installation: Installation =

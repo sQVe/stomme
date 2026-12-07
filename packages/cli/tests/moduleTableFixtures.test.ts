@@ -13,8 +13,10 @@ const fixtures = join(repositoryRoot, 'packages/cli/tests/fixtures/module-table'
 const installationKinds = Effect.fn('installationKinds')(function* (folder: 'accept' | 'reject') {
   const fileSystem = yield* FileSystem.FileSystem;
   const names = yield* fileSystem.readDirectory(join(fixtures, folder));
-  const reads = names.map((name) => readInstallation(join(fixtures, folder, name)));
-  const installations = yield* Effect.all(reads);
+
+  const installations = yield* Effect.forEach(names, (name) =>
+    readInstallation(join(fixtures, folder, name)),
+  );
 
   return names.map((name, index) => [name, installations[index]?.kind]);
 });

@@ -247,8 +247,10 @@ export const packRelease = Effect.fn('packRelease')(function* (
 
   yield* checkReleasePins(root, manifestsToPack);
 
-  const packEach = manifestsToPack.map((manifest) => packPackage(root, manifest, output));
-  const packing = Effect.all(packEach);
+  const packing = Effect.forEach(manifestsToPack, (manifest) =>
+    packPackage(root, manifest, output),
+  );
+
   const cliFolder = join(root, dirname(cli.path));
   const packed = yield* withReleaseFile(cliFolder, commit, packing);
 

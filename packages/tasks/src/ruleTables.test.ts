@@ -34,8 +34,7 @@ const textsAfter = Effect.fn('textsAfter')(function* <Value, Failure>(
   const root = yield* writeProject(files);
   const outcome = yield* run(root);
 
-  const reads = paths.map((path) => fileSystem.readFileString(join(root, path)));
-  const texts = yield* Effect.all(reads);
+  const texts = yield* Effect.forEach(paths, (path) => fileSystem.readFileString(join(root, path)));
 
   return { outcome, texts };
 });
