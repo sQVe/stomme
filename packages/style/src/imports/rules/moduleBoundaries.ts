@@ -78,17 +78,19 @@ const locateModules = (config: ProjectConfig): LocatedModule[] =>
   [...config.modules.values()].map((row) => locateModule(config, row));
 
 const matchesFile = (location: string, path: string): boolean => {
-  if (stripExtension(path) === location) {
+  const stripped = stripExtension(path);
+
+  if (stripped === location) {
     return true;
   }
 
-  if (!path.startsWith(location)) {
+  if (!stripped.startsWith(location)) {
     return false;
   }
 
-  const suffix = path.slice(location.length);
+  const suffix = stripped.slice(location.length);
 
-  return /^(?:[A-Z][^/]*)?\.test\.ts$/.test(suffix);
+  return /^(?:\p{Lu}[^/]*)?\.test$/u.test(suffix);
 };
 
 // A folder row matches the path with its extension, so `src/jobs.ts` stays outside the row `src/jobs`.
@@ -96,6 +98,14 @@ const containsPath = (module: LocatedModule, path: string): boolean =>
   module.row.kind === 'file'
     ? matchesFile(module.location, path)
     : path === module.location || path.startsWith(`${module.location}/`);
+
+const isPublicPath = (target: LocatedModule, targetPath: string): boolean => {
+  if (target.row.kind === 'file') {
+    return targetPath === target.location;
+  }
+
+  return target.row.kind !== 'closed' || target.publicPaths.has(targetPath);
+};
 
 const moduleOf = (modules: readonly LocatedModule[], path: string): LocatedModule | undefined =>
   modules
@@ -205,20 +215,16 @@ export const moduleBoundariesRule: Rule = {
     const allowedTargets = permittedTargetsOf(config, ownModule, support);
 
     const checkPrivateFile = (node: ESTree.Node, target: LocatedModule, targetPath: string) => {
-      if (target.row.kind !== 'closed' || target.publicPaths.has(targetPath)) {
+      if (isPublicPath(target, targetPath) || target === ownModule) {
         return;
       }
 
-      if (target !== ownModule) {
-        context.report({
-          node,
-          messageId: 'private',
-          data: {
-            folder: target.row.name,
-            file: targetPath.slice(target.location.length + 1),
-          },
-        });
-      }
+      const file =
+        target.row.kind === 'file'
+          ? posix.basename(targetPath)
+          : targetPath.slice(target.location.length + 1);
+
+      context.report({ node, messageId: 'private', data: { folder: target.row.name, file } });
     };
 
     const checkTarget = (node: ESTree.Node, specifier: string) => {

@@ -1,6 +1,6 @@
 ---
 '@sqve/stomme': patch
-'@sqve/stomme-ts-imports': patch
+'@sqve/stomme-style': patch
 ---
 
 Count a unit test beside a single-file module row as part of that module, so it may import the
