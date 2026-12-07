@@ -821,7 +821,9 @@ it.effect(
 it.effect('runCommand check --base compares the test cases with that revision', () =>
   Effect.gen(function* () {
     const root = yield* deletingRepository('refs/tags/target');
-    const result = yield* runCommand(['check', '--base', 'target'], root);
+    const variables = ConfigProvider.fromEnvRecord({});
+    const check = runCommand(['check', '--base', 'target'], root);
+    const result = yield* Effect.provideService(check, ConfigProvider.ConfigProvider, variables);
 
     expect(weakenedLines(result.lines)).toEqual([
       ...markerLines,
