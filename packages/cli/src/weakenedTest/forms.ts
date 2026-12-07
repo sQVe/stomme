@@ -13,7 +13,11 @@ export interface CaseDeclaration {
 // The runners of `@effect/vitest`, which the Effect guide requires for Effect tests.
 const effectRunners = ['effect', 'live', 'scoped', 'scopedLive'];
 
-// A `.skip.each` marker has no `(`, so it matches the tagged template form too.
+const skippedTables = ['it', 'test', 'describe', 'suite'].flatMap((runner) => [
+  `${runner}.skip.each(`,
+  `${runner}.skip.each\``,
+]);
+
 const skips = [
   'it.skip(',
   'test.skip(',
@@ -22,10 +26,7 @@ const skips = [
   'xit(',
   'xtest(',
   'xdescribe(',
-  'it.skip.each',
-  'test.skip.each',
-  'describe.skip.each',
-  'suite.skip.each',
+  ...skippedTables,
   ...effectRunners.map((runner) => `it.${runner}.skip(`),
 ];
 

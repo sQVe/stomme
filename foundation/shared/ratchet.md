@@ -21,7 +21,7 @@ using paths relative to it. A project inside a larger repository compares only i
 
 | Form | Markers |
 | --- | --- |
-| Test skip | `it.skip(`, `test.skip(`, `describe.skip(`, `suite.skip(`, `xit(`, `xtest(`, `xdescribe(`, `it.skip.each`, `test.skip.each`, `describe.skip.each`, `suite.skip.each`, `it.effect.skip(`, `it.live.skip(`, `it.scoped.skip(`, `it.scopedLive.skip(` |
+| Test skip | `it.skip(`, `test.skip(`, `describe.skip(`, `suite.skip(`, `xit(`, `xtest(`, `xdescribe(`, `it.skip.each(`, `test.skip.each(`, `describe.skip.each(`, `suite.skip.each(`, each `.skip.each` also with a template literal, `it.effect.skip(`, `it.live.skip(`, `it.scoped.skip(`, `it.scopedLive.skip(` |
 | Suppression | `// eslint-disable`, `/* eslint-disable`, `// oxlint-disable`, `/* oxlint-disable`, `// @ts-ignore`, `// @ts-expect-error`, `// @ts-nocheck` |
 
 A problem for an added line names the line in the current file. A skip produces ``adds the test

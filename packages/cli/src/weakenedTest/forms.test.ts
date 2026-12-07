@@ -11,10 +11,10 @@ describe('addedMarker', () => {
     'xit(',
     'xtest(',
     'xdescribe(',
-    'it.skip.each',
-    'test.skip.each',
-    'describe.skip.each',
-    'suite.skip.each',
+    'it.skip.each(',
+    'test.skip.each(',
+    'describe.skip.each(',
+    'suite.skip.each(',
     'it.effect.skip(',
     'it.live.skip(',
     'it.scoped.skip(',
@@ -40,6 +40,7 @@ describe('addedMarker', () => {
     'run(); // @ts-ignore',
     "it('runs', () => {});",
     '/* @ts-ignore */',
+    'it.skip.each,',
     'it.todo("later")',
   ])('finds no marker in %s', (line) => {
     expect(addedMarker(line)).toBeUndefined();
@@ -49,7 +50,7 @@ describe('addedMarker', () => {
 it('finds the tagged template form of a skip', () => {
   expect(addedMarker("test.skip.each`a | b`('adds', f);")).toEqual({
     kind: 'skip',
-    marker: 'test.skip.each',
+    marker: 'test.skip.each`',
   });
 });
 
