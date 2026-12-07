@@ -24,7 +24,8 @@ const isChecked = (path: string): boolean => {
 
 // Reads `git diff --name-status -z` output. A rename keeps its base path, so its deleted cases
 // compare with the target's file. A checked file renamed to an unchecked name is compared as
-// deleted.
+// deleted, and an unchecked file renamed to a checked name as added, so every line it brings in
+// counts as added.
 export const changedPaths = (output: string): ChangedPath[] => {
   const parts = output.split('\0');
   const paths: ChangedPath[] = [];
@@ -40,7 +41,9 @@ export const changedPaths = (output: string): ChangedPath[] => {
     }
 
     if (isChecked(current)) {
-      paths.push({ base: path, current });
+      const base = isChecked(path) ? path : current;
+
+      paths.push({ base, current });
     } else if (isRename && isChecked(path)) {
       paths.push({ base: path, current: path });
     }

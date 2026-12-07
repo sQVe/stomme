@@ -20,6 +20,12 @@ describe('changedPaths', () => {
     expect(changedPaths(output)).toEqual([{ base: 'src/a.test.ts', current: 'src/a.test.ts' }]);
   });
 
+  it('compares a file renamed out of a folder it skips as added', () => {
+    const output = ['R100', 'fixtures/a.test.ts', 'src/a.test.ts', ''].join('\0');
+
+    expect(changedPaths(output)).toEqual([{ base: 'src/a.test.ts', current: 'src/a.test.ts' }]);
+  });
+
   it.each([
     'src/types.d.ts',
     'src/readme.md',

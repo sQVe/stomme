@@ -267,4 +267,19 @@ describe('checkWeakenedTests', () => {
       expect(problems.map(({ path, line }) => [path, line])).toEqual([['src/a.test.ts', 1]]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
+
+  it.effect('reports a skip in a test file moved out of a folder the check skips', () =>
+    Effect.gen(function* () {
+      const root = yield* changedRepository(
+        { 'fixtures/a.test.ts': "it.skip('kept', () => {});\n", 'src/a.ts': '' },
+        {},
+      );
+
+      yield* git(root, ['mv', 'fixtures/a.test.ts', 'src/a.test.ts']);
+
+      const problems = yield* checkWeakenedTests(root, target, false);
+
+      expect(problems.map(({ path, line }) => [path, line])).toEqual([['src/a.test.ts', 1]]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 });
