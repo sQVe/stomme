@@ -30,6 +30,7 @@ describe('nounFamilies', () => {
   it.each([
     { noun: 'http', stems: ['HTTPClient', 'HTTPServer', 'HTTPProxy', 'HTTP'] },
     { noun: 'http2', stems: ['HTTP2Client', 'HTTP2Server', 'HTTP2Proxy', 'HTTP2Upgrade'] },
+    { noun: 'h2o', stems: ['H2OClient', 'H2OServer', 'H2OProxy', 'H2OWriter'] },
   ])('reads a run of capitals as the noun $noun', ({ noun, stems }) => {
     const files = stems.map((stem) => `src/${stem}.ts`);
     const nouns = nounFamilies(files).map((family) => family.noun);
