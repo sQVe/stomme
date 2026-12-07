@@ -27,7 +27,7 @@ export type Publication = 'published' | 'unpublished' | 'unknown';
 type SelectedPackage = PackageManifest & Pick<PackedPackage, 'publish'>;
 
 export class RegistryFailure extends Schema.TaggedError<RegistryFailure>()('RegistryFailure', {
-  name: Schema.String,
+  packageName: Schema.String,
   version: Schema.String,
   output: Schema.String,
 }) {}
@@ -83,7 +83,7 @@ const isPublished = Effect.fn('isPublished')(function* (
   const publication = publicationOf(result);
 
   if (publication === 'unknown') {
-    return yield* new RegistryFailure({ name, version, output: result.output });
+    return yield* new RegistryFailure({ packageName: name, version, output: result.output });
   }
 
   return publication === 'published';
