@@ -44,7 +44,8 @@ const styleTarball = {
   publish: true,
 };
 
-const reportedBoundary = 'echo "stomme-imports(module-boundaries): forbidden import"; exit 1';
+const reportedBoundary =
+  'echo \'stomme-imports(module-boundaries): Module "example" must not import module "value".\'; exit 1';
 
 const syncWorkflow = '.github/workflows/sync-update.yml';
 
@@ -184,6 +185,18 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const { outcome } = yield* gate({ packages: [styleTarball, cliTarball], lint: 'exit 0' });
+
+      expect(outcome).toMatchObject({ kind: 'failed', step: 'imports lint' });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'gateProject fails at imports lint when the module boundary error is not the fixture import',
+  () =>
+    Effect.gen(function* () {
+      const brokenTable = 'echo "stomme-imports(module-boundaries): stomme.toml is broken"; exit 1';
+      const { outcome } = yield* gate({ lint: brokenTable });
 
       expect(outcome).toMatchObject({ kind: 'failed', step: 'imports lint' });
     }).pipe(Effect.provide(NodeServices.layer)),

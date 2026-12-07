@@ -36,6 +36,7 @@ const install = Effect.fn('install')(function* (
 });
 
 const importsRule = 'stomme-imports/module-boundaries';
+const forbiddenImport = 'Module "example" must not import module "value"';
 
 // A package of its own inside the project, so Vite Plus reads this config and Node resolves the
 // style package that the project installed.
@@ -81,7 +82,7 @@ const checkImports = (request: ReleaseRequest): Gate =>
 
     const vitePlus = join(request.folder, 'node_modules/.bin/vp');
     const checked = yield* runProcess(vitePlus, ['lint', 'src'], { cwd: folder });
-    const reported = checked.output.includes('stomme-imports(module-boundaries)');
+    const reported = checked.output.includes(forbiddenImport);
 
     if (checked.exitCode !== 0 && reported) {
       return passed;
