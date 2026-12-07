@@ -8,14 +8,18 @@ import { checkAdrs, hasAdrIndex } from '../src/adr/adr.ts';
 import { checkProject } from '../src/checkProject.ts';
 import { layers } from '../src/layer.ts';
 import { roles } from '../src/role.ts';
-import { readFoundation } from '../src/sync/foundation.ts';
+import { readFoundation, readRelease } from '../src/sync/foundation.ts';
 import { renderOcrRules } from '../src/sync/ocrRules.ts';
 import { readProjectRules } from '../src/sync/projectRulesFile.ts';
 import { repositoryRoot } from './repositoryRoot.ts';
 
 it.effect('stomme passes its own check', () =>
   Effect.gen(function* () {
-    const problems = yield* checkProject(repositoryRoot);
+    const ownCheck = readRelease.pipe(
+      Effect.flatMap((release) => checkProject(repositoryRoot, release)),
+    );
+
+    const problems = yield* ownCheck;
 
     expect(problems).toEqual([]);
   }).pipe(Effect.provide(NodeServices.layer)),

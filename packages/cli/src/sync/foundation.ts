@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { Effect, FileSystem, Schema } from 'effect';
 import type { PlatformError } from 'effect';
-import { parse as parseToml } from 'smol-toml';
+import { parse as parseToml, TomlError } from 'smol-toml';
 
 import { pathKind } from '../pathKind.ts';
 import type { SyncedFile } from './syncedLinks.ts';
@@ -29,17 +29,37 @@ const packageFile = fileURLToPath(new URL('../../package.json', import.meta.url)
 const packageSchema = Schema.fromJsonString(Schema.Struct({ version: Schema.String }));
 const packagePinsSchema = Schema.Record(Schema.String, Schema.String);
 
+export class InvalidPackagePins extends Schema.TaggedError<InvalidPackagePins>()(
+  'InvalidPackagePins',
+  { message: Schema.String },
+) {}
+
+const parsePackagePins = (text: string) =>
+  Effect.try({
+    try: () => parseToml(text),
+    catch: (error) => {
+      if (!(error instanceof TomlError)) {
+        throw error;
+      }
+
+      const [summary = ''] = error.message.split('\n');
+
+      return new InvalidPackagePins({ message: `${packagePinsFile}: ${summary}` });
+    },
+  });
+
 // The installed package is the release: its version, its foundation and its package pins.
 export const readRelease: Effect.Effect<
   Release,
-  PlatformError.PlatformError | Schema.SchemaError,
+  InvalidPackagePins | PlatformError.PlatformError | Schema.SchemaError,
   FileSystem.FileSystem
 > = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const packageText = yield* fileSystem.readFileString(packageFile);
   const manifest = yield* Schema.decodeUnknownEffect(packageSchema)(packageText);
   const pinsText = yield* fileSystem.readFileString(packagePinsFile);
-  const packagePins = yield* Schema.decodeUnknownEffect(packagePinsSchema)(parseToml(pinsText));
+  const pinsTable = yield* parsePackagePins(pinsText);
+  const packagePins = yield* Schema.decodeUnknownEffect(packagePinsSchema)(pinsTable);
 
   return {
     foundation: foundationFolder,

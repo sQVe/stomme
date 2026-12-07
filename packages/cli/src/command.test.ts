@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
@@ -9,13 +9,23 @@ import { linkTo, snapshot } from '../tests/fileTree.ts';
 import { repositoryRoot } from '../tests/repositoryRoot.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import { formatProblem, runCommand } from './command.ts';
+import { readRelease } from './sync/foundation.ts';
 
 const run = (commandArguments: readonly string[], files: Readonly<Record<string, string>>) =>
   Effect.flatMap(writeProject(files), (root) => runCommand(commandArguments, root));
 
+// Checks a project that the same package synced, so its synced files add no problem.
+const checkSynced = Effect.fn('checkSynced')(function* (files: Readonly<Record<string, string>>) {
+  const root = yield* writeProject(files);
+
+  yield* runCommand(['sync'], root);
+
+  return yield* runCommand(['check'], root);
+});
+
 it.effect('runCommand check exits 0 and prints nothing for a project without problems', () =>
   Effect.gen(function* () {
-    const result = yield* run(['check'], completeProject);
+    const result = yield* checkSynced(completeProject);
 
     expect(result).toEqual({ exitCode: 0, lines: [] });
   }).pipe(Effect.provide(NodeServices.layer)),
@@ -24,7 +34,7 @@ it.effect('runCommand check exits 0 and prints nothing for a project without pro
 it.effect('runCommand check exits 1 and prints one line for each problem', () =>
   Effect.gen(function* () {
     const { LICENSE: _license, 'renovate.json': _renovate, ...rest } = completeProject;
-    const result = yield* run(['check'], rest);
+    const result = yield* checkSynced(rest);
 
     expect(result.exitCode).toBe(1);
     expect(result.lines).toHaveLength(2);
@@ -59,6 +69,26 @@ it.effect('runCommand check exits 1 and names the path when the project cannot b
     expect(result.lines).toHaveLength(1);
     expect(result.lines[0]).toContain('/project/LICENSE');
   }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+const pinPaths = (lines: readonly string[]) =>
+  lines.filter((line) => line.endsWith(' [package-pin]')).map((line) => line.split(': ', 3)[1]);
+
+it.effect(
+  'runCommand check compares package.json with the pins that the installed package records',
+  () =>
+    Effect.gen(function* () {
+      const { packagePins } = yield* readRelease;
+      const [[name, pinned] = ['', '']] = Object.entries(packagePins);
+      const manifest = (version: string) => JSON.stringify({ dependencies: { [name]: version } });
+
+      const pinnedRun = yield* run(['check'], { 'package.json': manifest(pinned) });
+      const otherRun = yield* run(['check'], { 'package.json': manifest(`${pinned}-other`) });
+
+      expect(name).not.toBe('');
+      expect(pinPaths(pinnedRun.lines)).toEqual([]);
+      expect(pinPaths(otherRun.lines)).toEqual(['package.json']);
+    }).pipe(Effect.provide(NodeServices.layer)),
 );
 
 it.effect.each([
@@ -446,3 +476,44 @@ it.effect('runCommand guides follows a link before resolving a parent part', () 
     expect(found).toEqual({ requested: true, normalized: false });
   }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+const withInvalidPins = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+  ...fileSystem,
+  readFileString: (path, encoding) =>
+    basename(path) === 'packages.toml'
+      ? Effect.succeed('invalid TOML')
+      : fileSystem.readFileString(path, encoding),
+});
+
+it.effect.each([
+  { command: 'check', arguments: ['check'] },
+  { command: 'sync', arguments: ['sync'] },
+  { command: 'guides', arguments: ['guides', 'out'] },
+])(
+  'runCommand $command reports invalid release pin TOML as a command failure',
+  ({ arguments: commandArguments }) =>
+    Effect.gen(function* () {
+      const result = yield* Effect.flatMap(writeProject({}), (root) =>
+        Effect.updateService(
+          runCommand(commandArguments, root),
+          FileSystem.FileSystem,
+          withInvalidPins,
+        ),
+      );
+
+      expect(result.exitCode).toBe(1);
+      expect(result.lines).toHaveLength(1);
+      expect(result.lines[0]).toContain('/packages.toml:');
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it('formatProblem keeps a problem with line breaks on a single line', () => {
+  const line = formatProblem({
+    rule: 'package-pin',
+    path: 'package.json',
+    message: 'uses a version with\nstomme: fake line\r\n',
+  });
+
+  expect(line).not.toMatch(/[\r\n]/u);
+  expect(line).toMatch(/^package\.json: .* \[package-pin\]$/u);
+});

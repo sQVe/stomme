@@ -110,7 +110,7 @@ A property test generates inputs or call orders and checks one rule against each
 - When a trigger holds and you write no property test, state in one PR line why examples are enough.
 - When no trigger holds, the PR needs no such line.
 
-File: foundation/languages/typescript/guide.md
+File: docs/stomme/languages/typescript/guide.md
 
 # TypeScript coding guide
 
@@ -140,7 +140,7 @@ A unit test sits beside its owner as `<owner>.test.ts` or `<owner><Behavior>.tes
 
 A layer guide may narrow this rule.
 
-File: foundation/layers/effect/guide.md
+File: docs/stomme/layers/effect/guide.md
 
 # Effect guide
 
@@ -227,5 +227,7 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
   operation the real boundary cannot produce, with `Effect.updateService`. Add the `vitest` preset
   of `@sqve/stomme-ts-style`, which treats `it.effect` as a test and bans its focused and skipped
   forms.
+
+If the file path starts with packages/cli/, apply: `cli` is the command line entry point. It depends on `core` and on no UI role.
 
 Also apply the rules in the project's AGENTS.md and the decisions in docs/adr/ that cover the change. Read them with file_read.
