@@ -77,6 +77,11 @@ const locateModule = (config: ProjectConfig, row: ModuleRow): LocatedModule => {
 const locateModules = (config: ProjectConfig): LocatedModule[] =>
   [...config.modules.values()].map((row) => locateModule(config, row));
 
+const sourceExtensions = ['cjs', 'cts', 'js', 'jsx', 'mjs', 'mts', 'ts', 'tsx'];
+
+const hasSourceFile = (stem: string): boolean =>
+  sourceExtensions.some((extension) => existsSync(`${stem}.${extension}`));
+
 const matchesFile = (location: string, path: string): boolean => {
   const stripped = stripExtension(path);
 
@@ -90,7 +95,13 @@ const matchesFile = (location: string, path: string): boolean => {
 
   const suffix = stripped.slice(location.length);
 
-  return /^(?:\p{Lu}[^/]*)?\.test$/u.test(suffix);
+  if (!/^(?:\p{Lu}[^/]*)?\.test$/u.test(suffix)) {
+    return false;
+  }
+
+  const ownerStem = stripped.slice(0, -'.test'.length);
+
+  return ownerStem === location || !hasSourceFile(ownerStem);
 };
 
 // A folder row matches the path with its extension, so `src/jobs.ts` stays outside the row `src/jobs`.
@@ -172,6 +183,8 @@ export const moduleBoundariesRule: Rule = {
         'Module "{{source}}" must not import module "{{target}}". Add "{{target}}" to imports of [modules.{{source}}] in stomme.toml if the edge is intended.',
       private:
         'Import module "{{folder}}" through its entry file, not its private file "{{file}}". Add the file to public of [modules.{{folder}}] in stomme.toml if other modules depend on it.',
+      testFile:
+        'Do not import "{{file}}", the test file of module "{{module}}". Import the module itself.',
       unknownFile:
         'File "{{file}}" is not in a module. Add a [modules.<name>] row whose path holds it in stomme.toml.',
       computedImport:
@@ -219,12 +232,21 @@ export const moduleBoundariesRule: Rule = {
         return;
       }
 
-      const file =
-        target.row.kind === 'file'
-          ? posix.basename(targetPath)
-          : targetPath.slice(target.location.length + 1);
+      if (target.row.kind === 'file') {
+        context.report({
+          node,
+          messageId: 'testFile',
+          data: { module: target.row.name, file: posix.basename(targetPath) },
+        });
 
-      context.report({ node, messageId: 'private', data: { folder: target.row.name, file } });
+        return;
+      }
+
+      context.report({
+        node,
+        messageId: 'private',
+        data: { folder: target.row.name, file: targetPath.slice(target.location.length + 1) },
+      });
     };
 
     const checkTarget = (node: ESTree.Node, specifier: string) => {

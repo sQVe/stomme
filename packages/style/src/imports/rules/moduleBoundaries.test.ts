@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -82,6 +82,19 @@ path = "src/main.ts"
 imports = ["git"]
 `,
 );
+
+const nestedFileRoot = projectRoot(
+  `${configHeader}
+[modules.check]
+path = "src/core/check"
+
+[modules."check/git"]
+path = "src/core/check/git.ts"
+`,
+);
+
+mkdirSync(join(nestedFileRoot, 'src/core/check'), { recursive: true });
+writeFileSync(join(nestedFileRoot, 'src/core/check/gitHelpers.ts'), 'export const helper = 1;\n');
 
 const folderRoot = projectRoot(
   `${configHeader}
@@ -205,6 +218,11 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       name: 'allows a TSX test to import its single-file owner',
       code: "import { button } from './button.tsx';\n\nexport const value = button;",
       filename: join(singleFileEdgeRoot, 'src/button.test.tsx'),
+    },
+    {
+      name: 'leaves a test with its own owner file to that file',
+      code: "import { helper } from './gitHelpers.ts';\n\nexport const value = helper;",
+      filename: join(nestedFileRoot, 'src/core/check/gitHelpers.test.ts'),
     },
     {
       name: 'ignores a target in no module',
@@ -379,7 +397,7 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       code: "import { value } from './core/check/git.test.js';\n\nexport default value;",
       filename: join(singleFileRoot, 'src/main.ts'),
       errors: [
-        { messageId: 'private', data: { folder: 'check/git', file: 'git.test' } },
+        { messageId: 'testFile', data: { module: 'check/git', file: 'git.test' } },
         { messageId: 'notAllowed', data: { source: 'main', target: 'check/git' } },
       ],
     },
@@ -388,7 +406,7 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       code: "import { value } from './core/check/git.test';\n\nexport default value;",
       filename: join(singleFileRoot, 'src/main.ts'),
       errors: [
-        { messageId: 'private', data: { folder: 'check/git', file: 'git.test' } },
+        { messageId: 'testFile', data: { module: 'check/git', file: 'git.test' } },
         { messageId: 'notAllowed', data: { source: 'main', target: 'check/git' } },
       ],
     },
@@ -396,14 +414,14 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       name: 'refuses a sibling test through an edge to its single-file module',
       code: "import { value } from './git.test.ts';\n\nexport default value;",
       filename: join(singleFileEdgeRoot, 'src/main.ts'),
-      errors: [{ messageId: 'private', data: { folder: 'git', file: 'git.test' } }],
+      errors: [{ messageId: 'testFile', data: { module: 'git', file: 'git.test' } }],
     },
     {
       name: 'checks an imported sibling test against its single-file module',
       code: "import { value } from './core/check/git.test.ts';\n\nexport default value;",
       filename: join(singleFileRoot, 'src/main.ts'),
       errors: [
-        { messageId: 'private', data: { folder: 'check/git', file: 'git.test' } },
+        { messageId: 'testFile', data: { module: 'check/git', file: 'git.test' } },
         { messageId: 'notAllowed', data: { source: 'main', target: 'check/git' } },
       ],
     },

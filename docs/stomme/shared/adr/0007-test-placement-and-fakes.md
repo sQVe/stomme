@@ -21,7 +21,8 @@ table, and tests fake only an I/O boundary.
 
 - A unit test sits beside its owner as `<owner>.test.ts` or `<owner><Behavior>.test.ts`.
 - `<Behavior>` starts with an uppercase letter. If several single-file module rows in the test's
-  folder match, the row with the longest file stem owns the test.
+  folder match, the row with the longest file stem owns the test. A test whose name without
+  `.test` is a source file belongs to that file instead.
 - Tests that use several modules, or the program from the outside, live in `tests/`. Name them for
   their owner and behavior.
 - Tests that run real outside processes or sessions are integration tests. Use the integration
