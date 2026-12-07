@@ -182,6 +182,15 @@ it.each([
   },
 );
 
+it.each([
+  ['plain text', `${scopeEntry}\n- 0024: New decision`],
+  ['plain text under a topic', `- Topic\n  ${scopeEntry}\n  - 0024: New decision`],
+])('findAdrProblems reports an index list item without a link: %s', (_case, entries) => {
+  expect(rulesAndLines(findAdrProblems(folder, [scope], indexOf(entries)))).toEqual([
+    ['adr-index-entry', entries.split('\n').length + 6],
+  ]);
+});
+
 it('findAdrProblems reports the ADR when the index has no Index section', () => {
   const index = indexOf(scopeEntry).replace('## Index', '## Listed');
 

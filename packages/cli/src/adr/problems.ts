@@ -112,6 +112,14 @@ const strayLinkProblems = (folder: string, index: AdrIndex): Problem[] =>
     line: link.line,
   }));
 
+const plainItemProblems = (folder: string, index: AdrIndex): Problem[] =>
+  index.plainItems.map((item) => ({
+    rule: 'adr-index-entry',
+    path: `${folder}/${indexFile}`,
+    message: `has a list item in the Index section with no link; write it as \`[NNNN: Title](./NNNN-slug.md)\`: ${item.source}`,
+    line: item.line,
+  }));
+
 export const findAdrProblems = (
   folder: string,
   entries: readonly AdrEntry[],
@@ -127,5 +135,6 @@ export const findAdrProblems = (
     ...files.flatMap((file) => fileProblems(folder, file, index)),
     ...missingFileProblems(folder, files, index),
     ...strayLinkProblems(folder, index),
+    ...plainItemProblems(folder, index),
   ];
 };
