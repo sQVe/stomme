@@ -311,7 +311,7 @@ const refusals = [
     files: {
       'package.json': `${JSON.stringify({
         dependencies: { '@sqve/stomme': '0.3.1' },
-        devDependencies: { '@sqve/stomme-ts-style': '0.3.1' },
+        devDependencies: { '@sqve/stomme-style': '0.3.1' },
       })}\n`,
     },
     error: 'package.json names no @sqve/stomme under devDependencies.',

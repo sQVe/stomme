@@ -1,34 +1,34 @@
-# stomme-ts-style
+# stomme-style
 
-stomme-ts-style is a zero-config Oxlint house style for TypeScript projects. It runs through
+stomme-style is a zero-config Oxlint house style for TypeScript projects. It runs through
 [Vite Plus](https://viteplus.dev) on Node 24 and Bun 1.4.
 
 It ships three parts:
 
 - `lint`: the rule set for `defineConfig({ lint })`. Every rule in it is on.
 - `format`: the Oxfmt settings for `defineConfig({ fmt })`.
-- `stomme-ts-style`: the command that runs lint with the house rules, and formats in fix mode.
+- `stomme-style`: the command that runs lint with the house rules, and formats in fix mode.
 
 ## Install
 
 ```sh
-pnpm add --save-dev --save-exact @sqve/stomme-ts-style vite-plus@1.6.0
+pnpm add --save-dev --save-exact @sqve/stomme-style vite-plus@1.6.0
 ```
 
 With Bun:
 
 ```sh
-bun add --dev --exact @sqve/stomme-ts-style vite-plus@1.6.0
+bun add --dev --exact @sqve/stomme-style vite-plus@1.6.0
 ```
 
-stomme-ts-style pins the Vite Plus version it supports. Install that exact version.
+stomme-style pins the Vite Plus version it supports. Install that exact version.
 
 ## Use
 
 Pass the configs to Vite Plus in `vite.config.ts`:
 
 ```ts
-import { format, lint } from '@sqve/stomme-ts-style';
+import { format, lint } from '@sqve/stomme-style';
 import { defineConfig } from 'vite-plus';
 
 export default defineConfig({ lint, fmt: format });
@@ -39,17 +39,17 @@ Add scripts to `package.json`:
 ```json
 {
   "scripts": {
-    "lint": "stomme-ts-style",
-    "lint:fix": "stomme-ts-style --fix",
+    "lint": "stomme-style",
+    "lint:fix": "stomme-style --fix",
     "format": "vp fmt",
     "format:check": "vp fmt --check"
   }
 }
 ```
 
-`stomme-ts-style [--fix] [paths...]` runs `vp lint --deny-warnings` with the house rules on.
-Warnings fail the check. With `--fix` as the first argument, it fixes what it can, then runs
-`vp fmt` on the same paths, even when some lint errors remain. Paths default to the whole project.
+`stomme-style [--fix] [paths...]` runs `vp lint --deny-warnings` with the house rules on. Warnings
+fail the check. With `--fix` as the first argument, it fixes what it can, then runs `vp fmt` on the
+same paths, even when some lint errors remain. Paths default to the whole project.
 
 The command runs Vite Plus with the runtime that started it. Under Bun, run it with
 `bun run --bun lint` so Vite Plus also runs on Bun.
@@ -63,7 +63,7 @@ comments without a reason, and blank lines between statements. Rules ported from
 `reduce`, `Reflect.apply` and `Reflect.get`, type aliases that hide `unknown`, and widen-then-assert
 casts. Outside tests, a type assertion needs a `SAFETY:` comment, or a one-line disable comment for
 `typescript/no-unsafe-type-assertion` with a reason after `--` that covers the line where the
-assertion starts. They load only when `STOMME_STYLE=1`, which the `stomme-ts-style` command sets.
+assertion starts. They load only when `STOMME_STYLE=1`, which the `stomme-style` command sets.
 Editors and plain `vp lint` show the ordinary rules only.
 
 ### Presets
@@ -71,7 +71,7 @@ Editors and plain `vp lint` show the ordinary rules only.
 Add a preset with `extends`:
 
 ```ts
-import { format, lint, react, vitest } from '@sqve/stomme-ts-style';
+import { format, lint, react, vitest } from '@sqve/stomme-style';
 import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
@@ -103,8 +103,8 @@ export default defineConfig({
 });
 ```
 
-A project can add its own JS plugin next to stomme-ts-style's. The plugin path is relative to
-`vite.config.ts`, and its rules run in plain `vp lint` and through `stomme-ts-style`:
+A project can add its own JS plugin next to stomme-style's. The plugin path is relative to
+`vite.config.ts`, and its rules run in plain `vp lint` and through `stomme-style`:
 
 ```ts
 export default defineConfig({
@@ -116,10 +116,43 @@ export default defineConfig({
 });
 ```
 
+### Module table
+
+The `lint` config always loads the `stomme-imports` plugin, which checks imports against the module
+table in `stomme.toml`. `stomme.toml` declares each module by the file or folder it claims, and the
+modules it `imports`. A closed folder module makes its entry file, `<folder>/<folder>.ts`, and the
+files in `public` available to other modules. An open folder module makes every file available.
+
+```toml
+schema = 1
+full_check = ["pnpm", "run", "check"]
+
+[modules.errors]
+path = "src/errors.ts"
+
+[modules.config]
+path = "src/config"
+public = ["src/config/models.ts"]
+imports = ["errors"]
+
+[modules.core]
+path = "src/core"
+open = true
+```
+
+Paths are relative to the folder that holds `stomme.toml`. Without a `stomme.toml`, the plugin
+reports nothing.
+
+- `stomme-imports/module-boundaries` checks imports against the module table.
+- `stomme-imports/role-imports` checks relative imports between the paths in `[roles]` against the
+  shared role directions, with or without module rows. An import by package name is not checked.
+
+These rules are not house rules, so they also run in editors and plain `vp lint`.
+
 ### Plugin
 
-The `stomme-style` plugin is also exported on its own, as `@sqve/stomme-ts-style/plugin`. Its rules
-are named `stomme-style/<rule>`.
+The `stomme-style` plugin is also exported on its own, as `@sqve/stomme-style/plugin`. Its rules are
+named `stomme-style/<rule>`.
 
 ## Development
 
@@ -127,10 +160,10 @@ From the repository root:
 
 ```sh
 pnpm install
-pnpm --filter @sqve/stomme-ts-style run check
+pnpm --filter @sqve/stomme-style run check
 ```
 
-`check` runs typechecking, the self-lint through `stomme-ts-style`, the format check, the build, and
+`check` runs typechecking, the self-lint through `stomme-style`, the format check, the build, and
 all tests. The end-to-end tests pack the package and install it into temporary projects with pnpm
 and Bun. Node runs every end-to-end test. Bun runs the tests that load the config, plugin, and
 presets. They need Bun on the path.

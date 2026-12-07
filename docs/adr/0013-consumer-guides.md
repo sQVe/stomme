@@ -80,7 +80,7 @@ release. One number names the binary and the guides it embeds.
 
 ### Publish an npm package of the guides
 
-Ship the release's guides as a package, like `@sqve/stomme-ts-style`. Rejected because it adds a
+Ship the release's guides as a package, like `@sqve/stomme-style`. Rejected because it adds a
 second copy of the guides, a publish job, and an identity test, and because a consumer that installs
 from Git without devDependencies would still copy the files into its own tree.
 

@@ -6,7 +6,7 @@
 
 ## Context
 
-stomme's code is a pnpm workspace of TypeScript packages. One of them, stomme-ts-style, is an
+stomme's code is a pnpm workspace of TypeScript packages. One of them, stomme-style, is an
 Oxlint configuration and plugin. Consumers run it through Vite Plus, which bundles Oxlint, Oxfmt,
 and Vitest. Every stomme package must pass the style that stomme gives to consumers, so the
 packages need the same tools consumers use.
@@ -23,7 +23,7 @@ These rules cover the packages. Repository-wide gates follow
 
 pnpm's strict tree proves each package resolves its own dependencies. `pnpm-lock.yaml` is the only
 lockfile, and `packageManager` pins the pnpm version. Vite Plus provides lint, format, and tests.
-Each package lints itself with the full style preset through the `stomme-ts-style` command, run
+Each package lints itself with the full style preset through the `stomme-style` command, run
 from the style package's source.
 
 `tsc` typechecks the source and builds JavaScript with declarations, one file per module. Each

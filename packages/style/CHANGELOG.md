@@ -1,4 +1,4 @@
-# @sqve/seam
+# @sqve/stomme-style
 
 ## 3.0.0
 

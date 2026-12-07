@@ -5,7 +5,7 @@ import { join, relative } from 'node:path';
 import { afterAll, beforeAll, describe, inject } from 'vitest';
 
 import type { Consumer, Runtime } from './consumer.ts';
-import { writeFiles } from './consumer.ts';
+import { installConsumer, writeFiles } from './consumer.ts';
 
 type CaseFolder = (
   files: Record<string, string>,
@@ -13,19 +13,12 @@ type CaseFolder = (
   base?: string,
 ) => Promise<{ folder: string; directory: string }>;
 
-export interface PackageContext<ConsumerType extends { directory: string } = Consumer> {
-  readonly consumer: ConsumerType;
+export interface PackageContext {
+  readonly consumer: Consumer;
   caseFolder: CaseFolder;
 }
 
-export type PackageTests<ConsumerType extends { directory: string } = Consumer> = (
-  context: PackageContext<ConsumerType>,
-) => void;
-
-export interface PackageSuiteOptions<ConsumerType extends { directory: string }> {
-  consumerPrefix: string;
-  installConsumer: (runtime: Runtime, tarball: string, directory: string) => Promise<ConsumerType>;
-}
+export type PackageTests = (context: PackageContext) => void;
 
 // Each test spawns up to three commands, and a fix runs lint and the formatter.
 const spawnedTestTimeout = 120_000;
@@ -37,16 +30,16 @@ const caseProject = JSON.stringify({
   include: ['**/*.ts', '**/*.tsx'],
 });
 
-export const describePackage = <ConsumerType extends { directory: string }>(
-  runtime: Runtime,
-  groups: PackageTests<ConsumerType>[],
-  options: PackageSuiteOptions<ConsumerType>,
-): void => {
+export const linesWith = (output: string, text: string): string[] =>
+  output.split('\n').filter((line) => line.includes(text));
+
+// Each runtime's test file installs its own consumer, and its tests run at the same time.
+export const describePackage = (runtime: Runtime, groups: PackageTests[]): void => {
   describe.concurrent(
     `the built package under ${runtime.name}`,
     () => {
       let consumerDirectory = '';
-      let consumer: ConsumerType;
+      let consumer: Consumer;
 
       const caseFolder: CaseFolder = async (files, onTestFinished, base = '') => {
         const project = join(consumer.directory, base);
@@ -63,7 +56,7 @@ export const describePackage = <ConsumerType extends { directory: string }>(
         return { folder, directory };
       };
 
-      const context: PackageContext<ConsumerType> = {
+      const context: PackageContext = {
         get consumer() {
           return consumer;
         },
@@ -71,8 +64,8 @@ export const describePackage = <ConsumerType extends { directory: string }>(
       };
 
       beforeAll(async () => {
-        consumerDirectory = await mkdtemp(join(tmpdir(), options.consumerPrefix));
-        consumer = await options.installConsumer(runtime, inject('tarball'), consumerDirectory);
+        consumerDirectory = await mkdtemp(join(tmpdir(), 'style-consumer-'));
+        consumer = await installConsumer(runtime, inject('tarball'), consumerDirectory);
       }, 300_000);
 
       afterAll(async () => {

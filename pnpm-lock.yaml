@@ -171,45 +171,17 @@ importers:
         specifier: 5.1.0
         version: 5.1.0(@types/node@24.13.3)(@vitest/browser-preview@5.1.0)(@vitest/ui@5.1.0)(@voidzero-dev/vite-plus-core@1.6.0(@types/node@24.13.3)(typescript@7.0.2)(yaml@2.9.1))
 
-  packages/imports:
-    dependencies:
-      '@oxlint/plugins':
-        specifier: 1.93.0
-        version: 1.93.0
-      smol-toml:
-        specifier: 1.9.1
-        version: 1.9.1
-    devDependencies:
-      '@types/node':
-        specifier: 24.13.3
-        version: 24.13.3
-      oxlint:
-        specifier: 1.93.0
-        version: 1.93.0(oxlint-tsgolint@7.0.2006)(vite-plus@1.6.0(@types/node@24.13.3)(@vitest/ui@5.1.0)(typescript@7.0.2)(yaml@2.9.1))
-      oxlint-tsgolint:
-        specifier: 7.0.2006
-        version: 7.0.2006
-      typescript:
-        specifier: 7.0.2
-        version: 7.0.2
-      vite-plus:
-        specifier: 1.6.0
-        version: 1.6.0(@types/node@24.13.3)(@vitest/ui@5.1.0)(typescript@7.0.2)(yaml@2.9.1)
-      vitest:
-        specifier: 5.1.0
-        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-preview@5.1.0)(@vitest/ui@5.1.0)(@voidzero-dev/vite-plus-core@1.6.0(@types/node@24.13.3)(typescript@7.0.2)(yaml@2.9.1))
-
   packages/style:
     dependencies:
       '@oxlint/plugins':
         specifier: 1.93.0
         version: 1.93.0
-      '@sqve/stomme-ts-imports':
-        specifier: workspace:*
-        version: link:../imports
       '@stylistic/eslint-plugin':
         specifier: 5.10.0
         version: 5.10.0(eslint@10.15.0)
+      smol-toml:
+        specifier: 1.9.1
+        version: 1.9.1
     devDependencies:
       '@types/node':
         specifier: 24.13.3

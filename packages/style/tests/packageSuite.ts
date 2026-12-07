@@ -3,15 +3,11 @@ import { join } from 'node:path';
 
 import { it } from 'vitest';
 
-import type { Runtime } from './consumer.ts';
-import { installConsumer, vitePlusSeenByPackage, writeFiles } from './consumer.ts';
+import { vitePlusSeenByPackage, writeFiles } from './consumer.ts';
 import type { PackageTests } from './packageHarness.ts';
-import { describePackage as describeSharedPackage } from './packageHarness.ts';
+import { linesWith } from './packageHarness.ts';
 
 const lines = (...text: string[]) => `${text.join('\n')}\n`;
-
-const linesWith = (output: string, text: string) =>
-  output.split('\n').filter((line) => line.includes(text));
 
 // On GitHub Actions the linter also prints a run summary when it finds nothing.
 const summaryPattern = /^(?:Found \d+ warnings? and \d+ errors?\.|Finished in .*)$/;
@@ -32,7 +28,7 @@ export const loadingTests: PackageTests = (context) => {
     expect(await vitePlusSeenByPackage(context.consumer.directory)).toBe(consumerVitePlus);
   });
 
-  it('enforces house rules only through the stomme-ts-style command', async ({
+  it('enforces house rules only through the stomme-style command', async ({
     expect,
     onTestFinished,
   }) => {
@@ -113,7 +109,7 @@ export const loadingTests: PackageTests = (context) => {
       'package.json': JSON.stringify({ name: 'local', private: true, type: 'module' }),
       'tsconfig.json': JSON.stringify({ extends: '../tsconfig.json' }),
       'vite.config.ts': lines(
-        "import { lint } from '@sqve/stomme-ts-style';",
+        "import { lint } from '@sqve/stomme-style';",
         "import { defineConfig } from 'vite-plus';",
         '',
         'export default defineConfig({',
@@ -171,7 +167,7 @@ export const loadingTests: PackageTests = (context) => {
       'package.json': JSON.stringify({ name: 'modules', private: true, type: 'module' }),
       'tsconfig.json': JSON.stringify({ extends: '../tsconfig.json' }),
       'vite.config.ts': lines(
-        "import { lint } from '@sqve/stomme-ts-style';",
+        "import { lint } from '@sqve/stomme-style';",
         "import { defineConfig } from 'vite-plus';",
         '',
         'export default defineConfig({ lint });',
@@ -796,8 +792,8 @@ export const behaviorTests: PackageTests = (context) => {
     const { folder } = await context.caseFolder(
       {
         'usage.ts': lines(
-          "import { format, lint, react, vitest } from '@sqve/stomme-ts-style';",
-          "import plugin from '@sqve/stomme-ts-style/plugin';",
+          "import { format, lint, react, vitest } from '@sqve/stomme-style';",
+          "import plugin from '@sqve/stomme-style/plugin';",
           "import type { OxlintConfig } from 'vite-plus/lint';",
           '',
           'export const configs: OxlintConfig[] = [lint, react, vitest];',
@@ -805,7 +801,7 @@ export const behaviorTests: PackageTests = (context) => {
           'export const ruleNames: string[] = Object.keys(plugin.rules);',
         ),
         'misuse.ts': lines(
-          "import { lint } from '@sqve/stomme-ts-style';",
+          "import { lint } from '@sqve/stomme-style';",
           '',
           'export const wrong: number = lint;',
         ),
@@ -927,13 +923,5 @@ export const behaviorTests: PackageTests = (context) => {
 
       expect(diagnostics, name).toEqual(expect.arrayContaining([expect.stringContaining(rule)]));
     }
-  });
-};
-
-// Each runtime's test file installs its own consumer, and its tests run at the same time.
-export const describePackage = (runtime: Runtime, groups: PackageTests[]): void => {
-  describeSharedPackage(runtime, groups, {
-    consumerPrefix: 'style-consumer-',
-    installConsumer,
   });
 };

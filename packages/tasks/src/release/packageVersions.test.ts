@@ -8,10 +8,10 @@ import { writeProject } from '../../../cli/tests/writeProject.ts';
 import { checkPackageVersions, pinDisagreements, readManifests } from './packageVersions.ts';
 import type { PackageManifest } from './packageVersions.ts';
 
-const style = '@sqve/stomme-ts-style';
-const imports = '@sqve/stomme-ts-imports';
+const style = '@sqve/stomme-style';
+const helper = '@sqve/stomme-helper';
 const styleManifest = 'packages/style/package.json';
-const importsManifest = 'packages/imports/package.json';
+const helperManifest = 'packages/helper/package.json';
 
 const manifest = (folder: string, name: string, version: string): PackageManifest => ({
   name,
@@ -25,10 +25,10 @@ const manifestText = (name: string, version: string) => `${JSON.stringify({ name
 it.each([
   {
     name: 'every pin agrees',
-    pins: { [style]: '1.0.0', [imports]: '0.2.13' },
+    pins: { [style]: '1.0.0', [helper]: '0.2.13' },
     manifests: [
       manifest('style', style, '1.0.0'),
-      manifest('imports', imports, '0.2.13'),
+      manifest('helper', helper, '0.2.13'),
       manifest('other', '@sqve/other', '9.9.9'),
     ],
     expected: [],
@@ -82,10 +82,10 @@ it.each([
     expected: [{ name: style, pinned: '1.0.0.0', version: '2.0.0', path: styleManifest }],
   },
   {
-    name: 'only the imports pin that is ahead',
-    pins: { [style]: '1.0.0', [imports]: '0.2.14' },
-    manifests: [manifest('style', style, '1.0.0'), manifest('imports', imports, '0.2.13')],
-    expected: [{ name: imports, pinned: '0.2.14', version: '0.2.13', path: importsManifest }],
+    name: 'only the helper pin that is ahead',
+    pins: { [style]: '1.0.0', [helper]: '0.2.14' },
+    manifests: [manifest('style', style, '1.0.0'), manifest('helper', helper, '0.2.13')],
+    expected: [{ name: helper, pinned: '0.2.14', version: '0.2.13', path: helperManifest }],
   },
   {
     name: 'one of two manifests with the same name behind the pin',

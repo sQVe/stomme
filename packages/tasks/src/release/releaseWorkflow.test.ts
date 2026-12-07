@@ -260,7 +260,7 @@ it.effect(
       const manifest = yield* readText(repositoryRoot, 'package.json');
 
       const scripts = yield* Schema.decodeEffect(scriptsSchema)(manifest);
-      const packages = ['@sqve/stomme', '@sqve/stomme-ts-imports', '@sqve/stomme-ts-style'];
+      const packages = ['@sqve/stomme', '@sqve/stomme-style'];
 
       const files: Record<string, string> = {
         'package.json': JSON.stringify(scripts),
@@ -296,7 +296,7 @@ it.effect(
       const versioned = { result, changelogs, cliArguments };
 
       expect(versioned.result.exitCode, versioned.result.output).toBe(0);
-      expect(versioned.changelogs).toEqual(['formatted\n', 'formatted\n', 'formatted\n']);
+      expect(versioned.changelogs).toEqual(['formatted\n', 'formatted\n']);
       expect(versioned.cliArguments).toBe('sync after version');
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,

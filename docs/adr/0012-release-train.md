@@ -55,8 +55,9 @@ gets the bytes that the gate tested.
 - `release-pin` installs the packed CLI outside the workspace and runs its `stomme init` in an
   empty folder.
 - In the new project, a packed package replaces the registry copy only when the name and version
-  match. The project installs any other pinned version from npm. The gate installs and runs the
-  packed imports plugin in a separate lint check because the new project has no dependency on it.
+  match. The project installs any other pinned version from npm. The gate also lints a fixture
+  through the packed style's `lint` config and requires its forbidden import to fail the import
+  rules.
 - `release-gate` runs the release's `stomme sync` and the full check of the project
   `release-pin` creates. A failure stops the release before npm and before the GitHub Release.
 - A pull request runs the same pack and gate steps for every public package and publishes

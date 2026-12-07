@@ -14,9 +14,8 @@ A shared foundation for project structure, coding rules, and documentation. Read
 - `packages/cli` is the TypeScript `stomme` CLI, published as `@sqve/stomme`.
 - `packages/tasks` holds the repository tasks, run with `pnpm task <task>`. It is private and
   never published. Its release tasks pack and test the packages before a release publishes them.
-- `packages/style` is the TypeScript style package, published as `@sqve/stomme-ts-style`.
-- `packages/imports` is the `@sqve/stomme-ts-imports` package, which reads the module table in
-  `stomme.toml`.
+- `packages/style` is the TypeScript style package, published as `@sqve/stomme-style`. It holds
+  the `stomme-imports` plugin, which reads the module table in `stomme.toml`.
 - `foundation/` holds the shared guides, ADRs, rule catalog, and starter files.
 - stomme is MIT.
 

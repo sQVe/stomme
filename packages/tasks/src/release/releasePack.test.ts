@@ -23,7 +23,7 @@ interface Packing {
 
 const commit = '0123456789abcdef0123456789abcdef01234567';
 const cli = '@sqve/stomme';
-const style = '@sqve/stomme-ts-style';
+const style = '@sqve/stomme-style';
 const releaseFile = 'packages/cli/release.json';
 
 const manifest = (fields: Readonly<Record<string, unknown>>) => `${JSON.stringify(fields)}\n`;
@@ -72,7 +72,7 @@ it.effect(
       const packed = yield* pack({});
 
       const expected = [
-        { name: style, version: '2.0.0', file: 'sqve-stomme-ts-style-2.0.0.tgz', publish: true },
+        { name: style, version: '2.0.0', file: 'sqve-stomme-style-2.0.0.tgz', publish: true },
         { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz', publish: true },
       ];
 
@@ -82,7 +82,7 @@ it.effect(
       expect(packed.outputEntries).toEqual([
         'packages.json',
         'sqve-stomme-1.2.3.tgz',
-        'sqve-stomme-ts-style-2.0.0.tgz',
+        'sqve-stomme-style-2.0.0.tgz',
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
@@ -107,7 +107,7 @@ it.effect(
       const packed = yield* pack({ published: [`${cli}@1.2.3`, `${style}@1.0.0`] });
 
       expect(packed.list).toEqual([
-        { name: style, version: '2.0.0', file: 'sqve-stomme-ts-style-2.0.0.tgz', publish: true },
+        { name: style, version: '2.0.0', file: 'sqve-stomme-style-2.0.0.tgz', publish: true },
         { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz', publish: false },
       ]);
 
@@ -240,10 +240,7 @@ it.effect(
 
       const files = {
         ...repository,
-        'packages/imports/package.json': manifest({
-          name: '@sqve/stomme-ts-imports',
-          version: '2.0.0',
-        }),
+        'packages/helper/package.json': manifest({ name: '@sqve/stomme-helper', version: '2.0.0' }),
         'packages/style/package.json': manifest({ name: style, version }),
       };
 

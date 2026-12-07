@@ -257,7 +257,7 @@ it.effect.each(['release-pin', 'release-gate'])(
     Effect.gen(function* () {
       const { result, output } = yield* runRelease(
         [task, '--tarballs', '{tarballs}', ...pinCommitArguments(task), '{output}'],
-        ['@sqve/stomme-ts-style'],
+        ['@sqve/stomme-style'],
       );
 
       expect(result.exitCode).toBe(1);
@@ -292,7 +292,7 @@ it.effect('runTask release-gate checks a project without a commit argument', () 
   Effect.gen(function* () {
     const { result, output } = yield* runRelease(
       ['release-gate', '--tarballs', '{tarballs}', '{output}'],
-      ['@sqve/stomme-ts-style'],
+      ['@sqve/stomme-style'],
     );
 
     expect(result.outputLines?.slice(0, 2)).toEqual([

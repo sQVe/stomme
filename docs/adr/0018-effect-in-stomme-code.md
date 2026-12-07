@@ -19,8 +19,8 @@ I/O. They have no use for an Effect runtime.
 
 stomme selects the `effect` layer in its `stomme.toml`, so `packages/cli` and `packages/tasks`,
 which import `effect`, follow shared ADR 0012 and the
-[Effect guide](../../foundation/layers/effect/guide.md). `packages/style` and
-`packages/imports` keep the default mechanisms.
+[Effect guide](../../foundation/layers/effect/guide.md). `packages/style` keeps the
+default mechanisms.
 
 ### Version
 

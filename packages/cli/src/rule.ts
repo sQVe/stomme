@@ -57,8 +57,8 @@ export const rules = {
     fields: ['roles'],
     enforcement: {
       kind: 'pluginOwned',
-      checker: 'packages/imports/src/rules/roleImports.ts',
-      tests: 'packages/imports/src/rules/roleImports.test.ts',
+      checker: 'packages/style/src/imports/rules/roleImports.ts',
+      tests: 'packages/style/src/imports/rules/roleImports.test.ts',
     },
   },
   'violation-stale': {
@@ -195,8 +195,8 @@ export const rules = {
     fields: ['modules'],
     enforcement: {
       kind: 'pluginOwned',
-      checker: 'packages/imports/src/rules/moduleBoundaries.ts',
-      tests: 'packages/imports/src/rules/moduleBoundaries.test.ts',
+      checker: 'packages/style/src/imports/rules/moduleBoundaries.ts',
+      tests: 'packages/style/src/imports/rules/moduleBoundaries.test.ts',
     },
   },
   'module-listed': {
@@ -206,8 +206,8 @@ export const rules = {
     fields: ['modules'],
     enforcement: {
       kind: 'pluginOwned',
-      checker: 'packages/imports/src/rules/moduleBoundaries.ts',
-      tests: 'packages/imports/src/rules/moduleBoundaries.test.ts',
+      checker: 'packages/style/src/imports/rules/moduleBoundaries.ts',
+      tests: 'packages/style/src/imports/rules/moduleBoundaries.test.ts',
     },
   },
   'module-row-path': {
@@ -231,8 +231,8 @@ export const rules = {
     fields: ['modules'],
     enforcement: {
       kind: 'pluginOwned',
-      checker: 'packages/imports/src/rules/moduleBoundaries.ts',
-      tests: 'packages/imports/src/rules/moduleBoundaries.test.ts',
+      checker: 'packages/style/src/imports/rules/moduleBoundaries.ts',
+      tests: 'packages/style/src/imports/rules/moduleBoundaries.test.ts',
     },
   },
   'composition-root-import': {
@@ -263,8 +263,8 @@ export const rules = {
     fields: ['modules'],
     enforcement: {
       kind: 'pluginOwned',
-      checker: 'packages/imports/src/rules/moduleBoundaries.ts',
-      tests: 'packages/imports/src/rules/moduleBoundaries.test.ts',
+      checker: 'packages/style/src/imports/rules/moduleBoundaries.ts',
+      tests: 'packages/style/src/imports/rules/moduleBoundaries.test.ts',
     },
   },
   'pure-module-effects': {

@@ -92,7 +92,7 @@ jobs:
 ```
 
 The TypeScript style package in [packages/style](packages/style/README.md) is published as
-`@sqve/stomme-ts-style` with its own version.
+`@sqve/stomme-style` with its own version.
 
 ## Review pull requests with OCR
 

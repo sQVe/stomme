@@ -12,17 +12,14 @@ type Rules = NonNullable<OxlintConfig['rules']>;
 // hides this package's dependencies. Absolute paths load the copies installed with this package.
 const stylisticPlugin = fileURLToPath(import.meta.resolve('@stylistic/eslint-plugin'));
 
-// The plugin sits beside this module: `.ts` in this repository and `.js` in the published package.
+// The plugins sit beside this module: `.ts` in this repository and `.js` in the published package.
 const stommeStylePlugin = fileURLToPath(
   new URL(`./plugin${extname(import.meta.url)}`, import.meta.url),
 );
 
-// This repository loads the imports plugin from its source; the published package loads its
-// installed dependency.
-const importsPlugin =
-  extname(import.meta.url) === '.ts'
-    ? fileURLToPath(new URL('../../imports/src/plugin.ts', import.meta.url))
-    : fileURLToPath(import.meta.resolve('@sqve/stomme-ts-imports'));
+const importsPlugin = fileURLToPath(
+  new URL(`./imports/plugin${extname(import.meta.url)}`, import.meta.url),
+);
 
 const blockStatements = ['if', 'for', 'while', 'do', 'switch', 'try'];
 

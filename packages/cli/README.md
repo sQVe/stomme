@@ -33,7 +33,7 @@ pnpm install
 pnpm --filter @sqve/stomme run check
 ```
 
-`check` runs typechecking, the style check through `stomme-ts-style`, the format check, the build,
-and all tests.
+`check` runs typechecking, the style check through `stomme-style`, the format check, the build, and
+all tests.
 
 Decisions and their reasons are in [docs/adr](../../docs/adr/README.md).

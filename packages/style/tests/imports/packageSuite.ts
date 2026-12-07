@@ -3,11 +3,8 @@ import { join } from 'node:path';
 
 import { it } from 'vitest';
 
-import type { Runtime } from '../../style/tests/consumer.ts';
-import type { PackageTests } from '../../style/tests/packageHarness.ts';
-import { describePackage as describeSharedPackage } from '../../style/tests/packageHarness.ts';
-import type { Consumer } from './consumer.ts';
-import { installConsumer } from './consumer.ts';
+import type { PackageTests } from '../packageHarness.ts';
+import { linesWith } from '../packageHarness.ts';
 
 const configHeader = 'schema = 1\n';
 
@@ -17,25 +14,24 @@ const projectFiles = (config: string, files: Record<string, string>) => ({
   ...files,
 });
 
-const linesWith = (output: string, text: string) =>
-  output.split('\n').filter((line) => line.includes(text));
-
 const diagnostics = (output: string) => linesWith(output, 'stomme-imports(module-boundaries)');
 
-export const loadingTests: PackageTests<Consumer> = (context) => {
-  it('installs a public package that ships its built files', async ({ expect }) => {
-    const installed = join(context.consumer.directory, 'node_modules/@sqve/stomme-ts-imports');
+// The style config loads the imports plugin, so these tests lint through the consumer's style config.
+export const importsLoadingTests: PackageTests = (context) => {
+  it('installs a public package that ships the built imports plugin', async ({ expect }) => {
+    const installed = join(context.consumer.directory, 'node_modules/@sqve/stomme-style');
 
-    const manifest = JSON.parse(await readFile(join(installed, 'package.json'), 'utf8')) as {
-      private?: boolean;
-    };
+    const manifest: unknown = JSON.parse(await readFile(join(installed, 'package.json'), 'utf8'));
 
-    expect(manifest.private).toBeUndefined();
-    await expect(readFile(join(installed, 'dist/plugin.js'), 'utf8')).resolves.not.toBe('');
-    await expect(readFile(join(installed, 'dist/plugin.d.ts'), 'utf8')).resolves.not.toBe('');
+    expect(manifest).not.toHaveProperty('private');
+    await expect(readFile(join(installed, 'dist/imports/plugin.js'), 'utf8')).resolves.not.toBe('');
+
+    await expect(readFile(join(installed, 'dist/imports/plugin.d.ts'), 'utf8')).resolves.not.toBe(
+      '',
+    );
   });
 
-  it('loads the plugin by package name and reports a refused import', async ({
+  it('loads the imports plugin through the style config and reports a refused import', async ({
     expect,
     onTestFinished,
   }) => {
@@ -55,7 +51,7 @@ path = "src/beta.ts"
       onTestFinished,
     );
 
-    const result = await context.consumer.lint([folder]);
+    const result = await context.consumer.ordinaryLint([folder]);
 
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(1);
@@ -64,7 +60,7 @@ path = "src/beta.ts"
   });
 };
 
-export const behaviorTests: PackageTests<Consumer> = (context) => {
+export const importsBehaviorTests: PackageTests = (context) => {
   it('fails new shared files and shared imports that the module table does not list', async ({
     expect,
     onTestFinished,
@@ -94,13 +90,14 @@ path = "src/github.ts"
       onTestFinished,
     );
 
-    const result = await context.consumer.lint([folder]);
+    const result = await context.consumer.ordinaryLint([folder]);
     const found = diagnostics(result.stdout);
     const linesFor = (file: string) => found.filter((line) => line.includes(file));
+    const refusedFiles = ['example.ts', 'skillTools.ts', 'errors.ts'];
 
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(1);
-    expect(found).toHaveLength(3);
+    expect(found).toHaveLength(refusedFiles.length);
     expect(linesFor('example.ts')[0]).toContain('File "example.ts" is not in a module');
     expect(linesFor('skillTools.ts')[0]).toContain('"skillTools" must not import module "github"');
     expect(linesFor('errors.ts')[0]).toContain('"errors" must not import module "schema"');
@@ -132,7 +129,7 @@ imports = ["extensions/commit"]
       onTestFinished,
     );
 
-    const result = await context.consumer.lint([folder]);
+    const result = await context.consumer.ordinaryLint([folder]);
     const found = diagnostics(result.stdout);
 
     expect(result.error).toBeUndefined();
@@ -170,7 +167,7 @@ public = ["src/extensions/subagents/controller/budget.ts", "src/extensions/subag
       onTestFinished,
     );
 
-    const result = await context.consumer.lint([folder]);
+    const result = await context.consumer.ordinaryLint([folder]);
     const found = diagnostics(result.stdout);
 
     expect(result.error).toBeUndefined();
@@ -187,6 +184,8 @@ public = ["src/extensions/subagents/controller/budget.ts", "src/extensions/subag
     const { folder } = await context.caseFolder(
       {
         'src/project/package.json': '{}\n',
+        'src/project/stomme.toml': `${configHeader}\n[modules.app]\npath = "src/app.ts"\n`,
+        'src/project/src/app.ts': 'export const app = 1;\n',
         'src/project/scripts/probe.ts': 'export const value = 1;\n',
         'src/project/lint/probe.ts': 'export const value = 1;\n',
         'src/project/tests/probe.ts': 'export const value = 1;\n',
@@ -194,17 +193,9 @@ public = ["src/extensions/subagents/controller/budget.ts", "src/extensions/subag
       onTestFinished,
     );
 
-    const result = await context.consumer.lint([folder]);
+    const result = await context.consumer.ordinaryLint([folder]);
 
     expect(result.error).toBeUndefined();
     expect(diagnostics(result.stdout)).toEqual([]);
-  });
-};
-
-// Each runtime's test file installs its own consumer, and its tests run at the same time.
-export const describePackage = (runtime: Runtime, groups: PackageTests<Consumer>[]): void => {
-  describeSharedPackage(runtime, groups, {
-    consumerPrefix: 'stomme-imports-consumer-',
-    installConsumer,
   });
 };

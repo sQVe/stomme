@@ -4,8 +4,6 @@ import { mkdir, readdir, realpath, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { inject } from 'vitest';
-
 export interface Runtime {
   name: string;
   executable: string;
@@ -140,16 +138,13 @@ export const writeFiles = async (
   }
 };
 
-const consumerFiles = (tarball: string, importsTarball: string) => ({
+const consumerFiles = (tarball: string) => ({
   'package.json': JSON.stringify({
     name: 'consumer',
     private: true,
     type: 'module',
-    devDependencies: { '@sqve/stomme-ts-style': `file:${tarball}`, 'vite-plus': '1.6.0' },
-    // Bun reads overrides here, and pnpm reads them from its workspace file.
-    overrides: { '@sqve/stomme-ts-imports': `file:${importsTarball}` },
+    devDependencies: { '@sqve/stomme-style': `file:${tarball}`, 'vite-plus': '1.6.0' },
   }),
-  'pnpm-workspace.yaml': `overrides:\n  '@sqve/stomme-ts-imports': 'file:${importsTarball}'\n`,
   'tsconfig.json': JSON.stringify({
     compilerOptions: {
       strict: true,
@@ -162,7 +157,7 @@ const consumerFiles = (tarball: string, importsTarball: string) => ({
     include: ['**/*.ts', '**/*.tsx'],
   }),
   'vite.config.ts': [
-    "import { format, lint } from '@sqve/stomme-ts-style';",
+    "import { format, lint } from '@sqve/stomme-style';",
     "import { defineConfig } from 'vite-plus';",
     '',
     'export default defineConfig({ lint, fmt: format });',
@@ -172,7 +167,7 @@ const consumerFiles = (tarball: string, importsTarball: string) => ({
   // base config's correctness category would report the Vitest bans without their pins, so this
   // project turns that category off.
   'presets/vite.config.ts': [
-    "import { lint, react, vitest } from '@sqve/stomme-ts-style';",
+    "import { lint, react, vitest } from '@sqve/stomme-style';",
     "import { defineConfig } from 'vite-plus';",
     '',
     'export default defineConfig({',
@@ -191,7 +186,7 @@ const consumerFiles = (tarball: string, importsTarball: string) => ({
   }),
   // A third project isolates the React preset from the Vitest preset.
   'react/vite.config.ts': [
-    "import { lint, react } from '@sqve/stomme-ts-style';",
+    "import { lint, react } from '@sqve/stomme-style';",
     "import { defineConfig } from 'vite-plus';",
     '',
     'export default defineConfig({ lint: { extends: [lint, react] } });',
@@ -203,7 +198,7 @@ const consumerFiles = (tarball: string, importsTarball: string) => ({
     include: ['**/*.ts', '**/*.tsx'],
   }),
   'effect-ui/vite.config.ts': [
-    "import { effectUi, lint } from '@sqve/stomme-ts-style';",
+    "import { effectUi, lint } from '@sqve/stomme-style';",
     "import { defineConfig } from 'vite-plus';",
     '',
     'export default defineConfig({ lint: { extends: [lint, effectUi] } });',
@@ -233,9 +228,9 @@ export const installConsumer = async (
   tarball: string,
   directory: string,
 ): Promise<Consumer> => {
-  await installPackage(runtime, directory, consumerFiles(tarball, inject('importsTarball')));
+  await installPackage(runtime, directory, consumerFiles(tarball));
 
-  const cli = join(directory, 'node_modules/@sqve/stomme-ts-style/dist/cli.js');
+  const cli = join(directory, 'node_modules/@sqve/stomme-style/dist/cli.js');
   const vitePlus = join(directory, 'node_modules/vite-plus/dist/bin.js');
 
   return {
@@ -261,7 +256,7 @@ const ancestorsOf = (path: string): string[] => {
 
 // Follows Node's lookup: the nearest `node_modules/vite-plus` at or above the package wins.
 export const vitePlusSeenByPackage = async (directory: string): Promise<string | undefined> => {
-  const packageDirectory = await realpath(join(directory, 'node_modules/@sqve/stomme-ts-style'));
+  const packageDirectory = await realpath(join(directory, 'node_modules/@sqve/stomme-style'));
 
   for (const ancestor of ancestorsOf(packageDirectory)) {
     const candidate = join(ancestor, 'node_modules/vite-plus');

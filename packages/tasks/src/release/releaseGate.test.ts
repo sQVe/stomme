@@ -13,7 +13,6 @@ import type { PackedPackage } from './packedPackages.ts';
 import { gateProject } from './releaseGate.ts';
 
 interface FakePnpm {
-  readonly add?: string;
   // Shell lines that run for `pnpm install` and `pnpm exec`.
   readonly install?: string;
   readonly exec?: string;
@@ -24,6 +23,7 @@ interface Gating {
   readonly packages?: readonly PackedPackage[];
   // Shell lines of the project's full check.
   readonly check?: string;
+  // Shell lines of the project's `vp`, which lints the module table fixture.
   readonly lint?: string;
   readonly files?: (check: string) => Readonly<Record<string, string>>;
   // A file of the project to read back after the run.
@@ -38,28 +38,23 @@ const cliTarball = {
 };
 
 const styleTarball = {
-  name: '@sqve/stomme-ts-style',
+  name: '@sqve/stomme-style',
   version: '2.0.0',
   file: 'style-2.0.0.tgz',
   publish: true,
 };
 
-const importsTarball = {
-  name: '@sqve/stomme-ts-imports',
-  version: '0.2.14',
-  file: 'imports-0.2.14.tgz',
-  publish: true,
-};
+const reportedBoundary =
+  'echo \'stomme-imports(module-boundaries): Module "example" must not import module "value".\'; exit 1';
 
 const syncWorkflow = '.github/workflows/sync-update.yml';
 
 // A pnpm that appends each call to `calls` in the folder it runs in.
-const fakePnpm = ({ add = '', install = '', exec = '' }: FakePnpm) =>
+const fakePnpm = ({ install = '', exec = '' }: FakePnpm) =>
   fakeTool(
     [
       'echo "$*" >> calls',
       'case "$1" in',
-      `  add) : ; ${add} ;;`,
       `  install) : ; ${install} ;;`,
       `  exec) : ; ${exec} ;;`,
       'esac',
@@ -73,21 +68,18 @@ const gate = Effect.fn('gate')(function* ({
   pnpm = {},
   packages = [cliTarball],
   check = '',
-  lint,
+  lint = reportedBoundary,
   files = (tool) => ({ 'stomme.toml': configWith(tool) }),
   read,
 }: Gating) {
+  const fileSystem = yield* FileSystem.FileSystem;
   const tarballs = yield* writeProject({});
   const checkTool = yield* fakeTool(`echo "$*" >> checked\n${check}`);
   const folder = yield* writeProject(files(checkTool));
+  const lintTool = yield* fakeTool(lint);
 
-  if (lint !== undefined) {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const lintTool = yield* fakeTool(lint);
-
-    yield* fileSystem.makeDirectory(join(folder, 'node_modules/.bin'), { recursive: true });
-    yield* fileSystem.symlink(lintTool, join(folder, 'node_modules/.bin/vp'));
-  }
+  yield* fileSystem.makeDirectory(join(folder, 'node_modules/.bin'), { recursive: true });
+  yield* fileSystem.symlink(lintTool, join(folder, 'node_modules/.bin/vp'));
 
   yield* writePackedPackages(tarballs, packages);
 
@@ -142,7 +134,7 @@ it.effect(
       );
 
       expect(written).toEqual({
-        '@sqve/stomme-ts-style@2.0.0': `file:${join(tarballs, styleTarball.file)}`,
+        '@sqve/stomme-style@2.0.0': `file:${join(tarballs, styleTarball.file)}`,
         '@sqve/stomme@1.2.3': `file:${join(tarballs, cliTarball.file)}`,
       });
     }).pipe(Effect.provide(NodeServices.layer)),
@@ -161,31 +153,27 @@ it.effect(
 );
 
 it.effect(
-  'gateProject fails when it cannot install the packed imports plugin',
+  'gateProject lints a module table fixture inside the project with the style lint config',
   () =>
     Effect.gen(function* () {
-      const { outcome } = yield* gate({
-        packages: [importsTarball, cliTarball],
-        pnpm: { add: 'echo "cannot install imports"; exit 1' },
+      const copyFixture = 'mkdir ../linted && cp -R vite.config.ts stomme.toml src ../linted';
+
+      const { text } = yield* gate({
+        lint: `${copyFixture}\n${reportedBoundary}`,
+        read: 'linted/vite.config.ts',
       });
 
-      expect(outcome).toEqual({
-        kind: 'failed',
-        step: 'imports install',
-        output: 'cannot install imports\n',
-      });
+      expect(text).toContain("import { lint } from '@sqve/stomme-style';");
+      expect(text).toContain('defineConfig({ lint })');
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
 
 it.effect(
-  'gateProject passes when the imports lint reports the module boundary error',
+  'gateProject passes when the style lint reports the module boundary error',
   () =>
     Effect.gen(function* () {
-      const { outcome } = yield* gate({
-        packages: [importsTarball, cliTarball],
-        lint: 'echo "stomme-imports(module-boundaries): forbidden import"; exit 1',
-      });
+      const { outcome } = yield* gate({ packages: [styleTarball, cliTarball] });
 
       expect(outcome).toEqual({ kind: 'passed' });
     }).pipe(Effect.provide(NodeServices.layer)),
@@ -193,10 +181,10 @@ it.effect(
 );
 
 it.effect(
-  'gateProject fails when the imports lint reports no error',
+  'gateProject fails at imports lint when the style lint reports no module boundary error',
   () =>
     Effect.gen(function* () {
-      const { outcome } = yield* gate({ packages: [importsTarball, cliTarball], lint: 'exit 0' });
+      const { outcome } = yield* gate({ packages: [styleTarball, cliTarball], lint: 'exit 0' });
 
       expect(outcome).toMatchObject({ kind: 'failed', step: 'imports lint' });
     }).pipe(Effect.provide(NodeServices.layer)),
@@ -204,16 +192,40 @@ it.effect(
 );
 
 it.effect(
-  'gateProject fails when the imports lint exits with an unrelated error',
+  'gateProject fails at imports lint when the module boundary error is not the fixture import',
   () =>
     Effect.gen(function* () {
-      const { outcome } = yield* gate({
-        packages: [importsTarball, cliTarball],
-        lint: 'echo "cannot load plugin" >&2; exit 1',
-      });
+      const brokenTable = 'echo "stomme-imports(module-boundaries): stomme.toml is broken"; exit 1';
+      const { outcome } = yield* gate({ lint: brokenTable });
+
+      expect(outcome).toMatchObject({ kind: 'failed', step: 'imports lint' });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'gateProject fails at imports lint when the style lint exits with an unrelated error',
+  () =>
+    Effect.gen(function* () {
+      const { outcome } = yield* gate({ lint: 'echo "cannot load plugin" >&2; exit 1' });
 
       expect(outcome).toMatchObject({ kind: 'failed', step: 'imports lint' });
       expect(outcome).toHaveProperty('output', expect.stringContaining('cannot load plugin'));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'gateProject runs no imports lint when the full check fails',
+  () =>
+    Effect.gen(function* () {
+      const { outcome, calls } = yield* gate({
+        check: 'exit 1',
+        lint: `echo linted >> ../calls\n${reportedBoundary}`,
+      });
+
+      expect(outcome).toMatchObject({ kind: 'failed', step: 'check' });
+      expect(calls).not.toContain('linted');
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );

@@ -18,5 +18,5 @@ it('is pinned at its own version in the repository packages.toml', async () => {
   const pins = await readToml('../../../packages.toml');
 
   expect(own.version).toBeDefined();
-  expect(pins['@sqve/stomme-ts-imports']).toBe(own.version);
+  expect(pins['@sqve/stomme-style']).toBe(own.version);
 });

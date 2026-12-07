@@ -36,11 +36,7 @@
       "separateMajorMinor": false
     },
     {
-      "matchPackageNames": [
-        "@sqve/stomme-ts-style",
-        "@sqve/stomme-ts-imports",
-        "@sqve/mutation"
-      ],
+      "matchPackageNames": ["@sqve/stomme-style", "@sqve/mutation"],
       "enabled": false
     }
   ]

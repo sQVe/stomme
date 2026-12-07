@@ -15,7 +15,9 @@ import { expect, it } from 'vitest';
 
 import { findConfig, parseConfig } from './config.ts';
 
-const fixtures = fileURLToPath(new URL('../../cli/tests/fixtures/module-table', import.meta.url));
+const fixtures = fileURLToPath(
+  new URL('../../../cli/tests/fixtures/module-table', import.meta.url),
+);
 
 const validConfig = (extra = '') => `schema = 1\n${extra}`;
 

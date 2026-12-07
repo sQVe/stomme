@@ -6,7 +6,7 @@
 ## Context
 
 Node strips TypeScript types, but refuses TypeScript files inside `node_modules` with
-`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`. Bun loads them. Consumers run stomme-ts-style on
+`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`. Bun loads them. Consumers run stomme-style on
 Node or Bun, and Oxlint imports the plugin with the consumer's runtime.
 
 ## Decision
