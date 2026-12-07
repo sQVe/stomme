@@ -200,27 +200,26 @@ const blockProblems = (
   );
 
 // Reports what `stomme sync` would change or refuse in the synced folder and the managed block.
-export const checkSynced = (
+export const checkSynced = Effect.fn('checkSynced')(function* (
   root: string,
   config: Config,
   release: Release,
-): Effect.Effect<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const read = yield* readRecord(root);
-    const foundation = yield* readFoundation(release.foundation);
-    const guides = syncedSet(foundation, config.layers);
+): Effect.fn.Return<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> {
+  const read = yield* readRecord(root);
+  const foundation = yield* readFoundation(release.foundation);
+  const guides = syncedSet(foundation, config.layers);
 
-    const source = { foundation, guides, version: release.version };
-    const record = read.kind === 'read' ? read.record : undefined;
-    const recordProblems = read.kind === 'read' ? [] : read.problems;
+  const source = { foundation, guides, version: release.version };
+  const record = read.kind === 'read' ? read.record : undefined;
+  const recordProblems = read.kind === 'read' ? [] : read.problems;
 
-    const syncedProblems =
-      read.kind === 'unreachable' ? [] : yield* syncedFileProblems(root, config, source, record);
+  const syncedProblems =
+    read.kind === 'unreachable' ? [] : yield* syncedFileProblems(root, config, source, record);
 
-    const agentsProblems = yield* blockProblems(root, config, record, guides);
+  const agentsProblems = yield* blockProblems(root, config, record, guides);
 
-    return [...recordProblems, ...syncedProblems, ...agentsProblems];
-  });
+  return [...recordProblems, ...syncedProblems, ...agentsProblems];
+});
 
 export const checkPackagePins = (
   root: string,

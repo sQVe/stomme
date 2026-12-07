@@ -89,6 +89,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const { 'stomme.toml': _removed, ...rest } = completeProject;
+
       const files = {
         ...rest,
         'docs/adr/0001-one.md': '# One\n',

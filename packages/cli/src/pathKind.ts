@@ -74,16 +74,15 @@ export const isSymbolicLink = Effect.fn('isSymbolicLink')(
 );
 
 // Names a symbolic link without following it.
-export const entryKind = (
+export const entryKind = Effect.fn('entryKind')(function* (
   path: string,
-): Effect.Effect<PathKind | 'link', PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    if (yield* isSymbolicLink(path)) {
-      return 'link' as const;
-    }
+): Effect.fn.Return<PathKind | 'link', PlatformError.PlatformError, FileSystem.FileSystem> {
+  if (yield* isSymbolicLink(path)) {
+    return 'link' as const;
+  }
 
-    return yield* pathKind(path);
-  });
+  return yield* pathKind(path);
+});
 
 // Compares the paths after following every symbolic link in them.
 export const resolvesInside = Effect.fn('resolvesInside')(function* (

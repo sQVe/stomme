@@ -1,8 +1,8 @@
+import { NodeServices } from '@effect/platform-node';
+import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
-import { expect, it } from 'vitest';
 
 import { linkTo, removeFolder } from '../tests/fileTree.ts';
-import { runOnDisk } from '../tests/runOnDisk.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import type { Problem } from './problem.ts';
 import { checkWorkflowPins, findWorkflowPinProblems } from './workflowPin.ts';
@@ -87,53 +87,57 @@ it.each([
 const movingCall = `jobs:\n  review:\n    uses: ${workflow}@v0.2.0\n`;
 
 const check = (files: Readonly<Record<string, string>>) =>
-  runOnDisk(
-    Effect.flatMap(writeProject(files), (root) =>
-      Effect.map(checkWorkflowPins(root, '1.2.3'), found),
-    ),
+  Effect.flatMap(writeProject(files), (root) =>
+    Effect.map(checkWorkflowPins(root, '1.2.3'), found),
   );
 
-it('checkWorkflowPins reads the .yml and .yaml files of the workflows folder in name order', async () => {
-  const problems = await check({
-    '.github/workflows/b.yaml': movingCall,
-    '.github/workflows/a.yml': `\n${movingCall}`,
-    '.github/workflows/notes.txt': movingCall,
-    '.github/workflows/nested/c.yml': movingCall,
-    '.github/actions/d.yml': movingCall,
-    'workflows/e.yml': movingCall,
-  });
+it.effect(
+  'checkWorkflowPins reads the .yml and .yaml files of the workflows folder in name order',
+  () =>
+    Effect.gen(function* () {
+      const problems = yield* check({
+        '.github/workflows/b.yaml': movingCall,
+        '.github/workflows/a.yml': `\n${movingCall}`,
+        '.github/workflows/notes.txt': movingCall,
+        '.github/workflows/nested/c.yml': movingCall,
+        '.github/actions/d.yml': movingCall,
+        'workflows/e.yml': movingCall,
+      });
 
-  expect(problems).toEqual([
-    ['.github/workflows/a.yml', 'workflow-pin', 4],
-    ['.github/workflows/b.yaml', 'workflow-pin', 3],
-  ]);
-});
+      expect(problems).toEqual([
+        ['.github/workflows/a.yml', 'workflow-pin', 4],
+        ['.github/workflows/b.yaml', 'workflow-pin', 3],
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('checkWorkflowPins reports nothing for a project without a workflows folder', async () => {
-  expect(await check({ '.github/README.md': '' })).toEqual([]);
-});
+it.effect('checkWorkflowPins reports nothing for a project without a workflows folder', () =>
+  Effect.gen(function* () {
+    const result = yield* check({ '.github/README.md': '' });
 
-it.each([
+    expect(result).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each([
   { name: 'the .github folder', link: '.github' },
   { name: 'the workflows folder', link: '.github/workflows' },
   { name: 'a workflow file', link: '.github/workflows/ci.yml' },
-])('checkWorkflowPins skips a symbolic link in place of $name', async ({ link }) => {
-  const problems = await runOnDisk(
-    Effect.gen(function* () {
-      const root = yield* writeProject({
-        'outside/.github/workflows/ci.yml': movingCall,
-        '.github/workflows/ci.yml': '',
-      });
+])('checkWorkflowPins skips a symbolic link in place of $name', ({ link }) =>
+  Effect.gen(function* () {
+    const root = yield* writeProject({
+      'outside/.github/workflows/ci.yml': movingCall,
+      '.github/workflows/ci.yml': '',
+    });
 
-      yield* removeFolder(root, link);
-      yield* linkTo(root, `outside/${link}`, link);
+    yield* removeFolder(root, link);
+    yield* linkTo(root, `outside/${link}`, link);
 
-      return found(yield* checkWorkflowPins(root, '1.2.3'));
-    }),
-  );
+    const problems = found(yield* checkWorkflowPins(root, '1.2.3'));
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 it.each(['|', '>2-', '|+ # script'])(
   'findWorkflowPinProblems skips a uses line inside a %s block scalar',

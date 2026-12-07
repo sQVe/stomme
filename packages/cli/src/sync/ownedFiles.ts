@@ -36,40 +36,43 @@ export const isStagingName = (name: string): boolean => stagingName.test(name);
 
 // Every entry below the folder that is not a folder, as paths relative to the base. A link is
 // listed and not followed.
-export const entriesBelow = (
+export const entriesBelow = Effect.fn('entriesBelow')(function* (
   base: string,
   folder: string,
-): Effect.Effect<FolderEntry[], SyncRefusal | PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const entries: FolderEntry[] = [];
-    const folders = [folder];
+): Effect.fn.Return<
+  FolderEntry[],
+  SyncRefusal | PlatformError.PlatformError,
+  FileSystem.FileSystem
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const entries: FolderEntry[] = [];
+  const folders = [folder];
 
-    if ((yield* entryKind(join(base, folder))) === 'missing') {
-      return entries;
-    }
+  if ((yield* entryKind(join(base, folder))) === 'missing') {
+    return entries;
+  }
 
-    for (let next = folders.pop(); next !== undefined; next = folders.pop()) {
-      const names = yield* fileSystem.readDirectory(join(base, next));
+  for (let next = folders.pop(); next !== undefined; next = folders.pop()) {
+    const names = yield* fileSystem.readDirectory(join(base, next));
 
-      for (const name of names) {
-        const path = `${next}/${name}`;
-        const kind = yield* entryKind(join(base, path));
+    for (const name of names) {
+      const path = `${next}/${name}`;
+      const kind = yield* entryKind(join(base, path));
 
-        if (kind === 'missing') {
-          return yield* refuse({ reason: 'not-a-file', path });
-        }
+      if (kind === 'missing') {
+        return yield* refuse({ reason: 'not-a-file', path });
+      }
 
-        if (kind === 'directory') {
-          folders.push(path);
-        } else {
-          entries.push({ path, kind });
-        }
+      if (kind === 'directory') {
+        folders.push(path);
+      } else {
+        entries.push({ path, kind });
       }
     }
+  }
 
-    return entries;
-  });
+  return entries;
+});
 
 // A link in the path could send a write outside the folder sync owns.
 export const checkParents = Effect.fn('checkParents')(function* (

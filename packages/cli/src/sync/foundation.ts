@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { Data, Effect, FileSystem, Schema } from 'effect';
+import { Effect, FileSystem, Schema } from 'effect';
 import type { PlatformError } from 'effect';
 import { parse as parseToml, TomlError } from 'smol-toml';
 
@@ -29,9 +29,10 @@ const packageFile = fileURLToPath(new URL('../../package.json', import.meta.url)
 const packageSchema = Schema.fromJsonString(Schema.Struct({ version: Schema.String }));
 const packagePinsSchema = Schema.Record(Schema.String, Schema.String);
 
-export class InvalidPackagePins extends Data.TaggedError('InvalidPackagePins')<{
-  readonly message: string;
-}> {}
+export class InvalidPackagePins extends Schema.TaggedError<InvalidPackagePins>()(
+  'InvalidPackagePins',
+  { message: Schema.String },
+) {}
 
 const parsePackagePins = (text: string) =>
   Effect.try({

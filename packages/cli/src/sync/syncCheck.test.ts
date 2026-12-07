@@ -1,16 +1,17 @@
 import { unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { NodeServices } from '@effect/platform-node';
+import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem } from 'effect';
-import { expect, it } from 'vitest';
 
 import { minimalConfigText } from '../../tests/completeProject.ts';
 import { linkTo, readText, refusalOf, removeFolder, writeText } from '../../tests/fileTree.ts';
 import { fixtureRelease } from '../../tests/fixtureRelease.ts';
 import { pathsAndRules } from '../../tests/pathsAndRules.ts';
-import { runOnDisk } from '../../tests/runOnDisk.ts';
 import { writeProject } from '../../tests/writeProject.ts';
 import { parseConfig } from '../config/configText.ts';
+import type { Release } from './foundation.ts';
 import { syncProject } from './sync.ts';
 import { checkPackagePins, checkSynced } from './syncCheck.ts';
 
@@ -46,12 +47,11 @@ const writeBytes =
       yield* fileSystem.writeFile(join(root, path), bytes);
     });
 
-const makeFolder = (root: string, path: string) =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
+const makeFolder = Effect.fn('makeFolder')(function* (root: string, path: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
 
-    yield* fileSystem.makeDirectory(join(root, path));
-  });
+  yield* fileSystem.makeDirectory(join(root, path));
+});
 
 // Replaces the path with a link to a copy of it outside the synced folder.
 const linkAway =
@@ -65,20 +65,17 @@ const linkAway =
     });
 
 // Checks a project after the change, with the config and the release the check should compare.
-const checked = (
+const checked = Effect.fn('checked')(function* (
   files: Readonly<Record<string, string>>,
   change: Step,
-  { config = configText, release = fixtureRelease } = {},
-) =>
-  runOnDisk(
-    Effect.gen(function* () {
-      const root = yield* writeProject(files);
+  { config = configText, release = fixtureRelease }: { config?: string; release?: Release } = {},
+) {
+  const root = yield* writeProject(files);
 
-      yield* change(root);
+  yield* change(root);
 
-      return pathsAndRules(yield* checkSynced(root, configOf(config), release));
-    }),
-  );
+  return pathsAndRules(yield* checkSynced(root, configOf(config), release));
+});
 
 // Syncs the project first, so each test starts from a folder without drift.
 const checkedAfterSync = (change: Step, compared = {}) =>
@@ -88,121 +85,145 @@ const checkedAfterSync = (change: Step, compared = {}) =>
     compared,
   );
 
-it('checkSynced reports a project that was never synced at its missing record', async () => {
-  const problems = await checked(projectFiles, () => Effect.void);
+it.effect('checkSynced reports a project that was never synced at its missing record', () =>
+  Effect.gen(function* () {
+    const problems = yield* checked(projectFiles, () => Effect.void);
 
-  expect(problems[0]).toEqual([recordPath, 'synced-files']);
-  expect(problems).toContainEqual(['docs/stomme/shared/coding.md', 'synced-files']);
-  expect(problems).toContainEqual(['AGENTS.md', 'agents-block']);
-});
+    expect(problems[0]).toEqual([recordPath, 'synced-files']);
+    expect(problems).toContainEqual(['docs/stomme/shared/coding.md', 'synced-files']);
+    expect(problems).toContainEqual(['AGENTS.md', 'agents-block']);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('checkSynced reports nothing for a project that was just synced', async () => {
-  expect(await checkedAfterSync(() => Effect.void)).toEqual([]);
-});
+it.effect('checkSynced reports nothing for a project that was just synced', () =>
+  Effect.gen(function* () {
+    const result = yield* checkedAfterSync(() => Effect.void);
 
-it('checkSynced ignores a staging file that sync removes', async () => {
-  const path = 'docs/stomme/shared/.stomme-staging.1.0.rules.md';
-  const problems = await checkedAfterSync((root) => writeText(root, path, 'leftover'));
+    expect(result).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(problems).toEqual([]);
-});
+it.effect('checkSynced ignores a staging file that sync removes', () =>
+  Effect.gen(function* () {
+    const path = 'docs/stomme/shared/.stomme-staging.1.0.rules.md';
+    const problems = yield* checkedAfterSync((root) => writeText(root, path, 'leftover'));
 
-it('checkSynced reports generated OCR text when a project rule changes', async () => {
-  const rulePath = '.opencodereview/rule.json';
-  const rules = '{"rules":[{"name":"source","path":"src/**","rule":"First rule."}]}';
-  const files = { ...projectFiles, [rulePath]: rules };
+    expect(problems).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  const problems = await checked(files, (root) =>
-    Effect.andThen(syncProject(root, fixtureRelease), () =>
-      writeText(root, rulePath, rules.replace('First rule.', 'Updated rule.')),
-    ),
-  );
+it.effect('checkSynced reports generated OCR text when a project rule changes', () =>
+  Effect.gen(function* () {
+    const rulePath = '.opencodereview/rule.json';
+    const rules = '{"rules":[{"name":"source","path":"src/**","rule":"First rule."}]}';
+    const files = { ...projectFiles, [rulePath]: rules };
 
-  expect(problems).toEqual([['docs/stomme/ocr-rules/source.md', 'synced-files']]);
-});
+    const problems = yield* checked(files, (root) =>
+      Effect.andThen(syncProject(root, fixtureRelease), () =>
+        writeText(root, rulePath, rules.replace('First rule.', 'Updated rule.')),
+      ),
+    );
 
-it('checkSynced reports a project OCR rule file it cannot read', async () => {
-  const path = '.opencodereview/rule.json';
-  const problems = await checkedAfterSync((root) => writeText(root, path, 'not JSON'));
+    expect(problems).toEqual([['docs/stomme/ocr-rules/source.md', 'synced-files']]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(problems).toEqual([[path, 'synced-files']]);
-});
+it.effect('checkSynced reports a project OCR rule file it cannot read', () =>
+  Effect.gen(function* () {
+    const path = '.opencodereview/rule.json';
+    const problems = yield* checkedAfterSync((root) => writeText(root, path, 'not JSON'));
 
-it('checkSynced reports guide problems alongside an invalid project OCR rule file', async () => {
-  const rulePath = '.opencodereview/rule.json';
-  const rules = '{"rules":[{"name":"source","path":"src/**","rule":"First rule."}]}';
-  const files = { ...projectFiles, [rulePath]: rules };
-  const edited = 'docs/stomme/shared/coding.md';
-  const retired = 'docs/stomme/shared/retired.md';
-  const extra = 'docs/stomme/notes.md';
+    expect(problems).toEqual([[path, 'synced-files']]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  const problems = await checked(files, (root) =>
+it.effect('checkSynced reports guide problems alongside an invalid project OCR rule file', () =>
+  Effect.gen(function* () {
+    const rulePath = '.opencodereview/rule.json';
+    const rules = '{"rules":[{"name":"source","path":"src/**","rule":"First rule."}]}';
+    const files = { ...projectFiles, [rulePath]: rules };
+    const edited = 'docs/stomme/shared/coding.md';
+    const retired = 'docs/stomme/shared/retired.md';
+    const extra = 'docs/stomme/notes.md';
+
+    const problems = yield* checked(files, (root) =>
+      Effect.gen(function* () {
+        yield* syncProject(root, fixtureRelease);
+        yield* writeText(root, rulePath, 'not JSON');
+        yield* writeText(root, edited, 'edited\n');
+        yield* writeText(root, extra, 'notes\n');
+
+        const record = yield* readText(root, recordPath);
+        const retiredEntry = '"shared/retired.md" = "' + '0'.repeat(64) + '"\n';
+
+        yield* writeText(root, recordPath, record + retiredEntry);
+      }),
+    );
+
+    expect(problems).toEqual([
+      [rulePath, 'synced-files'],
+      [edited, 'synced-files'],
+      [retired, 'synced-files'],
+      [extra, 'synced-files'],
+    ]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  'checkSynced reports an edited generated OCR manifest alongside an invalid project rule file',
+  () =>
     Effect.gen(function* () {
-      yield* syncProject(root, fixtureRelease);
-      yield* writeText(root, rulePath, 'not JSON');
-      yield* writeText(root, edited, 'edited\n');
-      yield* writeText(root, extra, 'notes\n');
+      const rulePath = '.opencodereview/rule.json';
+      const manifest = 'docs/stomme/ocr-rules.json';
 
-      const record = yield* readText(root, recordPath);
-      const retiredEntry = '"shared/retired.md" = "' + '0'.repeat(64) + '"\n';
+      const problems = yield* checkedAfterSync((root) =>
+        Effect.gen(function* () {
+          yield* writeText(root, rulePath, 'not JSON');
+          yield* writeText(root, manifest, '{}\n');
+        }),
+      );
 
-      yield* writeText(root, recordPath, record + retiredEntry);
-    }),
-  );
+      expect(problems).toEqual([
+        [rulePath, 'synced-files'],
+        [manifest, 'synced-files'],
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(problems).toEqual([
-    [rulePath, 'synced-files'],
-    [edited, 'synced-files'],
-    [retired, 'synced-files'],
-    [extra, 'synced-files'],
-  ]);
-});
-
-it('checkSynced reports an edited generated OCR manifest alongside an invalid project rule file', async () => {
-  const rulePath = '.opencodereview/rule.json';
-  const manifest = 'docs/stomme/ocr-rules.json';
-
-  const problems = await checkedAfterSync((root) =>
-    Effect.gen(function* () {
-      yield* writeText(root, rulePath, 'not JSON');
-      yield* writeText(root, manifest, '{}\n');
-    }),
-  );
-
-  expect(problems).toEqual([
-    [rulePath, 'synced-files'],
-    [manifest, 'synced-files'],
-  ]);
-});
-
-it.each([
+it.effect.each([
   { name: 'is not TOML', text: 'not toml\n' },
   { name: 'stomme 0.2 wrote', text: 'schema = 1\nversion = "0.2.14"\n' },
   {
     name: 'names a file outside the folder',
     text: 'schema = 2\nversion = "1.2.3"\n\n[files]\n"../a.md" = "' + '0'.repeat(64) + '"\n',
   },
-])('checkSynced reports a record that $name', async ({ text }) => {
-  const problems = await checkedAfterSync((root) => writeText(root, recordPath, text));
+])('checkSynced reports a record that $name', ({ text }) =>
+  Effect.gen(function* () {
+    const problems = yield* checkedAfterSync((root) => writeText(root, recordPath, text));
 
-  expect(problems).toEqual([[recordPath, 'synced-files']]);
-});
+    expect(problems).toEqual([[recordPath, 'synced-files']]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('checkSynced reports a record that is not valid UTF-8', async () => {
-  expect(await checkedAfterSync(writeBytes(recordPath, invalidUtf8))).toEqual([
-    [recordPath, 'synced-files'],
-  ]);
-});
+it.effect('checkSynced reports a record that is not valid UTF-8', () =>
+  Effect.gen(function* () {
+    const result = yield* checkedAfterSync(writeBytes(recordPath, invalidUtf8));
 
-it('checkSynced reports the record of another stomme version', async () => {
-  const release = { ...fixtureRelease, version: '1.2.4' };
+    expect(result).toEqual([[recordPath, 'synced-files']]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(await checkedAfterSync(() => Effect.void, { release })).toEqual([
-    [recordPath, 'synced-files'],
-  ]);
-});
+it.effect('checkSynced reports the record of another stomme version', () =>
+  Effect.gen(function* () {
+    const release = { ...fixtureRelease, version: '1.2.4' };
 
-it.each([
+    const result = yield* checkedAfterSync(() => Effect.void, { release });
+
+    expect(result).toEqual([[recordPath, 'synced-files']]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each([
   {
     name: 'an edited synced file',
     change: (root: string) => writeText(root, 'docs/stomme/shared/coding.md', 'edited\n'),
@@ -265,43 +286,47 @@ it.each([
     change: (root: string) => writeText(root, 'docs/stomme/notes/mine.md', 'mine\n'),
     path: 'docs/stomme/notes/mine.md',
   },
-])('checkSynced reports $name', async ({ change, path }) => {
-  expect(await checkedAfterSync(change)).toEqual([[path, 'synced-files']]);
-});
+])('checkSynced reports $name', ({ change, path }) =>
+  Effect.gen(function* () {
+    const result = yield* checkedAfterSync(change);
 
-it('checkSynced reports the guide of a layer that stomme.toml no longer lists', async () => {
-  const problems = await checkedAfterSync(() => Effect.void, { config: minimalConfigText });
+    expect(result).toEqual([[path, 'synced-files']]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(problems).toEqual([
-    ['docs/stomme/ocr-rules/typescript.md', 'synced-files'],
-    ['docs/stomme/layers/pi/guide.md', 'synced-files'],
-    ['AGENTS.md', 'agents-block'],
-  ]);
-});
+it.effect('checkSynced reports the guide of a layer that stomme.toml no longer lists', () =>
+  Effect.gen(function* () {
+    const problems = yield* checkedAfterSync(() => Effect.void, { config: minimalConfigText });
 
-it('checkSynced reports a synced file that the release changed', async () => {
-  const problems = await runOnDisk(
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const root = yield* writeProject(projectFiles);
-      const foundation = yield* writeProject({});
+    expect(problems).toEqual([
+      ['docs/stomme/ocr-rules/typescript.md', 'synced-files'],
+      ['docs/stomme/layers/pi/guide.md', 'synced-files'],
+      ['AGENTS.md', 'agents-block'],
+    ]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-      yield* fileSystem.copy(fixtureRelease.foundation, foundation);
-      yield* syncProject(root, fixtureRelease);
-      yield* writeText(foundation, 'shared/rules.md', '# Rules\n\nNew.\n');
+it.effect('checkSynced reports a synced file that the release changed', () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const root = yield* writeProject(projectFiles);
+    const foundation = yield* writeProject({});
 
-      const release = { ...fixtureRelease, foundation };
+    yield* fileSystem.copy(fixtureRelease.foundation, foundation);
+    yield* syncProject(root, fixtureRelease);
+    yield* writeText(foundation, 'shared/rules.md', '# Rules\n\nNew.\n');
 
-      return pathsAndRules(yield* checkSynced(root, configOf(configText), release));
-    }),
-  );
+    const release = { ...fixtureRelease, foundation };
 
-  expect(problems).toEqual([['docs/stomme/shared/rules.md', 'synced-files']]);
-});
+    const problems = pathsAndRules(yield* checkSynced(root, configOf(configText), release));
+
+    expect(problems).toEqual([['docs/stomme/shared/rules.md', 'synced-files']]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 const blockReported = [['AGENTS.md', 'agents-block']];
 
-it.each([
+it.effect.each([
   {
     name: 'an edited managed block',
     change: (root: string) =>
@@ -320,69 +345,91 @@ it.each([
   },
   { name: 'a symbolic link where the file belongs', change: linkAway('AGENTS.md') },
   { name: 'a file that is not valid UTF-8', change: writeBytes('AGENTS.md', invalidUtf8) },
-])('checkSynced reports AGENTS.md for $name', async ({ change }) => {
-  expect(await checkedAfterSync(change)).toEqual(blockReported);
-});
+])('checkSynced reports AGENTS.md for $name', ({ change }) =>
+  Effect.gen(function* () {
+    const result = yield* checkedAfterSync(change);
 
-it('checkSynced reports the managed block after the full check in stomme.toml changed', async () => {
-  const config = configText.replace('"run", "check"', '"check"');
+    expect(result).toEqual(blockReported);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(await checkedAfterSync(() => Effect.void, { config })).toEqual(blockReported);
-});
+it.effect('checkSynced reports the managed block after the full check in stomme.toml changed', () =>
+  Effect.gen(function* () {
+    const config = configText.replace('"run", "check"', '"check"');
 
-it('checkSynced reports no managed block for a project without AGENTS.md', async () => {
-  expect(await checkedAfterSync((root) => removeFolder(root, 'AGENTS.md'))).toEqual([]);
-});
+    const result = yield* checkedAfterSync(() => Effect.void, { config });
 
-it('checkSynced accepts a byte order mark and other line ends outside the managed block', async () => {
-  const files = { ...projectFiles, 'AGENTS.md': '\uFEFF# Project\r\n\r\nOwn text.\r\n' };
+    expect(result).toEqual(blockReported);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  const problems = await checked(files, (root) => syncProject(root, fixtureRelease));
+it.effect('checkSynced reports no managed block for a project without AGENTS.md', () =>
+  Effect.gen(function* () {
+    const result = yield* checkedAfterSync((root) => removeFolder(root, 'AGENTS.md'));
 
-  expect(problems).toEqual([]);
-});
+    expect(result).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('checkSynced compares the managed block when the record is missing', async () => {
-  const withoutRecord = await checkedAfterSync((root) => removeFolder(root, recordPath));
-
-  const edited = await checkedAfterSync((root) =>
+it.effect(
+  'checkSynced accepts a byte order mark and other line ends outside the managed block',
+  () =>
     Effect.gen(function* () {
-      const text = yield* readText(root, 'AGENTS.md');
+      const files = { ...projectFiles, 'AGENTS.md': '\uFEFF# Project\r\n\r\nOwn text.\r\n' };
 
-      yield* removeFolder(root, recordPath);
-      yield* writeText(root, 'AGENTS.md', text.replace('# Shared rules', '# Rules'));
-    }),
-  );
+      const problems = yield* checked(files, (root) => syncProject(root, fixtureRelease));
 
-  expect(withoutRecord).toEqual([[recordPath, 'synced-files']]);
-  expect(edited).toEqual([[recordPath, 'synced-files'], ...blockReported]);
+      expect(problems).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('checkSynced compares the managed block when the record is missing', () =>
+  Effect.gen(function* () {
+    const withoutRecord = yield* checkedAfterSync((root) => removeFolder(root, recordPath));
+
+    const edited = yield* checkedAfterSync((root) =>
+      Effect.gen(function* () {
+        const text = yield* readText(root, 'AGENTS.md');
+
+        yield* removeFolder(root, recordPath);
+        yield* writeText(root, 'AGENTS.md', text.replace('# Shared rules', '# Rules'));
+      }),
+    );
+
+    expect(withoutRecord).toEqual([[recordPath, 'synced-files']]);
+    expect(edited).toEqual([[recordPath, 'synced-files'], ...blockReported]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+const pinsChecked = Effect.fn('pinsChecked')(function* (
+  files: Readonly<Record<string, string>>,
+  change: Step = () => Effect.void,
+) {
+  const root = yield* writeProject(files);
+
+  yield* change(root);
+
+  return pathsAndRules(yield* checkPackagePins(root, fixtureRelease.packagePins));
 });
-
-const pinsChecked = (files: Readonly<Record<string, string>>, change: Step = () => Effect.void) =>
-  runOnDisk(
-    Effect.gen(function* () {
-      const root = yield* writeProject(files);
-
-      yield* change(root);
-
-      return pathsAndRules(yield* checkPackagePins(root, fixtureRelease.packagePins));
-    }),
-  );
 
 const pinReported = [['package.json', 'package-pin']];
 const pinnedManifest = '{"devDependencies":{"@sqve/stomme-ts-style":"1.2.3"}}';
 
-it.each([
+it.effect.each([
   {
     name: 'another version of a stomme package',
     text: '{"dependencies":{"@sqve/mutation":"0.2.0"}}',
   },
   { name: 'text that is not JSON', text: '{ not json' },
-])('checkPackagePins reports a package.json with $name', async ({ text }) => {
-  expect(await pinsChecked({ 'package.json': text })).toEqual(pinReported);
-});
+])('checkPackagePins reports a package.json with $name', ({ text }) =>
+  Effect.gen(function* () {
+    const result = yield* pinsChecked({ 'package.json': text });
 
-it.each([
+    expect(result).toEqual(pinReported);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each([
   {
     name: 'a folder where the file belongs',
     change: (root: string) =>
@@ -390,21 +437,33 @@ it.each([
   },
   { name: 'a symbolic link where the file belongs', change: linkAway('package.json') },
   { name: 'a file that is not valid UTF-8', change: writeBytes('package.json', invalidUtf8) },
-])('checkPackagePins reports package.json for $name', async ({ change }) => {
-  expect(await pinsChecked({ 'package.json': pinnedManifest }, change)).toEqual(pinReported);
-});
+])('checkPackagePins reports package.json for $name', ({ change }) =>
+  Effect.gen(function* () {
+    const result = yield* pinsChecked({ 'package.json': pinnedManifest }, change);
 
-it('checkPackagePins accepts the pins of the release and a byte order mark', async () => {
-  expect(await pinsChecked({ 'package.json': `﻿${pinnedManifest}` })).toEqual([]);
-});
+    expect(result).toEqual(pinReported);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('checkPackagePins reports nothing for a project without a package.json', async () => {
-  expect(await pinsChecked({ 'stomme.toml': configText })).toEqual([]);
-});
+it.effect('checkPackagePins accepts the pins of the release and a byte order mark', () =>
+  Effect.gen(function* () {
+    const result = yield* pinsChecked({ 'package.json': `﻿${pinnedManifest}` });
 
-it('sync and check report an entry with a non-UTF-8 name', async () => {
-  const [problems, synced] = await runOnDisk(
-    Effect.gen(function* () {
+    expect(result).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('checkPackagePins reports nothing for a project without a package.json', () =>
+  Effect.gen(function* () {
+    const result = yield* pinsChecked({ 'stomme.toml': configText });
+
+    expect(result).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('sync and check report an entry with a non-UTF-8 name', () =>
+  Effect.gen(function* () {
+    const [problems, synced] = yield* Effect.gen(function* () {
       const root = yield* writeProject(projectFiles);
 
       yield* syncProject(root, fixtureRelease);
@@ -419,36 +478,42 @@ it('sync and check report an entry with a non-UTF-8 name', async () => {
 
         return [pathsAndRules(found), refusalOf(result)] as const;
       }).pipe(Effect.ensuring(Effect.promise(() => unlink(rawPath))));
-    }),
-  );
+    });
 
-  const path = 'docs/stomme/x\uFFFD';
+    const path = 'docs/stomme/x\uFFFD';
 
-  expect(problems).toEqual([[path, 'synced-files']]);
-  expect(synced).toEqual({ reason: 'not-a-file', path });
-});
+    expect(problems).toEqual([[path, 'synced-files']]);
+    expect(synced).toEqual({ reason: 'not-a-file', path });
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('checkSynced reports a managed block that would link to a symbolic link', async () => {
-  expect(await checkedAfterSync(linkAway('docs/adr/README.md'))).toEqual(blockReported);
-});
+it.effect('checkSynced reports a managed block that would link to a symbolic link', () =>
+  Effect.gen(function* () {
+    const result = yield* checkedAfterSync(linkAway('docs/adr/README.md'));
 
-it.each([
+    expect(result).toEqual(blockReported);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each([
   { name: 'missing', change: (root: string) => removeFolder(root, recordPath) },
   { name: 'malformed', change: (root: string) => writeText(root, recordPath, '{') },
-])('checkSynced reports an edited file with a $name record', async ({ change }) => {
-  const path = 'docs/stomme/shared/coding.md';
+])('checkSynced reports an edited file with a $name record', ({ change }) =>
+  Effect.gen(function* () {
+    const path = 'docs/stomme/shared/coding.md';
 
-  const problems = await checkedAfterSync((root) =>
-    Effect.andThen(change(root), () => writeText(root, path, 'edited\n')),
-  );
+    const problems = yield* checkedAfterSync((root) =>
+      Effect.andThen(change(root), () => writeText(root, path, 'edited\n')),
+    );
 
-  expect(problems).toEqual([
-    [recordPath, 'synced-files'],
-    [path, 'synced-files'],
-  ]);
-});
+    expect(problems).toEqual([
+      [recordPath, 'synced-files'],
+      [path, 'synced-files'],
+    ]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it.each([
+it.effect.each([
   {
     name: 'a symbolic link',
     path: 'docs/stomme/layers/pi',
@@ -473,9 +538,9 @@ it.each([
   },
 ])(
   'checkSynced reports $name blocking access to a dropped file at its parent path',
-  async ({ path, reason, dropped, config, change }) => {
-    const [problems, refusal] = await runOnDisk(
-      Effect.gen(function* () {
+  ({ path, reason, dropped, config, change }) =>
+    Effect.gen(function* () {
+      const [problems, refusal] = yield* Effect.gen(function* () {
         const root = yield* writeProject(projectFiles);
 
         yield* syncProject(root, fixtureRelease);
@@ -486,11 +551,10 @@ it.each([
         const findings = yield* checkSynced(root, configOf(config), fixtureRelease);
 
         return [pathsAndRules(findings), refusalOf(synced)] as const;
-      }),
-    );
+      });
 
-    expect(refusal).toEqual({ path, reason });
-    expect(problems).toContainEqual([path, 'synced-files']);
-    expect(problems).not.toContainEqual([dropped, 'synced-files']);
-  },
+      expect(refusal).toEqual({ path, reason });
+      expect(problems).toContainEqual([path, 'synced-files']);
+      expect(problems).not.toContainEqual([dropped, 'synced-files']);
+    }).pipe(Effect.provide(NodeServices.layer)),
 );

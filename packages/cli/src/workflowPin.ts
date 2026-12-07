@@ -130,41 +130,39 @@ export const findWorkflowPinProblems = (path: string, text: string, version: str
 };
 
 // A symbolic link is skipped, so the check reads no file outside the workflows folder.
-const workflowNames = (root: string) =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
+const workflowNames = Effect.fn('workflowNames')(function* (root: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
 
-    for (const folder of [githubFolder, workflowsFolder]) {
-      if ((yield* entryKind(join(root, folder))) !== 'directory') {
-        return [];
-      }
+  for (const folder of [githubFolder, workflowsFolder]) {
+    if ((yield* entryKind(join(root, folder))) !== 'directory') {
+      return [];
     }
+  }
 
-    const names = yield* fileSystem.readDirectory(join(root, workflowsFolder));
-    const candidates = names.filter((name) => workflowName.test(name)).toSorted();
+  const names = yield* fileSystem.readDirectory(join(root, workflowsFolder));
+  const candidates = names.filter((name) => workflowName.test(name)).toSorted();
 
-    const kinds = yield* Effect.all(
-      candidates.map((name) => entryKind(join(root, workflowsFolder, name))),
-    );
+  const kinds = yield* Effect.all(
+    candidates.map((name) => entryKind(join(root, workflowsFolder, name))),
+  );
 
-    return candidates.filter((_name, index) => kinds[index] === 'file');
-  });
+  return candidates.filter((_name, index) => kinds[index] === 'file');
+});
 
-export const checkWorkflowPins = (
+export const checkWorkflowPins = Effect.fn('checkWorkflowPins')(function* (
   root: string,
   version: string,
-): Effect.Effect<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const names = yield* workflowNames(root);
-    const problems: Problem[] = [];
+): Effect.fn.Return<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const names = yield* workflowNames(root);
+  const problems: Problem[] = [];
 
-    for (const name of names) {
-      const path = `${workflowsFolder}/${name}`;
-      const text = yield* fileSystem.readFileString(join(root, path));
+  for (const name of names) {
+    const path = `${workflowsFolder}/${name}`;
+    const text = yield* fileSystem.readFileString(join(root, path));
 
-      problems.push(...findWorkflowPinProblems(path, text, version));
-    }
+    problems.push(...findWorkflowPinProblems(path, text, version));
+  }
 
-    return problems;
-  });
+  return problems;
+});
