@@ -1,6 +1,6 @@
 import { layerSetProblems } from '../layer.ts';
-import { refused } from './initRefusal.ts';
-import type { InitRefusalDetail, Refused } from './initRefusal.ts';
+import { refused } from './refusal.ts';
+import type { InitRefusalDetail, Refused } from './refusal.ts';
 
 export interface InitRequest {
   readonly name: string;

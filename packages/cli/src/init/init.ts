@@ -6,10 +6,10 @@ import { writeFile } from '../sync/ownedFiles.ts';
 import { syncProject } from '../sync/sync.ts';
 import type { InstallationRefusal, SyncRefusal } from '../sync/syncRefusal.ts';
 import { DirectoryEntries } from './directoryEntries.ts';
-import { planInit } from './initPlan.ts';
-import { refuseInit } from './initRefusal.ts';
-import type { InitRefusal } from './initRefusal.ts';
-import type { InitRequest } from './initRequest.ts';
+import { planInit } from './plan.ts';
+import { refuseInit } from './refusal.ts';
+import type { InitRefusal } from './refusal.ts';
+import type { InitRequest } from './request.ts';
 import { resolveReleaseCommit } from './releaseCommit.ts';
 import { readStarters } from './starter.ts';
 

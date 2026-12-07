@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { parseInitArguments } from './initRequest.ts';
+import { parseInitArguments } from './request.ts';
 
 const requestOf = (commandArguments: readonly string[]) => {
   const parsed = parseInitArguments(commandArguments);

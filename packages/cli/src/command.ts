@@ -5,9 +5,9 @@ import { checkProject } from './checkProject.ts';
 import { decodeUtf8 } from './decodeUtf8.ts';
 import type { DirectoryEntries } from './init/directoryEntries.ts';
 import { initProject } from './init/init.ts';
-import { initRefusalMessage, initRefusalPath } from './init/initRefusal.ts';
-import type { InitRefusal, InitRefusalDetail } from './init/initRefusal.ts';
-import { parseInitArguments } from './init/initRequest.ts';
+import { initRefusalMessage, initRefusalPath } from './init/refusal.ts';
+import type { InitRefusal, InitRefusalDetail } from './init/refusal.ts';
+import { parseInitArguments } from './init/request.ts';
 import {
   coverageExitCode,
   coverageFragment,

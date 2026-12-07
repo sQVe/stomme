@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 
 import { parseConfig } from '../config/text.ts';
-import { planInit } from './initPlan.ts';
-import type { StarterSource } from './initPlan.ts';
+import { planInit } from './plan.ts';
+import type { StarterSource } from './plan.ts';
 
 const commit = '0123456789abcdef0123456789abcdef01234567';
 const release = { version: '1.2.3', commit };

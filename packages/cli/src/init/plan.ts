@@ -1,10 +1,10 @@
 import { configFile } from '../config/config.ts';
 import { schemaVersion } from '../config/schema.ts';
-import { refused } from './initRefusal.ts';
-import type { Refused } from './initRefusal.ts';
-import type { InitRequest } from './initRequest.ts';
 import { mergeFragments } from './mergeFragments.ts';
 import type { Fragment } from './mergeFragments.ts';
+import { refused } from './refusal.ts';
+import type { Refused } from './refusal.ts';
+import type { InitRequest } from './request.ts';
 
 // The starter files of one owner, keyed by path: whole files and fragments of shared targets.
 export interface StarterSource {

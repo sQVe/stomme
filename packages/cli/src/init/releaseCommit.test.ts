@@ -5,7 +5,7 @@ import { expect, it } from '@effect/vitest';
 import { ConfigProvider, Effect, Result } from 'effect';
 
 import { writeProject } from '../../tests/writeProject.ts';
-import { InitRefusal } from './initRefusal.ts';
+import { InitRefusal } from './refusal.ts';
 import { chooseReleaseCommit, readReleaseCommit, resolveReleaseCommit } from './releaseCommit.ts';
 
 const releaseCommit = '0123456789abcdef0123456789abcdef01234567';
