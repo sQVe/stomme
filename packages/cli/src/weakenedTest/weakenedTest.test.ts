@@ -125,6 +125,7 @@ describe('checkWeakenedTests', () => {
       yield* initRepository(root);
       yield* commitAll(root, 'local');
       yield* fileSystem.makeDirectory(join(root, '.git/refs/remotes/origin'), { recursive: true });
+
       yield* fileSystem.writeFileString(
         join(root, '.git/refs/remotes/origin/main'),
         `${'1'.repeat(40)}\n`,
