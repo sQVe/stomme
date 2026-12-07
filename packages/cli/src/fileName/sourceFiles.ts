@@ -7,6 +7,14 @@ import { entryKind } from '../pathKind.ts';
 
 const typeScriptName = /^[^.]+\.(?:ts|tsx|mts|cts)$/u;
 
+const typeScriptFile = /\.(?:ts|tsx|mts|cts)$/u;
+
+const declarationFile = /\.d\.(?:ts|mts|cts)$/u;
+
+// A TypeScript source, so not a declaration file.
+export const isTypeScript = (path: string): boolean =>
+  typeScriptFile.test(path) && !declarationFile.test(path);
+
 // The part of a file name before its first dot.
 export const stemOf = (path: string): string => posix.basename(path).split('.')[0] ?? '';
 

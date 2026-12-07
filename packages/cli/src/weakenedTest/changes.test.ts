@@ -28,6 +28,7 @@ describe('changedPaths', () => {
 
   it.each([
     'src/types.d.ts',
+    'src/types.d.mts',
     'src/readme.md',
     'node_modules/pkg/a.test.ts',
     'tests/fixtures/a.test.ts',
@@ -37,7 +38,7 @@ describe('changedPaths', () => {
     expect(changedPaths(['M', path, ''].join('\0'))).toEqual([]);
   });
 
-  it.each(['src/a.ts', 'src/A.tsx'])('keeps %s', (path) => {
+  it.each(['src/a.ts', 'src/A.tsx', 'src/a.test.mts', 'src/a.test.cts'])('keeps %s', (path) => {
     expect(changedPaths(['A', path, ''].join('\0'))).toEqual([{ base: path, current: path }]);
   });
 });

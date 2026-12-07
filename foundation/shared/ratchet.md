@@ -15,7 +15,7 @@ The check reports three forms of a weakened test.
 The check compares the trimmed text of each added line with a marker by prefix. A marker must start
 the line. Text that merely contains a marker is not reported.
 
-The check reads `.ts` and `.tsx` source files. It skips `.d.ts` files and paths with a hidden folder
+The check reads `.ts`, `.tsx`, `.mts`, and `.cts` source files. It skips declaration files and paths with a hidden folder
 or a `node_modules`, `vendor`, `target`, `dist`, `fixtures`, or `skeleton` folder. It compares the project folder
 using paths relative to it. A project inside a larger repository compares only its own files.
 
