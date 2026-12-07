@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { NodeFileSystem, NodeRuntime } from '@effect/platform-node';
-import { Console, Effect } from 'effect';
+import { ConfigProvider, Console, Effect, Layer } from 'effect';
 
 import { runCommand } from './command.ts';
+import { directoryEntriesLayer } from './init/directoryEntries.ts';
 
 const main = Effect.gen(function* () {
   const result = yield* runCommand(process.argv.slice(2), process.cwd());
@@ -15,4 +16,7 @@ const main = Effect.gen(function* () {
   });
 });
 
-NodeRuntime.runMain(main.pipe(Effect.provide(NodeFileSystem.layer)));
+const environment = ConfigProvider.layer(ConfigProvider.fromEnv({ preserveEmptyStrings: true }));
+const services = Layer.mergeAll(NodeFileSystem.layer, directoryEntriesLayer, environment);
+
+NodeRuntime.runMain(main.pipe(Effect.provide(services)));

@@ -2,14 +2,17 @@ import { basename, join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, FileSystem, PlatformError } from 'effect';
+import { ConfigProvider, Effect, FileSystem, Layer, PlatformError } from 'effect';
 
 import { completeProject } from '../tests/completeProject.ts';
 import { linkTo, snapshot } from '../tests/fileTree.ts';
 import { repositoryRoot } from '../tests/repositoryRoot.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import { formatProblem, runCommand } from './command.ts';
+import { directoryEntriesLayer } from './init/directoryEntries.ts';
 import { readRelease } from './sync/foundation.ts';
+
+const services = Layer.merge(NodeServices.layer, directoryEntriesLayer);
 
 const run = (commandArguments: readonly string[], files: Readonly<Record<string, string>>) =>
   Effect.flatMap(writeProject(files), (root) => runCommand(commandArguments, root));
@@ -28,7 +31,34 @@ it.effect('runCommand check exits 0 and prints nothing for a project without pro
     const result = yield* checkSynced(completeProject);
 
     expect(result).toEqual({ exitCode: 0, lines: [] });
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand check accepts a project even when release.json is malformed', () =>
+  Effect.gen(function* () {
+    const root = yield* writeProject(completeProject);
+    const releaseFolder = yield* writeProject({ 'release.json': '{' });
+    const malformedRelease = join(releaseFolder, 'release.json');
+
+    yield* runCommand(['sync'], root);
+
+    const releasePath = (path: string) =>
+      basename(path) === 'release.json' ? malformedRelease : path;
+
+    const withMalformedRelease = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+      ...fileSystem,
+      stat: (path) => fileSystem.stat(releasePath(path)),
+      readFileString: (path, encoding) => fileSystem.readFileString(releasePath(path), encoding),
+    });
+
+    const result = yield* Effect.updateService(
+      runCommand(['check'], root),
+      FileSystem.FileSystem,
+      withMalformedRelease,
+    );
+
+    expect(result.exitCode).toBe(0);
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect('runCommand check exits 1 and prints one line for each problem', () =>
@@ -40,7 +70,7 @@ it.effect('runCommand check exits 1 and prints one line for each problem', () =>
     expect(result.lines).toHaveLength(2);
     expect(result.lines[0]).toContain('renovate.json');
     expect(result.lines[1]).toContain('LICENSE');
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect('runCommand check exits 1 and names the path when the project cannot be read', () =>
@@ -68,7 +98,7 @@ it.effect('runCommand check exits 1 and names the path when the project cannot b
     expect(result.exitCode).toBe(1);
     expect(result.lines).toHaveLength(1);
     expect(result.lines[0]).toContain('/project/LICENSE');
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 const pinPaths = (lines: readonly string[]) =>
@@ -88,7 +118,7 @@ it.effect(
       expect(name).not.toBe('');
       expect(pinPaths(pinnedRun.lines)).toEqual([]);
       expect(pinPaths(otherRun.lines)).toEqual(['package.json']);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(services)),
 );
 
 it.effect.each([
@@ -103,7 +133,7 @@ it.effect.each([
     expect(result.exitCode).toBe(1);
     expect(result.lines).toHaveLength(1);
     expect(result.lines[0]).toContain('stomme check');
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it('formatProblem writes the path, the message, and the rule', () => {
@@ -139,7 +169,7 @@ it.effect('runCommand sync exits 0 and writes the synced guides', () =>
 
     expect(result).toEqual({ exitCode: 0, lines: [] });
     expect(exists).toBe(true);
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect('runCommand sync exits 1 and names the path and rule of a refusal', () =>
@@ -150,7 +180,7 @@ it.effect('runCommand sync exits 1 and names the path and rule of a refusal', ()
     expect(result.lines).toHaveLength(1);
     expect(result.lines[0]).toContain('docs/stomme/notes.md');
     expect(result.lines[0]).toContain('[extra-file]');
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect.each([
@@ -166,7 +196,7 @@ it.effect.each([
     );
 
     expect(synced).toEqual({ exitCode: 1, lines: installationLines });
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect('runCommand sync names a file where a synced folder belongs as not a folder', () =>
@@ -176,7 +206,7 @@ it.effect('runCommand sync names a file where a synced folder belongs as not a f
     expect(result.lines).toHaveLength(1);
     expect(result.lines[0]).toContain('docs/stomme/shared');
     expect(result.lines[0]).toContain('[not-a-folder]');
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect('runCommand guides writes the guides to a folder relative to the working directory', () =>
@@ -188,7 +218,7 @@ it.effect('runCommand guides writes the guides to a folder relative to the worki
 
     expect(result).toEqual({ exitCode: 0, lines: [] });
     expect(exists).toBe(true);
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect.each([
@@ -201,7 +231,7 @@ it.effect.each([
 
     expect(result.exitCode).toBe(1);
     expect(result.lines[0]).toContain('stomme guides <dir>');
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 const resultFixtures = join(repositoryRoot, 'packages/cli/tests/fixtures/ocr-results');
@@ -216,7 +246,7 @@ it.effect('runCommand ocr-coverage exits 0 for the complete result', () =>
       outputLines: ['### Review coverage', '', 'OCR reviewed 1 of 1 selected file.'],
       lines: ['stomme: OCR review complete: reviewed 1 of 1 selected file'],
     });
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect(
@@ -258,7 +288,7 @@ it.effect(
           'stomme: crates/stomme-cli/src/sync.rs: not reviewed (budget: reached the maximum tool-request rounds without finishing)',
         ],
       });
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(services)),
 );
 
 it.effect('runCommand ocr-coverage exits 1 for the failed result and names every file', () =>
@@ -281,7 +311,7 @@ it.effect('runCommand ocr-coverage exits 1 for the failed result and names every
         'stomme: main.rs: not reviewed (provider: provider or subtask request failed)',
       ],
     });
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect('runCommand ocr-coverage exits 0 for the skipped result', () =>
@@ -303,7 +333,7 @@ it.effect('runCommand ocr-coverage exits 0 for the skipped result', () =>
       ],
       lines: ['stomme: OCR review skipped: no files selected'],
     });
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect('runCommand ocr-coverage reads a result file relative to the working directory', () =>
@@ -328,7 +358,7 @@ it.effect('runCommand ocr-coverage reads a result file relative to the working d
 
     expect(result.exitCode).toBe(0);
     expect(result.outputLines).toContain('OCR selected no files to review.');
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect('runCommand ocr-coverage exits 1 and prints no fragment for an unusable result', () =>
@@ -341,7 +371,7 @@ it.effect('runCommand ocr-coverage exits 1 and prints no fragment for an unusabl
     expect(result.lines).toHaveLength(1);
     expect(result.lines[0]).toContain(String.raw`a\nb\\c.json`);
     expect(result.lines[0]).not.toMatch(/[\n\r]/u);
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect('runCommand ocr-coverage refuses invalid UTF-8 even in an unused field', () =>
@@ -365,7 +395,7 @@ it.effect('runCommand ocr-coverage refuses invalid UTF-8 even in an unused field
 
     expect(result.exitCode).toBe(1);
     expect(result.outputLines).toBeUndefined();
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect.each([
@@ -384,7 +414,7 @@ it.effect.each([
     expect(result.lines).toHaveLength(1);
     expect(result.lines[0]?.startsWith(`stomme: could not read ${label}: `)).toBe(true);
     expect(result.lines[0]).not.toContain('\n');
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect.each([
@@ -398,7 +428,7 @@ it.effect.each([
     expect(result.exitCode).toBe(1);
     expect(result.outputLines).toBeUndefined();
     expect(result.lines[0]).toContain('stomme ocr-coverage <result-file>');
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect('runCommand sync exits 1 and says what is wrong with a project OCR rule file', () =>
@@ -414,7 +444,7 @@ it.effect('runCommand sync exits 1 and says what is wrong with a project OCR rul
     expect(result.lines).toHaveLength(1);
     expect(result.lines[0]).toMatch(/^stomme: \.opencodereview\/rule\.json: .+ \[ocr-rules\]$/u);
     expect(result.lines[0]).not.toContain('undefined');
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect('runCommand ocr-coverage follows a link before resolving a parent part', () =>
@@ -429,7 +459,7 @@ it.effect('runCommand ocr-coverage follows a link before resolving a parent part
     const result = yield* runCommand(['ocr-coverage', 'link/../result.json'], root);
 
     expect(result.exitCode).toBe(0);
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect.each([
@@ -456,7 +486,7 @@ it.effect.each([
     expect(outcome.result.lines[0]).toContain(`${outcome.directory}:`);
     expect(outcome.result.lines[0]).toMatch(/\[symbolic-link\]$/u);
     expect(outcome.after).toEqual(outcome.before);
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect('runCommand guides follows a link before resolving a parent part', () =>
@@ -474,7 +504,7 @@ it.effect('runCommand guides follows a link before resolving a parent part', () 
     const found = { requested, normalized };
 
     expect(found).toEqual({ requested: true, normalized: false });
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(services)),
 );
 
 const withInvalidPins = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
@@ -504,7 +534,7 @@ it.effect.each([
       expect(result.exitCode).toBe(1);
       expect(result.lines).toHaveLength(1);
       expect(result.lines[0]).toContain('/packages.toml:');
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(services)),
 );
 
 it('formatProblem keeps a problem with line breaks on a single line', () => {
@@ -517,3 +547,78 @@ it('formatProblem keeps a problem with line breaks on a single line', () => {
   expect(line).not.toMatch(/[\r\n]/u);
   expect(line).toMatch(/^package\.json: .* \[package-pin\]$/u);
 });
+
+const releaseCommit = '0123456789abcdef0123456789abcdef01234567';
+
+// Runs init where the given variables are the whole environment, then the next command.
+const initThen = Effect.fn('initThen')(function* (
+  initArguments: readonly string[],
+  files: Readonly<Record<string, string>>,
+  environment: Readonly<Record<string, string>>,
+  nextCommand: readonly string[] = [],
+) {
+  const root = yield* writeProject(files);
+  const variables = ConfigProvider.fromEnvRecord(environment);
+  const initRun = runCommand(['init', ...initArguments], root);
+  const init = yield* Effect.provideService(initRun, ConfigProvider.ConfigProvider, variables);
+
+  return { init, next: yield* runCommand(nextCommand, root), files: yield* snapshot(root) };
+});
+
+it.effect('runCommand init writes the selected pi layer and passes the project check', () =>
+  Effect.gen(function* () {
+    const withCommit = { STOMME_RELEASE_COMMIT: releaseCommit };
+
+    const { init, next, files } = yield* initThen(
+      ['--name', 'demo', '--layers', 'pi'],
+      {},
+      withCommit,
+      ['check'],
+    );
+
+    expect(init).toEqual({ exitCode: 0, lines: [] });
+    expect(next).toEqual({ exitCode: 0, lines: [] });
+    expect(files).toHaveProperty(['src/piExtension.ts']);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand init exits 1 and names the entry of a folder that is not empty', () =>
+  Effect.gen(function* () {
+    const withCommit = { STOMME_RELEASE_COMMIT: releaseCommit };
+
+    const { init, files } = yield* initThen(
+      ['--name', 'demo'],
+      { 'notes.txt': 'keep' },
+      withCommit,
+    );
+
+    expect(init.exitCode).toBe(1);
+    expect(init.lines).toHaveLength(1);
+    expect(init.lines[0]).toContain('notes.txt');
+    expect(init.lines[0]).toContain('[not-empty]');
+    expect(Object.keys(files)).toEqual(['notes.txt']);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand init exits 1 without a release commit and writes nothing', () =>
+  Effect.gen(function* () {
+    const { init, files } = yield* initThen(['--name', 'demo'], {}, {});
+
+    expect(init.exitCode).toBe(1);
+    expect(init.lines).toHaveLength(1);
+    expect(init.lines[0]).toContain('[unknown-release-commit]');
+    expect(files).toEqual({});
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand init reports an invalid request before it looks for the release commit', () =>
+  Effect.gen(function* () {
+    const { init, files } = yield* initThen(['--name', 'demo', '--layers', 'gpui'], {}, {});
+
+    expect(init.exitCode).toBe(1);
+    expect(init.lines).toHaveLength(1);
+    expect(init.lines[0]).toContain('gpui');
+    expect(init.lines[0]).toContain('[invalid-layers]');
+    expect(files).toEqual({});
+  }).pipe(Effect.provide(services)),
+);

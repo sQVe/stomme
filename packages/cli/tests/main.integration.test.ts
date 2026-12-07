@@ -3,9 +3,10 @@ import { fileURLToPath } from 'node:url';
 
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, FileSystem } from 'effect';
 
 import { completeProject } from './completeProject.ts';
+import { readText } from './fileTree.ts';
 import { repositoryRoot } from './repositoryRoot.ts';
 import { runNode } from './runNode.ts';
 import { spawnedTestTimeout } from './spawnedTestTimeout.ts';
@@ -70,6 +71,55 @@ it.effect(
       const result = yield* runNode(entryPoint, ['ocr-coverage', fixture]);
 
       expect(result.exitCode).toBe(2);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'stomme init pins the commit from STOMME_RELEASE_COMMIT in a project that stomme check accepts',
+  () =>
+    Effect.gen(function* () {
+      const commit = '0123456789abcdef0123456789abcdef01234567';
+
+      const { init, check, workflow } = yield* Effect.gen(function* () {
+        const root = yield* writeProject({});
+        const environment = { STOMME_RELEASE_COMMIT: commit };
+
+        const initRun = yield* runNode(entryPoint, ['init', '--name', 'demo'], root, environment);
+        const checkRun = yield* runNode(entryPoint, ['check'], root);
+        const syncWorkflow = readText(root, '.github/workflows/sync-update.yml');
+        const written = yield* Effect.orElseSucceed(syncWorkflow, () => '');
+
+        return { init: initRun, check: checkRun, workflow: written };
+      });
+
+      expect(init).toEqual({ exitCode: 0, stderr: '', stdout: '' });
+      expect(check).toEqual({ exitCode: 0, stderr: '', stdout: '' });
+      expect(workflow).toContain(`sync-update.yml@${commit} # v`);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'stomme init refuses an empty STOMME_RELEASE_COMMIT and writes nothing',
+  () =>
+    Effect.gen(function* () {
+      const { result, entries } = yield* Effect.gen(function* () {
+        const root = yield* writeProject({});
+        const fileSystem = yield* FileSystem.FileSystem;
+        const environment = { STOMME_RELEASE_COMMIT: '' };
+        const initRun = yield* runNode(entryPoint, ['init', '--name', 'demo'], root, environment);
+
+        return { result: initRun, entries: yield* fileSystem.readDirectory(root) };
+      });
+
+      expect(result).toEqual({
+        exitCode: 1,
+        stderr: 'stomme: STOMME_RELEASE_COMMIT is empty [invalid-release-commit]\n',
+        stdout: '',
+      });
+
+      expect(entries).toEqual([]);
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
