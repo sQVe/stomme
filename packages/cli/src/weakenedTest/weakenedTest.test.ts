@@ -252,4 +252,19 @@ describe('checkWeakenedTests', () => {
       expect(yield* checkWeakenedTests(root, target, false)).toEqual([]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
+
+  it.effect('reports a skip that a diff driver would hide', () =>
+    Effect.gen(function* () {
+      const root = yield* changedRepository(
+        { '.gitattributes': '*.ts diff=hide\n', 'src/a.test.ts': testText },
+        { 'src/a.test.ts': `// @ts-ignore\n${testText}` },
+      );
+
+      yield* git(root, ['config', 'diff.hide.textconv', 'sed s/@ts-ignore/note/']);
+
+      const problems = yield* checkWeakenedTests(root, target, false);
+
+      expect(problems.map(({ path, line }) => [path, line])).toEqual([['src/a.test.ts', 1]]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 });

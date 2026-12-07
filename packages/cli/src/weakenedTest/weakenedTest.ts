@@ -57,7 +57,7 @@ const readCurrent = Effect.fn('readCurrent')(function* (root: string, path: stri
   return resolved === unlinked ? yield* fileSystem.readFileString(absolute) : undefined;
 });
 
-const diffArguments = ['diff', '-M', '--no-color', '--no-ext-diff', '--relative'];
+const diffArguments = ['diff', '-M', '--no-color', '--no-ext-diff', '--no-textconv', '--relative'];
 
 const readAdded = Effect.fn('readAdded')(function* (
   root: string,
