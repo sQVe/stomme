@@ -1,0 +1,136 @@
+import { join } from 'node:path';
+
+import { NodeServices } from '@effect/platform-node';
+import { describe, expect, it } from '@effect/vitest';
+import { Effect, FileSystem } from 'effect';
+
+import { commitAll, git, initRepository } from '../../tests/gitRepository.ts';
+import { writeProject } from '../../tests/writeProject.ts';
+import { targetBranch } from '../targetBranch.ts';
+import { checkWeakenedTests } from './weakenedTest.ts';
+
+const target = targetBranch(undefined, undefined);
+
+// Commits the files as the target branch, then writes the change into the working tree. A file
+// set to `undefined` is deleted.
+const changedRepository = Effect.fn('changedRepository')(function* (
+  base: Readonly<Record<string, string>>,
+  change: Readonly<Record<string, string | undefined>>,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const root = yield* writeProject(base);
+
+  yield* initRepository(root);
+  const commit = yield* commitAll(root, 'target');
+  yield* git(root, ['update-ref', 'refs/remotes/origin/main', commit]);
+
+  for (const [path, text] of Object.entries(change)) {
+    yield* text === undefined
+      ? fileSystem.remove(join(root, path))
+      : fileSystem.writeFileString(join(root, path), text);
+  }
+
+  return root;
+});
+
+const testText = "it('kept', () => {});\n\nit('gone', () => {});\n";
+
+describe('checkWeakenedTests', () => {
+  it.effect('reports an added skip and a deleted case against the target branch', () =>
+    Effect.gen(function* () {
+      const root = yield* changedRepository(
+        { 'src/a.test.ts': testText },
+        { 'src/a.test.ts': "it.skip('kept', () => {});\n" },
+      );
+
+      const problems = yield* checkWeakenedTests(root, target, false);
+
+      expect(problems.map(({ path, line }) => [path, line])).toEqual([
+        ['src/a.test.ts', 1],
+        ['src/a.test.ts', undefined],
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('reports the cases of a deleted test file', () =>
+    Effect.gen(function* () {
+      const root = yield* changedRepository(
+        { 'src/a.test.ts': testText },
+        { 'src/a.test.ts': undefined },
+      );
+
+      const problems = yield* checkWeakenedTests(root, target, false);
+
+      expect(problems.map(({ message }) => message.split(';')[0])).toEqual([
+        'deletes the test case `kept` that `refs/remotes/origin/main` declares on line 1',
+        'deletes the test case `gone` that `refs/remotes/origin/main` declares on line 3',
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('accepts a renamed test file that keeps its cases', () =>
+    Effect.gen(function* () {
+      const root = yield* changedRepository({ 'src/a.test.ts': testText }, {});
+
+      yield* git(root, ['mv', 'src/a.test.ts', 'src/b.test.ts']);
+
+      expect(yield* checkWeakenedTests(root, target, false)).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('compares only the files of a project in a folder of the repository', () =>
+    Effect.gen(function* () {
+      const root = yield* changedRepository(
+        { 'app/src/a.test.ts': testText, 'other/b.test.ts': testText },
+        { 'app/src/a.test.ts': testText, 'other/b.test.ts': '' },
+      );
+
+      expect(yield* checkWeakenedTests(join(root, 'app'), target, false)).toEqual([]);
+
+      const changed = yield* changedRepository(
+        { 'app/src/a.test.ts': testText },
+        { 'app/src/a.test.ts': "it('kept', () => {});\n" },
+      );
+
+      const problems = yield* checkWeakenedTests(join(changed, 'app'), target, false);
+
+      expect(problems.map(({ path }) => path)).toEqual(['src/a.test.ts']);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('reports a target ref that does not resolve and asks to fetch it', () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({ 'src/a.test.ts': testText });
+
+      yield* initRepository(root);
+      yield* commitAll(root, 'local');
+
+      expect(yield* checkWeakenedTests(root, target, false)).toEqual([
+        {
+          rule: 'weakened-test',
+          path: 'refs/remotes/origin/main',
+          message:
+            'the ref `refs/remotes/origin/main` does not resolve; fetch the target branch and try again',
+        },
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('reports nothing in a repository with no commit', () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({ 'src/a.test.ts': testText });
+
+      yield* initRepository(root);
+
+      expect(yield* checkWeakenedTests(root, target, false)).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('reports nothing outside a repository', () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({ 'src/a.test.ts': testText });
+
+      expect(yield* checkWeakenedTests(root, target, false)).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+});

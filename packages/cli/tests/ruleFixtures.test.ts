@@ -52,6 +52,7 @@ const failPaths = {
   'violation-stale': 'stomme.toml',
   'violation-growth': 'stomme.toml',
   'layer-declared': 'package.json',
+  'weakened-test': 'src/lib.test.ts',
 } satisfies Record<CheckedRule, string>;
 
 // A pass fixture proves nothing when the rule does not apply to it, so each condition a checked
@@ -108,7 +109,7 @@ const target = targetBranch(undefined, undefined);
 const checkFixture = Effect.fn('checkFixture')(function* (fixturePath: string) {
   const root = yield* fixtureRepository(fixturePath);
 
-  return yield* checkProject(root, fixtureRelease, target);
+  return yield* checkProject(root, fixtureRelease, target, false);
 });
 
 const reported = (fixturePath: string) => Effect.map(checkFixture(fixturePath), pathsAndRules);

@@ -20,7 +20,7 @@ import {
 import { isSkippedError, readSourceFiles } from './sourceFiles.ts';
 
 export type { NounFamily } from './nounFamilies.ts';
-export { readSourceFiles } from './sourceFiles.ts';
+export { isSkippedFolder, readSourceFiles } from './sourceFiles.ts';
 
 const readClassFiles = Effect.fn('readClassFiles')(function* (
   root: string,

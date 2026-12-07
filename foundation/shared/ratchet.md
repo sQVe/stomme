@@ -16,7 +16,7 @@ The check compares the trimmed text of each added line with a marker by prefix. 
 the line. Text that merely contains a marker is not reported.
 
 The check reads `.ts` and `.tsx` source files. It skips `.d.ts` files and paths with a hidden folder
-or a `node_modules`, `vendor`, `dist`, or `fixtures` folder. It compares the project folder
+or a `node_modules`, `vendor`, `target`, `dist`, `fixtures`, or `skeleton` folder. It compares the project folder
 using paths relative to it. A project inside a larger repository compares only its own files.
 
 | Form | Markers |
@@ -24,9 +24,9 @@ using paths relative to it. A project inside a larger repository compares only i
 | Test skip | `it.skip(`, `test.skip(`, `describe.skip(`, `suite.skip(`, `xit(`, `xtest(`, `xdescribe(` |
 | Suppression | `// eslint-disable`, `/* eslint-disable`, `// oxlint-disable`, `/* oxlint-disable`, `// @ts-ignore`, `// @ts-expect-error`, `// @ts-nocheck` |
 
-A skip produces ``line {line}: adds the test skip `{marker}`; keep the test running``. A
-suppression produces ``line {line}: adds the suppression `{marker}`; fix the finding instead of
-hiding it``.
+A problem for an added line names the line in the current file. A skip produces ``adds the test
+skip `{marker}`; keep the test running``. A suppression produces ``adds the suppression `{marker}`;
+fix the finding instead of hiding it``.
 
 ## How a case is identified
 
@@ -41,13 +41,30 @@ name was added elsewhere in the change. One added case exempts one deleted case 
 rename therefore counts as a deleted case, and a move to another file does not. The check reports a
 deleted case at the line that the target branch declares:
 
-`deletes the test case {name} that {reference} declares on line {line}; keep the case`
+``deletes the test case `{name}` that `{reference}` declares on line {line}; keep the case, or label
+the pull request `stomme:deleted-tests` when its behavior is gone``
+
+## Approving a deleted case
+
+A pull request that removes a behavior may delete its test cases. Add the label
+`stomme:deleted-tests` to the pull request. `stomme check` reads the labels from the event payload
+in `GITHUB_EVENT_PATH` and then drops deleted-case problems. Added skips and suppressions stay
+reported. A local run has no pull request event, so a deleted case still fails there.
+
+The workflow that runs `stomme check` must list the `labeled` and `unlabeled` pull request types,
+so a label change reruns it:
+
+```yaml
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+```
 
 ## When the target does not resolve
 
 The check reports one problem and fails the run when the target ref does not resolve. The message
-names the ref and asks the reader to fetch it. A failure to run `git` reports its own cause without
-the fetch hint. The check never skips this gate.
+names the ref and asks the reader to fetch it. A failure to run `git` fails the run with its own
+cause. The check never skips this gate.
 
 A repository with no commit reports nothing, because a fresh project has no target branch yet. A CI
 checkout always has a commit, so the gate still runs there.

@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+
+import type { ComparedFile } from './problems.ts';
+import { weakenedTestProblems } from './problems.ts';
+
+const reference = 'refs/remotes/origin/main';
+
+const file = (overrides: Partial<ComparedFile>): ComparedFile => ({
+  base: 'src/a.test.ts',
+  current: 'src/a.test.ts',
+  baseText: '',
+  currentText: '',
+  added: [],
+  ...overrides,
+});
+
+const deletedMessage = (name: string, line: number) =>
+  `deletes the test case \`${name}\` that \`${reference}\` declares on line ${line}; keep the case, or label the pull request \`stomme:deleted-tests\` when its behavior is gone`;
+
+describe('weakenedTestProblems', () => {
+  it('reports an added skip at its current line', () => {
+    const files = [file({ added: [{ line: 4, text: "  it.skip('runs', () => {" }] })];
+
+    expect(weakenedTestProblems(files, reference, false)).toEqual([
+      {
+        rule: 'weakened-test',
+        path: 'src/a.test.ts',
+        line: 4,
+        message: 'adds the test skip `it.skip(`; keep the test running',
+      },
+    ]);
+  });
+
+  it('reports an added suppression at its current line', () => {
+    const files = [file({ current: 'src/a.ts', added: [{ line: 2, text: '// @ts-ignore' }] })];
+
+    expect(weakenedTestProblems(files, reference, false)).toEqual([
+      {
+        rule: 'weakened-test',
+        path: 'src/a.ts',
+        line: 2,
+        message: 'adds the suppression `// @ts-ignore`; fix the finding instead of hiding it',
+      },
+    ]);
+  });
+
+  it('reports a deleted case at the base path with the line the target declares', () => {
+    const files = [
+      file({ baseText: "it('kept', f);\n\nit('gone', f);\n", currentText: "it('kept', f);\n" }),
+    ];
+
+    expect(weakenedTestProblems(files, reference, false)).toEqual([
+      { rule: 'weakened-test', path: 'src/a.test.ts', message: deletedMessage('gone', 3) },
+    ]);
+  });
+
+  it('reports a case whose file was deleted', () => {
+    const files = [file({ baseText: "it('gone', f);\n", currentText: undefined })];
+
+    expect(weakenedTestProblems(files, reference, false)).toEqual([
+      { rule: 'weakened-test', path: 'src/a.test.ts', message: deletedMessage('gone', 1) },
+    ]);
+  });
+
+  it('reports a renamed case as deleted', () => {
+    const files = [file({ baseText: "it('old', f);\n", currentText: "it('new', f);\n" })];
+
+    expect(weakenedTestProblems(files, reference, false)).toEqual([
+      { rule: 'weakened-test', path: 'src/a.test.ts', message: deletedMessage('old', 1) },
+    ]);
+  });
+
+  it('accepts a case moved to another file', () => {
+    const files = [
+      file({ baseText: "it('moved', f);\n", currentText: '' }),
+      file({ base: 'src/b.test.ts', current: 'src/b.test.ts', currentText: "it('moved', f);\n" }),
+    ];
+
+    expect(weakenedTestProblems(files, reference, false)).toEqual([]);
+  });
+
+  it('exempts one deleted case for each added case of the same name', () => {
+    const files = [
+      file({ baseText: "it('twin', f);\nit('twin', f);\n", currentText: '' }),
+      file({ base: 'src/b.test.ts', current: 'src/b.test.ts', currentText: "it('twin', f);\n" }),
+    ];
+
+    expect(weakenedTestProblems(files, reference, false)).toEqual([
+      { rule: 'weakened-test', path: 'src/a.test.ts', message: deletedMessage('twin', 2) },
+    ]);
+  });
+
+  it('compares a renamed file with its base path', () => {
+    const files = [
+      file({
+        base: 'src/old.test.ts',
+        current: 'src/new.test.ts',
+        baseText: "it('kept', f);\n",
+        currentText: "it('kept', f);\n",
+      }),
+    ];
+
+    expect(weakenedTestProblems(files, reference, false)).toEqual([]);
+  });
+
+  it('drops deleted cases but keeps skips when deletions are approved', () => {
+    const files = [
+      file({
+        baseText: "it('gone', f);\n",
+        currentText: "xit('skipped', f);\n",
+        added: [{ line: 1, text: "xit('skipped', f);" }],
+      }),
+    ];
+
+    expect(weakenedTestProblems(files, reference, true)).toEqual([
+      {
+        rule: 'weakened-test',
+        path: 'src/a.test.ts',
+        line: 1,
+        message: 'adds the test skip `xit(`; keep the test running',
+      },
+    ]);
+  });
+});

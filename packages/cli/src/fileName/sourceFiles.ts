@@ -27,7 +27,8 @@ const skippedFolders = new Set([
   'skeleton',
 ]);
 
-const isSkipped = (name: string): boolean => name.startsWith('.') || skippedFolders.has(name);
+export const isSkippedFolder = (name: string): boolean =>
+  name.startsWith('.') || skippedFolders.has(name);
 
 // A folder below the root that the user cannot read or search holds no source this check could
 // read, such as a database volume another user owns. A folder that another process removes during
@@ -72,7 +73,7 @@ export const readSourceFiles = Effect.fn('readSourceFiles')(function* (
         files.push(path);
       }
 
-      if (kind === 'directory' && !isSkipped(name)) {
+      if (kind === 'directory' && !isSkippedFolder(name)) {
         pending.push(path);
       }
     }

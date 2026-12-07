@@ -29,6 +29,7 @@ import { refusalMessage } from './sync/refusal.ts';
 import type { InstallationRefusal, SyncRefusal } from './sync/refusal.ts';
 import { syncProject } from './sync/sync.ts';
 import { targetBranch } from './targetBranch.ts';
+import { readDeletionApproval } from './weakenedTest/approval.ts';
 
 export interface CommandResult {
   readonly exitCode: number;
@@ -94,13 +95,17 @@ const showUsage = Effect.succeed(failed([usage]));
 
 const githubBaseRef = Config.option(Config.String('GITHUB_BASE_REF'));
 
-const check = (root: string, base: string | undefined) =>
-  Effect.all([readRelease, githubBaseRef]).pipe(
-    Effect.flatMap(([release, githubBase]) => {
-      const target = targetBranch(base, Option.getOrUndefined(githubBase));
+const githubEventPath = Config.option(Config.String('GITHUB_EVENT_PATH'));
 
-      return checkProject(root, release, target);
-    }),
+const check = (root: string, base: string | undefined) =>
+  Effect.all([readRelease, githubBaseRef, githubEventPath]).pipe(
+    Effect.flatMap(([release, githubBase, eventPath]) =>
+      Effect.flatMap(readDeletionApproval(Option.getOrUndefined(eventPath)), (approved) => {
+        const target = targetBranch(base, Option.getOrUndefined(githubBase));
+
+        return checkProject(root, release, target, approved);
+      }),
+    ),
     Effect.map((problems): CommandResult => {
       const lines = formatProblems(problems);
 

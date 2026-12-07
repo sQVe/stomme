@@ -50,13 +50,16 @@ const resolveTracking = Effect.fn('resolveTracking')(function* (root: string, re
   return exitCode === 0 ? yield* resolveCommit(root, stdout.trim()) : undefined;
 });
 
-const resolveTarget = (root: string, { kind, reference }: TargetBranch) =>
+export const resolveTarget = (
+  root: string,
+  { kind, reference }: TargetBranch,
+): Spawned<string | undefined> =>
   kind === 'remoteTracking' ? resolveTracking(root, reference) : resolveCommit(root, reference);
 
 // `./` makes the path relative to the project folder, which may sit inside a larger repository.
 // `ls-tree` prints nothing for a path the tree lacks, and fails when Git cannot read the tree, so a
 // damaged target never passes for one without the file.
-const readFileAt = Effect.fn('readFileAt')(function* (
+export const readFileAt = Effect.fn('readFileAt')(function* (
   root: string,
   commit: string,
   path: string,

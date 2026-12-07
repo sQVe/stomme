@@ -16,6 +16,7 @@ import type { Release } from './sync/foundation.ts';
 import { readTargetFile } from './targetBranch.ts';
 import type { TargetBranch } from './targetBranch.ts';
 import { applyViolations, growthProblems } from './violation.ts';
+import { checkWeakenedTests } from './weakenedTest/weakenedTest.ts';
 import { checkWorkflowPins } from './workflowPin.ts';
 
 const adrFolder = 'docs/adr';
@@ -37,12 +38,14 @@ const checkGrowth = Effect.fn('checkGrowth')(function* (
 });
 
 // Runs the check of every rule this package enforces, against the release that `stomme sync`
-// writes and the target branch the change merges into. A check that reads `stomme.toml` runs only
+// writes and the target branch the change merges into. `deletionsApproved` lets the change delete
+// test cases. A check that reads `stomme.toml` runs only
 // for a valid one, because a broken file names no roles and no layers to check.
 export const checkProject = Effect.fn('checkProject')(function* (
   root: string,
   release: Release,
   target: TargetBranch,
+  deletionsApproved: boolean,
 ): Effect.fn.Return<
   Problem[],
   PlatformError.PlatformError,
@@ -65,6 +68,9 @@ export const checkProject = Effect.fn('checkProject')(function* (
   const moduleRowProblems =
     config === undefined ? [] : yield* checkModuleRowPaths(root, config.modules);
 
+  const weakenedTestProblems =
+    config === undefined ? [] : yield* checkWeakenedTests(root, target, deletionsApproved);
+
   const problems = [
     ...installationProblems(installation),
     ...syncedProblems,
@@ -76,6 +82,7 @@ export const checkProject = Effect.fn('checkProject')(function* (
     ...workflowPinProblems,
     ...fileNameProblems,
     ...layerUseProblems,
+    ...weakenedTestProblems,
   ];
 
   const violations = config?.violations ?? [];

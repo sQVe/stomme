@@ -19,7 +19,7 @@ it.effect('stomme passes its own check', () =>
   Effect.gen(function* () {
     const ownCheck = readRelease.pipe(
       Effect.flatMap((release) =>
-        checkProject(repositoryRoot, release, targetBranch(undefined, undefined)),
+        checkProject(repositoryRoot, release, targetBranch(undefined, undefined), false),
       ),
     );
 
