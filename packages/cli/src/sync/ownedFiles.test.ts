@@ -1,0 +1,45 @@
+import { join } from 'node:path';
+
+import { NodeServices } from '@effect/platform-node';
+import { expect, it } from '@effect/vitest';
+import { Effect, FileSystem } from 'effect';
+
+import { writeProject } from '../../tests/writeProject.ts';
+import { writeFile } from './ownedFiles.ts';
+
+it.effect('writeFile creates the staging file with the permissions of the file it replaces', () =>
+  Effect.gen(function* () {
+    const permissions = 0o600;
+    const groupAndOtherBits = 0o077;
+
+    const fileSystem = yield* FileSystem.FileSystem;
+    const root = yield* writeProject({ 'guide.md': 'old' });
+    const target = join(root, 'guide.md');
+    let stagingPermissions: { requested: number | undefined; groupAndOther: number } | undefined;
+
+    yield* fileSystem.chmod(target, permissions);
+
+    yield* Effect.updateService(
+      writeFile(root, 'guide.md', 'new'),
+      FileSystem.FileSystem,
+      (actualFileSystem) => ({
+        ...actualFileSystem,
+        writeFileString: (path, content, options) =>
+          Effect.gen(function* () {
+            yield* actualFileSystem.writeFileString(path, content, options);
+
+            const info = yield* actualFileSystem.stat(path);
+
+            stagingPermissions = {
+              requested: options?.mode,
+              groupAndOther: info.mode & groupAndOtherBits,
+            };
+          }),
+      }),
+    );
+
+    const observed = stagingPermissions;
+
+    expect(observed).toEqual({ requested: permissions, groupAndOther: 0 });
+  }).pipe(Effect.provide(NodeServices.layer)),
+);

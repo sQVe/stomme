@@ -38,10 +38,12 @@ and `sync` writes it last. `sync` replaces a synced file through a staging file 
 with the reserved prefix `.stomme-staging.`, so a write never changes another name for the same
 content and a crash leaves no half-written synced file. A later run removes files with that prefix
 from the folders it writes to, after its checks pass and before it writes, and never removes a path
-the record names or a name outside that grammar. Removing another run's staging file is safe only
-because a run holds an exclusive lock on `.sync-lock` in the folder it writes for its whole plan and
-write, and a second run waits for that lock. `stomme guides` locks its output folder the same way,
-and `check` ignores the lock file.
+the record names or a name outside that grammar. A run takes no lock. Two runs of one release write
+the same bytes, so the result is the same whichever finishes last. A run whose staging file another
+run removed fails, and running it again succeeds. Two runs of different releases can leave files
+from both releases. A retry with the release that wrote the record last refuses because it sees
+files from the other release as edits. A run of the other release repairs the set. After that,
+either release can sync.
 `AGENTS.md` holds one managed block between `<!-- stomme:start -->` and
 `<!-- stomme:end -->` markers, and the record holds a hash of that block. Text outside the markers
 belongs to the project. `docs/adr/` holds only project ADRs, with independent numbering.
@@ -106,9 +108,8 @@ repository setup.
 - Starter files and language-specific checks need continued maintenance.
 - Adoption requires checking enforcement parity before removing existing checks.
 - Automated sync needs permission to push to update branches.
-- A sync run waits for another run on the same folder, so a run that hangs delays the next one until
-  its process ends. The lock is the platform's advisory file lock, which some network filesystems
-  emulate unreliably, so two runs on such a mount may still share a folder.
+- Two sync runs on one folder at the same time can make one of them fail, and that run must be
+  started again.
 
 ## Alternatives considered
 
@@ -131,3 +132,9 @@ languages differ; only shared structural roles need shared names.
 
 Accept a `stomme.toml` link whose target resolves inside the project. Rejected because each
 reader would resolve targets itself, and the gate would still write through the link.
+
+### Lock the synced folder for the whole run
+
+Hold an exclusive lock on a file in the folder while a run plans and writes, so a second run waits.
+Rejected because Node has no portable advisory file lock, a lock file left by a crashed run needs
+stale-lock handling, and two runs of one release write the same bytes anyway.

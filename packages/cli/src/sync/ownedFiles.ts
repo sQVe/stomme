@@ -1,0 +1,319 @@
+import { basename, dirname, join } from 'node:path';
+
+import { Effect, FileSystem, Predicate } from 'effect';
+import type { PlatformError } from 'effect';
+
+import { isSymbolicLink, pathKind } from '../pathKind.ts';
+import type { PathKind } from '../pathKind.ts';
+import type { SyncedFile } from './syncedLinks.ts';
+import { contentHash, parseRecord } from './syncRecord.ts';
+import type { SyncRecord } from './syncRecord.ts';
+import { refuse } from './syncRefusal.ts';
+import type { SyncRefusal } from './syncRefusal.ts';
+
+export interface OwnedPlan {
+  readonly writes: readonly SyncedFile[];
+  readonly deletes: readonly string[];
+  readonly hashes: Readonly<Record<string, string>>;
+}
+
+const stagingPrefix = '.stomme-staging.';
+const stagingAttempts = 16;
+
+// The permission, set-ID and sticky bits a replaced file keeps.
+const modeBits = 0o7777;
+
+// `.stomme-staging.<process>.<attempt>.<name>`, the only names a run may remove as stale.
+const stagingName = /^\.stomme-staging\.\d+\.\d+\..+$/u;
+
+export const isStagingName = (name: string): boolean => stagingName.test(name);
+
+// Unlike `pathKind`, names a symbolic link as a link instead of following it.
+export const entryKind = Effect.fn('entryKind')(function* (
+  path: string,
+): Effect.fn.Return<PathKind | 'link', PlatformError.PlatformError, FileSystem.FileSystem> {
+  if (yield* isSymbolicLink(path)) {
+    return 'link' as const;
+  }
+
+  return yield* pathKind(path);
+});
+
+// A link in the path could send a write outside the folder sync owns.
+export const checkParents = Effect.fn('checkParents')(function* (
+  base: string,
+  relativePath: string,
+): Effect.fn.Return<void, SyncRefusal | PlatformError.PlatformError, FileSystem.FileSystem> {
+  const parts = relativePath.split('/').slice(0, -1);
+
+  for (const [index] of parts.entries()) {
+    const folder = parts.slice(0, index + 1).join('/');
+    const kind = yield* entryKind(join(base, folder));
+
+    if (kind === 'link') {
+      return yield* refuse({ reason: 'symbolic-link', path: folder });
+    }
+
+    if (kind === 'file' || kind === 'other') {
+      return yield* refuse({ reason: 'not-a-folder', path: folder });
+    }
+  }
+
+  return yield* Effect.void;
+});
+
+const readExisting = Effect.fn('readExisting')(function* (
+  base: string,
+  relativePath: string,
+): Effect.fn.Return<
+  Uint8Array | undefined,
+  SyncRefusal | PlatformError.PlatformError,
+  FileSystem.FileSystem
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const kind = yield* entryKind(join(base, relativePath));
+
+  if (kind === 'missing') {
+    return undefined;
+  }
+
+  if (kind === 'link') {
+    return yield* refuse({ reason: 'symbolic-link', path: relativePath });
+  }
+
+  if (kind !== 'file') {
+    return yield* refuse({ reason: 'not-a-file', path: relativePath });
+  }
+
+  return yield* fileSystem.readFile(join(base, relativePath));
+});
+
+export const readExistingText = Effect.fn('readExistingText')(function* (
+  base: string,
+  path: string,
+): Effect.fn.Return<
+  { prefix: string; text: string } | undefined,
+  SyncRefusal | PlatformError.PlatformError,
+  FileSystem.FileSystem
+> {
+  const bytes = yield* readExisting(base, path);
+
+  if (bytes === undefined) {
+    return undefined;
+  }
+
+  let text: string;
+
+  try {
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch (error) {
+    if (!(error instanceof TypeError)) {
+      throw error;
+    }
+
+    return yield* refuse({ reason: 'not-text', path });
+  }
+
+  const prefix = text.startsWith('\uFEFF') ? '\uFEFF' : '';
+
+  return { prefix, text: text.slice(prefix.length) };
+});
+
+export const readRecordAt = Effect.fn('readRecordAt')(function* (
+  base: string,
+  relativePath: string,
+): Effect.fn.Return<
+  SyncRecord | undefined,
+  SyncRefusal | PlatformError.PlatformError,
+  FileSystem.FileSystem
+> {
+  yield* checkParents(base, relativePath);
+
+  const file = yield* Effect.catchTag(
+    readExistingText(base, relativePath),
+    'SyncRefusal',
+    ({ refusal }) => {
+      const problem =
+        refusal.reason === 'not-text' ? 'is not valid UTF-8' : 'is not a regular file';
+
+      return refuse({ reason: 'malformed-record', path: relativePath, problem });
+    },
+  );
+
+  if (file === undefined) {
+    return undefined;
+  }
+
+  const parsed = parseRecord(file.text);
+
+  if (parsed.kind === 'malformed') {
+    return yield* refuse({
+      reason: 'malformed-record',
+      path: relativePath,
+      problem: parsed.reason,
+    });
+  }
+
+  return parsed.record;
+});
+
+const sameBytes = (bytes: Uint8Array, text: string) =>
+  Buffer.from(bytes).equals(Buffer.from(text, 'utf8'));
+
+// A file is replaced or removed only when its bytes still match the record, so an edit is never
+// lost. A file that already holds the new text needs no record.
+export const planOwned = Effect.fn('planOwned')(function* (
+  base: string,
+  prefix: string,
+  files: readonly SyncedFile[],
+  record: SyncRecord | undefined,
+): Effect.fn.Return<OwnedPlan, SyncRefusal | PlatformError.PlatformError, FileSystem.FileSystem> {
+  const recorded = record?.files ?? {};
+  const writes: SyncedFile[] = [];
+  const deletes: string[] = [];
+  const hashes: Record<string, string> = {};
+
+  for (const file of files) {
+    const path = join(prefix, file.key);
+
+    yield* checkParents(base, path);
+
+    const existing = yield* readExisting(base, path);
+
+    hashes[file.key] = contentHash(file.content);
+
+    if (existing !== undefined && sameBytes(existing, file.content)) {
+      continue;
+    }
+
+    if (existing !== undefined && recorded[file.key] !== contentHash(existing)) {
+      return yield* refuse({ reason: 'edited', path });
+    }
+
+    writes.push(file);
+  }
+
+  const dropped = Object.keys(recorded).filter((key) => !Object.hasOwn(hashes, key));
+
+  for (const key of dropped) {
+    const path = join(prefix, key);
+
+    yield* checkParents(base, path);
+
+    const existing = yield* readExisting(base, path);
+
+    if (existing === undefined) {
+      continue;
+    }
+
+    if (recorded[key] !== contentHash(existing)) {
+      return yield* refuse({ reason: 'edited', path });
+    }
+
+    deletes.push(key);
+  }
+
+  return { writes, deletes, hashes };
+});
+
+// Staging files in the folder, as paths relative to the base.
+export const staleStagingIn = Effect.fn('staleStagingIn')(function* (
+  base: string,
+  folder: string,
+): Effect.fn.Return<string[], SyncRefusal | PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fileSystem = yield* FileSystem.FileSystem;
+
+  if ((yield* entryKind(join(base, folder))) !== 'directory') {
+    return [];
+  }
+
+  const names = yield* fileSystem.readDirectory(join(base, folder));
+  const stagingNames = names.filter((name) => isStagingName(name));
+  const candidates = stagingNames.map((name) => join(folder, name));
+  const kinds = yield* Effect.all(candidates.map((path) => entryKind(join(base, path))));
+
+  return candidates.filter((_path, index) => kinds[index] === 'file');
+});
+
+const isNotFound = (error: PlatformError.PlatformError) =>
+  Predicate.isTagged(error.reason, 'NotFound');
+
+const isAlreadyExists = (error: PlatformError.PlatformError) =>
+  Predicate.isTagged(error.reason, 'AlreadyExists');
+
+export const removeFile = (
+  base: string,
+  relativePath: string,
+): Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+
+    yield* fileSystem.remove(join(base, relativePath));
+  }).pipe(Effect.catchIf(isNotFound, () => Effect.void));
+
+const createStaging = Effect.fn('createStaging')(function* (
+  target: string,
+  content: string,
+  mode: number | undefined,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+
+  for (let attempt = 0; attempt < stagingAttempts; attempt += 1) {
+    const staging = join(
+      dirname(target),
+      `${stagingPrefix}${process.pid}.${attempt}.${basename(target)}`,
+    );
+
+    const created = yield* fileSystem.writeFileString(staging, content, { flag: 'wx', mode }).pipe(
+      Effect.as(true),
+      Effect.catchIf(isAlreadyExists, () => Effect.succeed(false)),
+    );
+
+    if (created) {
+      return staging;
+    }
+  }
+
+  return yield* Effect.die(new Error(`every staging name beside ${target} is taken`));
+});
+
+// Writes through a staging file and a rename, so a crash never leaves a half-written file and a
+// hard link to the old file keeps the old text. An unchanged file keeps its modification time.
+export const writeFile = Effect.fn('writeFile')(function* (
+  base: string,
+  relativePath: string,
+  content: string,
+): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const target = join(base, relativePath);
+  const kind = yield* pathKind(target);
+  const existing = kind === 'file' ? yield* fileSystem.readFile(target) : undefined;
+
+  if (existing !== undefined && sameBytes(existing, content)) {
+    return;
+  }
+
+  yield* fileSystem.makeDirectory(dirname(target), { recursive: true });
+
+  let mode: number | undefined;
+
+  // Renaming over a read-only file succeeds, so refuse it as an in-place write would.
+  if (existing !== undefined) {
+    yield* fileSystem.access(target, { writable: true });
+
+    const info = yield* fileSystem.stat(target);
+
+    mode = info.mode & modeBits;
+  }
+
+  const staging = yield* createStaging(target, content, mode);
+
+  yield* Effect.gen(function* () {
+    if (mode !== undefined) {
+      // The umask can clear bits from the creation mode.
+      yield* fileSystem.chmod(staging, mode);
+    }
+
+    yield* fileSystem.rename(staging, target);
+  }).pipe(Effect.onError(() => Effect.ignore(fileSystem.remove(staging))));
+});
