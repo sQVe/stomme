@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { it } from 'vitest';
 
 import type { PackageTests } from '../packageHarness.ts';
+import { linesWith } from '../packageHarness.ts';
 
 const configHeader = 'schema = 1\n';
 
@@ -12,9 +13,6 @@ const projectFiles = (config: string, files: Record<string, string>) => ({
   'stomme.toml': `${configHeader}\n${config}`,
   ...files,
 });
-
-const linesWith = (output: string, text: string) =>
-  output.split('\n').filter((line) => line.includes(text));
 
 const diagnostics = (output: string) => linesWith(output, 'stomme-imports(module-boundaries)');
 

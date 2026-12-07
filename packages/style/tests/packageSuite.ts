@@ -3,15 +3,11 @@ import { join } from 'node:path';
 
 import { it } from 'vitest';
 
-import type { Runtime } from './consumer.ts';
-import { installConsumer, vitePlusSeenByPackage, writeFiles } from './consumer.ts';
+import { vitePlusSeenByPackage, writeFiles } from './consumer.ts';
 import type { PackageTests } from './packageHarness.ts';
-import { describePackage as describeSharedPackage } from './packageHarness.ts';
+import { linesWith } from './packageHarness.ts';
 
 const lines = (...text: string[]) => `${text.join('\n')}\n`;
-
-const linesWith = (output: string, text: string) =>
-  output.split('\n').filter((line) => line.includes(text));
 
 // On GitHub Actions the linter also prints a run summary when it finds nothing.
 const summaryPattern = /^(?:Found \d+ warnings? and \d+ errors?\.|Finished in .*)$/;
@@ -927,13 +923,5 @@ export const behaviorTests: PackageTests = (context) => {
 
       expect(diagnostics, name).toEqual(expect.arrayContaining([expect.stringContaining(rule)]));
     }
-  });
-};
-
-// Each runtime's test file installs its own consumer, and its tests run at the same time.
-export const describePackage = (runtime: Runtime, groups: PackageTests[]): void => {
-  describeSharedPackage(runtime, groups, {
-    consumerPrefix: 'style-consumer-',
-    installConsumer,
   });
 };
