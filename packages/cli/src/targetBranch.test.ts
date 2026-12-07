@@ -1,6 +1,8 @@
+import { join } from 'node:path';
+
 import { NodeServices } from '@effect/platform-node';
 import { describe, expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, FileSystem } from 'effect';
 
 import { commitAll, git, initRepository } from '../tests/gitRepository.ts';
 import { writeProject } from '../tests/writeProject.ts';
@@ -75,6 +77,20 @@ describe('readTargetFile', () => {
       ).toEqual({
         kind: 'missing',
       });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('reports a target whose tree Git cannot read as unavailable, not missing', () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* repositoryWithTarget({ 'stomme.toml': configText });
+      const tree = yield* git(root, ['rev-parse', 'HEAD^{tree}']);
+
+      yield* fileSystem.remove(join(root, '.git/objects', tree.slice(0, 2), tree.slice(2)));
+
+      const read = yield* readTargetFile(root, targetBranch(undefined, undefined), 'stomme.toml');
+
+      expect(read.kind).toBe('unavailable');
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 

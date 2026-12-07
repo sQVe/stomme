@@ -54,25 +54,33 @@ const resolveTarget = (root: string, { kind, reference }: TargetBranch) =>
   kind === 'remoteTracking' ? resolveTracking(root, reference) : resolveCommit(root, reference);
 
 // `./` makes the path relative to the project folder, which may sit inside a larger repository.
+// `ls-tree` prints nothing for a path the tree lacks, and fails when Git cannot read the tree, so a
+// damaged target never passes for one without the file.
 const readFileAt = Effect.fn('readFileAt')(function* (
   root: string,
   commit: string,
   path: string,
   reference: string,
 ) {
-  const object = `${commit}:./${path}`;
-  const present = yield* runGit(root, ['cat-file', '-e', object]);
+  const unreadable = {
+    kind: 'unavailable',
+    reason: `cannot read \`${path}\` from \`${reference}\``,
+  } satisfies TargetFile;
 
-  if (present.exitCode !== 0) {
+  const listed = yield* runGit(root, ['ls-tree', '--name-only', commit, '--', `./${path}`]);
+
+  if (listed.exitCode !== 0) {
+    return unreadable;
+  }
+
+  if (listed.stdout.trim() === '') {
     return { kind: 'missing' } satisfies TargetFile;
   }
 
-  const shown = yield* runGit(root, ['show', object]);
+  const shown = yield* runGit(root, ['show', `${commit}:./${path}`]);
 
   if (shown.exitCode !== 0) {
-    const reason = `cannot read \`${path}\` from \`${reference}\``;
-
-    return { kind: 'unavailable', reason } satisfies TargetFile;
+    return unreadable;
   }
 
   return { kind: 'text', text: shown.stdout } satisfies TargetFile;
