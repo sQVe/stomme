@@ -30,7 +30,6 @@ interface Comment {
   readonly containers: readonly Container[];
 }
 
-// Markers come only from stomme's own foundation, so a bad marker is a bug and throws.
 const markerPattern = /^<!-- role:(?<role>.*) -->$/u;
 const tabWidth = 4;
 const notLastLine = 'a marked block is a list item whose marker ends its last line';
