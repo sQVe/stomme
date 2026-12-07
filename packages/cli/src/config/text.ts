@@ -6,8 +6,8 @@ import { layerSetProblems } from '../layer.ts';
 import { hasParentPart, isInsideFolder, normalizePath } from '../projectPath.ts';
 import { isRule } from '../rule.ts';
 import type { Rule } from '../rule.ts';
-import { decodeConfigFile } from './configSchema.ts';
-import type { ConfigFile } from './configSchema.ts';
+import { decodeConfigFile } from './schema.ts';
+import type { ConfigFile } from './schema.ts';
 
 export interface Violation {
   readonly path: string;

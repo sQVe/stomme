@@ -10,7 +10,7 @@ import { linkTo, readText, refusalOf, removeFolder, writeText } from '../../test
 import { fixtureRelease } from '../../tests/fixtureRelease.ts';
 import { pathsAndRules } from '../../tests/pathsAndRules.ts';
 import { writeProject } from '../../tests/writeProject.ts';
-import { parseConfig } from '../config/configText.ts';
+import { parseConfig } from '../config/text.ts';
 import type { Release } from './foundation.ts';
 import { syncProject } from './sync.ts';
 import { checkPackagePins, checkSynced } from './syncCheck.ts';

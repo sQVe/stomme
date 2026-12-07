@@ -4,8 +4,8 @@ import { Effect } from 'effect';
 import type { FileSystem, PlatformError } from 'effect';
 
 import { installationProblems, readInstallation } from '../config/config.ts';
-import { syncedFolder } from '../config/configText.ts';
-import type { Config } from '../config/configText.ts';
+import { syncedFolder } from '../config/text.ts';
+import type { Config } from '../config/text.ts';
 import { agentsFile, findBlock, renderBlock, replaceBlock } from './agentsBlock.ts';
 import { checkBlockLinks } from './agentsBlockLinks.ts';
 import { readFoundation, syncedSet } from './foundation.ts';

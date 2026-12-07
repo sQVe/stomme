@@ -4,7 +4,7 @@ import { Result, Schema } from 'effect';
 import { parse as parseToml, stringify as stringifyToml, TomlError } from 'smol-toml';
 import type { TomlTable } from 'smol-toml';
 
-import { syncedFolder } from '../config/configText.ts';
+import { syncedFolder } from '../config/text.ts';
 import { tomlTable } from '../tomlTable.ts';
 
 export interface SyncRecord {

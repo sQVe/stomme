@@ -3,7 +3,7 @@ import { posix } from 'node:path';
 import { Effect } from 'effect';
 import type { FileSystem, PlatformError } from 'effect';
 
-import { syncedFolder } from '../config/configText.ts';
+import { syncedFolder } from '../config/text.ts';
 import { isInsideFolder } from '../projectPath.ts';
 import { agentsFile } from './agentsBlock.ts';
 import { ruleTextPath } from './ocrRules.ts';

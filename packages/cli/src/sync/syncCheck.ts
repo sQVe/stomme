@@ -3,8 +3,8 @@ import { basename, join } from 'node:path';
 import { Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 
-import { syncedFolder } from '../config/configText.ts';
-import type { Config } from '../config/configText.ts';
+import { syncedFolder } from '../config/text.ts';
+import type { Config } from '../config/text.ts';
 import { entryKind } from '../pathKind.ts';
 import type { Problem } from '../problem.ts';
 import type { Rule } from '../rule.ts';

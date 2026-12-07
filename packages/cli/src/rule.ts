@@ -1,4 +1,4 @@
-import type { ConfigFile } from './config/configSchema.ts';
+import type { ConfigFile } from './config/schema.ts';
 import type { LayerName } from './layer.ts';
 
 export type RuleOwner = 'common' | 'typescript' | { readonly layer: LayerName };

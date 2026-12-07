@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { parseConfig } from '../config/configText.ts';
+import { parseConfig } from '../config/text.ts';
 import { planInit } from './initPlan.ts';
 import type { StarterSource } from './initPlan.ts';
 

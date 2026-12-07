@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 
 import { minimalConfigText } from '../../tests/completeProject.ts';
-import { parseConfig } from './configText.ts';
-import type { Config } from './configText.ts';
+import { parseConfig } from './text.ts';
+import type { Config } from './text.ts';
 
 const minimalConfig: Config = {
   fullCheck: ['pnpm', 'run', 'check'],

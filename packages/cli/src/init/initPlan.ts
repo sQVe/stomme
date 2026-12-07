@@ -1,5 +1,5 @@
 import { configFile } from '../config/config.ts';
-import { schemaVersion } from '../config/configSchema.ts';
+import { schemaVersion } from '../config/schema.ts';
 import { refused } from './initRefusal.ts';
 import type { Refused } from './initRefusal.ts';
 import type { InitRequest } from './initRequest.ts';
