@@ -2,9 +2,9 @@ import { posix } from 'node:path';
 
 import type { ESTree, Rule } from '@oxlint/plugins';
 
+import { constantString } from '../../syntax/constantString.ts';
 import type { ProjectConfig, RoleName } from '../config.ts';
 import { findConfig } from '../config.ts';
-import { literalSourceOf } from './importSource.ts';
 
 interface LocatedRole {
   name: RoleName;
@@ -71,7 +71,7 @@ export const roleImportsRule: Rule = {
 
     const check = (node: ESTree.Node, source: ESTree.Expression | null | undefined) => {
       const specifier =
-        source === null || source === undefined ? undefined : literalSourceOf(source);
+        source === null || source === undefined ? undefined : constantString(source);
 
       if (specifier === undefined || !specifier.startsWith('.')) {
         return;

@@ -3,9 +3,9 @@ import { posix } from 'node:path';
 
 import type { ESTree, Rule } from '@oxlint/plugins';
 
+import { constantString } from '../../syntax/constantString.ts';
 import type { ModuleRow, ProjectConfig } from '../config.ts';
 import { findConfig } from '../config.ts';
-import { literalSourceOf } from './importSource.ts';
 
 interface LocatedModule {
   row: ModuleRow;
@@ -235,7 +235,7 @@ export const moduleBoundariesRule: Rule = {
     };
 
     const check = (node: ESTree.Node, source: ESTree.Expression) => {
-      const specifier = literalSourceOf(source);
+      const specifier = constantString(source);
 
       if (specifier === undefined || !specifier.startsWith('.')) {
         return;
@@ -270,7 +270,7 @@ export const moduleBoundariesRule: Rule = {
         checkSource(node, node.source);
       },
       ImportExpression(node) {
-        const specifier = literalSourceOf(node.source);
+        const specifier = constantString(node.source);
 
         if (specifier === undefined) {
           if (!support) {

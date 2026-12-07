@@ -1,13 +1,13 @@
 import type { ESTree } from '@oxlint/plugins';
 
-export const literalSourceOf = (source: ESTree.Expression): string | undefined => {
-  if (source.type === 'Literal' && typeof source.value === 'string') {
-    return source.value;
+export const constantString = (node: ESTree.Node): string | undefined => {
+  if (node.type === 'Literal' && typeof node.value === 'string') {
+    return node.value;
   }
 
-  if (source.type !== 'TemplateLiteral' || source.expressions.length > 0) {
+  if (node.type !== 'TemplateLiteral' || node.expressions.length > 0) {
     return undefined;
   }
 
-  return source.quasis[0]?.value.cooked ?? undefined;
+  return node.quasis[0]?.value.cooked ?? undefined;
 };
