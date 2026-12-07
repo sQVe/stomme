@@ -7,10 +7,10 @@ import { entryKind } from '../pathKind.ts';
 import { bundleSet, readFoundation } from './foundation.ts';
 import type { Release } from './foundation.ts';
 import { planOwned, readRecordAt, removeFile, staleStagingIn, writeFile } from './ownedFiles.ts';
+import { recordFile, renderRecord } from './record.ts';
+import { refuse } from './refusal.ts';
+import type { SyncRefusal } from './refusal.ts';
 import { brokenLink } from './syncedLinks.ts';
-import { recordFile, renderRecord } from './syncRecord.ts';
-import { refuse } from './syncRefusal.ts';
-import type { SyncRefusal } from './syncRefusal.ts';
 
 // Writes every guide of this release to the directory, which needs no project around it. Files
 // the bundle does not name belong to the caller and stay as they are.

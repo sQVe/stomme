@@ -4,8 +4,8 @@ import { Effect } from 'effect';
 import type { FileSystem, PlatformError } from 'effect';
 
 import { installationProblems, readInstallation } from '../config/config.ts';
-import { syncedFolder } from '../config/configText.ts';
-import type { Config } from '../config/configText.ts';
+import { syncedFolder } from '../config/text.ts';
+import type { Config } from '../config/text.ts';
 import { agentsFile, findBlock, renderBlock, replaceBlock } from './agentsBlock.ts';
 import { checkBlockLinks } from './agentsBlockLinks.ts';
 import { readFoundation, syncedSet } from './foundation.ts';
@@ -23,13 +23,13 @@ import {
 } from './ownedFiles.ts';
 import { manifestFile, pinPackages } from './packagePins.ts';
 import { readProjectRules } from './projectRulesFile.ts';
+import { contentHash, recordFile, recordPath, renderRecord, syncedPath } from './record.ts';
+import type { SyncRecord } from './record.ts';
+import { InstallationRefusal, refuse } from './refusal.ts';
+import type { SyncRefusal } from './refusal.ts';
+import { classifyContent } from './state.ts';
 import { brokenLink } from './syncedLinks.ts';
 import type { SyncedFile } from './syncedLinks.ts';
-import { contentHash, recordFile, recordPath, renderRecord, syncedPath } from './syncRecord.ts';
-import type { SyncRecord } from './syncRecord.ts';
-import { InstallationRefusal, refuse } from './syncRefusal.ts';
-import type { SyncRefusal } from './syncRefusal.ts';
-import { classifyContent } from './syncState.ts';
 
 type Files<Value> = Effect.Effect<
   Value,

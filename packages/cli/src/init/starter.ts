@@ -5,7 +5,7 @@ import type { PlatformError } from 'effect';
 
 import { pathKind } from '../pathKind.ts';
 import { filePathsBelow } from '../sync/foundation.ts';
-import type { StarterSource } from './initPlan.ts';
+import type { StarterSource } from './plan.ts';
 
 // The text of every file below the folder, keyed by its path from the folder. A starter may
 // leave the folder out.

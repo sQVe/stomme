@@ -38,6 +38,10 @@ const failPaths = {
   'adr-index-label': 'docs/adr/README.md',
   'adr-index-missing-file': 'docs/adr/README.md',
   'adr-retired-number': 'docs/adr/0002-two.md',
+  'folder-noun-repeat': 'src/horse/horseSaddle.ts',
+  'entry-outside-folder': 'src/host.ts',
+  'no-index-file': 'src/index.ts',
+  'test-file-name': 'src/missing.test.ts',
 } satisfies Record<CheckedRule, string>;
 
 // A pass fixture proves nothing when the rule does not apply to it, so each condition a checked

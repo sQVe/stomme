@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 
-import { syncedFolder } from '../config/configText.ts';
-import type { Config } from '../config/configText.ts';
+import { syncedFolder } from '../config/text.ts';
+import type { Config } from '../config/text.ts';
 import { normalizePath } from '../projectPath.ts';
 import { roles } from '../role.ts';
 import { layerGuidesOf } from './foundation.ts';

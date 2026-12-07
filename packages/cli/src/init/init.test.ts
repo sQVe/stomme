@@ -11,10 +11,10 @@ import { checkProject } from '../checkProject.ts';
 import { layerRequires, layers } from '../layer.ts';
 import { readRelease } from '../sync/foundation.ts';
 import type { Release } from '../sync/foundation.ts';
-import { recordPath } from '../sync/syncRecord.ts';
+import { recordPath } from '../sync/record.ts';
 import { DirectoryEntries, directoryEntriesLayer } from './directoryEntries.ts';
 import { initProject } from './init.ts';
-import { InitRefusal } from './initRefusal.ts';
+import { InitRefusal } from './refusal.ts';
 
 type Step<Value> = (
   root: string,

@@ -1,0 +1,25 @@
+import { expect, it } from 'vitest';
+
+import { classifyAdrName } from './file.ts';
+
+it('classifyAdrName reads the number of an ADR file', () => {
+  expect(classifyAdrName('0001-documentation-scope.md')).toEqual({
+    kind: 'adr',
+    name: '0001-documentation-scope.md',
+    number: '0001',
+  });
+});
+
+it.each(['0001-.md', '0001.md', '001-short.md', '00001-long.md', '1.md', '001-draft\nnotes.md'])(
+  'classifyAdrName marks a numbered Markdown file that is not NNNN-slug.md as misnamed: %s',
+  (name) => {
+    expect(classifyAdrName(name)).toEqual({ kind: 'misnamed', name });
+  },
+);
+
+it.each(['README.md', 'TEMPLATE.md', 'abcd-title.md', '0001-scope.txt', '猫猫.md', 'x'])(
+  'classifyAdrName ignores a file that is not a numbered Markdown file: %s',
+  (name) => {
+    expect(classifyAdrName(name)).toBeUndefined();
+  },
+);

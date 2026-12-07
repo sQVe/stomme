@@ -9,7 +9,7 @@ import { pathsAndRules } from '../../tests/pathsAndRules.ts';
 import { writeProject } from '../../tests/writeProject.ts';
 import { installationProblems, readInstallation } from './config.ts';
 import type { Installation } from './config.ts';
-import type { Config } from './configText.ts';
+import type { Config } from './text.ts';
 
 const extraDocs = (path: string) => `${minimalConfigText}[exceptions]\nextra_docs = ["${path}"]\n`;
 

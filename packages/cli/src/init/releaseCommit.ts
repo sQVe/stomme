@@ -5,8 +5,8 @@ import type { PlatformError } from 'effect';
 
 import { isCommit } from '../commit.ts';
 import { pathKind } from '../pathKind.ts';
-import { refused, refuseInit } from './initRefusal.ts';
-import type { InitRefusal, Refused } from './initRefusal.ts';
+import { refused, refuseInit } from './refusal.ts';
+import type { InitRefusal, Refused } from './refusal.ts';
 
 export type ChosenCommit = { readonly kind: 'commit'; readonly commit: string } | Refused;
 

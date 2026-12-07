@@ -5,11 +5,11 @@ import type { FileSystem, PlatformError } from 'effect';
 
 import { entryKind } from '../pathKind.ts';
 import { agentsFile } from './agentsBlock.ts';
+import { syncedPath } from './record.ts';
+import { refuse } from './refusal.ts';
+import type { SyncRefusal } from './refusal.ts';
 import { linkTargets, relativeLink, resolveLink } from './syncedLinks.ts';
 import type { SyncedFile } from './syncedLinks.ts';
-import { syncedPath } from './syncRecord.ts';
-import { refuse } from './syncRefusal.ts';
-import type { SyncRefusal } from './syncRefusal.ts';
 
 export const checkBlockLinks = Effect.fn('checkBlockLinks')(function* (
   root: string,

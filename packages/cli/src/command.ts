@@ -1,13 +1,17 @@
+import { posix } from 'node:path';
+
 import { Effect, FileSystem } from 'effect';
 import type { Config, PlatformError, Schema } from 'effect';
 
 import { checkProject } from './checkProject.ts';
 import { decodeUtf8 } from './decodeUtf8.ts';
+import { findNounFamilies } from './fileName/fileName.ts';
+import type { NounFamily } from './fileName/fileName.ts';
 import type { DirectoryEntries } from './init/directoryEntries.ts';
 import { initProject } from './init/init.ts';
-import { initRefusalMessage, initRefusalPath } from './init/initRefusal.ts';
-import type { InitRefusal, InitRefusalDetail } from './init/initRefusal.ts';
-import { parseInitArguments } from './init/initRequest.ts';
+import { initRefusalMessage, initRefusalPath } from './init/refusal.ts';
+import type { InitRefusal, InitRefusalDetail } from './init/refusal.ts';
+import { parseInitArguments } from './init/request.ts';
 import {
   coverageExitCode,
   coverageFragment,
@@ -20,9 +24,9 @@ import type { Problem } from './problem.ts';
 import { readRelease } from './sync/foundation.ts';
 import type { InvalidPackagePins } from './sync/foundation.ts';
 import { writeGuides } from './sync/guides.ts';
+import { refusalMessage } from './sync/refusal.ts';
+import type { InstallationRefusal, SyncRefusal } from './sync/refusal.ts';
 import { syncProject } from './sync/sync.ts';
-import { refusalMessage } from './sync/syncRefusal.ts';
-import type { InstallationRefusal, SyncRefusal } from './sync/syncRefusal.ts';
 
 export interface CommandResult {
   readonly exitCode: number;
@@ -32,10 +36,18 @@ export interface CommandResult {
   readonly outputLines?: readonly string[];
 }
 
+type Command = (
+  root: string,
+  commandArguments: readonly string[],
+) => Effect.Effect<CommandResult, never, FileSystem.FileSystem | DirectoryEntries>;
+
 const usage = [
-  'Usage: stomme <check|sync|guides <dir>|init --name <name> [--layers <layers>]|ocr-coverage <result-file>>',
+  'Usage: stomme <check|signals [--json]|sync|guides <dir>|init --name <name> [--layers <layers>]|ocr-coverage <result-file>>',
   '',
   'stomme check                      Check the project in the current directory.',
+  'stomme signals [--json]           List structure signals for review, such as four files in',
+  '                                  one folder that share a noun. Exits 0 when it can read the',
+  '                                  project, even with signals.',
   'stomme sync                       Write the shared guides, the OCR rule files and the',
   '                                  managed AGENTS.md block.',
   'stomme guides <dir>               Write every guide to a folder, with no project needed.',
@@ -70,6 +82,8 @@ const formatInitRefusal = (refusal: InitRefusalDetail): string => {
 
 const failed = (lines: readonly string[]): CommandResult => ({ exitCode: 1, lines });
 
+const showUsage = Effect.succeed(failed([usage]));
+
 const check = (root: string) =>
   readRelease.pipe(
     Effect.flatMap((release) => checkProject(root, release)),
@@ -84,6 +98,46 @@ const check = (root: string) =>
       ),
     ),
   );
+
+const familyLine = ({ folder, noun, files }: NounFamily): string => {
+  const names = files.map((path) => posix.relative(folder, path)).join(', ');
+
+  return escapedText(
+    `${folder}: ${files.length} files share the noun \`${noun}\`: ${names} [noun-family]`,
+  );
+};
+
+const familyJson = (families: readonly NounFamily[]): string =>
+  JSON.stringify({
+    signals: families.map((family) => ({ signal: 'noun-family', ...family })),
+  });
+
+// Signals are advice for review, so finding one never fails the command.
+const listSignals = (root: string, json: boolean) =>
+  findNounFamilies(root).pipe(
+    Effect.map((families): CommandResult => {
+      const outputLines = json ? [familyJson(families)] : families.map(familyLine);
+
+      return { exitCode: 0, lines: [], outputLines };
+    }),
+    Effect.catch((error) =>
+      Effect.succeed(failed([`stomme: could not read the project: ${escapedText(error.message)}`])),
+    ),
+  );
+
+const signals = (root: string, commandArguments: readonly string[]) => {
+  const [flag] = commandArguments;
+
+  if (commandArguments.length === 0) {
+    return listSignals(root, false);
+  }
+
+  if (commandArguments.length === 1 && flag === '--json') {
+    return listSignals(root, true);
+  }
+
+  return showUsage;
+};
 
 const write = <Services>(
   action: string,
@@ -174,37 +228,36 @@ const ocrCoverage = Effect.fn('ocrCoverage')(
     ),
 );
 
+const withoutArguments =
+  (run: (root: string) => ReturnType<Command>): Command =>
+  (root, commandArguments) =>
+    commandArguments.length === 0 ? run(root) : showUsage;
+
+const withOneOperand =
+  (run: (root: string, operand: string) => ReturnType<Command>): Command =>
+  (root, commandArguments) => {
+    const [operand = ''] = commandArguments;
+    const hasOneOperand = commandArguments.length === 1 && operand !== '';
+
+    return hasOneOperand ? run(root, operand) : showUsage;
+  };
+
+const commands = new Map<string | undefined, Command>([
+  ['check', withoutArguments(check)],
+  ['signals', signals],
+  ['sync', withoutArguments(sync)],
+  ['guides', withOneOperand((root, operand) => guides(pathFrom(root, operand)))],
+  ['init', init],
+  ['ocr-coverage', withOneOperand(ocrCoverage)],
+]);
+
 // Returns what to print and the exit code, so only the entry point writes to the terminal.
 export const runCommand = (
   commandArguments: readonly string[],
   root: string,
 ): Effect.Effect<CommandResult, never, FileSystem.FileSystem | DirectoryEntries> => {
-  const [command, ...rest] = commandArguments;
-  const [operand = ''] = rest;
+  const [name, ...rest] = commandArguments;
+  const command = commands.get(name);
 
-  if (command === 'check' && rest.length === 0) {
-    return check(root);
-  }
-
-  if (command === 'sync' && rest.length === 0) {
-    return sync(root);
-  }
-
-  if (command === 'init') {
-    return init(root, rest);
-  }
-
-  const hasOneOperand = rest.length === 1 && operand !== '';
-
-  if (command === 'guides' && hasOneOperand) {
-    const directory = pathFrom(root, operand);
-
-    return guides(directory);
-  }
-
-  if (command === 'ocr-coverage' && hasOneOperand) {
-    return ocrCoverage(root, operand);
-  }
-
-  return Effect.succeed(failed([usage]));
+  return command === undefined ? showUsage : command(root, rest);
 };

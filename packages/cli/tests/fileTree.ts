@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { Effect, FileSystem, Option, Result } from 'effect';
 import type { PlatformError } from 'effect';
 
-import { InstallationRefusal, SyncRefusal } from '../src/sync/syncRefusal.ts';
+import { InstallationRefusal, SyncRefusal } from '../src/sync/refusal.ts';
 
 export interface FoundRefusal {
   readonly reason: string;

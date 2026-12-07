@@ -1,4 +1,4 @@
-import type { ConfigFile } from './config/configSchema.ts';
+import type { ConfigFile } from './config/schema.ts';
 import type { LayerName } from './layer.ts';
 
 export type RuleOwner = 'common' | 'typescript' | { readonly layer: LayerName };
@@ -96,7 +96,7 @@ export const rules = {
     owner: 'common',
     applies: '`stomme.toml` is valid',
     fields: ['layers'],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/sync/syncDrift.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/sync/drift.ts' },
   },
   'agents-block': {
     summary:
@@ -104,7 +104,7 @@ export const rules = {
     owner: 'common',
     applies: '`stomme.toml` is valid and `AGENTS.md` exists',
     fields: ['full_check', 'layers'],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/sync/syncDrift.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/sync/drift.ts' },
   },
   'package-pin': {
     summary:
@@ -135,14 +135,14 @@ export const rules = {
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/problems.ts' },
   },
   'adr-duplicate-number': {
     summary: 'No two ADR files share a number.',
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/problems.ts' },
   },
   'adr-heading': {
     summary:
@@ -150,35 +150,35 @@ export const rules = {
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/problems.ts' },
   },
   'adr-retired-number': {
     summary: 'No ADR file uses a number from the Retired table.',
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/problems.ts' },
   },
   'adr-index-count': {
     summary: 'The ADR index lists each ADR file once.',
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/problems.ts' },
   },
   'adr-index-label': {
     summary: "An ADR index entry's label is the ADR's number and title.",
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/problems.ts' },
   },
   'adr-index-missing-file': {
     summary: 'Every file the ADR index lists exists.',
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/problems.ts' },
   },
   'adr-index-entry': {
     summary:
@@ -186,7 +186,7 @@ export const rules = {
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/problems.ts' },
   },
   'module-imports': {
     summary: 'Imports follow the module table: a module imports only the modules its row allows.',
@@ -295,7 +295,23 @@ export const rules = {
     owner: 'typescript',
     applies: 'always',
     fields: [],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/fileName/fileName.ts' },
+  },
+  'folder-noun-repeat': {
+    summary:
+      "A production file inside a folder does not start with the folder's name followed by a capital letter, except the entry file.",
+    owner: 'typescript',
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/fileName/fileName.ts' },
+  },
+  'entry-outside-folder': {
+    summary:
+      'A production file `x.ts` does not sit beside a folder `x/` that holds production files and no entry file `x/x.ts`.',
+    owner: 'typescript',
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/fileName/fileName.ts' },
   },
   'one-file-folder': {
     summary: 'A module with one production source file is a flat file, not a folder.',
@@ -320,7 +336,7 @@ export const rules = {
     owner: 'typescript',
     applies: 'always',
     fields: [],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/fileName/fileName.ts' },
   },
   'fixture-import': {
     summary: 'Production code does not load fixtures.',

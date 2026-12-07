@@ -3,16 +3,16 @@ import { posix } from 'node:path';
 import { Effect } from 'effect';
 import type { FileSystem, PlatformError } from 'effect';
 
-import { syncedFolder } from '../config/configText.ts';
+import { syncedFolder } from '../config/text.ts';
 import { isInsideFolder } from '../projectPath.ts';
 import { agentsFile } from './agentsBlock.ts';
 import { ruleTextPath } from './ocrRules.ts';
 import { checkParents, isStagingName, readExistingText } from './ownedFiles.ts';
 import { namesRuleTextFile, parseProjectRules, projectRuleFile } from './projectRules.ts';
 import type { ProjectRule, ProjectRules } from './projectRules.ts';
+import { refuse } from './refusal.ts';
+import type { SyncRefusal } from './refusal.ts';
 import { rebaseMarkdownLinks, resolveLink } from './syncedLinks.ts';
-import { refuse } from './syncRefusal.ts';
-import type { SyncRefusal } from './syncRefusal.ts';
 
 type Files<Value> = Effect.Effect<
   Value,

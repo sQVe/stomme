@@ -127,6 +127,26 @@ path = "src/c.ts"
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect('checkProject skips a file name problem recorded by its file name', () =>
+  Effect.gen(function* () {
+    const files = {
+      ...completeProject,
+      'stomme.toml': `${completeProject['stomme.toml']}
+[[violations]]
+path = "src/cli/cliRun.ts"
+rule = "folder-noun-repeat"
+key = "cliRun.ts"
+`,
+      'src/cli/cliRun.ts': '',
+      'src/cli/cliStop.ts': '',
+    };
+
+    const problems = yield* check(files);
+
+    expect(problems).toEqual([['src/cli/cliStop.ts', 'folder-noun-repeat']]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect('checkProject reads the ADRs in docs/adr and nowhere else', () =>
   Effect.gen(function* () {
     const problems = yield* check({

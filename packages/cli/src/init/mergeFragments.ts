@@ -5,8 +5,8 @@ import { Result } from 'effect';
 import { parse as parseToml, stringify as stringifyToml, TomlError } from 'smol-toml';
 
 import { readJson } from '../readJson.ts';
-import { refused } from './initRefusal.ts';
-import type { Refused } from './initRefusal.ts';
+import { refused } from './refusal.ts';
+import type { Refused } from './refusal.ts';
 import { renderJson } from './renderJson.ts';
 
 export interface Fragment {

@@ -3,7 +3,7 @@ import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 
 import { writeProject } from '../tests/writeProject.ts';
-import type { ModuleRow } from './config/configText.ts';
+import type { ModuleRow } from './config/text.ts';
 import { checkModuleRowPaths } from './moduleRowPath.ts';
 import type { Problem } from './problem.ts';
 

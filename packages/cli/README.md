@@ -19,6 +19,7 @@ pnpm add --save-dev --save-exact @sqve/stomme
 | Command                                         | Purpose                                                                         |
 | ----------------------------------------------- | ------------------------------------------------------------------------------- |
 | `stomme check`                                  | Check the project in the current directory.                                     |
+| `stomme signals [--json]`                       | List structure signals for review. Signals never fail it.                       |
 | `stomme sync`                                   | Write the shared guides, the OCR rule files, and the managed `AGENTS.md` block. |
 | `stomme guides <dir>`                           | Write every guide to a folder, with no project needed.                          |
 | `stomme init --name <name> [--layers <layers>]` | Create a project in the current, empty directory.                               |

@@ -4,7 +4,7 @@ import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
 import type { CommandResult } from '../../cli/src/command.ts';
 import { runOcrSmoke } from './ocrSmoke/smoke.ts';
-import { isReleaseTask, runReleaseTask } from './release/releaseTask.ts';
+import { isReleaseTask, runReleaseTask } from './release/task.ts';
 import { writeRuleTables } from './ruleTables.ts';
 
 const usage = [
