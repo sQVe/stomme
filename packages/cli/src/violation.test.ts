@@ -31,6 +31,15 @@ describe('applyViolations', () => {
     ]);
   });
 
+  it.each(['react-component-file', 'module-imports'])(
+    'does not report an entry for `%s`, which this check does not run',
+    (rule) => {
+      const violations = [{ path: 'src/a.tsx', rule, key: 'a' }];
+
+      expect(applyViolations([], violations)).toEqual([]);
+    },
+  );
+
   it.each([
     { name: 'path', violation: { path: 'other.toml', rule: 'module-row-path', key: 'a:src/a.ts' } },
     { name: 'rule', violation: { path: 'stomme.toml', rule: 'role-path', key: 'a:src/a.ts' } },

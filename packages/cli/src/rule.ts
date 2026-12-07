@@ -62,7 +62,8 @@ export const rules = {
     },
   },
   'violation-stale': {
-    summary: 'Every entry in `[[violations]]` matches a reported problem.',
+    summary:
+      'Every entry in `[[violations]]` for a rule this package checks matches a reported problem.',
     owner: 'common',
     applies: '`stomme.toml` is valid',
     fields: ['violations'],

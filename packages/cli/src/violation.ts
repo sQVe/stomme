@@ -3,6 +3,7 @@ import { parse as parseToml } from 'smol-toml';
 
 import type { ConfigFile } from './config/schema.ts';
 import type { Problem } from './problem.ts';
+import { isRule, rules } from './rule.ts';
 import type { TargetFile } from './targetBranch.ts';
 
 export type Violation = NonNullable<ConfigFile['violations']>[number];
@@ -18,6 +19,11 @@ const staleProblem = ({ path, rule, key }: Violation): Problem => ({
   message: `records rule \`${rule}\` at \`${path}\` with key \`${key}\`, but no problem matches; remove the entry`,
 });
 
+// An entry for a rule this package does not check, such as one a lint plugin owns or one not yet
+// ported, can match no problem here, so it is never stale.
+const isChecked = (rule: string): boolean =>
+  isRule(rule) && rules[rule].enforcement.kind === 'enforced';
+
 // Drops the problems that `[[violations]]` records, and reports each entry that records none.
 export const applyViolations = (
   problems: readonly Problem[],
@@ -27,7 +33,7 @@ export const applyViolations = (
     violations.some((violation) => records(violation, problem));
 
   const isStale = (violation: Violation) =>
-    !problems.some((problem) => records(violation, problem));
+    isChecked(violation.rule) && !problems.some((problem) => records(violation, problem));
 
   return [
     ...problems.filter((problem) => !isRecorded(problem)),
