@@ -22,7 +22,10 @@ export interface PinDisagreement {
   readonly path: string;
 }
 
-export class InvalidManifest extends Schema.TaggedError<InvalidManifest>()('InvalidManifest', {
+export class InvalidManifest extends Schema.TaggedError<
+  InvalidManifest,
+  { readonly brand: unique symbol }
+>()('InvalidManifest', {
   path: Schema.String,
   message: Schema.String,
 }) {}
@@ -90,7 +93,7 @@ const readManifest = Effect.fn('readManifest')(function* (root: string, path: st
   const fileSystem = yield* FileSystem.FileSystem;
   const text = yield* fileSystem.readFileString(join(root, path));
 
-  const manifest = yield* Schema.decodeUnknownEffect(manifestSchema)(text).pipe(
+  const manifest = yield* Schema.decodeEffect(manifestSchema)(text).pipe(
     Effect.mapError(({ message }) => new InvalidManifest({ path, message })),
   );
 
@@ -113,10 +116,10 @@ export const readManifests = Effect.fn('readManifests')(function* (
   const fileSystem = yield* FileSystem.FileSystem;
   const names = yield* fileSystem.readDirectory(join(root, packagesFolder));
   const paths = names.toSorted().map((name) => `${packagesFolder}/${name}/${manifestFile}`);
-  const kinds = yield* Effect.all(paths.map((path) => pathKind(join(root, path))));
+  const kinds = yield* Effect.forEach(paths, (path) => pathKind(join(root, path)));
   const manifestPaths = paths.filter((_path, index) => kinds[index] === 'file');
 
-  return yield* Effect.all(manifestPaths.map((path) => readManifest(root, path)));
+  return yield* Effect.forEach(manifestPaths, (path) => readManifest(root, path));
 });
 
 export const checkPackageVersions = Effect.fn('checkPackageVersions')(function* (

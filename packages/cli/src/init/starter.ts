@@ -18,10 +18,8 @@ const readTexts = Effect.fn('readTexts')(function* (folder: string) {
 
   const paths = (yield* filePathsBelow(folder)).toSorted();
 
-  const entries = yield* Effect.all(
-    paths.map((path) =>
-      Effect.map(fileSystem.readFileString(join(folder, path)), (text) => [path, text] as const),
-    ),
+  const entries = yield* Effect.forEach(paths, (path) =>
+    Effect.map(fileSystem.readFileString(join(folder, path)), (text) => [path, text] as const),
   );
 
   return Object.fromEntries(entries);

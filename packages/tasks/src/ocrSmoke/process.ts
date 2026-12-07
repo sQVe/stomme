@@ -17,7 +17,10 @@ export const isolatedGitEnvironment = {
   GIT_CONFIG_NOSYSTEM: '1',
 };
 
-export class CommandFailed extends Schema.TaggedError<CommandFailed>()('CommandFailed', {
+export class CommandFailed extends Schema.TaggedError<
+  CommandFailed,
+  { readonly brand: unique symbol }
+>()('CommandFailed', {
   program: Schema.String,
   arguments: Schema.Array(Schema.String),
   output: processOutputSchema,

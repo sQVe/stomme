@@ -38,5 +38,5 @@ export const readPackedPackages = Effect.fn('readPackedPackages')(function* (
   const fileSystem = yield* FileSystem.FileSystem;
   const text = yield* fileSystem.readFileString(join(folder, listFile));
 
-  return yield* Schema.decodeUnknownEffect(listSchema)(text);
+  return yield* Schema.decodeEffect(listSchema)(text);
 });

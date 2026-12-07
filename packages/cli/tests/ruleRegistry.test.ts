@@ -30,7 +30,7 @@ const pathsNotOfKind = Effect.fn('pathsNotOfKind')(function* (
   paths: readonly string[],
   kind: PathKind,
 ) {
-  const kinds = yield* Effect.all(paths.map((path) => pathKind(join(repositoryRoot, path))));
+  const kinds = yield* Effect.forEach(paths, (path) => pathKind(join(repositoryRoot, path)));
 
   return paths.filter((_path, index) => kinds[index] !== kind);
 });

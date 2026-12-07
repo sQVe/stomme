@@ -10,10 +10,10 @@ export interface RepositoryFile {
   readonly text: string;
 }
 
-export class SyncRecordWithoutRuleTable extends Schema.TaggedError<SyncRecordWithoutRuleTable>()(
-  'SyncRecordWithoutRuleTable',
-  { path: Schema.String },
-) {}
+export class SyncRecordWithoutRuleTable extends Schema.TaggedError<
+  SyncRecordWithoutRuleTable,
+  { readonly brand: unique symbol }
+>()('SyncRecordWithoutRuleTable', { path: Schema.String }) {}
 
 const foundationTable = 'foundation/shared/rules.md';
 const syncedTable = 'docs/stomme/shared/rules.md';

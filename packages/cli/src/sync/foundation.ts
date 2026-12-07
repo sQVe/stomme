@@ -24,10 +24,10 @@ export interface Foundation {
 const packageSchema = Schema.fromJsonString(Schema.Struct({ version: Schema.String }));
 const packagePinsSchema = Schema.Record(Schema.String, Schema.String);
 
-export class InvalidPackagePins extends Schema.TaggedError<InvalidPackagePins>()(
-  'InvalidPackagePins',
-  { message: Schema.String },
-) {}
+export class InvalidPackagePins extends Schema.TaggedError<
+  InvalidPackagePins,
+  { readonly brand: unique symbol }
+>()('InvalidPackagePins', { message: Schema.String }) {}
 
 const parsePackagePins = (file: string, text: string) =>
   Effect.try({
@@ -78,7 +78,7 @@ export const readReleaseFrom = Effect.fn('readReleaseFrom')(function* (
 > {
   const fileSystem = yield* FileSystem.FileSystem;
   const packageText = yield* fileSystem.readFileString(join(codeFolder, '../package.json'));
-  const manifest = yield* Schema.decodeUnknownEffect(packageSchema)(packageText);
+  const manifest = yield* Schema.decodeEffect(packageSchema)(packageText);
   const folder = yield* releaseFilesFolder(codeFolder);
   const packagePins = yield* readPackagePins(join(folder, 'packages.toml'));
 
@@ -110,7 +110,7 @@ export const filePathsBelow = Effect.fn('filePathsBelow')(function* (
   const fileSystem = yield* FileSystem.FileSystem;
   const entries = yield* fileSystem.readDirectory(folder, { recursive: true });
   const paths = entries.map((entry) => entry.split('\\').join('/'));
-  const kinds = yield* Effect.all(paths.map((path) => pathKind(join(folder, path))));
+  const kinds = yield* Effect.forEach(paths, (path) => pathKind(join(folder, path)));
 
   return paths.filter((_path, index) => kinds[index] === 'file');
 });
@@ -119,7 +119,7 @@ const layerGuideKeys = Effect.fn('layerGuideKeys')(function* (folder: string) {
   const fileSystem = yield* FileSystem.FileSystem;
   const names = yield* fileSystem.readDirectory(join(folder, 'layers'));
   const keys = names.map((name) => `layers/${name}/guide.md`);
-  const kinds = yield* Effect.all(keys.map((key) => pathKind(join(folder, key))));
+  const kinds = yield* Effect.forEach(keys, (key) => pathKind(join(folder, key)));
 
   return names.filter((_name, index) => kinds[index] === 'file');
 });
@@ -129,14 +129,12 @@ export const readFoundation = Effect.fn('readFoundation')(function* (
 ): Effect.fn.Return<Foundation, PlatformError.PlatformError, FileSystem.FileSystem> {
   const sharedPaths = yield* filePathsBelow(join(folder, 'shared'));
   const keys = sharedPaths.map((path) => `shared/${path}`);
-  const shared = yield* Effect.all(keys.map((key) => readFile(folder, key)));
+  const shared = yield* Effect.forEach(keys, (key) => readFile(folder, key));
   const typescriptGuide = yield* readFile(folder, typescriptGuideKey);
   const layerNames = yield* layerGuideKeys(folder);
 
-  const guides = yield* Effect.all(
-    layerNames.map((name) =>
-      Effect.map(readFile(folder, `layers/${name}/guide.md`), (guide) => [name, guide] as const),
-    ),
+  const guides = yield* Effect.forEach(layerNames, (name) =>
+    Effect.map(readFile(folder, `layers/${name}/guide.md`), (guide) => [name, guide] as const),
   );
 
   return { shared, typescriptGuide, layerGuides: Object.fromEntries(guides) };

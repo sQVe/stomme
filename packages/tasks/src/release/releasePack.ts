@@ -26,7 +26,10 @@ export type Publication = 'published' | 'unpublished' | 'unknown';
 
 type SelectedPackage = PackageManifest & Pick<PackedPackage, 'publish'>;
 
-export class RegistryFailure extends Schema.TaggedError<RegistryFailure>()('RegistryFailure', {
+export class RegistryFailure extends Schema.TaggedError<
+  RegistryFailure,
+  { readonly brand: unique symbol }
+>()('RegistryFailure', {
   packageName: Schema.String,
   version: Schema.String,
   output: Schema.String,
@@ -55,14 +58,20 @@ const packRefusalSchema = Schema.Union([
 
 export type PackRefusal = typeof packRefusalSchema.Type;
 
-export class PackRefused extends Schema.TaggedError<PackRefused>()('PackRefused', {
+export class PackRefused extends Schema.TaggedError<
+  PackRefused,
+  { readonly brand: unique symbol }
+>()('PackRefused', {
   refusal: packRefusalSchema,
 }) {}
 
-export class PackFailed extends Schema.TaggedError<PackFailed>()('PackFailed', {
-  path: Schema.String,
-  output: Schema.String,
-}) {}
+export class PackFailed extends Schema.TaggedError<PackFailed, { readonly brand: unique symbol }>()(
+  'PackFailed',
+  {
+    path: Schema.String,
+    output: Schema.String,
+  },
+) {}
 
 // `npm view` exits 0 for a version it finds and reports E404 for a version or a package it does
 // not. Any other failure, such as an unreachable registry, says nothing about the version.

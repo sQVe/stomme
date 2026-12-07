@@ -43,7 +43,7 @@ export const writeGuides = Effect.fn('writeGuides')(function* (
   const folders = new Set(['.', ...keys.map((key) => dirname(key))]);
   const owned = new Set(keys);
 
-  const stale = yield* Effect.all([...folders].map((folder) => staleStagingIn(directory, folder)));
+  const stale = yield* Effect.forEach([...folders], (folder) => staleStagingIn(directory, folder));
 
   yield* fileSystem.makeDirectory(directory, { recursive: true });
 

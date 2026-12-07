@@ -161,8 +161,8 @@ const workflowNames = Effect.fn('workflowNames')(function* (
   const names = yield* fileSystem.readDirectory(join(root, workflowsFolder));
   const candidates = names.filter((name) => workflowName.test(name)).toSorted();
 
-  const kinds = yield* Effect.all(
-    candidates.map((name) => entryKind(join(root, workflowsFolder, name))),
+  const kinds = yield* Effect.forEach(candidates, (name) =>
+    entryKind(join(root, workflowsFolder, name)),
   );
 
   return candidates.filter((_name, index) => kinds[index] === 'file');
