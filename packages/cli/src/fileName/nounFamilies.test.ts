@@ -27,6 +27,24 @@ describe('nounFamilies', () => {
     expect(families.map(({ noun }) => noun)).toEqual(['pane']);
   });
 
+  it('reads a run of capitals as one word', () => {
+    const files = [
+      'src/HTTPClient.ts',
+      'src/HTTPServer.ts',
+      'src/HTMLParser.ts',
+      'src/HTMLWriter.ts',
+    ];
+
+    expect(nounFamilies(files)).toEqual([]);
+  });
+
+  it('keeps a family whose folder exists only in another case', () => {
+    const files = tarball.map((path) => path.replace('github/', 'ui/'));
+    const families = nounFamilies([...files, 'src/UI/tarball/run.sh']);
+
+    expect(families.map(({ folder }) => folder)).toEqual(['src/ui']);
+  });
+
   it.each([
     {
       name: 'three production files and a fixture',

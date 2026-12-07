@@ -10,20 +10,29 @@ export interface NounFamily {
 
 const familySize = 4;
 
-const firstWord = /^[A-Za-z][a-z\d]*/u;
+// A run of capitals before a capitalized word is one word, so `HTTPClient` starts with `HTTP`.
+const firstWord = /^(?:[A-Z]+(?=[A-Z][a-z\d]|$)|[A-Za-z][a-z\d]*)/u;
 
 // The first camelCase word of the file name, in lower case.
 const nounOf = (path: string): string => (firstWord.exec(stemOf(path))?.[0] ?? '').toLowerCase();
 
 const familyKey = (path: string): string => posix.join(posix.dirname(path), nounOf(path));
 
-// Every folder that holds a file, at any depth, in lower case.
+// Lowers only the folder's own name, so a noun matches its folder in any case, but a parent folder
+// of another case stays apart.
+const lowerName = (folder: string): string => {
+  const name = posix.basename(folder).toLowerCase();
+
+  return posix.join(posix.dirname(folder), name);
+};
+
+// Every folder that holds a file, at any depth.
 const folderNamesOf = (files: readonly string[]): Set<string> => {
   const folders = new Set<string>();
 
   for (const path of files) {
     for (let folder = posix.dirname(path); folder !== '.'; folder = posix.dirname(folder)) {
-      folders.add(folder.toLowerCase());
+      folders.add(lowerName(folder));
     }
   }
 
@@ -40,7 +49,7 @@ export const nounFamilies = (files: readonly string[]): NounFamily[] => {
     const folder = posix.dirname(key);
     const noun = posix.basename(key);
     const sitsInItsFolder = posix.basename(folder).toLowerCase() === noun;
-    const hasFolder = folderNames.has(key.toLowerCase());
+    const hasFolder = folderNames.has(key);
 
     if (members.length >= familySize && !sitsInItsFolder && !hasFolder) {
       families.push({ folder, noun, files: members });
