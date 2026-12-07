@@ -16,8 +16,11 @@ it.effect('copies a fixture without a target branch out of the stomme repository
     const root = yield* fixtureRepository(fixture);
     const repository = yield* runGit(root, ['rev-parse', '--git-dir']);
 
+    const copied = yield* fileSystem.readDirectory(root);
+    const source = yield* fileSystem.readDirectory(fixture);
+
     expect(repository.exitCode).not.toBe(0);
-    expect(yield* fileSystem.readDirectory(root)).toEqual(yield* fileSystem.readDirectory(fixture));
+    expect(copied.toSorted()).toEqual(source.toSorted());
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
