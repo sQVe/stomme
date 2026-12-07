@@ -13,20 +13,10 @@ import type { ChangedPath } from './changes.ts';
 import { weakenedTestProblems } from './problems.ts';
 import type { ComparedFile } from './problems.ts';
 
-// Each comparison either yields its files or stops the check with one problem.
-type Compared =
-  | { readonly kind: 'files'; readonly files: readonly ComparedFile[] }
-  | { readonly kind: 'stopped'; readonly problem: Problem };
-
 const problemAt = (path: string, message: string): Problem => ({
   rule: 'weakened-test',
   path,
   message,
-});
-
-const stopped = (path: string, message: string): Compared => ({
-  kind: 'stopped',
-  problem: problemAt(path, message),
 });
 
 // A folder outside a repository, or a repository with no commit, has no target branch yet.
@@ -103,49 +93,51 @@ const compareFile = Effect.fn('compareFile')(function* (
   return Result.succeed(file);
 });
 
+// The changed files, or the one problem that stops the comparison.
 const compareChanges = Effect.fn('compareChanges')(function* (
   root: string,
   target: TargetBranch,
 ): Effect.fn.Return<
-  Compared,
+  Result.Result<ComparedFile[], Problem>,
   PlatformError.PlatformError,
   FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner
 > {
   const { reference } = target;
   const commit = yield* resolveTarget(root, target);
 
-  if (commit === undefined) {
+  if (Result.isFailure(commit)) {
+    const message = `${commit.failure}; fetch \`${reference}\` and try again`;
+
     return (yield* hasHistory(root))
-      ? stopped(
-          reference,
-          `the ref \`${reference}\` does not resolve; fetch the target branch and try again`,
-        )
-      : { kind: 'files', files: [] };
+      ? Result.fail(problemAt(reference, message))
+      : Result.succeed([]);
   }
 
-  const listed = yield* runGit(root, [...diffArguments, '--name-status', '-z', commit]);
+  const listed = yield* runGit(root, [...diffArguments, '--name-status', '-z', commit.success]);
 
   if (listed.exitCode !== 0) {
-    return stopped(reference, `cannot compare the working tree with \`${reference}\``);
+    const message = `cannot compare the working tree with \`${reference}\``;
+
+    return Result.fail(problemAt(reference, message));
   }
 
   const files: ComparedFile[] = [];
 
   for (const changed of changedPaths(listed.stdout)) {
-    const compared = yield* compareFile(root, commit, reference, changed);
+    const compared = yield* compareFile(root, commit.success, reference, changed);
 
     if (Result.isFailure(compared)) {
-      return { kind: 'stopped', problem: compared.failure } satisfies Compared;
+      return Result.fail(compared.failure);
     }
 
     files.push(compared.success);
   }
 
-  return { kind: 'files', files };
+  return Result.succeed(files);
 });
 
-// Compares the working tree of the project with the target branch. A `git` that cannot run
-// reports its cause, so the gate never passes without a comparison.
+// Compares the working tree of the project with the target branch. A `git` that cannot run fails
+// the check, so the gate never passes without a comparison.
 export const checkWeakenedTests = (
   root: string,
   target: TargetBranch,
@@ -156,9 +148,10 @@ export const checkWeakenedTests = (
   FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner
 > =>
   compareChanges(root, target).pipe(
-    Effect.map((compared) =>
-      compared.kind === 'stopped'
-        ? [compared.problem]
-        : weakenedTestProblems(compared.files, target.reference, deletionsApproved),
+    Effect.map(
+      Result.match({
+        onFailure: (problem) => [problem],
+        onSuccess: (files) => weakenedTestProblems(files, target.reference, deletionsApproved),
+      }),
     ),
   );

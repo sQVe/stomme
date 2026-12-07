@@ -110,7 +110,7 @@ describe('checkWeakenedTests', () => {
           rule: 'weakened-test',
           path: 'refs/remotes/origin/main',
           message:
-            'the ref `refs/remotes/origin/main` does not resolve; fetch the target branch and try again',
+            'the ref `refs/remotes/origin/main` does not resolve; fetch `refs/remotes/origin/main` and try again',
         },
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
