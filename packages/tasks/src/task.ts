@@ -25,7 +25,8 @@ const usage = [
   'release-pin   Run `stomme init` from the packed CLI in the folder and require its workflow',
   '              calls to pin the commit.',
   'release-gate  Install the packed CLI and style in the project release-pin creates, then',
-  '              sync it and run its full check. Check the packed imports plugin separately.',
+  '              sync it and run its full check. Lint a fixture with the style config and',
+  '              require the import rules to refuse its forbidden import.',
 ].join('\n');
 
 const failed = (reason: string): CommandResult => ({
