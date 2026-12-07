@@ -42,10 +42,10 @@ must end the argument, start a comment, or end the line, so a computed first arg
 A base case is deleted when no current case has the same file and name, unless a case with that
 name was added elsewhere in the change. One added case exempts one deleted case of the same name. A
 rename therefore counts as a deleted case, and a move to another file does not. The check reports a
-deleted case at the line that the target branch declares:
+deleted case at its line in the merge base, where the change forked from the target:
 
-``deletes the test case `{name}` that `{reference}` declares on line {line}; keep the case, or label
-the pull request `stomme:deleted-tests` when its behavior is gone``
+``deletes the test case `{name}` declared on line {line} where the change forked from `{reference}`;
+keep the case, or label the pull request `stomme:deleted-tests` when its behavior is gone``
 
 ## Approving a deleted case
 

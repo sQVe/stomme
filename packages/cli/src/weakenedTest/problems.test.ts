@@ -15,7 +15,7 @@ const file = (overrides: Partial<ComparedFile>): ComparedFile => ({
 });
 
 const deletedMessage = (name: string, line: number) =>
-  `deletes the test case \`${name}\` that \`${reference}\` declares on line ${line}; keep the case, or label the pull request \`stomme:deleted-tests\` when its behavior is gone`;
+  `deletes the test case \`${name}\` declared on line ${line} where the change forked from \`${reference}\`; keep the case, or label the pull request \`stomme:deleted-tests\` when its behavior is gone`;
 
 describe('weakenedTestProblems', () => {
   it('reports an added skip at its current line', () => {
@@ -44,7 +44,7 @@ describe('weakenedTestProblems', () => {
     ]);
   });
 
-  it('reports a deleted case at the base path with the line the target declares', () => {
+  it('reports a deleted case at the base path with the line where the change forked', () => {
     const files = [
       file({ baseText: "it('kept', f);\n\nit('gone', f);\n", currentText: "it('kept', f);\n" }),
     ];

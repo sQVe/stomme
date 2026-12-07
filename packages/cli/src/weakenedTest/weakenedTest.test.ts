@@ -65,8 +65,8 @@ describe('checkWeakenedTests', () => {
       const problems = yield* checkWeakenedTests(root, target, false);
 
       expect(problems.map(({ message }) => message.split(';')[0])).toEqual([
-        'deletes the test case `kept` that `refs/remotes/origin/main` declares on line 1',
-        'deletes the test case `gone` that `refs/remotes/origin/main` declares on line 3',
+        'deletes the test case `kept` declared on line 1 where the change forked from `refs/remotes/origin/main`',
+        'deletes the test case `gone` declared on line 3 where the change forked from `refs/remotes/origin/main`',
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
@@ -215,7 +215,7 @@ describe('checkWeakenedTests', () => {
         [
           'src/lib.test.ts',
           undefined,
-          'deletes the test case `removed case` that `refs/remotes/origin/main` declares on line 5',
+          'deletes the test case `removed case` declared on line 5 where the change forked from `refs/remotes/origin/main`',
         ],
       ]);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),

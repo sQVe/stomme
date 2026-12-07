@@ -27,8 +27,8 @@ revision expression. A missing target ref fails the check, because a skipped gat
 pass unreviewed.
 
 The check identifies a test case by its file and its name. A rename therefore counts as a deleted
-case, while a move to another file does not. A deleted case is reported at the line that the target
-branch declares.
+case, while a move to another file does not. A deleted case is reported at its line in the merge
+base.
 
 Detection is bounded text matching on the added lines of the change and on the declarations in both
 trees. It is not a parser for each test framework.

@@ -90,7 +90,7 @@ const deletedCaseProblems = (files: readonly ComparedFile[], reference: string):
   return kept.map(({ path, name, line }) => ({
     rule: 'weakened-test',
     path,
-    message: `deletes the test case \`${name}\` that \`${reference}\` declares on line ${line}; keep the case, or label the pull request \`${deletedTestsLabel}\` when its behavior is gone`,
+    message: `deletes the test case \`${name}\` declared on line ${line} where the change forked from \`${reference}\`; keep the case, or label the pull request \`${deletedTestsLabel}\` when its behavior is gone`,
   }));
 };
 

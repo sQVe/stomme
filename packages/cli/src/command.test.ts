@@ -805,7 +805,7 @@ it.effect('runCommand check reports a deleted test case in a pull request withou
   Effect.gen(function* () {
     expect(yield* checkWithEvent(['bug'])).toEqual([
       ...markerLines,
-      'stomme: src/a.test.ts: deletes the test case `gone` that `refs/remotes/origin/main` declares on line 1; keep the case, or label the pull request `stomme:deleted-tests` when its behavior is gone [weakened-test]',
+      'stomme: src/a.test.ts: deletes the test case `gone` declared on line 1 where the change forked from `refs/remotes/origin/main`; keep the case, or label the pull request `stomme:deleted-tests` when its behavior is gone [weakened-test]',
     ]);
   }).pipe(Effect.provide(services)),
 );
@@ -825,7 +825,7 @@ it.effect('runCommand check --base compares the test cases with that revision', 
 
     expect(weakenedLines(result.lines)).toEqual([
       ...markerLines,
-      'stomme: src/a.test.ts: deletes the test case `gone` that `target` declares on line 1; keep the case, or label the pull request `stomme:deleted-tests` when its behavior is gone [weakened-test]',
+      'stomme: src/a.test.ts: deletes the test case `gone` declared on line 1 where the change forked from `target`; keep the case, or label the pull request `stomme:deleted-tests` when its behavior is gone [weakened-test]',
     ]);
   }).pipe(Effect.provide(services)),
 );
