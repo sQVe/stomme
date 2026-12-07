@@ -77,10 +77,24 @@ const locateModule = (config: ProjectConfig, row: ModuleRow): LocatedModule => {
 const locateModules = (config: ProjectConfig): LocatedModule[] =>
   [...config.modules.values()].map((row) => locateModule(config, row));
 
+const matchesFile = (location: string, path: string): boolean => {
+  if (stripExtension(path) === location) {
+    return true;
+  }
+
+  if (!path.startsWith(location)) {
+    return false;
+  }
+
+  const suffix = path.slice(location.length);
+
+  return /^(?:[A-Z][^/]*)?\.test\.ts$/.test(suffix);
+};
+
 // A folder row matches the path with its extension, so `src/jobs.ts` stays outside the row `src/jobs`.
 const containsPath = (module: LocatedModule, path: string): boolean =>
   module.row.kind === 'file'
-    ? stripExtension(path) === module.location
+    ? matchesFile(module.location, path)
     : path === module.location || path.startsWith(`${module.location}/`);
 
 const moduleOf = (modules: readonly LocatedModule[], path: string): LocatedModule | undefined =>
