@@ -3,12 +3,17 @@ import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 
 import { writeProject } from '../../tests/writeProject.ts';
-import { checkFileNames } from './fileName.ts';
+import { checkFileNames, readSourceFiles } from './fileName.ts';
 
-const caseProblemPaths = (root: string, layers: readonly string[]) =>
-  Effect.map(checkFileNames(root, layers), (problems) =>
-    problems.filter(({ rule }) => rule === 'typescript-file-case').map(({ path }) => path),
-  );
+const caseProblemPaths = Effect.fn('caseProblemPaths')(function* (
+  root: string,
+  layers: readonly string[],
+) {
+  const files = yield* readSourceFiles(root);
+  const problems = yield* checkFileNames(root, files, layers);
+
+  return problems.filter(({ rule }) => rule === 'typescript-file-case').map(({ path }) => path);
+});
 
 it.effect('checkFileNames accepts a PascalCase file only when its text exports its class', () =>
   Effect.gen(function* () {

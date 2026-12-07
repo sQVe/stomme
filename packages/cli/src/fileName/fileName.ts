@@ -3,6 +3,7 @@ import { posix } from 'node:path';
 import { Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 
+import { ownsComponentFileNames } from '../layer.ts';
 import type { Problem } from '../problem.ts';
 import { nounFamilies } from './nounFamilies.ts';
 import type { NounFamily } from './nounFamilies.ts';
@@ -19,6 +20,7 @@ import {
 import { readSourceFiles } from './sourceFiles.ts';
 
 export type { NounFamily } from './nounFamilies.ts';
+export { readSourceFiles } from './sourceFiles.ts';
 
 const readClassFiles = Effect.fn('readClassFiles')(function* (
   root: string,
@@ -38,15 +40,15 @@ const readClassFiles = Effect.fn('readClassFiles')(function* (
   return classFiles;
 });
 
-// `layers` are the layers `stomme.toml` selects. The react layer names its components in
-// PascalCase, so it takes `.tsx` files out of the file-case rule.
+// `files` are the project's files from `readSourceFiles`, and `layers` are the layers
+// `stomme.toml` selects.
 export const checkFileNames = Effect.fn('checkFileNames')(function* (
   root: string,
+  files: readonly string[],
   layers: readonly string[],
 ): Effect.fn.Return<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> {
-  const files = yield* readSourceFiles(root);
   const classFiles = yield* readClassFiles(root, files);
-  const componentLayer = layers.includes('react');
+  const componentLayer = ownsComponentFileNames(layers);
 
   return [
     ...folderNounProblems(files),

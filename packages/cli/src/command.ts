@@ -51,7 +51,7 @@ const usage = [
   'Usage: stomme <check [--base <ref>]|signals [--json]|sync|guides <dir>|init --name <name> [--layers <layers>]|ocr-coverage <result-file>>',
   '',
   'stomme check [--base <ref>]       Check the project in the current directory. Recorded',
-  '                                  violations and tests compare with <ref>, or by default with',
+  '                                  violations compare with <ref>, or by default with',
   '                                  origin/$GITHUB_BASE_REF or origin/main.',
   'stomme signals [--json]           List structure signals for review, such as four files in',
   '                                  one folder that share a noun. Exits 0 when it can read the',

@@ -76,8 +76,9 @@ export const indexFileProblems = (files: readonly string[]): Problem[] =>
 
 const testFile = new RegExp(`\\.test\\.(?:${sourceExtensions.join('|')})$`, 'u');
 
-const isUnitTest = (path: string): boolean =>
-  testFile.test(posix.basename(path)) && !isInTestsFolder(path);
+const isTest = (path: string): boolean => testFile.test(posix.basename(path));
+
+const isUnitTest = (path: string): boolean => isTest(path) && !isInTestsFolder(path);
 
 // `report.test.ts` and `reportIncomplete.test.ts` both belong to `report`.
 const isOwnedBy = (testStem: string, ownerStem: string): boolean =>
@@ -172,10 +173,6 @@ export const catchAllNameProblems = (files: readonly string[]): Problem[] => {
 const camelCase = /^[a-z][\dA-Za-z]*$/u;
 
 const pascalCase = /^[A-Z][\dA-Za-z]*$/u;
-
-const testName = /\.test\.[^.]+$/u;
-
-const isTest = (path: string): boolean => testName.test(posix.basename(path));
 
 const isPascalCase = (path: string): boolean => pascalCase.test(stemOf(path));
 

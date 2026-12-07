@@ -3,32 +3,17 @@ import { posix } from 'node:path';
 import { Effect, FileSystem, Predicate, Result } from 'effect';
 import type { PlatformError } from 'effect';
 
-import { readSourceFiles } from './fileName/sourceFiles.ts';
-import { layers } from './layer.ts';
-import type { LayerName } from './layer.ts';
+import { layerDetections, layers } from './layer.ts';
+import type { LayerDetection, LayerName } from './layer.ts';
 import type { Problem } from './problem.ts';
 import { readJson } from './readJson.ts';
 
 type Manifest = Readonly<Record<string, unknown>>;
 
-// What shows that a project uses a layer's framework. `effect-ui` has none of its own: it builds on
-// `effect`, which its layer requires.
-type Detection =
-  | { readonly kind: 'dependency'; readonly name: string }
-  | { readonly kind: 'field'; readonly name: string }
-  | { readonly kind: 'filesTogether'; readonly manifest: string; readonly entry: string };
-
 interface Evidence {
   readonly path: string;
   readonly description: string;
 }
-
-const detections: Readonly<Partial<Record<LayerName, Detection>>> = {
-  effect: { kind: 'dependency', name: 'effect' },
-  herdr: { kind: 'filesTogether', manifest: 'mod.json', entry: 'main.ts' },
-  pi: { kind: 'field', name: 'pi' },
-  react: { kind: 'dependency', name: 'react' },
-};
 
 const manifestFile = 'package.json';
 
@@ -76,7 +61,7 @@ const filesTogether = (
 };
 
 const evidenceOf = (
-  detection: Detection,
+  detection: LayerDetection,
   manifest: Manifest | undefined,
   files: readonly string[],
 ): Evidence | undefined => {
@@ -122,7 +107,7 @@ export const layerUseProblems = (
   const problems: Problem[] = [];
 
   for (const layer of layers) {
-    const detection = detections[layer];
+    const detection = layerDetections[layer];
 
     if (detection === undefined || selected.includes(layer)) {
       continue;
@@ -140,13 +125,13 @@ export const layerUseProblems = (
 
 export const checkLayerUse = Effect.fn('checkLayerUse')(function* (
   root: string,
+  files: readonly string[],
   selected: readonly string[],
 ): Effect.fn.Return<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> {
   const fileSystem = yield* FileSystem.FileSystem;
   const manifestPath = posix.join(root, manifestFile);
   const hasManifest = yield* fileSystem.exists(manifestPath);
   const manifestText = hasManifest ? yield* fileSystem.readFileString(manifestPath) : undefined;
-  const files = yield* readSourceFiles(root);
 
   return layerUseProblems(selected, manifestText, files);
 });
