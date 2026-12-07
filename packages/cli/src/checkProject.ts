@@ -4,6 +4,7 @@ import type { ChildProcessSpawner } from 'effect/process';
 
 import { checkAdrs } from './adr/adr.ts';
 import { installationProblems, readInstallation } from './config/config.ts';
+import type { Violation } from './config/text.ts';
 import { checkFileNames, readSourceFiles } from './fileName/fileName.ts';
 import { checkLayerUse } from './layerUse.ts';
 import { checkModuleRowPaths } from './moduleRowPath.ts';
@@ -14,7 +15,6 @@ import { checkPackagePins, checkSynced } from './sync/check.ts';
 import type { Release } from './sync/foundation.ts';
 import { readTargetFile } from './targetBranch.ts';
 import type { TargetBranch } from './targetBranch.ts';
-import type { Violation } from './violation.ts';
 import { applyViolations, growthProblems } from './violation.ts';
 import { checkWorkflowPins } from './workflowPin.ts';
 

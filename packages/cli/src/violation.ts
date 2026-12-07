@@ -1,12 +1,12 @@
 import { Result, Schema } from 'effect';
-import { parse as parseToml } from 'smol-toml';
 
-import type { ConfigFile } from './config/schema.ts';
+import { violationSchema } from './config/schema.ts';
+import { readToml, violationIdentity } from './config/text.ts';
+import type { Violation } from './config/text.ts';
 import type { Problem } from './problem.ts';
-import { isRule, rules } from './rule.ts';
+import { rules } from './rule.ts';
+import type { Rule } from './rule.ts';
 import type { TargetFile } from './targetBranch.ts';
-
-export type Violation = NonNullable<ConfigFile['violations']>[number];
 
 const records = (violation: Violation, problem: Problem): boolean =>
   violation.path === problem.path &&
@@ -21,8 +21,7 @@ const staleProblem = ({ path, rule, key }: Violation): Problem => ({
 
 // An entry for a rule this package does not check, such as one a lint plugin owns or one not yet
 // ported, can match no problem here, so it is never stale.
-const isChecked = (rule: string): boolean =>
-  isRule(rule) && rules[rule].enforcement.kind === 'enforced';
+const isChecked = (rule: Rule): boolean => rules[rule].enforcement.kind === 'enforced';
 
 // Drops the problems that `[[violations]]` records, and reports each entry that records none.
 export const applyViolations = (
@@ -49,31 +48,25 @@ const growthProblem = (message: string): Problem => ({
 
 // Only the target's entries matter, so every other field is ignored and left unchecked.
 const targetListSchema = Schema.Struct({
-  violations: Schema.optionalKey(
-    Schema.Array(Schema.Struct({ path: Schema.String, rule: Schema.String, key: Schema.String })),
-  ),
+  violations: Schema.optionalKey(Schema.Array(violationSchema)),
 });
 
 const decodeTargetList = Schema.decodeUnknownResult(targetListSchema);
 
-const parseTargetToml = (text: string): Result.Result<unknown, undefined> => {
-  try {
-    return Result.succeed(parseToml(text));
-  } catch {
-    return Result.fail(undefined);
-  }
-};
-
-const entryIdentity = ({ path, rule, key }: Violation): string => JSON.stringify([path, rule, key]);
-
 const targetEntries = (text: string): Set<string> | undefined => {
-  const decoded = Result.flatMap(parseTargetToml(text), (table) => decodeTargetList(table));
+  const toml = readToml(text);
+
+  if (toml.kind === 'broken') {
+    return undefined;
+  }
+
+  const decoded = decodeTargetList(toml.table);
 
   if (Result.isFailure(decoded)) {
     return undefined;
   }
 
-  return new Set((decoded.success.violations ?? []).map(entryIdentity));
+  return new Set((decoded.success.violations ?? []).map(violationIdentity));
 };
 
 const growthAgainst = (
@@ -90,7 +83,7 @@ const growthAgainst = (
   }
 
   return violations
-    .filter((violation) => !existing.has(entryIdentity(violation)))
+    .filter((violation) => !existing.has(violationIdentity(violation)))
     .map(({ path, rule, key }) =>
       growthProblem(
         `records rule \`${rule}\` at \`${path}\` with key \`${key}\`, which \`${reference}\` does not record; fix the break instead of recording it`,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { Violation } from './config/text.ts';
 import type { Problem } from './problem.ts';
 import { applyViolations, growthProblems } from './violation.ts';
 
@@ -13,13 +14,18 @@ const moduleRowProblem = (key: string): Problem => ({
 describe('applyViolations', () => {
   it('drops each problem an entry records and keeps the rest', () => {
     const problems = [moduleRowProblem('a:src/a.ts'), moduleRowProblem('b:src/b.ts')];
-    const violations = [{ path: 'stomme.toml', rule: 'module-row-path', key: 'a:src/a.ts' }];
+
+    const violations: Violation[] = [
+      { path: 'stomme.toml', rule: 'module-row-path', key: 'a:src/a.ts' },
+    ];
 
     expect(applyViolations(problems, violations)).toEqual([moduleRowProblem('b:src/b.ts')]);
   });
 
   it('reports an entry that matches no problem as stale at stomme.toml', () => {
-    const violations = [{ path: 'src/a.ts', rule: 'folder-noun-repeat', key: 'aB.ts' }];
+    const violations: Violation[] = [
+      { path: 'src/a.ts', rule: 'folder-noun-repeat', key: 'aB.ts' },
+    ];
 
     expect(applyViolations([], violations)).toEqual([
       {
@@ -31,7 +37,7 @@ describe('applyViolations', () => {
     ]);
   });
 
-  it.each(['react-component-file', 'module-imports'])(
+  it.each(['react-component-file', 'module-imports'] as const)(
     'does not report an entry for `%s`, which this check does not run',
     (rule) => {
       const violations = [{ path: 'src/a.tsx', rule, key: 'a' }];
@@ -40,7 +46,7 @@ describe('applyViolations', () => {
     },
   );
 
-  it.each([
+  it.each<{ name: string; violation: Violation }>([
     { name: 'path', violation: { path: 'other.toml', rule: 'module-row-path', key: 'a:src/a.ts' } },
     { name: 'rule', violation: { path: 'stomme.toml', rule: 'role-path', key: 'a:src/a.ts' } },
     { name: 'key', violation: { path: 'stomme.toml', rule: 'module-row-path', key: 'b' } },
@@ -63,7 +69,7 @@ const messages = (problems: readonly Problem[]) =>
   problems.map(({ rule, path, message }) => [rule, path, message]);
 
 describe('growthProblems', () => {
-  const entry = { path: 'stomme.toml', rule: 'module-row-path', key: 'a:src/a.ts' };
+  const entry: Violation = { path: 'stomme.toml', rule: 'module-row-path', key: 'a:src/a.ts' };
   const reference = 'refs/remotes/origin/main';
 
   it('reports an entry the target branch does not record', () => {
