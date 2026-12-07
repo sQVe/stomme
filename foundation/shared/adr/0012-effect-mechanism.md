@@ -64,9 +64,9 @@ focused and skipped forms.
 
 The project's check type-checks each Effect package with `effect-tsgo` from `@effect/tsgo`. Its
 diagnostics catch mistakes the types accept, such as an `Effect` that is created but never run, or
-a signature that leaves out an error or a service. Its errors and warnings fail the check, and its
-suggestions stay advice. The layer's starter runs `effect-tsgo` in place of
-`tsc`, so a project configures nothing and type-checks once.
+a signature that leaves out an error or a service. Its errors, warnings, and suggestions all fail
+the check, so the code follows the forms that Effect recommends. The layer's starter runs
+`effect-tsgo` in place of `tsc`, so a project configures nothing and type-checks once.
 
 ## Consequences
 
@@ -82,6 +82,7 @@ suggestions stay advice. The layer's starter runs `effect-tsgo` in place of
 - Effect is a large dependency, and its major versions rename API.
 - A project with Effect and plain packages follows two mechanisms, one per package.
 - `@effect/tsgo` must support a TypeScript version before a project can upgrade to it.
+- A new `@effect/tsgo` version may add suggestions that fail the check until the code follows them.
 
 ## Alternatives considered
 

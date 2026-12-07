@@ -22,16 +22,15 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
   release.
 - `effect-diagnostics`: Type-check each Effect package with `effect-tsgo tsc` from `@effect/tsgo`,
   in the project's check. Turn on the plugin `@effect/language-service` in `tsconfig.json` with
-  `unstableApiUsage` off, because `effect-pin` already decides when an unstable API changes. Pin
+  `unstableApiUsage` off, because `effect-pin` already decides when an unstable API changes. Set
+  `ignoreEffectSuggestionsInTscExitCode` to `false`, so a suggestion fails the check too. Pin
   `@effect/tsgo` exactly. Upgrade `typescript` only to a version that the pinned `@effect/tsgo`
-  ships, because `effect-tsgo tsc` otherwise checks with an older compiler without saying so.
-  Diagnostics at the suggestion severity, such as `allOfMapToForEach`, are advice and do not fail
-  the check. The layer's starter sets the `typecheck` script to `effect-tsgo tsc --noEmit`, so the
-  check type-checks once. Set the editor to start `effect-tsgo tsc --lsp` as its only TypeScript
-  language server, so it shows the same diagnostics. In a workspace with several packages, also
-  install `@effect/tsgo` and `typescript` at the workspace root, at the packages' pins, because the
-  editor starts the server there and it falls back to its own compiler when no `typescript` is
-  installed.
+  ships, because `effect-tsgo tsc` otherwise checks with an older compiler without saying so. The
+  layer's starter sets the `typecheck` script to `effect-tsgo tsc --noEmit`, so the check
+  type-checks once. Set the editor to start `effect-tsgo tsc --lsp` as its only TypeScript language
+  server, so it shows the same diagnostics. In a workspace with several packages, also install
+  `@effect/tsgo` and `typescript` at the workspace root, at the packages' pins, because the editor
+  starts the server there and it falls back to its own compiler when no `typescript` is installed.
 
 ## Where Effect applies
 
