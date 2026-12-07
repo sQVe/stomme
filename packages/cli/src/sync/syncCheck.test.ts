@@ -421,6 +421,10 @@ it.effect.each([
     text: '{"dependencies":{"@sqve/mutation":"0.2.0"}}',
   },
   { name: 'text that is not JSON', text: '{ not json' },
+  {
+    name: 'a retired stomme package name',
+    text: '{"devDependencies":{"@sqve/stomme-ts-style":"3.0.0"}}',
+  },
 ])('checkPackagePins reports a package.json with $name', ({ text }) =>
   Effect.gen(function* () {
     const result = yield* pinsChecked({ 'package.json': text });

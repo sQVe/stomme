@@ -24,18 +24,25 @@ type PinPlan =
   | {
       readonly kind: 'planned';
       readonly manifest: JsonObject;
+      readonly fields: readonly JsonObject[];
       readonly changes: readonly PinChange[];
     }
   | Extract<ReadManifest, { readonly kind: 'broken' }>;
 
 interface PackagePinProblem {
-  readonly kind: 'broken' | 'mismatch';
+  readonly kind: 'broken' | 'mismatch' | 'retired';
   readonly message: string;
 }
 
 export const manifestFile = 'package.json';
 
 const dependencyFields = ['dependencies', 'devDependencies'] as const;
+
+// `stomme sync` does not swap a retired name, so the project must replace it by hand.
+const retiredPackages: Readonly<Record<string, string>> = {
+  '@sqve/stomme-ts-style': '@sqve/stomme-style',
+  '@sqve/stomme-ts-imports': '@sqve/stomme-style',
+};
 
 const isJsonObject = (value: unknown): value is JsonObject =>
   Predicate.isObject(value) && !Array.isArray(value);
@@ -99,7 +106,7 @@ const planPins = (text: string, pins: Readonly<Record<string, string>>): PinPlan
     }
   }
 
-  return { kind: 'planned', manifest: read.manifest, changes };
+  return { kind: 'planned', manifest: read.manifest, fields: read.fields, changes };
 };
 
 // Sets each stomme package the project already declares to the release's pin, and adds none.
@@ -124,7 +131,25 @@ export const pinPackages = (
   return { kind: 'changed', text: `${JSON.stringify(plan.manifest, undefined, 2)}\n` };
 };
 
-// A project may leave a stomme package out, but one it declares must have the release's pin.
+const retiredProblems = (fields: readonly JsonObject[]): PackagePinProblem[] => {
+  const problems: PackagePinProblem[] = [];
+
+  for (const dependencies of fields) {
+    for (const [name, replacement] of Object.entries(retiredPackages)) {
+      if (Object.hasOwn(dependencies, name)) {
+        problems.push({
+          kind: 'retired',
+          message: `uses the retired \`${name}\`; replace it with \`${replacement}\``,
+        });
+      }
+    }
+  }
+
+  return problems;
+};
+
+// A project may leave a stomme package out, but one it declares must have the release's pin and
+// its current name.
 export const findPackagePinProblems = (
   text: string,
   pins: Readonly<Record<string, string>>,
@@ -135,8 +160,10 @@ export const findPackagePinProblems = (
     return [{ kind: 'broken', message: plan.reason }];
   }
 
-  return plan.changes.map(({ name, version, pinned }) => ({
+  const mismatches = plan.changes.map(({ name, version, pinned }): PackagePinProblem => ({
     kind: 'mismatch',
     message: `uses \`${name}\` ${version}; the pinned version is ${pinned}; run \`stomme sync\``,
   }));
+
+  return [...mismatches, ...retiredProblems(plan.fields)];
 };

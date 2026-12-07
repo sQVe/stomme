@@ -530,8 +530,7 @@ it.effect('syncProject keeps the UTF-8 BOM when pinning a package in package.jso
       }),
     );
 
-    const pinned =
-      '\uFEFF{\n  "devDependencies": {\n    "@sqve/stomme-style": "1.0.0"\n  }\n}\n';
+    const pinned = '\uFEFF{\n  "devDependencies": {\n    "@sqve/stomme-style": "1.0.0"\n  }\n}\n';
 
     expect(bytes).toEqual(Buffer.from(pinned));
   }).pipe(Effect.provide(NodeServices.layer)),
