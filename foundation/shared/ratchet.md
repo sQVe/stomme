@@ -21,7 +21,7 @@ using paths relative to it. A project inside a larger repository compares only i
 
 | Form | Markers |
 | --- | --- |
-| Test skip | `it.skip(`, `test.skip(`, `describe.skip(`, `suite.skip(`, `xit(`, `xtest(`, `xdescribe(` |
+| Test skip | `it.skip(`, `test.skip(`, `describe.skip(`, `suite.skip(`, `xit(`, `xtest(`, `xdescribe(`, `it.skip.each(`, `test.skip.each(`, `describe.skip.each(` |
 | Suppression | `// eslint-disable`, `/* eslint-disable`, `// oxlint-disable`, `/* oxlint-disable`, `// @ts-ignore`, `// @ts-expect-error`, `// @ts-nocheck` |
 
 A problem for an added line names the line in the current file. A skip produces ``adds the test
@@ -34,7 +34,8 @@ A test case has a name. The check identifies a case by its file and its name.
 
 A test case is a line that starts with `it(`, `test(`, `it.skip(`, `test.skip(`, `it.only(`,
 `test.only(`, `xit(`, or `xtest(`. The name is the quoted first argument after the first `(`, and a
-backslash escapes the next character. A computed first argument is not a declaration.
+backslash escapes the next character. The closing quote must end the argument or the line, so a
+computed first argument, such as `'case ' + suffix`, is not a declaration.
 
 A base case is deleted when no current case has the same file and name, unless a case with that
 name was added elsewhere in the change. One added case exempts one deleted case of the same name. A
@@ -85,6 +86,7 @@ a new effective directive, and it says nothing about deleted or skipped tests.
 The check does not report these forms. Fix them by hand.
 
 - `it.todo` and `test.todo`.
+- A conditional skip, such as `it.skipIf(...)` or `it.runIf(...)`.
 - `/* @ts-ignore */`.
 - A suppression in a config file, such as an Oxlint override, a Vitest `exclude`, or a test command
   flag.

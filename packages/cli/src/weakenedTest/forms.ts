@@ -18,6 +18,9 @@ const skips = [
   'xit(',
   'xtest(',
   'xdescribe(',
+  'it.skip.each(',
+  'test.skip.each(',
+  'describe.skip.each(',
 ];
 
 const suppressions = [
@@ -56,8 +59,10 @@ export const addedMarker = (line: string): Marker | undefined => {
 
 const quotes = new Set(["'", '"']);
 
-// The quoted first argument after the first `(`. A backslash escapes the next character, and a
-// computed argument names no case.
+const argumentEnds = new Set(['', ',', ')']);
+
+// The quoted first argument after the first `(`. A backslash escapes the next character. A
+// computed argument names no case, so the quote must end the argument or the line.
 const caseName = (trimmed: string): string | undefined => {
   const rest = trimmed.slice(trimmed.indexOf('(') + 1).trimStart();
   const quote = rest[0] ?? '';
@@ -72,7 +77,9 @@ const caseName = (trimmed: string): string | undefined => {
     const character = rest[index] ?? '';
 
     if (character === quote) {
-      return name;
+      const after = rest.slice(index + 1).trimStart()[0] ?? '';
+
+      return argumentEnds.has(after) ? name : undefined;
     }
 
     if (character === '\\') {

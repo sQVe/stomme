@@ -11,6 +11,9 @@ describe('addedMarker', () => {
     'xit(',
     'xtest(',
     'xdescribe(',
+    'it.skip.each(',
+    'test.skip.each(',
+    'describe.skip.each(',
   ])('finds the skip %s at the start of a line', (marker) => {
     expect(addedMarker(`  ${marker}'case', () => {});`)).toEqual({ kind: 'skip', marker });
   });
@@ -39,6 +42,13 @@ describe('addedMarker', () => {
 });
 
 describe('caseDeclarations', () => {
+  it('names a case whose arguments continue on the next line', () => {
+    expect(caseDeclarations("it('first'\nit('second')")).toEqual([
+      { name: 'first', line: 1 },
+      { name: 'second', line: 2 },
+    ]);
+  });
+
   it('names each case with its line', () => {
     const text = [
       "it('runs', () => {});",
@@ -71,6 +81,7 @@ describe('caseDeclarations', () => {
     "it.each([1])('each %s', () => {});",
     "it('unterminated, () => {});",
     "const x = it('later');",
+    "it('case ' + suffix, () => {});",
   ])('finds no case in %s', (line) => {
     expect(caseDeclarations(line)).toEqual([]);
   });
