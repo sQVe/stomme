@@ -3,7 +3,7 @@
     "@sqve/mutation": "4.5.6"
   },
   "devDependencies": {
-    "@sqve/stomme-ts-style": "1.2.3",
+    "@sqve/stomme-style": "1.2.3",
     "typescript": "^7.0.0"
   }
 }

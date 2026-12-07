@@ -4,7 +4,7 @@ The TypeScript CLI, published as `@sqve/stomme`. Only the release workflow publi
 [ADR 0020](../../docs/adr/0020-npm-distribution.md).
 
 - Run `pnpm --filter @sqve/stomme run check` before finishing changes. It runs typechecking, the
-  style check through `stomme-ts-style`, the format check, the build, and all tests.
+  style check through `stomme-style`, the format check, the build, and all tests.
 - Fix style with `pnpm --filter @sqve/stomme style:fix`; it lints with the house rules, then
   formats.
 - Follow [the Effect guide](../../foundation/layers/effect/guide.md) for errors, services, and

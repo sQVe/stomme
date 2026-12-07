@@ -52,17 +52,17 @@ belongs to the project. `docs/adr/` holds only project ADRs, with independent nu
 entry as a broken installation, and the release gate refuses it before it writes. None of them
 follows the link. The gate rewrites the version pin, and a followed link would let it write
 outside the project. The checks assume the checkout does not change while they run. The
-`@sqve/stomme-ts-imports` reader still follows links, because `check` already fails such a
-project.
+`stomme-imports` plugin still follows links, because `check` already fails such a project.
 
 The TypeScript style package lives in `packages/style` and publishes as
-`@sqve/stomme-ts-style` with its own version. `@sqve/mutation` stays separate, and stomme pins
+`@sqve/stomme-style` with its own version. It holds the `stomme-imports` plugin, because no
+project uses the import rules without the style. `@sqve/mutation` stays separate, and stomme pins
 its version.
 
 ### Distribution and enforcement
 
-The CLI provides `init`, `sync`, `guides`, and `check`. The `@sqve/stomme-ts-imports` package
-supplies the import rule. The CLI and the plugin read the same project configuration. A consumer
+The CLI provides `init`, `sync`, `guides`, and `check`. The `stomme-imports` plugin in
+`@sqve/stomme-style` supplies the import rule. The CLI and the plugin read the same project configuration. A consumer
 loads coding guides from the project's synced text and uses its bundled guides only when
 stomme is absent. [ADR 0013](./0013-consumer-guides.md)
 defines the bundle and its record.

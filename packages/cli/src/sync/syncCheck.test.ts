@@ -413,7 +413,7 @@ const pinsChecked = Effect.fn('pinsChecked')(function* (
 });
 
 const pinReported = [['package.json', 'package-pin']];
-const pinnedManifest = '{"devDependencies":{"@sqve/stomme-ts-style":"1.2.3"}}';
+const pinnedManifest = '{"devDependencies":{"@sqve/stomme-style":"1.2.3"}}';
 
 it.effect.each([
   {

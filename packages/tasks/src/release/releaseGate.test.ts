@@ -38,7 +38,7 @@ const cliTarball = {
 };
 
 const styleTarball = {
-  name: '@sqve/stomme-ts-style',
+  name: '@sqve/stomme-style',
   version: '2.0.0',
   file: 'style-2.0.0.tgz',
   publish: true,
@@ -142,7 +142,7 @@ it.effect(
       );
 
       expect(written).toEqual({
-        '@sqve/stomme-ts-style@2.0.0': `file:${join(tarballs, styleTarball.file)}`,
+        '@sqve/stomme-style@2.0.0': `file:${join(tarballs, styleTarball.file)}`,
         '@sqve/stomme@1.2.3': `file:${join(tarballs, cliTarball.file)}`,
       });
     }).pipe(Effect.provide(NodeServices.layer)),

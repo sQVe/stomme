@@ -80,5 +80,5 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
   Provide the layers in each test with `Effect.provide`, never with `layer()`. A test that touches
   files uses a scoped temporary directory and the real platform layer. A test fakes only the service
   operation the real boundary cannot produce, with `Effect.updateService`. Add the `vitest` preset
-  of `@sqve/stomme-ts-style`, which treats `it.effect` as a test and bans its focused and skipped
+  of `@sqve/stomme-style`, which treats `it.effect` as a test and bans its focused and skipped
   forms.

@@ -41,7 +41,7 @@ const projectFiles = {
   'docs/adr/README.md': '# Project ADRs\n',
 };
 
-const packagePins = { '@sqve/stomme-ts-style': '1.0.0' };
+const packagePins = { '@sqve/stomme-style': '1.0.0' };
 
 const sync = ({ root, foundation }: Setup) =>
   Effect.result(syncProject(root, { foundation, version: '0.3.0', packagePins }));
@@ -491,7 +491,7 @@ it.live(
   'syncProject pins a declared stomme package and a second run leaves package.json alone',
   () =>
     Effect.gen(function* () {
-      const manifest = '{"devDependencies":{"@sqve/stomme-ts-style":"0.9.0","vitest":"5.1.0"}}';
+      const manifest = '{"devDependencies":{"@sqve/stomme-style":"0.9.0","vitest":"5.1.0"}}';
 
       const [first, second] = yield* inProject(
         { ...projectFiles, 'package.json': manifest },
@@ -510,7 +510,7 @@ it.live(
           }),
       );
 
-      expect(first).toContain('"@sqve/stomme-ts-style": "1.0.0"');
+      expect(first).toContain('"@sqve/stomme-style": "1.0.0"');
       expect(first).toContain('"vitest": "5.1.0"');
       expect(second).toBe(first);
     }).pipe(Effect.provide(NodeServices.layer)),
@@ -518,7 +518,7 @@ it.live(
 
 it.effect('syncProject keeps the UTF-8 BOM when pinning a package in package.json', () =>
   Effect.gen(function* () {
-    const manifest = '\uFEFF{"devDependencies":{"@sqve/stomme-ts-style":"0.9.0"}}';
+    const manifest = '\uFEFF{"devDependencies":{"@sqve/stomme-style":"0.9.0"}}';
 
     const bytes = yield* inProject({ ...projectFiles, 'package.json': manifest }, (setup) =>
       Effect.gen(function* () {
@@ -531,7 +531,7 @@ it.effect('syncProject keeps the UTF-8 BOM when pinning a package in package.jso
     );
 
     const pinned =
-      '\uFEFF{\n  "devDependencies": {\n    "@sqve/stomme-ts-style": "1.0.0"\n  }\n}\n';
+      '\uFEFF{\n  "devDependencies": {\n    "@sqve/stomme-style": "1.0.0"\n  }\n}\n';
 
     expect(bytes).toEqual(Buffer.from(pinned));
   }).pipe(Effect.provide(NodeServices.layer)),

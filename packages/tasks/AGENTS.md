@@ -4,7 +4,7 @@ Tasks that maintain this repository, named `@sqve/stomme-tasks`. The package is 
 published. Run a task from the repository root with `pnpm task <task>`.
 
 - Run `pnpm --filter @sqve/stomme-tasks run check` before finishing changes. It runs typechecking,
-  the style check through `stomme-ts-style`, the format check, and all tests.
+  the style check through `stomme-style`, the format check, and all tests.
 - Fix style with `pnpm --filter @sqve/stomme-tasks style:fix`; it lints with the house rules, then
   formats.
 - Follow [the Effect guide](../../foundation/layers/effect/guide.md) and

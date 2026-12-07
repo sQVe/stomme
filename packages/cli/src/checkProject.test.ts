@@ -42,7 +42,7 @@ const check = Effect.fn('check')(function* (
 const movingCall =
   'jobs:\n  review:\n    uses: sQVe/stomme/.github/workflows/ocr-review.yml@main\n';
 
-const unpinnedManifest = '{"devDependencies":{"@sqve/stomme-ts-style":"^1.2.3"}}\n';
+const unpinnedManifest = '{"devDependencies":{"@sqve/stomme-style":"^1.2.3"}}\n';
 
 it.effect('checkProject reports nothing for a complete project', () =>
   Effect.gen(function* () {

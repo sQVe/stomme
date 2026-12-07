@@ -5,7 +5,7 @@
 
 ## Context
 
-stomme-ts-style exists to make agent-written TypeScript consistent across projects. A rule that
+stomme-style exists to make agent-written TypeScript consistent across projects. A rule that
 one project turns off no longer gives that guarantee. Some rules only make sense for one area,
 such as React hooks or Vitest tests.
 

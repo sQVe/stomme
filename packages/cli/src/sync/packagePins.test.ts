@@ -2,13 +2,13 @@ import { expect, it } from 'vitest';
 
 import { findPackagePinProblems, pinPackages } from './packagePins.ts';
 
-const pins = { '@sqve/stomme-ts-style': '1.0.0', '@sqve/mutation': '0.2.0' };
+const pins = { '@sqve/stomme-style': '1.0.0', '@sqve/mutation': '0.2.0' };
 
 it('pinPackages sets each declared stomme package to its pin in both dependency fields', () => {
   const manifest = {
     name: 'project',
     dependencies: { '@sqve/mutation': '0.1.0', effect: '4.2.0' },
-    devDependencies: { '@sqve/stomme-ts-style': '^0.9.0' },
+    devDependencies: { '@sqve/stomme-style': '^0.9.0' },
   };
 
   const result = pinPackages(`${JSON.stringify(manifest, undefined, 2)}\n`, pins);
@@ -18,7 +18,7 @@ it('pinPackages sets each declared stomme package to its pin in both dependency 
   expect(result.kind === 'changed' && JSON.parse(result.text)).toEqual({
     name: 'project',
     dependencies: { '@sqve/mutation': '0.2.0', effect: '4.2.0' },
-    devDependencies: { '@sqve/stomme-ts-style': '1.0.0' },
+    devDependencies: { '@sqve/stomme-style': '1.0.0' },
   });
 });
 
@@ -29,7 +29,7 @@ it('pinPackages never adds a stomme package the project does not declare', () =>
 });
 
 it('pinPackages leaves a manifest whose pins already match unchanged', () => {
-  const text = '{"devDependencies":{"@sqve/stomme-ts-style":"1.0.0"}}';
+  const text = '{"devDependencies":{"@sqve/stomme-style":"1.0.0"}}';
 
   expect(pinPackages(text, pins)).toEqual({ kind: 'unchanged' });
 });
@@ -54,7 +54,7 @@ it.each([
   { name: 'another version', manifest: { dependencies: { '@sqve/mutation': '0.1.1' } } },
   {
     name: 'a range that holds the pin',
-    manifest: { devDependencies: { '@sqve/stomme-ts-style': '^1.0.0' } },
+    manifest: { devDependencies: { '@sqve/stomme-style': '^1.0.0' } },
   },
   { name: 'a version that is not a string', manifest: { dependencies: { '@sqve/mutation': 2 } } },
 ])('findPackagePinProblems reports a stomme package with $name', ({ manifest }) => {
@@ -63,8 +63,8 @@ it.each([
 
 it('findPackagePinProblems reports each unpinned package in each dependency field', () => {
   const manifest = {
-    dependencies: { '@sqve/mutation': '0.1.0', '@sqve/stomme-ts-style': '0.9.0' },
-    devDependencies: { '@sqve/mutation': '0.1.0', '@sqve/stomme-ts-style': '1.0.0' },
+    dependencies: { '@sqve/mutation': '0.1.0', '@sqve/stomme-style': '0.9.0' },
+    devDependencies: { '@sqve/mutation': '0.1.0', '@sqve/stomme-style': '1.0.0' },
   };
 
   expect(problemCount(manifest)).toBe(3);
@@ -84,7 +84,7 @@ it.each([
     name: 'pins every stomme package it declares, in either field',
     manifest: {
       dependencies: { '@sqve/mutation': '0.2.0', effect: '^4.0.0' },
-      devDependencies: { '@sqve/stomme-ts-style': '1.0.0' },
+      devDependencies: { '@sqve/stomme-style': '1.0.0' },
     },
   },
   { name: 'declares no stomme package', manifest: { dependencies: { 'left-pad': '^1.3.0' } } },
@@ -98,7 +98,7 @@ it.each([
 });
 
 it('findPackagePinProblems reports a non-string pin as a broken manifest', () => {
-  const text = '{"dependencies":{"@sqve/stomme-ts-style":1,"@sqve/mutation":"0.1.0"}}';
+  const text = '{"dependencies":{"@sqve/stomme-style":1,"@sqve/mutation":"0.1.0"}}';
 
   expect(findPackagePinProblems(text, pins)).toMatchObject([{ kind: 'broken' }]);
 });

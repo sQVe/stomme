@@ -8,5 +8,5 @@ import { repositoryRoot } from './repositoryRoot.ts';
 export const fixtureRelease: Release = {
   foundation: join(repositoryRoot, 'packages/cli/tests/fixtures/foundation'),
   version: '1.2.3',
-  packagePins: { '@sqve/stomme-ts-style': '1.2.3', '@sqve/mutation': '4.5.6' },
+  packagePins: { '@sqve/stomme-style': '1.2.3', '@sqve/mutation': '4.5.6' },
 };

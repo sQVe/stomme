@@ -26,7 +26,7 @@ const version = '1.2.3';
 const cliTarball = { name: '@sqve/stomme', version, file: 'sqve-stomme-1.2.3.tgz', publish: false };
 
 const styleTarball = {
-  name: '@sqve/stomme-ts-style',
+  name: '@sqve/stomme-style',
   version: '2.0.0',
   file: 'style-2.0.0.tgz',
   publish: true,

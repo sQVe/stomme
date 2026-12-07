@@ -26,7 +26,7 @@ pnpm run check
 The check runs these steps in order and stops at the first step that fails:
 
 1. `pnpm run typecheck`: `tsc --noEmit`, or the type checker a layer sets in its place
-2. `stomme-ts-style`
+2. `stomme-style`
 3. `vp fmt --check`
 4. `vp test`
 5. `pnpm run --if-present "/^check:layer:/"`: the checks that layers add as `check:layer:<layer>`
