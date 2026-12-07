@@ -25,11 +25,12 @@ export { readSourceFiles } from './sourceFiles.ts';
 const readClassFiles = Effect.fn('readClassFiles')(function* (
   root: string,
   files: readonly string[],
+  componentLayer: boolean,
 ): Effect.fn.Return<Set<string>, PlatformError.PlatformError, FileSystem.FileSystem> {
   const fileSystem = yield* FileSystem.FileSystem;
   const classFiles = new Set<string>();
 
-  for (const path of classCandidates(files)) {
+  for (const path of classCandidates(files, componentLayer)) {
     const text = yield* fileSystem.readFileString(posix.join(root, path));
 
     if (exportsOwnClass(path, text)) {
@@ -47,8 +48,8 @@ export const checkFileNames = Effect.fn('checkFileNames')(function* (
   files: readonly string[],
   layers: readonly string[],
 ): Effect.fn.Return<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> {
-  const classFiles = yield* readClassFiles(root, files);
   const componentLayer = ownsComponentFileNames(layers);
+  const classFiles = yield* readClassFiles(root, files, componentLayer);
 
   return [
     ...folderNounProblems(files),

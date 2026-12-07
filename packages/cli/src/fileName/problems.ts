@@ -178,12 +178,21 @@ const isPascalCase = (path: string): boolean => pascalCase.test(stemOf(path));
 
 // The files whose text `fileCaseProblems` needs: a PascalCase file passes only when it exports a
 // class of its own name.
-export const classCandidates = (files: readonly string[]): string[] =>
-  files.filter((path) => isTypeScript(path) && isPascalCase(path) && !isTest(path));
+// When a selected layer names components in PascalCase, `.tsx` files follow that layer's rule.
+const followsLayer = (path: string, componentLayer: boolean): boolean =>
+  componentLayer && path.endsWith('.tsx');
+
+const isCaseChecked = (path: string, componentLayer: boolean): boolean =>
+  isTypeScript(path) && !followsLayer(path, componentLayer);
+
+export const classCandidates = (files: readonly string[], componentLayer: boolean): string[] =>
+  files.filter(
+    (path) => isCaseChecked(path, componentLayer) && isPascalCase(path) && !isTest(path),
+  );
 
 // The stem is PascalCase, so it holds no character a pattern would read as syntax.
 export const exportsOwnClass = (path: string, text: string): boolean =>
-  new RegExp(`\\bexport (?:default )?class ${stemOf(path)}\\b`, 'u').test(text);
+  new RegExp(`\\bexport (?:default )?(?:abstract )?class ${stemOf(path)}\\b`, 'u').test(text);
 
 const fileCaseProblem = (path: string): Problem =>
   fileProblem(
@@ -197,17 +206,17 @@ const ownsTest = (owner: string, test: string): boolean =>
   posix.dirname(owner) === posix.dirname(test) &&
   isOwnedBy(stemOf(test), stemOf(owner));
 
-// `classFiles` holds the files that export a class named after their stem. When a selected layer
-// names components in PascalCase, `.tsx` files follow that layer's rule instead.
+// `classFiles` holds the files that export a class named after their stem.
 export const fileCaseProblems = (
   files: readonly string[],
   classFiles: ReadonlySet<string>,
   componentLayer: boolean,
 ): Problem[] => {
-  const followsLayer = (path: string) => componentLayer && path.endsWith('.tsx');
-  const checked = files.filter((path) => isTypeScript(path) && !followsLayer(path));
+  const checked = files.filter((path) => isCaseChecked(path, componentLayer));
 
-  const hasClassOwner = (test: string) => [...classFiles].some((owner) => ownsTest(owner, test));
+  // A component file is `.tsx`, so a test of it may share its PascalCase name.
+  const pascalOwners = [...classFiles, ...files.filter((path) => path.endsWith('.tsx'))];
+  const hasPascalOwner = (test: string) => pascalOwners.some((owner) => ownsTest(owner, test));
 
   const passes = (path: string) => {
     if (camelCase.test(stemOf(path))) {
@@ -218,7 +227,7 @@ export const fileCaseProblems = (
       return false;
     }
 
-    return isTest(path) ? hasClassOwner(path) : classFiles.has(path);
+    return isTest(path) ? hasPascalOwner(path) : classFiles.has(path);
   };
 
   return checked.filter((path) => !passes(path)).map((path) => fileCaseProblem(path));

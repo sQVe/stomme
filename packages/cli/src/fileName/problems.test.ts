@@ -217,6 +217,12 @@ describe('fileCaseProblems', () => {
     expect(problems).toEqual([]);
   });
 
+  it('accepts a test without JSX of a component when a layer names components', () => {
+    const problems = fileCaseProblems(['src/List.tsx', 'src/List.test.ts'], noClasses, true);
+
+    expect(problems).toEqual([]);
+  });
+
   it('still reports a PascalCase .ts file when a layer names components', () => {
     const problems = fileCaseProblems(['src/Report.ts'], noClasses, true);
 
@@ -234,17 +240,23 @@ describe('classCandidates', () => {
       'src/A.js',
     ];
 
-    expect(classCandidates(files)).toEqual(['src/Report.ts']);
+    expect(classCandidates(files, false)).toEqual(['src/Report.ts']);
+  });
+
+  it('leaves out .tsx files when a layer names components', () => {
+    expect(classCandidates(['src/Button.tsx', 'src/Report.ts'], true)).toEqual(['src/Report.ts']);
   });
 });
 
 describe('exportsOwnClass', () => {
-  it.each(['export class Report {}', 'export default class Report extends Base {}'])(
-    'accepts %s in Report.ts',
-    (text) => {
-      expect(exportsOwnClass('src/Report.ts', text)).toBe(true);
-    },
-  );
+  it.each([
+    'export class Report {}',
+    'export default class Report extends Base {}',
+    'export abstract class Report {}',
+    'export default abstract class Report {}',
+  ])('accepts %s in Report.ts', (text) => {
+    expect(exportsOwnClass('src/Report.ts', text)).toBe(true);
+  });
 
   it.each([
     'class Report {}',
