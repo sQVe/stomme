@@ -184,6 +184,8 @@ public = ["src/extensions/subagents/controller/budget.ts", "src/extensions/subag
     const { folder } = await context.caseFolder(
       {
         'src/project/package.json': '{}\n',
+        'src/project/stomme.toml': `${configHeader}\n[modules.app]\npath = "src/app.ts"\n`,
+        'src/project/src/app.ts': 'export const app = 1;\n',
         'src/project/scripts/probe.ts': 'export const value = 1;\n',
         'src/project/lint/probe.ts': 'export const value = 1;\n',
         'src/project/tests/probe.ts': 'export const value = 1;\n',
