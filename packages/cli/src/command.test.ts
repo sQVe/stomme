@@ -129,6 +129,7 @@ it.effect.each([
   { name: 'an empty --base ref after check', commandArguments: ['check', '--base', ''] },
   { name: 'an unknown argument after check', commandArguments: ['check', '--json'] },
   { name: 'two refs after check', commandArguments: ['check', '--base', 'a', 'b'] },
+  { name: 'a flag as the --base ref', commandArguments: ['check', '--base', '--json'] },
   { name: 'an unknown argument after signals', commandArguments: ['signals', '--xml'] },
 ])('runCommand exits 1 with the usage for $name', ({ commandArguments }) =>
   Effect.gen(function* () {

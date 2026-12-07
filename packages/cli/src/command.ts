@@ -262,7 +262,8 @@ const checkCommand: Command = (root, commandArguments) => {
   }
 
   const [flag, base = ''] = commandArguments;
-  const hasBase = commandArguments.length === 2 && flag === '--base' && base !== '';
+  const isRef = base !== '' && !base.startsWith('-');
+  const hasBase = commandArguments.length === 2 && flag === '--base' && isRef;
 
   return hasBase ? check(root, base) : showUsage;
 };
