@@ -3,8 +3,11 @@ import { join } from 'node:path';
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem } from 'effect';
+import type { PlatformError } from 'effect';
 
 import { checkProject } from '../src/checkProject.ts';
+import { readInstallation } from '../src/config/config.ts';
+import { layerUseProblems } from '../src/layerUse.ts';
 import { pathKind } from '../src/pathKind.ts';
 import { ruleFixtures, ruleIds, rules } from '../src/rule.ts';
 import type { CheckedRule, Rule } from '../src/rule.ts';
@@ -71,10 +74,30 @@ const neededFiles: Partial<Record<Applies, string>> = {
   'the root `package.json` exists': 'package.json',
 };
 
-// Text a pass fixture must hold for its rule to apply, where the needed file alone does not show it.
-const neededTexts: Partial<Record<CheckedRule, readonly [file: string, text: string]>> = {
-  'violation-growth': ['stomme.toml', '[[violations]]'],
-  'layer-declared': ['package.json', '"react"'],
+const hasRecordedViolations = (root: string) =>
+  Effect.map(
+    readInstallation(root),
+    (installation) => installation.kind === 'valid' && installation.config.violations.length > 0,
+  );
+
+const usesUnlistedFramework = (root: string) =>
+  Effect.flatMap(FileSystem.FileSystem, (fileSystem) =>
+    Effect.map(
+      fileSystem.readFileString(join(root, 'package.json')),
+      (text) => layerUseProblems([], text, []).length > 0,
+    ),
+  );
+
+// Shows that a pass fixture meets the condition its rule applies under, where a needed file alone
+// does not show it.
+const meetsCondition: Partial<
+  Record<
+    CheckedRule,
+    (root: string) => Effect.Effect<boolean, PlatformError.PlatformError, FileSystem.FileSystem>
+  >
+> = {
+  'violation-growth': hasRecordedViolations,
+  'layer-declared': usesUnlistedFramework,
 };
 
 const fixture = (rule: Rule, kind: 'fail' | 'pass') =>
@@ -119,18 +142,15 @@ it.effect.each(checkedRules)(
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-const rulesWithNeededText = checkedRules.filter((rule) => neededTexts[rule] !== undefined);
+const rulesWithCondition = checkedRules.filter((rule) => meetsCondition[rule] !== undefined);
 
-it.effect.each(rulesWithNeededText)(
-  '%s pass fixture holds the text that makes the rule apply',
+it.effect.each(rulesWithCondition)(
+  '%s pass fixture meets the condition that makes the rule apply',
   (rule) =>
     Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const [file, text] = neededTexts[rule] ?? ['', ''];
+      const condition = meetsCondition[rule] ?? (() => Effect.succeed(false));
 
-      const fixtureText = yield* fileSystem.readFileString(join(fixture(rule, 'pass'), file));
-
-      expect(fixtureText).toContain(text);
+      expect(yield* condition(fixture(rule, 'pass'))).toBe(true);
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 
