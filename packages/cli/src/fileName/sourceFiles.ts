@@ -5,7 +5,7 @@ import type { PlatformError } from 'effect';
 
 import { entryKind } from '../pathKind.ts';
 
-const typeScriptName = /^[^.]+\.tsx?$/u;
+const typeScriptName = /^[^.]+\.(?:ts|tsx|mts|cts)$/u;
 
 // The part of a file name before its first dot.
 export const stemOf = (path: string): string => posix.basename(path).split('.')[0] ?? '';

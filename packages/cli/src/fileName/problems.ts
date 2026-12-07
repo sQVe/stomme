@@ -74,7 +74,7 @@ export const indexFileProblems = (files: readonly string[]): Problem[] =>
       fileProblem('no-index-file', path, 'is an index file; name it after its folder'),
     );
 
-const testFile = /\.test\.tsx?$/u;
+const testFile = new RegExp(`\\.test\\.(?:${sourceExtensions.join('|')})$`, 'u');
 
 const isUnitTest = (path: string): boolean =>
   testFile.test(posix.basename(path)) && !isInTestsFolder(path);

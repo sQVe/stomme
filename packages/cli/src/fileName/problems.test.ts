@@ -12,14 +12,15 @@ const found = (problems: readonly Problem[]) =>
   problems.map(({ path, rule, key }) => [path, rule, key]);
 
 describe('folderNounProblems', () => {
-  it('reports a production file that repeats its folder name before a capital', () => {
-    const files = ['src/horse/horse.ts', 'src/horse/horseSaddle.ts'];
-    const problems = folderNounProblems(files);
+  it.each(['ts', 'tsx', 'mts', 'cts'])(
+    'reports a .%s file that repeats its folder name before a capital',
+    (extension) => {
+      const path = `src/horse/horseSaddle.${extension}`;
+      const problems = folderNounProblems(['src/horse/horse.ts', path]);
 
-    expect(found(problems)).toEqual([
-      ['src/horse/horseSaddle.ts', 'folder-noun-repeat', 'horseSaddle.ts'],
-    ]);
-  });
+      expect(found(problems)).toEqual([[path, 'folder-noun-repeat', `horseSaddle.${extension}`]]);
+    },
+  );
 
   it.each([
     { name: 'the entry file', file: 'src/horse/horse.ts' },
@@ -73,11 +74,15 @@ describe('indexFileProblems', () => {
 });
 
 describe('testFileNameProblems', () => {
-  it('reports a test whose owner is not beside it', () => {
-    const problems = testFileNameProblems(['src/report.ts', 'src/missing.test.ts']);
+  it.each(['ts', 'tsx', 'mts', 'cts'])(
+    'reports a .test.%s whose owner is not beside it',
+    (extension) => {
+      const name = `missing.test.${extension}`;
+      const problems = testFileNameProblems(['src/report.ts', `src/${name}`]);
 
-    expect(found(problems)).toEqual([['src/missing.test.ts', 'test-file-name', 'missing.test.ts']]);
-  });
+      expect(found(problems)).toEqual([[`src/${name}`, 'test-file-name', name]]);
+    },
+  );
 
   it.each([
     { name: 'a test named after its owner', files: ['src/report.ts', 'src/report.test.ts'] },
@@ -96,6 +101,7 @@ describe('testFileNameProblems', () => {
   it.each([
     { name: 'a lower-case continuation', files: ['src/report.ts', 'src/reporting.test.ts'] },
     { name: 'another test as owner', files: ['src/report.test.ts', 'src/reportX.test.ts'] },
+    { name: 'a .test.mts as owner', files: ['src/report.test.mts', 'src/reportX.test.ts'] },
     { name: 'an owner in another folder', files: ['lib/report.ts', 'src/report.test.ts'] },
     { name: 'a dotfile as the only owner', files: ['src/.DS_Store', 'src/List.test.ts'] },
   ])('reports $name', ({ files }) => {
