@@ -29,22 +29,13 @@ type PinPlan =
   | Extract<ReadManifest, { readonly kind: 'broken' }>;
 
 interface PackagePinProblem {
-  readonly kind: 'broken' | 'mismatch' | 'retired';
+  readonly kind: 'broken' | 'mismatch';
   readonly message: string;
 }
 
 export const manifestFile = 'package.json';
 
 const dependencyFields = ['dependencies', 'devDependencies'] as const;
-
-// A retired name is stale in any field that names a dependency, not only in the pinned ones.
-const declaringFields = [...dependencyFields, 'optionalDependencies', 'peerDependencies'] as const;
-
-// `stomme sync` does not swap a retired name, so the project must replace it by hand.
-const retiredPackages: Readonly<Record<string, string>> = {
-  '@sqve/stomme-ts-style': '@sqve/stomme-style',
-  '@sqve/stomme-ts-imports': '@sqve/stomme-style',
-};
 
 const isJsonObject = (value: unknown): value is JsonObject =>
   Predicate.isObject(value) && !Array.isArray(value);
@@ -133,31 +124,7 @@ export const pinPackages = (
   return { kind: 'changed', text: `${JSON.stringify(plan.manifest, undefined, 2)}\n` };
 };
 
-const retiredProblems = (manifest: JsonObject): PackagePinProblem[] => {
-  const problems: PackagePinProblem[] = [];
-
-  for (const field of declaringFields) {
-    const dependencies = manifest[field];
-
-    if (!isJsonObject(dependencies)) {
-      continue;
-    }
-
-    for (const [name, replacement] of Object.entries(retiredPackages)) {
-      if (Object.hasOwn(dependencies, name)) {
-        problems.push({
-          kind: 'retired',
-          message: `uses the retired \`${name}\`; replace it with \`${replacement}\``,
-        });
-      }
-    }
-  }
-
-  return problems;
-};
-
-// A project may leave a stomme package out, but one it declares must have the release's pin and
-// its current name.
+// A project may leave a stomme package out, but one it declares must have the release's pin.
 export const findPackagePinProblems = (
   text: string,
   pins: Readonly<Record<string, string>>,
@@ -168,10 +135,8 @@ export const findPackagePinProblems = (
     return [{ kind: 'broken', message: plan.reason }];
   }
 
-  const mismatches = plan.changes.map(({ name, version, pinned }): PackagePinProblem => ({
+  return plan.changes.map(({ name, version, pinned }) => ({
     kind: 'mismatch',
     message: `uses \`${name}\` ${version}; the pinned version is ${pinned}; run \`stomme sync\``,
   }));
-
-  return [...mismatches, ...retiredProblems(plan.manifest)];
 };

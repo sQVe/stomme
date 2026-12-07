@@ -97,20 +97,6 @@ it.each([
   expect(problemCount(manifest)).toBe(0);
 });
 
-it.each([
-  { field: 'dependencies', name: '@sqve/stomme-ts-style' },
-  { field: 'devDependencies', name: '@sqve/stomme-ts-imports' },
-  { field: 'optionalDependencies', name: '@sqve/stomme-ts-style' },
-  { field: 'peerDependencies', name: '@sqve/stomme-ts-style' },
-])('findPackagePinProblems reports the retired $name in $field', ({ field, name }) => {
-  const text = JSON.stringify({ [field]: { [name]: '3.0.0' } });
-
-  const problems = findPackagePinProblems(text, pins);
-
-  expect(problems.map(({ kind }) => kind)).toEqual(['retired']);
-  expect(problems[0]?.message).toContain('`@sqve/stomme-style`');
-});
-
 it('findPackagePinProblems reports a non-string pin as a broken manifest', () => {
   const text = '{"dependencies":{"@sqve/stomme-style":1,"@sqve/mutation":"0.1.0"}}';
 

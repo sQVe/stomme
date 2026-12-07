@@ -108,7 +108,7 @@ export const rules = {
   },
   'package-pin': {
     summary:
-      'A shared package in the root `package.json` has the version that the installed stomme pins, and no retired package name is declared.',
+      'A shared package in the root `package.json` has the version that the installed stomme pins.',
     owner: 'common',
     applies: 'the root `package.json` exists',
     fields: [],
