@@ -47,7 +47,7 @@ mutation testing as advice.
 - Dependency review checks the dependencies a pull request adds or changes, including the pnpm
   lockfile. A scheduled pnpm audit checks every installed package, so advisories published after
   a merge also fail.
-- Renovate groups all six Vite Plus style toolchain pins, including major updates, without
+- Renovate groups all five Vite Plus style toolchain pins, including major updates, without
   automerge. The style package's pin test guards their agreement with Vite Plus.
 
 ### Mutation testing

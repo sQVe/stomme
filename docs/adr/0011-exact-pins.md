@@ -14,8 +14,8 @@ different Oxlint than the one the consumer's editor uses.
 
 ## Decision
 
-stomme-style pins `vite-plus`, `@stylistic/eslint-plugin`, `@oxlint/plugins`, `oxlint`,
-`oxlint-tsgolint`, and `vitest` to exact versions.
+stomme-style pins `vite-plus`, `@stylistic/eslint-plugin`, `@oxlint/plugins`, `oxlint`, and
+`vitest` to exact versions.
 
 ### Dependency ownership
 
@@ -26,14 +26,13 @@ stomme-style pins `vite-plus`, `@stylistic/eslint-plugin`, `@oxlint/plugins`, `o
 - `@oxlint/plugins` is an exact dependency because the plugin's declaration files import its types.
 - `smol-toml` is an exact dependency of the `stomme-imports` plugin, which ships in the package.
   The config passes the plugin's absolute path to Oxlint, so consumers need not install it.
-- `oxlint-tsgolint` is an exact development dependency. Vite Plus supplies it to consumers. The pin
-  keeps this package on the same version.
+- Vite Plus ships its own type-aware linter, so stomme-style pins none.
 - `oxlint` and `vitest` are exact development dependencies. Vite Plus depends on exact versions of
   both. Rule tests must use the same Oxlint and Vitest versions as consumers.
 
 ### Version alignment and loading
 
-`oxlint`, `oxlint-tsgolint`, `vitest`, and `@oxlint/plugins` match the versions Vite Plus declares,
+`oxlint`, `vitest`, and `@oxlint/plugins` match the versions Vite Plus declares,
 and a test fails when they differ. The `stomme-style` plugin loads by absolute path from the
 package, under the name `stomme-style`.
 

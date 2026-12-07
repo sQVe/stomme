@@ -11,7 +11,7 @@ const readManifest = async (url: URL): Promise<Manifest> =>
 // Vite Plus declares exact versions as `=1.2.3`.
 const exactVersion = (version: string | undefined) => version?.replace(/^=/, '');
 
-const pinnedNames = ['oxlint', 'vitest', 'oxlint-tsgolint', '@oxlint/plugins'];
+const pinnedNames = ['oxlint', 'vitest', '@oxlint/plugins'];
 
 export const pinMismatches = async (packageDirectory: URL): Promise<string[]> => {
   const own = await readManifest(new URL('package.json', packageDirectory));
