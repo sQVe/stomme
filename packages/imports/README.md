@@ -13,6 +13,7 @@ available to other modules. An open folder module makes every file available.
 
 ```toml
 schema = 1
+full_check = ["pnpm", "run", "check"]
 
 [modules.errors]
 path = "src/errors.ts"

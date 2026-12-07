@@ -2,7 +2,7 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 
-import { adrIndex, completeProject } from '../tests/completeProject.ts';
+import { adrIndex, completeProject, minimalConfigText } from '../tests/completeProject.ts';
 import { pathsAndRules } from '../tests/pathsAndRules.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import { checkProject } from './checkProject.ts';
@@ -24,8 +24,7 @@ it.effect('checkProject reports the problems of every check in one run', () =>
 
     const problems = yield* check({
       ...rest,
-      'stomme.toml':
-        'schema = 1\n\n[roles]\ncli = "src/tool"\nserver = "src/cli"\n\n[modules.gone]\npath = "src/gone.ts"\n',
+      'stomme.toml': `${minimalConfigText}\n[roles]\ncli = "src/tool"\nserver = "src/cli"\n\n[modules.gone]\npath = "src/gone.ts"\n`,
       'src/tool/tool.ts': '',
       'docs/adr/0001-one.md': '# One\n',
       'LICENSE/keep': '',
@@ -70,7 +69,7 @@ it.effect('checkProject checks no role of a broken stomme.toml', () =>
   Effect.gen(function* () {
     const problems = yield* check({
       ...completeProject,
-      'stomme.toml': 'schema = 1\nversion = "0.3.0"\n\n[roles]\nserver = "src/gone"\n',
+      'stomme.toml': `${minimalConfigText}version = "0.3.0"\n\n[roles]\nserver = "src/gone"\n`,
     });
 
     expect(problems).toEqual([['stomme.toml', 'broken-installation']]);
@@ -91,7 +90,7 @@ it.effect.each([
 ])('checkProject reports $field with a NUL byte alongside other findings', ({ config }) =>
   Effect.gen(function* () {
     const { LICENSE: _removed, ...rest } = completeProject;
-    const files = { ...rest, 'stomme.toml': `schema = 1\n${config}` };
+    const files = { ...rest, 'stomme.toml': `${minimalConfigText}${config}` };
     const problems = yield* check(files);
 
     expect(problems).toEqual([

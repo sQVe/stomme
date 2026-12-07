@@ -29,7 +29,7 @@ it('ruleTableRow names a layer owner', () => {
   expect(cells(row)[2]).toBe('layer `react`');
 });
 
-it.each([
+it.each<{ fields: RuleMetadata['fields']; cell: string }>([
   { fields: [], cell: 'none' },
   { fields: ['roles', 'layers'], cell: '`roles`, `layers`' },
 ])('ruleTableRow writes the fields $fields as $cell', ({ fields, cell }) => {
