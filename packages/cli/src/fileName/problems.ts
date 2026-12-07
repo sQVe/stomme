@@ -1,0 +1,96 @@
+import { posix } from 'node:path';
+
+import type { Problem } from '../problem.ts';
+import { isInTestsFolder, isProduction, stemOf } from './sourceTree.ts';
+import type { SourceTree } from './sourceTree.ts';
+
+const startsWithCapital = /^[A-Z]/u;
+
+const isEntry = (path: string): boolean => stemOf(path) === posix.basename(posix.dirname(path));
+
+const repeatsFolderNoun = (path: string): boolean => {
+  const folder = posix.basename(posix.dirname(path));
+  const stem = stemOf(path);
+
+  return stem.startsWith(folder) && startsWithCapital.test(stem.slice(folder.length));
+};
+
+const fileProblem = (rule: Problem['rule'], path: string, message: string): Problem => ({
+  rule,
+  path,
+  message,
+  key: posix.basename(path),
+});
+
+const folderNounProblem = (path: string): Problem => {
+  const folder = posix.basename(posix.dirname(path));
+
+  return fileProblem(
+    'folder-noun-repeat',
+    path,
+    `repeats its folder's name \`${folder}\`; drop it from the file name`,
+  );
+};
+
+export const folderNounProblems = ({ files }: SourceTree): Problem[] =>
+  files
+    .filter((path) => isProduction(path) && repeatsFolderNoun(path))
+    .map((path) => folderNounProblem(path));
+
+const entryOutsideProblem = (path: string): Problem =>
+  fileProblem(
+    'entry-outside-folder',
+    path,
+    `sits beside its folder \`${stemOf(path)}/\`; move it into the folder as its entry file`,
+  );
+
+export const entryOutsideProblems = ({ files }: SourceTree): Problem[] => {
+  const production = files.filter((path) => isProduction(path));
+  const productionFolders = new Set(production.map((path) => posix.dirname(path)));
+  const entries = production.filter((path) => isEntry(path));
+  const entryFolders = new Set(entries.map((path) => posix.dirname(path)));
+
+  const isOutsideItsFolder = (path: string) => {
+    const folder = posix.join(posix.dirname(path), stemOf(path));
+
+    return productionFolders.has(folder) && !entryFolders.has(folder);
+  };
+
+  return production.filter((path) => isOutsideItsFolder(path)).map(entryOutsideProblem);
+};
+
+const indexFile = /^index\.tsx?$/u;
+
+export const indexFileProblems = ({ files }: SourceTree): Problem[] =>
+  files
+    .filter((path) => indexFile.test(posix.basename(path)))
+    .map((path) =>
+      fileProblem('no-index-file', path, 'is an index file; name it after its folder'),
+    );
+
+const testFile = /\.test\.tsx?$/u;
+
+const isUnitTest = (path: string): boolean =>
+  testFile.test(posix.basename(path)) && !isInTestsFolder(path);
+
+// `report.test.ts` and `reportIncomplete.test.ts` both belong to `report`.
+const isOwnedBy = (testStem: string, ownerStem: string): boolean => {
+  const namesBehavior =
+    testStem.startsWith(ownerStem) && startsWithCapital.test(testStem.slice(ownerStem.length));
+
+  return testStem === ownerStem || namesBehavior;
+};
+
+export const testFileNameProblems = ({ files }: SourceTree): Problem[] => {
+  const owners = files.filter((path) => !testFile.test(posix.basename(path)));
+
+  const hasOwner = (path: string) =>
+    owners.some(
+      (owner) =>
+        posix.dirname(owner) === posix.dirname(path) && isOwnedBy(stemOf(path), stemOf(owner)),
+    );
+
+  return files
+    .filter((path) => isUnitTest(path) && !hasOwner(path))
+    .map((path) => fileProblem('test-file-name', path, 'is not named after a file beside it'));
+};

@@ -295,7 +295,23 @@ export const rules = {
     owner: 'typescript',
     applies: 'always',
     fields: [],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/fileName/fileName.ts' },
+  },
+  'folder-noun-repeat': {
+    summary:
+      "A production file inside a folder does not start with the folder's name followed by a capital letter, except the entry file.",
+    owner: 'typescript',
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/fileName/fileName.ts' },
+  },
+  'entry-outside-folder': {
+    summary:
+      'A production file `x.ts` does not sit beside a folder `x/` that holds production files and no entry file `x/x.ts`.',
+    owner: 'typescript',
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/fileName/fileName.ts' },
   },
   'one-file-folder': {
     summary: 'A module with one production source file is a flat file, not a folder.',
@@ -320,7 +336,7 @@ export const rules = {
     owner: 'typescript',
     applies: 'always',
     fields: [],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/fileName/fileName.ts' },
   },
   'fixture-import': {
     summary: 'Production code does not load fixtures.',

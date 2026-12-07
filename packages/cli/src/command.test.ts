@@ -125,6 +125,7 @@ it.effect.each([
   { name: 'no command', commandArguments: [] },
   { name: 'an unknown command', commandArguments: ['lint'] },
   { name: 'an argument after check', commandArguments: ['check', '--base'] },
+  { name: 'an unknown argument after signals', commandArguments: ['signals', '--xml'] },
 ])('runCommand exits 1 with the usage for $name', ({ commandArguments }) =>
   Effect.gen(function* () {
     const { LICENSE: _license, ...rest } = completeProject;
@@ -133,6 +134,55 @@ it.effect.each([
     expect(result.exitCode).toBe(1);
     expect(result.lines).toHaveLength(1);
     expect(result.lines[0]).toContain('stomme check');
+  }).pipe(Effect.provide(services)),
+);
+
+const tarballFamily = {
+  'src/github/tarball.ts': '',
+  'src/github/tarballBlocks.ts': '',
+  'src/github/tarballDownload.ts': '',
+  'src/github/tarballHeader.ts': '',
+};
+
+it.effect('runCommand signals --json prints each noun family and exits 0 without stomme.toml', () =>
+  Effect.gen(function* () {
+    const result = yield* run(['signals', '--json'], tarballFamily);
+    const output: unknown = JSON.parse((result.outputLines ?? []).join('\n'));
+
+    expect(result.exitCode).toBe(0);
+
+    expect(output).toEqual({
+      signals: [
+        {
+          signal: 'noun-family',
+          folder: 'src/github',
+          noun: 'tarball',
+          files: Object.keys(tarballFamily),
+        },
+      ],
+    });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand signals prints one line for each noun family and exits 0', () =>
+  Effect.gen(function* () {
+    const result = yield* run(['signals'], { ...tarballFamily, 'src/other.ts': '' });
+
+    expect(result).toEqual({
+      exitCode: 0,
+      lines: [],
+      outputLines: [
+        'src/github: 4 files share the noun `tarball`: tarball.ts, tarballBlocks.ts, tarballDownload.ts, tarballHeader.ts [noun-family]',
+      ],
+    });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand signals prints nothing for a project without signals', () =>
+  Effect.gen(function* () {
+    const result = yield* run(['signals'], { 'src/report.ts': '' });
+
+    expect(result).toEqual({ exitCode: 0, lines: [], outputLines: [] });
   }).pipe(Effect.provide(services)),
 );
 

@@ -3,6 +3,8 @@ import type { Config, PlatformError, Schema } from 'effect';
 
 import { checkProject } from './checkProject.ts';
 import { decodeUtf8 } from './decodeUtf8.ts';
+import { findNounFamilies } from './fileName/fileName.ts';
+import type { NounFamily } from './fileName/fileName.ts';
 import type { DirectoryEntries } from './init/directoryEntries.ts';
 import { initProject } from './init/init.ts';
 import { initRefusalMessage, initRefusalPath } from './init/refusal.ts';
@@ -32,10 +34,17 @@ export interface CommandResult {
   readonly outputLines?: readonly string[];
 }
 
+type ArgumentCommand = (
+  root: string,
+  commandArguments: readonly string[],
+) => Effect.Effect<CommandResult, never, FileSystem.FileSystem | DirectoryEntries>;
+
 const usage = [
-  'Usage: stomme <check|sync|guides <dir>|init --name <name> [--layers <layers>]|ocr-coverage <result-file>>',
+  'Usage: stomme <check|signals [--json]|sync|guides <dir>|init --name <name> [--layers <layers>]|ocr-coverage <result-file>>',
   '',
   'stomme check                      Check the project in the current directory.',
+  'stomme signals [--json]           List structure signals for review, such as four files in',
+  '                                  one folder that share a noun. Always exits 0.',
   'stomme sync                       Write the shared guides, the OCR rule files and the',
   '                                  managed AGENTS.md block.',
   'stomme guides <dir>               Write every guide to a folder, with no project needed.',
@@ -84,6 +93,46 @@ const check = (root: string) =>
       ),
     ),
   );
+
+const familyLine = ({ folder, noun, files }: NounFamily): string => {
+  const names = files.map((path) => path.slice(folder.length + 1)).join(', ');
+
+  return escapedText(
+    `${folder}: ${files.length} files share the noun \`${noun}\`: ${names} [noun-family]`,
+  );
+};
+
+const familyJson = (families: readonly NounFamily[]): string =>
+  JSON.stringify({
+    signals: families.map((family) => ({ signal: 'noun-family', ...family })),
+  });
+
+// Signals are advice for review, so finding one never fails the command.
+const listSignals = (root: string, json: boolean) =>
+  findNounFamilies(root).pipe(
+    Effect.map((families): CommandResult => {
+      const outputLines = json ? [familyJson(families)] : families.map(familyLine);
+
+      return { exitCode: 0, lines: [], outputLines };
+    }),
+    Effect.catch((error) =>
+      Effect.succeed(failed([`stomme: could not read the project: ${escapedText(error.message)}`])),
+    ),
+  );
+
+const signals = (root: string, commandArguments: readonly string[]) => {
+  const [flag] = commandArguments;
+
+  if (commandArguments.length === 0) {
+    return listSignals(root, false);
+  }
+
+  if (commandArguments.length === 1 && flag === '--json') {
+    return listSignals(root, true);
+  }
+
+  return Effect.succeed(failed([usage]));
+};
 
 const write = <Services>(
   action: string,
@@ -174,6 +223,12 @@ const ocrCoverage = Effect.fn('ocrCoverage')(
     ),
 );
 
+// Commands that read their own arguments.
+const argumentCommands = new Map<string | undefined, ArgumentCommand>([
+  ['init', init],
+  ['signals', signals],
+]);
+
 // Returns what to print and the exit code, so only the entry point writes to the terminal.
 export const runCommand = (
   commandArguments: readonly string[],
@@ -181,17 +236,18 @@ export const runCommand = (
 ): Effect.Effect<CommandResult, never, FileSystem.FileSystem | DirectoryEntries> => {
   const [command, ...rest] = commandArguments;
   const [operand = ''] = rest;
+  const argumentCommand = argumentCommands.get(command);
 
   if (command === 'check' && rest.length === 0) {
     return check(root);
   }
 
-  if (command === 'sync' && rest.length === 0) {
-    return sync(root);
+  if (argumentCommand !== undefined) {
+    return argumentCommand(root, rest);
   }
 
-  if (command === 'init') {
-    return init(root, rest);
+  if (command === 'sync' && rest.length === 0) {
+    return sync(root);
   }
 
   const hasOneOperand = rest.length === 1 && operand !== '';
