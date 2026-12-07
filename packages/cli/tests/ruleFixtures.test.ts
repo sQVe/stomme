@@ -2,7 +2,7 @@ import { join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, FileSystem } from 'effect';
 
 import { checkProject } from '../src/checkProject.ts';
 import { pathKind } from '../src/pathKind.ts';
@@ -71,6 +71,12 @@ const neededFiles: Partial<Record<Applies, string>> = {
   'the root `package.json` exists': 'package.json',
 };
 
+// Text a pass fixture must hold for its rule to apply, where the needed file alone does not show it.
+const neededTexts: Partial<Record<CheckedRule, readonly [file: string, text: string]>> = {
+  'violation-growth': ['stomme.toml', '[[violations]]'],
+  'layer-declared': ['package.json', '"react"'],
+};
+
 const fixture = (rule: Rule, kind: 'fail' | 'pass') =>
   join(repositoryRoot, ruleFixtures(rule), kind);
 
@@ -110,6 +116,21 @@ it.effect.each(checkedRules)(
       expect(reportedRules.filter((reportedRule) => rulingOut.includes(reportedRule))).toEqual([]);
 
       expect(neededKind).toBe('file');
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+const rulesWithNeededText = checkedRules.filter((rule) => neededTexts[rule] !== undefined);
+
+it.effect.each(rulesWithNeededText)(
+  '%s pass fixture holds the text that makes the rule apply',
+  (rule) =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const [file, text] = neededTexts[rule] ?? ['', ''];
+
+      const fixtureText = yield* fileSystem.readFileString(join(fixture(rule, 'pass'), file));
+
+      expect(fixtureText).toContain(text);
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 

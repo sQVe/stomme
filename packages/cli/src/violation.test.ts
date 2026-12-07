@@ -69,6 +69,16 @@ describe('growthProblems', () => {
     ]);
   });
 
+  it.each([
+    { name: 'path', target: { path: 'other.toml', rule: 'module-row-path' } },
+    { name: 'rule', target: { path: 'stomme.toml', rule: 'role-path' } },
+  ])('reports an entry whose $name differs from the target entry', ({ target }) => {
+    const text = `[[violations]]\npath = "${target.path}"\nrule = "${target.rule}"\nkey = "a:src/a.ts"\n`;
+    const problems = growthProblems([entry], { kind: 'text', text }, reference);
+
+    expect(problems.map(({ rule }) => rule)).toEqual(['violation-growth']);
+  });
+
   it('accepts entries the target branch records', () => {
     const problems = growthProblems(
       [entry],
