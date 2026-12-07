@@ -1,5 +1,15 @@
 # @sqve/stomme
 
+## 0.4.0
+
+### Minor Changes
+
+- [#172](https://github.com/sQVe/stomme/pull/172)
+  [`bd2e432`](https://github.com/sQVe/stomme/commit/bd2e432eee47ad6b3f65fd5f9b82c52f1f1764f9) Thanks
+  [@sQVe](https://github.com/sQVe)! - `stomme init` writes `@sqve/stomme-style` and the
+  `stomme-style` scripts, and `stomme sync` pins `@sqve/stomme-style`. `stomme sync` does not swap
+  the old package names, so replace them by hand as the `@sqve/stomme-style` changelog describes.
+
 ## 0.3.0
 
 ### Minor Changes

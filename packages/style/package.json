@@ -1,6 +1,6 @@
 {
   "name": "@sqve/stomme-style",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "Zero-config Oxlint house style and module import rules for TypeScript projects, run through Vite Plus.",
   "keywords": [
     "imports",
