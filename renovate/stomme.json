@@ -36,7 +36,9 @@
       "separateMajorMinor": false
     },
     {
+      "description": "Leaves the stomme package pins to `stomme sync`. The retired names stay listed until every consumer moves to `@sqve/stomme-style`, so Renovate opens no major updates for them.",
       "matchPackageNames": [
+        "@sqve/stomme-style",
         "@sqve/stomme-ts-style",
         "@sqve/stomme-ts-imports",
         "@sqve/mutation"
