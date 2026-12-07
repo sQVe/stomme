@@ -5,6 +5,7 @@ import type { ChildProcessSpawner } from 'effect/process';
 import { checkAdrs } from './adr/adr.ts';
 import { installationProblems, readInstallation } from './config/config.ts';
 import { checkFileNames } from './fileName/fileName.ts';
+import { checkLayerUse } from './layerUse.ts';
 import { checkModuleRowPaths } from './moduleRowPath.ts';
 import type { Problem } from './problem.ts';
 import { checkRequiredParts } from './requiredParts.ts';
@@ -57,6 +58,8 @@ export const checkProject = Effect.fn('checkProject')(function* (
   const workflowPinProblems = yield* checkWorkflowPins(root, release.version);
   const fileNameProblems = yield* checkFileNames(root, config?.layers ?? []);
 
+  const layerUseProblems = config === undefined ? [] : yield* checkLayerUse(root, config.layers);
+
   const moduleRowProblems =
     config === undefined ? [] : yield* checkModuleRowPaths(root, config.modules);
 
@@ -70,6 +73,7 @@ export const checkProject = Effect.fn('checkProject')(function* (
     ...moduleRowProblems,
     ...workflowPinProblems,
     ...fileNameProblems,
+    ...layerUseProblems,
   ];
 
   const violations = config?.violations ?? [];

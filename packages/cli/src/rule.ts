@@ -128,7 +128,7 @@ export const rules = {
     owner: 'common',
     applies: 'the project uses a framework that has a layer',
     fields: ['layers'],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/layerUse.ts' },
   },
   'adr-file-name': {
     summary: 'An ADR file is named `NNNN-slug.md` with a kebab-case slug.',
