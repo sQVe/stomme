@@ -156,6 +156,25 @@ nothing.
 Do not create a tag, publish a release, or publish a package from your local checkout without
 approval.
 
+### Publish the CLI for the first time
+
+npm trusted publishing works only for a package that exists on npm. The repository owner therefore
+publishes the first `@sqve/stomme` version by hand, once, from the tarball the gate tested.
+
+1. Push the release tag. `Publish` publishes the other packages, then fails on `@sqve/stomme`.
+   Go on only when `Pack`, `Gate` and `Check tagged commit` passed and `Publish` failed on
+   `@sqve/stomme` alone. When any other job or package failed, publish nothing by hand: npm never
+   replaces a published version.
+2. Download the tarballs of that run with
+   `gh run download <run> --repo sQVe/stomme --name tarballs --dir <folder>`.
+3. Find the CLI tarball in the `file` field of the `@sqve/stomme` entry in
+   `<folder>/packages.json`, and publish it with `npm publish <folder>/<file> --access public`.
+4. On npmjs.com, add a trusted publisher to `@sqve/stomme` for the repository `sQVe/stomme`, the
+   workflow `package-release.yml` and the environment `release`. Set the same environment on the
+   trusted publishers of the other packages.
+5. Run the failed jobs of the run again. `Publish` skips each version that npm has and creates the
+   GitHub Release.
+
 ### Run the gate locally
 
 The three tasks publish nothing. `release-pack` builds the packages, so it replaces

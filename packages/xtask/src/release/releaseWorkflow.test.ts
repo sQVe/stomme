@@ -123,6 +123,16 @@ it.effect('the publish job waits for the full check of the tagged repository', (
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect('the publish job runs in the release environment', () =>
+  Effect.gen(function* () {
+    const workflow = yield* readText(repositoryRoot, workflowFile);
+    const [, publish] = workflow.split('\n  publish:\n');
+    const [publishHeader] = publish?.split('\n    steps:\n') ?? [];
+
+    expect(publishHeader).toContain('\n    environment: release\n');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect('the release workflow starts on stable version tags', () =>
   Effect.gen(function* () {
     const workflow = yield* readText(repositoryRoot, workflowFile);
@@ -219,7 +229,7 @@ it.effect.each([
 );
 
 it.effect(
-  'the version script formats changelogs across the workspace',
+  'the version script syncs stomme and formats changelogs across the workspace',
   () =>
     Effect.gen(function* () {
       const manifest = yield* readText(repositoryRoot, 'package.json');
@@ -234,6 +244,8 @@ it.effect(
       const files: Record<string, string> = {
         'package.json': JSON.stringify(scripts),
         'pnpm-workspace.yaml': 'packages: [packages/*]\n',
+        'packages/cli/src/main.ts':
+          "import { existsSync, writeFileSync } from 'node:fs';\nconst order = existsSync('versioned') ? 'after' : 'before';\nwriteFileSync('cli-arguments', process.argv.slice(2).join(' ') + ' ' + order + ' version');\n",
       };
 
       for (const name of packages) {
@@ -241,14 +253,14 @@ it.effect(
 
         files[`${path}/package.json`] = JSON.stringify({
           name,
-          scripts: { format: 'echo formatted > CHANGELOG.md' },
+          scripts: { format: 'test -f ../../versioned && echo formatted > CHANGELOG.md' },
         });
 
         files[`${path}/CHANGELOG.md`] = 'unformatted\n';
       }
 
       const folder = yield* writeProject(files);
-      const changeset = yield* fakeTool('exit 0', 'changeset');
+      const changeset = yield* fakeTool('[ "$1" = version ] && touch versioned', 'changeset');
       const toolPath = [dirname(changeset), process.env.PATH ?? ''].join(delimiter);
 
       const result = yield* runProcess('pnpm', ['run', 'changeset:version'], {
@@ -258,11 +270,13 @@ it.effect(
 
       const paths = Object.keys(files).filter((path) => path.endsWith('/CHANGELOG.md'));
       const changelogs = yield* Effect.all(paths.map((path) => readText(folder, path)));
+      const cliArguments = yield* readText(folder, 'cli-arguments');
 
-      const versioned = { result, changelogs };
+      const versioned = { result, changelogs, cliArguments };
 
       expect(versioned.result.exitCode, versioned.result.output).toBe(0);
       expect(versioned.changelogs).toEqual(['formatted\n', 'formatted\n', 'formatted\n']);
+      expect(versioned.cliArguments).toBe('sync after version');
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );

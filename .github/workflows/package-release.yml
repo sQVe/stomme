@@ -135,6 +135,9 @@ jobs:
     name: Publish
     needs: [pack, gate, check]
     if: github.ref_type == 'tag'
+    # Only `v*` tags may deploy to this environment, and npm trusts only this environment, so a
+    # branch that edits this workflow cannot publish.
+    environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
