@@ -96,71 +96,76 @@ const syncProjectFiles = {
   'docs/adr/README.md': '# ADRs\n',
 };
 
-it('runCommand sync exits 0 and writes the synced guides', async () => {
-  const [result, exists] = await runOnDisk(
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const root = yield* writeProject(syncProjectFiles);
-      const outcome = yield* runCommand(['sync'], root);
+it.effect('runCommand sync exits 0 and writes the synced guides', () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const root = yield* writeProject(syncProjectFiles);
+    const result = yield* runCommand(['sync'], root);
+    const exists = yield* fileSystem.exists(`${root}/docs/stomme/shared/coding.md`);
 
-      return [outcome, yield* fileSystem.exists(`${root}/docs/stomme/shared/coding.md`)] as const;
-    }),
-  );
+    expect(result).toEqual({ exitCode: 0, lines: [] });
+    expect(exists).toBe(true);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(result).toEqual({ exitCode: 0, lines: [] });
-  expect(exists).toBe(true);
-});
+it.effect('runCommand sync exits 1 and names the path and rule of a refusal', () =>
+  Effect.gen(function* () {
+    const result = yield* run(['sync'], { ...syncProjectFiles, 'docs/stomme/notes.md': 'x' });
 
-it('runCommand sync exits 1 and names the path and rule of a refusal', async () => {
-  const result = await run(['sync'], { ...syncProjectFiles, 'docs/stomme/notes.md': 'x' });
+    expect(result.exitCode).toBe(1);
+    expect(result.lines).toHaveLength(1);
+    expect(result.lines[0]).toContain('docs/stomme/notes.md');
+    expect(result.lines[0]).toContain('[extra-file]');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(result.exitCode).toBe(1);
-  expect(result.lines).toHaveLength(1);
-  expect(result.lines[0]).toContain('docs/stomme/notes.md');
-  expect(result.lines[0]).toContain('[extra-file]');
-});
-
-it.each([
+it.effect.each([
   { name: 'a missing stomme.toml', files: { 'AGENTS.md': '' } },
   { name: 'a broken stomme.toml', files: { ...syncProjectFiles, 'stomme.toml': 'schema = 1\n' } },
-])('runCommand sync prints the same lines as check for $name', async ({ files }) => {
-  const synced = await run(['sync'], files);
-  const checked = await run(['check'], files);
-  const installationLines = checked.lines.filter((line) => line.startsWith('stomme: stomme.toml'));
+])('runCommand sync prints the same lines as check for $name', ({ files }) =>
+  Effect.gen(function* () {
+    const synced = yield* run(['sync'], files);
+    const checked = yield* run(['check'], files);
 
-  expect(synced).toEqual({ exitCode: 1, lines: installationLines });
-});
+    const installationLines = checked.lines.filter((line) =>
+      line.startsWith('stomme: stomme.toml'),
+    );
 
-it('runCommand sync names a file where a synced folder belongs as not a folder', async () => {
-  const result = await run(['sync'], { ...syncProjectFiles, 'docs/stomme/shared': 'x' });
+    expect(synced).toEqual({ exitCode: 1, lines: installationLines });
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(result.lines).toHaveLength(1);
-  expect(result.lines[0]).toContain('docs/stomme/shared');
-  expect(result.lines[0]).toContain('[not-a-folder]');
-});
+it.effect('runCommand sync names a file where a synced folder belongs as not a folder', () =>
+  Effect.gen(function* () {
+    const result = yield* run(['sync'], { ...syncProjectFiles, 'docs/stomme/shared': 'x' });
 
-it('runCommand guides writes the guides to a folder relative to the working directory', async () => {
-  const [result, exists] = await runOnDisk(
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const root = yield* writeProject({});
-      const outcome = yield* runCommand(['guides', 'out/guides'], root);
+    expect(result.lines).toHaveLength(1);
+    expect(result.lines[0]).toContain('docs/stomme/shared');
+    expect(result.lines[0]).toContain('[not-a-folder]');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-      return [outcome, yield* fileSystem.exists(`${root}/out/guides/layers/pi/guide.md`)] as const;
-    }),
-  );
+it.effect('runCommand guides writes the guides to a folder relative to the working directory', () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const root = yield* writeProject({});
+    const result = yield* runCommand(['guides', 'out/guides'], root);
+    const exists = yield* fileSystem.exists(`${root}/out/guides/layers/pi/guide.md`);
 
-  expect(result).toEqual({ exitCode: 0, lines: [] });
-  expect(exists).toBe(true);
-});
+    expect(result).toEqual({ exitCode: 0, lines: [] });
+    expect(exists).toBe(true);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it.each([
+it.effect.each([
   { name: 'guides without a folder', commandArguments: ['guides'] },
   { name: 'guides with an empty folder', commandArguments: ['guides', ''] },
   { name: 'an argument after sync', commandArguments: ['sync', 'now'] },
-])('runCommand exits 1 with the usage for $name', async ({ commandArguments }) => {
-  const result = await run(commandArguments, {});
+])('runCommand exits 1 with the usage for $name', ({ commandArguments }) =>
+  Effect.gen(function* () {
+    const result = yield* run(commandArguments, {});
 
-  expect(result.exitCode).toBe(1);
-  expect(result.lines[0]).toContain('stomme guides <dir>');
-});
+    expect(result.exitCode).toBe(1);
+    expect(result.lines[0]).toContain('stomme guides <dir>');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);

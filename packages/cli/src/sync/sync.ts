@@ -104,28 +104,31 @@ const unownedFiles = (root: string, owned: ReadonlySet<string>): Files<string[]>
     return stale;
   });
 
-const blockLinkProblem = (root: string, block: string, files: readonly SyncedFile[]) =>
-  Effect.gen(function* () {
-    const synced = new Set(files.map(({ key }) => `${syncedFolder}/${key}`));
+const blockLinkProblem = Effect.fn('blockLinkProblem')(function* (
+  root: string,
+  block: string,
+  files: readonly SyncedFile[],
+) {
+  const synced = new Set(files.map(({ key }) => `${syncedFolder}/${key}`));
 
-    for (const target of linkTargets(block)) {
-      const link = relativeLink(target);
-      const resolved = link === undefined ? undefined : resolveLink('', link.path);
-      const isSynced = resolved !== undefined && synced.has(resolved);
+  for (const target of linkTargets(block)) {
+    const link = relativeLink(target);
+    const resolved = link === undefined ? undefined : resolveLink('', link.path);
+    const isSynced = resolved !== undefined && synced.has(resolved);
 
-      if (link === undefined || isSynced) {
-        continue;
-      }
-
-      const exists = resolved !== undefined && (yield* entryKind(join(root, resolved))) === 'file';
-
-      if (!exists) {
-        return target;
-      }
+    if (link === undefined || isSynced) {
+      continue;
     }
 
-    return undefined;
-  });
+    const exists = resolved !== undefined && (yield* entryKind(join(root, resolved))) === 'file';
+
+    if (!exists) {
+      return target;
+    }
+  }
+
+  return undefined;
+});
 
 // The markers claim the block for stomme. With no record, as on a project's first sync, the
 // block is replaced; with a record, only a block that still matches its hash is.
@@ -203,51 +206,50 @@ const planManifest = (
 
 // Checks everything before the first write, so a refusal leaves the project as it was. The
 // record is written last, so a run that stops early is repeated in full.
-export const syncProject = (
+export const syncProject = Effect.fn('syncProject')(function* (
   root: string,
   { foundation: foundationFolder, version, packagePins }: Release,
-): Effect.Effect<void, SyncRefusal | PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const config = yield* readConfig(root);
-    const foundation = yield* readFoundation(foundationFolder);
-    const files = syncedSet(foundation, config.layers);
-    const broken = brokenLink(files);
+): Effect.fn.Return<void, SyncRefusal | PlatformError.PlatformError, FileSystem.FileSystem> {
+  const config = yield* readConfig(root);
+  const foundation = yield* readFoundation(foundationFolder);
+  const files = syncedSet(foundation, config.layers);
+  const broken = brokenLink(files);
 
-    if (broken !== undefined) {
-      const path = `${syncedFolder}/${broken.path}`;
+  if (broken !== undefined) {
+    const path = `${syncedFolder}/${broken.path}`;
 
-      yield* refuse({ reason: 'broken-link', path, target: broken.target });
-    }
+    return yield* refuse({ reason: 'broken-link', path, target: broken.target });
+  }
 
-    const record = yield* readRecordAt(root, recordPath);
-    const plan = yield* planOwned(root, syncedFolder, files, record);
-    const owned = new Set([...Object.keys(plan.hashes), ...Object.keys(record?.files ?? {})]);
-    const staleInFolder = yield* unownedFiles(root, owned);
-    const block = yield* planBlock(root, config, files, record);
-    const manifest = yield* planManifest(root, packagePins);
-    const staleBesideAgents = yield* staleStagingIn(root, '.');
+  const record = yield* readRecordAt(root, recordPath);
+  const plan = yield* planOwned(root, syncedFolder, files, record);
+  const owned = new Set([...Object.keys(plan.hashes), ...Object.keys(record?.files ?? {})]);
+  const staleInFolder = yield* unownedFiles(root, owned);
+  const block = yield* planBlock(root, config, files, record);
+  const manifest = yield* planManifest(root, packagePins);
+  const staleBesideAgents = yield* staleStagingIn(root, '.');
 
-    for (const path of [...staleInFolder, ...staleBesideAgents]) {
-      yield* removeFile(root, path);
-    }
+  for (const path of [...staleInFolder, ...staleBesideAgents]) {
+    yield* removeFile(root, path);
+  }
 
-    for (const file of plan.writes) {
-      yield* writeFile(root, `${syncedFolder}/${file.key}`, file.content);
-    }
+  for (const file of plan.writes) {
+    yield* writeFile(root, `${syncedFolder}/${file.key}`, file.content);
+  }
 
-    if (block.text !== undefined) {
-      yield* writeFile(root, agentsFile, block.text);
-    }
+  if (block.text !== undefined) {
+    yield* writeFile(root, agentsFile, block.text);
+  }
 
-    if (manifest !== undefined) {
-      yield* writeFile(root, manifestFile, manifest);
-    }
+  if (manifest !== undefined) {
+    yield* writeFile(root, manifestFile, manifest);
+  }
 
-    for (const key of plan.deletes) {
-      yield* removeFile(root, `${syncedFolder}/${key}`);
-    }
+  for (const key of plan.deletes) {
+    yield* removeFile(root, `${syncedFolder}/${key}`);
+  }
 
-    const nextRecord = { version, agents: block.digest, files: plan.hashes };
+  const nextRecord = { version, agents: block.digest, files: plan.hashes };
 
-    yield* writeFile(root, recordPath, renderRecord(nextRecord));
-  });
+  return yield* writeFile(root, recordPath, renderRecord(nextRecord));
+});

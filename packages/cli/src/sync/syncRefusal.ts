@@ -1,48 +1,63 @@
-import { Data, Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 
-import type { Problem } from '../problem.ts';
-import type { BlockSearch } from './agentsBlock.ts';
+import { rules } from '../rule.ts';
+import type { Rule } from '../rule.ts';
 
-type BrokenBlock = Extract<BlockSearch, { readonly kind: 'broken' }>;
+const isRule = (input: unknown): input is Rule =>
+  typeof input === 'string' && Object.hasOwn(rules, input);
 
-export type Refusal =
-  | {
-      readonly reason: 'broken-installation' | 'no-stomme';
-      readonly path: string;
-      readonly problems: readonly Problem[];
-    }
-  | {
-      readonly reason: 'block-link' | 'broken-link';
-      readonly path: string;
-      readonly target: string;
-    }
-  | {
-      readonly reason: 'block-markers';
-      readonly path: string;
-      readonly problem: BrokenBlock['problem'];
-      readonly marker: BrokenBlock['marker'];
-    }
-  | {
-      readonly reason: 'malformed-record' | 'package-manifest';
-      readonly path: string;
-      readonly problem: string;
-    }
-  | {
-      readonly reason:
-        | 'edited'
-        | 'extra-file'
-        | 'not-a-directory'
-        | 'not-a-file'
-        | 'not-a-folder'
-        | 'not-text'
-        | 'symbolic-link';
-      readonly path: string;
-    };
+const problemSchema = Schema.Struct({
+  rule: Schema.declare(isRule),
+  path: Schema.String,
+  message: Schema.String,
+  line: Schema.optional(Schema.Number),
+  key: Schema.optionalKey(Schema.String),
+});
 
-export type RefusalReason = Refusal['reason'];
+const refusalSchema = Schema.Union([
+  Schema.Struct({
+    reason: Schema.Literals(['broken-installation', 'no-stomme']),
+    path: Schema.String,
+    problems: Schema.Array(problemSchema),
+  }),
+  Schema.Struct({
+    reason: Schema.Literals(['block-link', 'broken-link']),
+    path: Schema.String,
+    target: Schema.String,
+  }),
+  Schema.Struct({
+    reason: Schema.Literal('block-markers'),
+    path: Schema.String,
+    problem: Schema.Literals(['duplicate', 'reversed', 'unpaired']),
+    marker: Schema.Literals(['end', 'start']),
+  }),
+  Schema.Struct({
+    reason: Schema.Literals(['malformed-record', 'package-manifest']),
+    path: Schema.String,
+    problem: Schema.String,
+  }),
+  Schema.Struct({
+    reason: Schema.Literals([
+      'edited',
+      'extra-file',
+      'not-a-directory',
+      'not-a-file',
+      'not-a-folder',
+      'not-text',
+      'symbolic-link',
+    ]),
+    path: Schema.String,
+  }),
+]);
+
+export type Refusal = typeof refusalSchema.Type;
+
+export type RefusalReason = (typeof refusalSchema.Type)['reason'];
 
 // Sync and guides refuse before they write, so a refusal leaves every file as it was.
-export class SyncRefusal extends Data.TaggedError('SyncRefusal')<{ readonly refusal: Refusal }> {}
+export class SyncRefusal extends Schema.TaggedError<SyncRefusal>()('SyncRefusal', {
+  refusal: refusalSchema,
+}) {}
 
 export const refuse = (refusal: Refusal): Effect.Effect<never, SyncRefusal> =>
   Effect.fail(new SyncRefusal({ refusal }));

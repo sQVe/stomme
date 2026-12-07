@@ -50,51 +50,47 @@ export const readRelease: Effect.Effect<
 
 const typescriptGuideKey = 'languages/typescript/guide.md';
 
-const readFile = (folder: string, key: string) =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const content = yield* fileSystem.readFileString(join(folder, key));
+const readFile = Effect.fn('readFile')(function* (folder: string, key: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const content = yield* fileSystem.readFileString(join(folder, key));
 
-    return { key, content };
-  });
+  return { key, content };
+});
 
-const sharedKeys = (folder: string) =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const entries = yield* fileSystem.readDirectory(join(folder, 'shared'), { recursive: true });
-    const keys = entries.map((entry) => `shared/${entry.split('\\').join('/')}`);
-    const kinds = yield* Effect.all(keys.map((key) => pathKind(join(folder, key))));
+const sharedKeys = Effect.fn('sharedKeys')(function* (folder: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const entries = yield* fileSystem.readDirectory(join(folder, 'shared'), { recursive: true });
+  const keys = entries.map((entry) => `shared/${entry.split('\\').join('/')}`);
+  const kinds = yield* Effect.all(keys.map((key) => pathKind(join(folder, key))));
 
-    return keys.filter((_key, index) => kinds[index] === 'file');
-  });
+  return keys.filter((_key, index) => kinds[index] === 'file');
+});
 
-const layerGuideKeys = (folder: string) =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const names = yield* fileSystem.readDirectory(join(folder, 'layers'));
-    const keys = names.map((name) => `layers/${name}/guide.md`);
-    const kinds = yield* Effect.all(keys.map((key) => pathKind(join(folder, key))));
+const layerGuideKeys = Effect.fn('layerGuideKeys')(function* (folder: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const names = yield* fileSystem.readDirectory(join(folder, 'layers'));
+  const keys = names.map((name) => `layers/${name}/guide.md`);
+  const kinds = yield* Effect.all(keys.map((key) => pathKind(join(folder, key))));
 
-    return names.filter((_name, index) => kinds[index] === 'file');
-  });
+  return names.filter((_name, index) => kinds[index] === 'file');
+});
 
-export const readFoundation = (
+export const readFoundation = Effect.fn('readFoundation')(function* (
   folder: string,
-): Effect.Effect<Foundation, PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const keys = yield* sharedKeys(folder);
-    const shared = yield* Effect.all(keys.map((key) => readFile(folder, key)));
-    const typescriptGuide = yield* readFile(folder, typescriptGuideKey);
-    const layerNames = yield* layerGuideKeys(folder);
+): Effect.fn.Return<Foundation, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const keys = yield* sharedKeys(folder);
+  const shared = yield* Effect.all(keys.map((key) => readFile(folder, key)));
+  const typescriptGuide = yield* readFile(folder, typescriptGuideKey);
+  const layerNames = yield* layerGuideKeys(folder);
 
-    const guides = yield* Effect.all(
-      layerNames.map((name) =>
-        Effect.map(readFile(folder, `layers/${name}/guide.md`), (guide) => [name, guide] as const),
-      ),
-    );
+  const guides = yield* Effect.all(
+    layerNames.map((name) =>
+      Effect.map(readFile(folder, `layers/${name}/guide.md`), (guide) => [name, guide] as const),
+    ),
+  );
 
-    return { shared, typescriptGuide, layerGuides: Object.fromEntries(guides) };
-  });
+  return { shared, typescriptGuide, layerGuides: Object.fromEntries(guides) };
+});
 
 const byKey = (files: readonly SyncedFile[]) =>
   files.toSorted((left, right) => (left.key < right.key ? -1 : 1));
