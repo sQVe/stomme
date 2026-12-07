@@ -96,7 +96,7 @@ it.effect('the workflow runs only pnpm scripts that the root package defines', (
   Effect.gen(function* () {
     const manifest = yield* readText(repositoryRoot, 'package.json');
     const workflow = yield* readText(repositoryRoot, workflowFile);
-    const scripts = yield* Schema.decodeUnknownEffect(scriptsSchema)(manifest);
+    const scripts = yield* Schema.decodeEffect(scriptsSchema)(manifest);
 
     const called = [...workflow.matchAll(pnpmScriptCall)]
       .map((match) => match[1])
@@ -259,7 +259,7 @@ it.effect(
     Effect.gen(function* () {
       const manifest = yield* readText(repositoryRoot, 'package.json');
 
-      const scripts = yield* Schema.decodeUnknownEffect(scriptsSchema)(manifest);
+      const scripts = yield* Schema.decodeEffect(scriptsSchema)(manifest);
       const packages = ['@sqve/stomme', '@sqve/stomme-ts-imports', '@sqve/stomme-ts-style'];
 
       const files: Record<string, string> = {
@@ -290,7 +290,7 @@ it.effect(
       });
 
       const paths = Object.keys(files).filter((path) => path.endsWith('/CHANGELOG.md'));
-      const changelogs = yield* Effect.all(paths.map((path) => readText(folder, path)));
+      const changelogs = yield* Effect.forEach(paths, (path) => readText(folder, path));
       const cliArguments = yield* readText(folder, 'cli-arguments');
 
       const versioned = { result, changelogs, cliArguments };

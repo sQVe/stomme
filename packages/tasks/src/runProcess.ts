@@ -4,7 +4,7 @@ import type * as ChildProcess from 'effect/process/ChildProcess';
 import { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
 export const processOutputSchema = Schema.Struct({
-  exitCode: Schema.Number,
+  exitCode: Schema.Int,
   stdout: Schema.String,
   stderr: Schema.String,
 });

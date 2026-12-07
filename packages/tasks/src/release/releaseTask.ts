@@ -78,9 +78,9 @@ const pack = (root: string, request: PackRequest): TaskResult =>
       PackRefused: ({ refusal }) => Effect.succeed(failed([`task: ${refusalLine(refusal)}`])),
       PackFailed: ({ path, output }) =>
         Effect.succeed(failed([`task: could not pack ${path}:`, output.trimEnd()])),
-      RegistryFailure: ({ name, version, output }) =>
+      RegistryFailure: ({ packageName, version, output }) =>
         Effect.succeed(
-          failed([`task: could not ask npm for ${name}@${version}:`, output.trimEnd()]),
+          failed([`task: could not ask npm for ${packageName}@${version}:`, output.trimEnd()]),
         ),
       InvalidManifest: ({ path, message }) =>
         Effect.succeed(failed([`task: ${path} is not a usable manifest: ${message}`])),

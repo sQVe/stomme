@@ -78,6 +78,33 @@ it.effect.each(selections)(
     }).pipe(Effect.provide(services)),
 );
 
+it.effect('initProject with the effect layer makes Effect suggestions fail the type-check', () =>
+  Effect.gen(function* () {
+    const files = yield* inFolder({}, (root, release) =>
+      Effect.gen(function* () {
+        yield* initProject(root, { name: 'demo', layers: ['effect'] }, release);
+
+        return yield* textsIn(root);
+      }),
+    );
+
+    const manifest: unknown = JSON.parse(files['package.json'] ?? '{}');
+    const tsconfig: unknown = JSON.parse(files['tsconfig.json'] ?? '{}');
+
+    expect(manifest).toHaveProperty('scripts.typecheck', 'effect-tsgo tsc --noEmit');
+
+    expect(tsconfig).toHaveProperty(
+      'compilerOptions.plugins',
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: '@effect/language-service',
+          ignoreEffectSuggestionsInTscExitCode: false,
+        }),
+      ]),
+    );
+  }).pipe(Effect.provide(services)),
+);
+
 it.effect(
   'initProject pins the sync and the OCR workflow to the release commit with the version',
   () =>

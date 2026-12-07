@@ -99,11 +99,9 @@ const droppedStates = (
     .filter(([key]) => !owned.has(key))
     .toSorted(([left], [right]) => (left < right ? -1 : 1));
 
-  const states = dropped.map(([key, recorded]) =>
+  return Effect.forEach(dropped, ([key, recorded]) =>
     Effect.map(fileState(root, key), (state) => ({ key, state, recorded })),
   );
-
-  return Effect.all(states);
 };
 
 const readRulesForCheck = (root: string) =>
@@ -148,14 +146,12 @@ const syncedFileProblems = (
     const ocrFiles = renderOcrRules(foundation, config, project.rules);
     const files = [...guides, ...ocrFiles];
 
-    const owned = yield* Effect.all(
-      files.map(({ key, content }) => {
-        const canRenderFile = canRenderProjectRules || key !== ocrRuleFile;
-        const expected = canRenderFile ? contentHash(content) : undefined;
+    const owned = yield* Effect.forEach(files, ({ key, content }) => {
+      const canRenderFile = canRenderProjectRules || key !== ocrRuleFile;
+      const expected = canRenderFile ? contentHash(content) : undefined;
 
-        return Effect.map(fileState(root, key), (state): OwnedState => ({ key, expected, state }));
-      }),
-    );
+      return Effect.map(fileState(root, key), (state): OwnedState => ({ key, expected, state }));
+    });
 
     const dropped = yield* droppedStates(root, files, record, canRenderProjectRules);
     const present = yield* readPresentKeys(root);

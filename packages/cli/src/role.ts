@@ -100,8 +100,7 @@ export const checkRoles = Effect.fn('checkRoles')(function* (
   paths: Readonly<Record<string, string>>,
 ): Effect.fn.Return<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> {
   const entries = Object.entries(paths).toSorted(byRoleName);
-  const checks = entries.map(([name, path]) => roleProblem(root, name, path));
-  const problems = yield* Effect.all(checks);
+  const problems = yield* Effect.forEach(entries, ([name, path]) => roleProblem(root, name, path));
 
   const pathProblems = problems.filter((problem) => problem !== undefined);
   const validEntries = entries.filter((_entry, index) => problems[index] === undefined);

@@ -38,7 +38,7 @@ export const readReleaseCommit = Effect.fn('readReleaseCommit')(function* (
   }
 
   const text = yield* fileSystem.readFileString(file);
-  const { commit } = yield* Schema.decodeUnknownEffect(releaseFileSchema)(text);
+  const { commit } = yield* Schema.decodeEffect(releaseFileSchema)(text);
 
   return commit;
 });

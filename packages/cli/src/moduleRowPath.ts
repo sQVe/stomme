@@ -51,7 +51,7 @@ const entryProblem = Effect.fn('entryProblem')(function* (root: string, row: Mod
 
   const candidates = sourceExtensions.map((extension) => posix.join(root, `${entry}.${extension}`));
 
-  const kinds = yield* Effect.all(candidates.map((path) => pathKind(path)));
+  const kinds = yield* Effect.forEach(candidates, (path) => pathKind(path));
 
   if (kinds.includes('file')) {
     return undefined;
@@ -67,7 +67,7 @@ const entryProblem = Effect.fn('entryProblem')(function* (root: string, row: Mod
 
 const rowProblems = Effect.fn('rowProblems')(function* (root: string, row: ModuleRow) {
   const expected = pathsOf(row);
-  const kinds = yield* Effect.all(expected.map(({ path }) => pathKind(posix.join(root, path))));
+  const kinds = yield* Effect.forEach(expected, ({ path }) => pathKind(posix.join(root, path)));
   const missing = expected.filter((path, index) => kinds[index] !== path.kind);
 
   if (missing.some(({ kind }) => kind === 'directory')) {
@@ -83,6 +83,7 @@ export const checkModuleRowPaths = (
   root: string,
   modules: readonly ModuleRow[],
 ): Effect.Effect<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.map(Effect.all(modules.map((row) => rowProblems(root, row))), (problems) =>
-    problems.flat(),
+  Effect.map(
+    Effect.forEach(modules, (row) => rowProblems(root, row)),
+    (problems) => problems.flat(),
   );

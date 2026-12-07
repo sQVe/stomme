@@ -361,7 +361,7 @@ export const rules = {
   },
   'effect-diagnostics': {
     summary:
-      'The check type-checks each Effect package with `effect-tsgo`, so Effect errors and warnings fail it.',
+      'The check type-checks each Effect package with `effect-tsgo`, so its errors, warnings, and suggestions fail it.',
     owner: { layer: 'effect' },
     applies: 'a package that imports `effect` or an `effect/*` module',
     fields: [],

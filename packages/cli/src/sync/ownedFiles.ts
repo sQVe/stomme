@@ -271,7 +271,7 @@ export const staleStagingIn = Effect.fn('staleStagingIn')(function* (
   const names = yield* fileSystem.readDirectory(pathFrom(base, folder));
   const stagingNames = names.filter((name) => isStagingName(name));
   const candidates = stagingNames.map((name) => join(folder, name));
-  const kinds = yield* Effect.all(candidates.map((path) => entryKind(pathFrom(base, path))));
+  const kinds = yield* Effect.forEach(candidates, (path) => entryKind(pathFrom(base, path)));
 
   return candidates.filter((_path, index) => kinds[index] === 'file');
 });

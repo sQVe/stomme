@@ -341,7 +341,9 @@ const ordinaryRules: Rules = {
       },
     },
   ],
-  'unicorn/no-array-method-this-argument': 'warn',
+  // It reads any method named like an array method as one, such as `Effect.forEach(items, run)`, and
+  // reports its second argument as `thisArg`.
+  'unicorn/no-array-method-this-argument': 'off',
   'unicorn/no-await-expression-member': 'warn',
   'unicorn/no-unreadable-array-destructuring': 'warn',
   'unicorn/no-useless-collection-argument': 'warn',

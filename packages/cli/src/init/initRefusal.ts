@@ -48,7 +48,10 @@ export type InitRefusalDetail = typeof initRefusalDetailSchema.Type;
 export const refused = (refusal: InitRefusalDetail): Refused => ({ kind: 'refused', refusal });
 
 // Init refuses before it writes, so a refusal leaves the folder as it was.
-export class InitRefusal extends Schema.TaggedError<InitRefusal>()('InitRefusal', {
+export class InitRefusal extends Schema.TaggedError<
+  InitRefusal,
+  { readonly brand: unique symbol }
+>()('InitRefusal', {
   refusal: initRefusalDetailSchema,
 }) {}
 

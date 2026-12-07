@@ -30,7 +30,7 @@ const pathsNotOfKind = Effect.fn('pathsNotOfKind')(function* (
   paths: readonly string[],
   kind: PathKind,
 ) {
-  const kinds = yield* Effect.all(paths.map((path) => pathKind(join(repositoryRoot, path))));
+  const kinds = yield* Effect.forEach(paths, (path) => pathKind(join(repositoryRoot, path)));
 
   return paths.filter((_path, index) => kinds[index] !== kind);
 });
@@ -85,8 +85,10 @@ it.effect('each layer guide lists exactly the rules its layer owns', () =>
     const names = yield* listRepository('foundation/layers');
 
     const layerNames = names.toSorted();
-    const reads = layerNames.map((name) => readRepository(`foundation/layers/${name}/guide.md`));
-    const guides = yield* Effect.all(reads);
+
+    const guides = yield* Effect.forEach(layerNames, (name) =>
+      readRepository(`foundation/layers/${name}/guide.md`),
+    );
 
     const listed = guides.map((guide) => [...guide.matchAll(guideRuleId)].map((match) => match[1]));
 
@@ -109,8 +111,9 @@ it.effect(
     Effect.gen(function* () {
       const names = yield* listRepository('foundation/layers');
 
-      const reads = names.map((name) => readRepository(`foundation/layers/${name}/layer.toml`));
-      const manifests = yield* Effect.all(reads);
+      const manifests = yield* Effect.forEach(names, (name) =>
+        readRepository(`foundation/layers/${name}/layer.toml`),
+      );
 
       const dependencies = manifests.map((manifest) => {
         const { requires, conflicts } = parseToml(manifest);

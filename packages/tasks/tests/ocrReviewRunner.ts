@@ -130,9 +130,9 @@ const observationSchema = Schema.fromJsonString(
     warnings: Schema.Array(Schema.String),
     failures: Schema.Array(Schema.String),
     summary: Schema.String,
-    fetched: Schema.Array(Schema.Number),
-    updated: Schema.Array(Schema.Struct({ comment_id: Schema.Number, body: Schema.String })),
-    created: Schema.Array(Schema.Struct({ issue_number: Schema.Number, body: Schema.String })),
+    fetched: Schema.Array(Schema.Int),
+    updated: Schema.Array(Schema.Struct({ comment_id: Schema.Int, body: Schema.String })),
+    created: Schema.Array(Schema.Struct({ issue_number: Schema.Int, body: Schema.String })),
   }),
 );
 

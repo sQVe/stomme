@@ -10,7 +10,7 @@ const problemSchema = Schema.Struct({
   rule: Schema.declare(isRule),
   path: Schema.String,
   message: Schema.String,
-  line: Schema.optional(Schema.Number),
+  line: Schema.optional(Schema.Int),
   key: Schema.optionalKey(Schema.String),
 });
 
@@ -48,14 +48,17 @@ const refusalSchema = Schema.Union([
 export type Refusal = typeof refusalSchema.Type;
 
 // Sync and guides refuse before they write, so a refusal leaves every file as it was.
-export class SyncRefusal extends Schema.TaggedError<SyncRefusal>()('SyncRefusal', {
+export class SyncRefusal extends Schema.TaggedError<
+  SyncRefusal,
+  { readonly brand: unique symbol }
+>()('SyncRefusal', {
   refusal: refusalSchema,
 }) {}
 
-export class InstallationRefusal extends Schema.TaggedError<InstallationRefusal>()(
-  'InstallationRefusal',
-  { problems: Schema.Array(problemSchema) },
-) {}
+export class InstallationRefusal extends Schema.TaggedError<
+  InstallationRefusal,
+  { readonly brand: unique symbol }
+>()('InstallationRefusal', { problems: Schema.Array(problemSchema) }) {}
 
 export const refuse = (refusal: Refusal): Effect.Effect<never, SyncRefusal> =>
   Effect.fail(new SyncRefusal({ refusal }));

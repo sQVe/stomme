@@ -26,8 +26,11 @@ export type Publication = 'published' | 'unpublished' | 'unknown';
 
 type SelectedPackage = PackageManifest & Pick<PackedPackage, 'publish'>;
 
-export class RegistryFailure extends Schema.TaggedError<RegistryFailure>()('RegistryFailure', {
-  name: Schema.String,
+export class RegistryFailure extends Schema.TaggedError<
+  RegistryFailure,
+  { readonly brand: unique symbol }
+>()('RegistryFailure', {
+  packageName: Schema.String,
   version: Schema.String,
   output: Schema.String,
 }) {}
@@ -55,14 +58,20 @@ const packRefusalSchema = Schema.Union([
 
 export type PackRefusal = typeof packRefusalSchema.Type;
 
-export class PackRefused extends Schema.TaggedError<PackRefused>()('PackRefused', {
+export class PackRefused extends Schema.TaggedError<
+  PackRefused,
+  { readonly brand: unique symbol }
+>()('PackRefused', {
   refusal: packRefusalSchema,
 }) {}
 
-export class PackFailed extends Schema.TaggedError<PackFailed>()('PackFailed', {
-  path: Schema.String,
-  output: Schema.String,
-}) {}
+export class PackFailed extends Schema.TaggedError<PackFailed, { readonly brand: unique symbol }>()(
+  'PackFailed',
+  {
+    path: Schema.String,
+    output: Schema.String,
+  },
+) {}
 
 // `npm view` exits 0 for a version it finds and reports E404 for a version or a package it does
 // not. Any other failure, such as an unreachable registry, says nothing about the version.
@@ -83,7 +92,7 @@ const isPublished = Effect.fn('isPublished')(function* (
   const publication = publicationOf(result);
 
   if (publication === 'unknown') {
-    return yield* new RegistryFailure({ name, version, output: result.output });
+    return yield* new RegistryFailure({ packageName: name, version, output: result.output });
   }
 
   return publication === 'published';
@@ -238,8 +247,10 @@ export const packRelease = Effect.fn('packRelease')(function* (
 
   yield* checkReleasePins(root, manifestsToPack);
 
-  const packEach = manifestsToPack.map((manifest) => packPackage(root, manifest, output));
-  const packing = Effect.all(packEach);
+  const packing = Effect.forEach(manifestsToPack, (manifest) =>
+    packPackage(root, manifest, output),
+  );
+
   const cliFolder = join(root, dirname(cli.path));
   const packed = yield* withReleaseFile(cliFolder, commit, packing);
 

@@ -269,10 +269,10 @@ it.effect('syncProject removes stale staging files in the synced folder and besi
     const found = yield* inProject(projectFiles, (setup) =>
       Effect.gen(function* () {
         yield* sync(setup);
-        yield* Effect.all(staging.map((path) => writeText(setup.root, path, 'half')));
+        yield* Effect.forEach(staging, (path) => writeText(setup.root, path, 'half'));
         yield* sync(setup);
 
-        return yield* Effect.all(staging.map((path) => fileExists(setup.root, path)));
+        return yield* Effect.forEach(staging, (path) => fileExists(setup.root, path));
       }),
     );
 

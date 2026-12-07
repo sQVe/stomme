@@ -108,8 +108,8 @@ export const readProjectRules = Effect.fn('readProjectRules')(function* (
     return yield* refuse({ reason: 'ocr-rules', path: projectRuleFile, problem: parsed.reason });
   }
 
-  const rules = yield* Effect.all(
-    parsed.rules.rules.map((rule, index) => withRuleText(root, rule, index)),
+  const rules = yield* Effect.forEach(parsed.rules.rules, (rule, index) =>
+    withRuleText(root, rule, index),
   );
 
   return { ...parsed.rules, rules };

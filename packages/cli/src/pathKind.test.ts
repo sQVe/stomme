@@ -29,7 +29,7 @@ it.effect('pathKind tells a file, a directory, and a missing path apart', () =>
     const root = yield* writeProject({ 'folder/file.txt': '' });
     const paths = ['folder/file.txt', 'folder', 'gone', 'folder/file.txt/child'];
 
-    const kinds = yield* Effect.all(paths.map((path) => pathKind(join(root, path))));
+    const kinds = yield* Effect.forEach(paths, (path) => pathKind(join(root, path)));
 
     expect(kinds).toEqual(['file', 'directory', 'missing', 'missing']);
   }).pipe(Effect.provide(NodeServices.layer)),
@@ -56,7 +56,7 @@ it.effect('isSymbolicLink is false for a file, a directory, and a missing path',
     const root = yield* writeProject({ 'folder/file.txt': '' });
     const paths = ['folder/file.txt', 'folder', 'gone'];
 
-    const links = yield* Effect.all(paths.map((path) => isSymbolicLink(join(root, path))));
+    const links = yield* Effect.forEach(paths, (path) => isSymbolicLink(join(root, path)));
 
     expect(links).toEqual([false, false, false]);
   }).pipe(Effect.provide(NodeServices.layer)),

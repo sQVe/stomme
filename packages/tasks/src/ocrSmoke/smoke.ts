@@ -47,15 +47,24 @@ const previewSchema = Schema.fromJsonString(
   }),
 );
 
-class InvalidOutput extends Schema.TaggedError<InvalidOutput>()('InvalidOutput', {
-  command: Schema.String,
-  expected: Schema.String,
-  output: processOutputSchema,
-}) {}
+class InvalidOutput extends Schema.TaggedError<InvalidOutput, { readonly brand: unique symbol }>()(
+  'InvalidOutput',
+  {
+    command: Schema.String,
+    expected: Schema.String,
+    output: processOutputSchema,
+  },
+) {}
 
-class InvalidPin extends Schema.TaggedError<InvalidPin>()('InvalidPin', { path: Schema.String }) {}
+class InvalidPin extends Schema.TaggedError<InvalidPin, { readonly brand: unique symbol }>()(
+  'InvalidPin',
+  { path: Schema.String },
+) {}
 
-class VersionMismatch extends Schema.TaggedError<VersionMismatch>()('VersionMismatch', {
+class VersionMismatch extends Schema.TaggedError<
+  VersionMismatch,
+  { readonly brand: unique symbol }
+>()('VersionMismatch', {
   pinned: Schema.String,
   installed: Schema.String,
 }) {}
@@ -64,7 +73,7 @@ const checkVersion = Effect.fn('checkVersion')(function* (installation: OcrInsta
   const fileSystem = yield* FileSystem.FileSystem;
   const text = yield* fileSystem.readFileString(join(installation.root, packagePath));
 
-  const manifest = yield* Schema.decodeUnknownEffect(manifestSchema)(text).pipe(
+  const manifest = yield* Schema.decodeEffect(manifestSchema)(text).pipe(
     Effect.mapError(() => new InvalidPin({ path: packagePath })),
   );
 
@@ -137,7 +146,7 @@ const preview = Effect.fn('preview')(function* (
     'json',
   ]);
 
-  return yield* Schema.decodeUnknownEffect(previewSchema)(output.stdout).pipe(
+  return yield* Schema.decodeEffect(previewSchema)(output.stdout).pipe(
     Effect.mapError(
       () =>
         new InvalidOutput({

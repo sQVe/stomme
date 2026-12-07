@@ -14,8 +14,10 @@ it.effect(
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const files = yield* ruleTableFiles(repositoryRoot);
-      const reads = files.map((file) => fileSystem.readFileString(join(repositoryRoot, file.path)));
-      const committed = yield* Effect.all(reads);
+
+      const committed = yield* Effect.forEach(files, (file) =>
+        fileSystem.readFileString(join(repositoryRoot, file.path)),
+      );
 
       const stale = files
         .filter((file, index) => committed[index] !== file.text)

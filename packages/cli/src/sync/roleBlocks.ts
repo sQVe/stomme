@@ -30,19 +30,6 @@ interface Comment {
   readonly containers: readonly Container[];
 }
 
-type InvalidBlockReason = 'empty-block' | 'misplaced-marker' | 'nested-marker' | 'unknown-role';
-
-class InvalidRoleBlockError extends Error {
-  readonly reason: InvalidBlockReason;
-
-  constructor(reason: InvalidBlockReason, message: string) {
-    super(message);
-
-    this.name = 'InvalidRoleBlockError';
-    this.reason = reason;
-  }
-}
-
 const markerPattern = /^<!-- role:(?<role>.*) -->$/u;
 const tabWidth = 4;
 const notLastLine = 'a marked block is a list item whose marker ends its last line';
@@ -101,10 +88,7 @@ const markerOf = (lines: readonly string[], { value, position }: Html): Marker |
   }
 
   if (!isRole(role)) {
-    throw new InvalidRoleBlockError(
-      'unknown-role',
-      `a block is marked for the unknown role \`${role}\``,
-    );
+    throw new Error(`a block is marked for the unknown role \`${role}\``);
   }
 
   return { role, start: position.start, end: position.end };
@@ -125,17 +109,14 @@ const itemAround = (containers: readonly Container[]) => {
   const [item, ...nestedContainers] = containers;
 
   if (item?.type === 'blockquote' || nestedContainers.length > 0) {
-    throw new InvalidRoleBlockError(
-      'nested-marker',
-      'a marked block is a top-level list item, not a nested one',
-    );
+    throw new Error('a marked block is a top-level list item, not a nested one');
   }
 
   const position = item?.position;
   const content = item?.children.at(0)?.position?.start;
 
   if (position === undefined || content === undefined) {
-    throw new InvalidRoleBlockError('misplaced-marker', notLastLine);
+    throw new Error(notLastLine);
   }
 
   return { position, content };
@@ -154,13 +135,13 @@ const blockOf = (
   const { position, content } = itemAround(containers);
 
   if (position.end.line !== marker.end.line) {
-    throw new InvalidRoleBlockError('misplaced-marker', notLastLine);
+    throw new Error(notLastLine);
   }
 
   const text = blockText(lines, content, marker.start);
 
   if (text === '') {
-    throw new InvalidRoleBlockError('empty-block', 'a marked block must contain rule text');
+    throw new Error('a marked block must contain rule text');
   }
 
   return {
