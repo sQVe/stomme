@@ -12,3 +12,5 @@ published. Run a task from the repository root with `pnpm xtask <task>`.
   in [the CLI guide](../cli/AGENTS.md). A task imports CLI code from `../cli/src` by its relative
   path, and its tests use the helpers in `../cli/tests`.
 - `src/task.ts` routes a task name to its code. `src/main.ts` is the entry point.
+- `src/release/` holds the release tasks. They run tools such as pnpm and the packed CLI as child
+  processes. Test them with a fake tool from `tests/fakeTool.ts`, never with the registry.

@@ -11,13 +11,17 @@ import type { InitRefusal, Refused } from './initRefusal.ts';
 export type ChosenCommit = { readonly kind: 'commit'; readonly commit: string } | Refused;
 
 // The release build writes this file with the commit of the release tag.
-const releaseFile = fileURLToPath(new URL('../../release.json', import.meta.url));
+export const releaseFileName = 'release.json';
+
+const releaseFile = fileURLToPath(new URL(`../../${releaseFileName}`, import.meta.url));
 
 const commitSchema = Schema.String.check(
   Schema.makeFilter(isCommit, { expected: 'a commit of 40 lowercase hex characters' }),
 );
 
 const releaseFileSchema = Schema.fromJsonString(Schema.Struct({ commit: commitSchema }));
+
+export const releaseFileText = (commit: string): string => `{ "commit": "${commit}" }\n`;
 
 // A checkout has no release file, so it knows no commit.
 export const readReleaseCommit = Effect.fn('readReleaseCommit')(function* (

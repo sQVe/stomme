@@ -1,34 +1,27 @@
 name: Package release
 
 on:
+  # A pull request packs and gates every public package and publishes nothing, so a change that
+  # breaks the packed CLI fails before a release.
+  pull_request:
   push:
-    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
-  # npm trusted publishing uses the workflow's OIDC token.
-  id-token: write
 
 jobs:
-  release:
-    name: Release
+  pack:
+    name: Pack
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
+    outputs:
+      commit: ${{ steps.pack.outputs.commit }}
     steps:
-      # Commits and pull requests made with GITHUB_TOKEN start no workflows, so the release pull
-      # request would get no required checks. A GitHub App token makes GitHub start them.
-      - name: Mint the release token
-        id: token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
-        with:
-          app-id: ${{ secrets.STOMME_APP_ID }}
-          private-key: ${{ secrets.STOMME_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -38,16 +31,167 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      # The end-to-end tests also install and run the package with Bun.
+      - run: pnpm install --frozen-lockfile
+      # A tag packs the CLI and the other versions npm lacks. A pull request packs every public
+      # package.
+      - name: Pack the release
+        id: pack
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          if [ -n "$TAG" ]; then
+            COMMIT=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
+            if ! git merge-base --is-ancestor "$COMMIT" refs/remotes/origin/main; then
+              echo "The commit of $TAG is not an ancestor of origin/main." >&2
+              exit 1
+            fi
+
+            pnpm xtask release-pack --tag "$TAG" --commit "$COMMIT" "$RUNNER_TEMP/tarballs"
+          else
+            COMMIT=$(git rev-parse HEAD)
+            pnpm xtask release-pack --all --commit "$COMMIT" "$RUNNER_TEMP/tarballs"
+          fi
+
+          printf 'commit=%s\n' "$COMMIT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tarballs
+          path: ${{ runner.temp }}/tarballs
+          if-no-files-found: error
+          overwrite: true
+
+  gate:
+    name: Gate
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.pack.outputs.commit }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarballs
+          path: ${{ runner.temp }}/tarballs
+      # Both tasks run the packed CLI in a folder outside the checkout.
+      - name: Check the workflow pins of a new project
+        shell: bash
+        env:
+          COMMIT: ${{ needs.pack.outputs.commit }}
+        run: |
+          mkdir "$RUNNER_TEMP/project"
+          pnpm --silent xtask release-pin \
+            --tarballs "$RUNNER_TEMP/tarballs" \
+            --commit "$COMMIT" \
+            "$RUNNER_TEMP/project" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Run the full check of the new project
+        shell: bash
+        run: |
+          pnpm --silent xtask release-gate \
+            --tarballs "$RUNNER_TEMP/tarballs" \
+            "$RUNNER_TEMP/project" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  check:
+    name: Check tagged commit
+    needs: pack
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.pack.outputs.commit }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.2
-      - run: pnpm install --frozen-lockfile
-      - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+      - uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
         with:
-          version-script: pnpm changeset:version
-          publish-script: pnpm run release
-          commit-message: 'chore: release version packages'
-          pr-title: 'chore: release version packages'
-          create-github-releases: true
-          github-token: ${{ steps.token.outputs.token }}
+          tool: typos,taplo
+      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
+        with:
+          install: false
+      - name: Install actionlint
+        run: |
+          mise trust
+          mise install go
+          mise install go:github.com/rhysd/actionlint/cmd/actionlint
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check
+
+  publish:
+    name: Publish
+    needs: [pack, gate, check]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      # npm trusted publishing uses the workflow's OIDC token.
+      id-token: write
+    steps:
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarballs
+          path: ${{ runner.temp }}/tarballs
+      # These are the files the gate tested. A rerun after a partial publish skips the versions
+      # that npm has, because a published version is never replaced.
+      - name: Publish the gated tarballs
+        shell: bash
+        working-directory: ${{ runner.temp }}/tarballs
+        run: |
+          jq --raw-output '.[] | [.name, .version, .file, .publish] | @tsv' packages.json |
+            while IFS=$'\t' read -r name version file publish; do
+              if [ "$publish" != true ]; then
+                continue
+              fi
+
+              if view_output=$(npm view "$name@$version" version --json 2>&1); then
+                echo "$name $version is on npm already."
+                continue
+              fi
+
+              if ! LC_ALL=C grep -qw E404 <<< "$view_output"; then
+                printf '%s\n' "$view_output" >&2
+                exit 1
+              fi
+
+              npm publish "$file" --access public
+            done
+      - name: Create the GitHub Release
+        shell: bash
+        working-directory: ${{ runner.temp }}/tarballs
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.pack.outputs.commit }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "The GitHub Release $TAG exists already."
+            exit 0
+          fi
+
+          jq --raw-output '.[] | "- `\(.name)` \(.version)"' packages.json > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" \
+            --verify-tag \
+            --target "$COMMIT" \
+            --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --generate-notes

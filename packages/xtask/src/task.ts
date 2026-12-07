@@ -1,11 +1,29 @@
 import { Effect } from 'effect';
 import type { FileSystem } from 'effect';
+import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
 import type { CommandResult } from '../../cli/src/command.ts';
+import { isReleaseTask, runReleaseTask } from './release/releaseTask.ts';
 import { writeRuleTables } from './ruleTables.ts';
 
-const usage =
-  'Usage: pnpm xtask rules\n\nWrite the rules table from the rule registry, with its synced copy and the hash in the sync record.';
+const usage = [
+  'Usage:',
+  '  pnpm xtask rules',
+  '  pnpm xtask release-pack --tag <tag> --commit <sha> <empty-folder>',
+  '  pnpm xtask release-pack --all --commit <sha> <empty-folder>',
+  '  pnpm xtask release-pin --tarballs <folder> --commit <sha> <empty-folder>',
+  '  pnpm xtask release-gate --tarballs <folder> <project-folder>',
+  '',
+  'rules         Write the rules table from the rule registry, with its synced copy and the',
+  '              hash in the sync record.',
+  'release-pack  Pack the CLI and the other public packages whose versions npm lacks. Mark',
+  '              the tarballs to publish and write the commit into the CLI package. With',
+  '              `--all`, pack every public package without asking npm.',
+  'release-pin   Run `stomme init` from the packed CLI in the folder and require its workflow',
+  '              calls to pin the commit.',
+  'release-gate  Install the packed CLI and style in the project release-pin creates, then',
+  '              sync it and run its full check. Check the packed imports plugin separately.',
+].join('\n');
 
 const failed = (reason: string): CommandResult => ({
   exitCode: 1,
@@ -26,12 +44,14 @@ const rules = (root: string) =>
 export const runTask = (
   taskArguments: readonly string[],
   root: string,
-): Effect.Effect<CommandResult, never, FileSystem.FileSystem> => {
-  const [task, ...rest] = taskArguments;
+): Effect.Effect<CommandResult, never, FileSystem.FileSystem | ChildProcessSpawner> => {
+  const [task = '', ...rest] = taskArguments;
 
   if (task === 'rules' && rest.length === 0) {
     return rules(root);
   }
 
-  return Effect.succeed({ exitCode: 1, lines: [usage] });
+  const releaseTask = isReleaseTask(task) ? runReleaseTask(task, rest, root) : undefined;
+
+  return releaseTask ?? Effect.succeed({ exitCode: 1, lines: [usage] });
 };
