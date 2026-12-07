@@ -47,6 +47,10 @@ describe('entryOutsideProblems', () => {
 
   it.each([
     { name: 'a folder with its own entry', files: ['src/cli.ts', 'src/cli/cli.tsx'] },
+    {
+      name: 'a folder whose entry is JavaScript',
+      files: ['src/host.ts', 'src/host/host.js', 'src/host/timing.ts'],
+    },
     { name: 'a folder with only tests', files: ['src/host.ts', 'src/host/host.test.ts'] },
     { name: 'a folder with only nested folders', files: ['src/host.ts', 'src/host/a/a.ts'] },
     { name: 'a test beside the folder', files: ['src/host.test.ts', 'src/host/timing.ts'] },

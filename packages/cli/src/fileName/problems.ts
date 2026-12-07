@@ -1,12 +1,19 @@
 import { posix } from 'node:path';
 
+import { sourceExtensions } from '../config/text.ts';
 import type { Problem } from '../problem.ts';
 import { isInTestsFolder, isProduction, stemOf } from './sourceTree.ts';
 import type { SourceTree } from './sourceTree.ts';
 
 const startsWithCapital = /^[A-Z]/u;
 
-const isEntry = (path: string): boolean => stemOf(path) === posix.basename(posix.dirname(path));
+// The same entry file names that `folder-module-entry` accepts for a module row.
+const isEntry = (path: string): boolean => {
+  const name = posix.basename(path);
+  const folder = posix.basename(posix.dirname(path));
+
+  return sourceExtensions.some((extension) => name === `${folder}.${extension}`);
+};
 
 // `horseSaddle` extends `horse`, while `horseshoe` is another word.
 const extendsName = (stem: string, name: string): boolean =>
@@ -47,7 +54,7 @@ const entryOutsideProblem = (path: string): Problem =>
 export const entryOutsideProblems = ({ files }: SourceTree): Problem[] => {
   const production = files.filter((path) => isProduction(path));
   const productionFolders = new Set(production.map((path) => posix.dirname(path)));
-  const entries = production.filter((path) => isEntry(path));
+  const entries = files.filter((path) => isEntry(path));
   const entryFolders = new Set(entries.map((path) => posix.dirname(path)));
 
   const isOutsideItsFolder = (path: string) => {
