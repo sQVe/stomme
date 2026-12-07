@@ -3,7 +3,7 @@ import type { FileSystem, PlatformError } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process';
 
 import { checkAdrs } from './adr/adr.ts';
-import { installationProblems, readInstallation } from './config/config.ts';
+import { configFile, installationProblems, readInstallation } from './config/config.ts';
 import type { Violation } from './config/text.ts';
 import { checkFileNames, readSourceFiles } from './fileName/fileName.ts';
 import { checkLayerUse } from './layerUse.ts';
@@ -31,7 +31,7 @@ const checkGrowth = Effect.fn('checkGrowth')(function* (
     return [];
   }
 
-  const targetConfig = yield* readTargetFile(root, target, 'stomme.toml');
+  const targetConfig = yield* readTargetFile(root, target, configFile);
 
   return growthProblems(violations, targetConfig, target.reference);
 });
