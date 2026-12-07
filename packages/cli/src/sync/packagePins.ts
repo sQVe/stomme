@@ -123,14 +123,26 @@ export const pinPackages = (
   return { kind: 'changed', text: `${JSON.stringify(plan.manifest, undefined, 2)}\n` };
 };
 
+// A manifest that parses counts as private even when its dependency fields are broken.
+const isPrivateManifest = (text: string): boolean => {
+  const parsed = readJson(text);
+
+  if (Result.isFailure(parsed) || !isJsonObject(parsed.success)) {
+    return false;
+  }
+
+  return parsed.success.private === true;
+};
+
 export const inspectPackageManifest = (
   text: string,
   pins: Readonly<Record<string, string>>,
 ): { privateProject: boolean; problems: PackagePinProblem[] } => {
+  const privateProject = isPrivateManifest(text);
   const plan = planPins(text, pins);
 
   if (plan.kind === 'broken') {
-    return { privateProject: false, problems: [{ kind: 'broken', message: plan.reason }] };
+    return { privateProject, problems: [{ kind: 'broken', message: plan.reason }] };
   }
 
   const problems = plan.changes.map(({ name, version, pinned }): PackagePinProblem => ({
@@ -138,5 +150,5 @@ export const inspectPackageManifest = (
     message: `uses \`${name}\` ${version}; the pinned version is ${pinned}; run \`stomme sync\``,
   }));
 
-  return { privateProject: plan.manifest.private === true, problems };
+  return { privateProject, problems };
 };

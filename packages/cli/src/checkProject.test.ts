@@ -72,10 +72,38 @@ it.effect('checkProject reports nothing for a complete project', () =>
 
 it.effect('checkProject still requires other parts for a private project', () =>
   Effect.gen(function* () {
-    const { LICENSE: _license, 'renovate.json': _renovate, ...files } = completeProject;
+    const {
+      LICENSE: _license,
+      'docs/development.md': _development,
+      'renovate.json': _renovate,
+      ...files
+    } = completeProject;
+
     const problems = yield* check({ ...files, 'package.json': '{"private":true}' });
 
-    expect(problems).toEqual([['renovate.json', 'required-part']]);
+    expect(problems).toEqual([
+      ['docs/development.md', 'required-part'],
+      ['renovate.json', 'required-part'],
+    ]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('checkProject skips LICENSE for a private manifest with a broken pin', () =>
+  Effect.gen(function* () {
+    const { LICENSE: _license, ...files } = completeProject;
+    const manifest = '{"private":true,"dependencies":{"@sqve/stomme-style":1}}';
+    const problems = yield* check(files, { 'package.json': manifest });
+
+    expect(problems).toEqual([['package.json', 'package-pin']]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('checkProject requires LICENSE when only a nested manifest is private', () =>
+  Effect.gen(function* () {
+    const { LICENSE: _license, ...files } = completeProject;
+    const problems = yield* check({ ...files, 'packages/app/package.json': '{"private":true}' });
+
+    expect(problems).toEqual([['LICENSE', 'required-part']]);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
