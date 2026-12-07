@@ -142,7 +142,7 @@ The [Package release workflow](../.github/workflows/package-release.yml) then ru
   init` in an empty folder. Then `release-gate` installs the project's pinned dependencies, using
   a tarball when its package name and version match. It syncs the project and runs its full check.
   Last, it lints a module table fixture with the installed style's `lint` config and requires the
-  `stomme-imports/module-boundaries` diagnostic.
+  `stomme-imports/module-boundaries` message for the fixture's forbidden import.
 - `Check tagged commit` runs `pnpm run check` on the tagged commit.
 - `Publish` waits for the gate and the repository check to pass. It publishes the tarballs whose
   versions npm lacks, the CLI last, then creates the GitHub Release.
