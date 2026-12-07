@@ -157,6 +157,41 @@ export const loadingTests: PackageTests = (context) => {
     expect(style.stdout).toContain('stomme-style(naming-convention)');
   });
 
+  it('loads the house rules from the public plugin entry without the config', async ({
+    expect,
+    onTestFinished,
+  }) => {
+    const project = join(context.consumer.directory, 'pluginOnly');
+
+    await writeFiles(project, {
+      'package.json': JSON.stringify({ name: 'plugin-only', private: true, type: 'module' }),
+      'tsconfig.json': JSON.stringify({ extends: '../tsconfig.json' }),
+      'vite.config.ts': lines(
+        "import { createRequire } from 'node:module';",
+        '',
+        "import { defineConfig } from 'vite-plus';",
+        '',
+        "const plugin = createRequire(import.meta.url).resolve('@sqve/stomme-style/plugin');",
+        '',
+        'export default defineConfig({',
+        '  lint: {',
+        "    jsPlugins: [{ name: 'stomme-style', specifier: plugin }],",
+        "    rules: { 'stomme-style/naming-convention': 'error' },",
+        '  },',
+        '});',
+      ),
+      'cases/names.ts': lines('export const MAX_RETRIES = 1;'),
+    });
+
+    onTestFinished(() => rm(project, { recursive: true, force: true }));
+
+    const result = await context.consumer.ordinaryLint(['cases'], project);
+
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('stomme-style(naming-convention)');
+  });
+
   it('checks imports against the module table and the roles with and without house rules', async ({
     expect,
     onTestFinished,
