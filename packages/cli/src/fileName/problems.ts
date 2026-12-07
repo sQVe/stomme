@@ -83,14 +83,25 @@ const isUnitTest = (path: string): boolean =>
 const isOwnedBy = (testStem: string, ownerStem: string): boolean =>
   testStem === ownerStem || extendsName(testStem, ownerStem);
 
-export const testFileNameProblems = (files: readonly string[]): Problem[] => {
-  const owners = files.filter((path) => !testFile.test(posix.basename(path)));
+// The stems of the files that can own a test, by folder. A dotfile has no stem, so it owns nothing.
+const ownerStemsByFolder = (files: readonly string[]): Map<string, string[]> => {
+  const owners = files.filter(
+    (path) => !testFile.test(posix.basename(path)) && stemOf(path) !== '',
+  );
 
-  const hasOwner = (path: string) =>
-    owners.some(
-      (owner) =>
-        posix.dirname(owner) === posix.dirname(path) && isOwnedBy(stemOf(path), stemOf(owner)),
-    );
+  const byFolder = Map.groupBy(owners, (path) => posix.dirname(path));
+
+  return new Map([...byFolder].map(([folder, paths]) => [folder, paths.map(stemOf)]));
+};
+
+export const testFileNameProblems = (files: readonly string[]): Problem[] => {
+  const ownerStems = ownerStemsByFolder(files);
+
+  const hasOwner = (path: string) => {
+    const stems = ownerStems.get(posix.dirname(path)) ?? [];
+
+    return stems.some((stem) => isOwnedBy(stemOf(path), stem));
+  };
 
   return files
     .filter((path) => isUnitTest(path) && !hasOwner(path))

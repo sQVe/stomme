@@ -58,11 +58,14 @@ describe('entryOutsideProblems', () => {
 });
 
 describe('indexFileProblems', () => {
-  it.each(['src/kit/index.ts', 'src/index.tsx', 'src/index.mts', 'src/index.cts'])('reports %s', (path) => {
-    const name = path.split('/').at(-1);
+  it.each(['src/kit/index.ts', 'src/index.tsx', 'src/index.mts', 'src/index.cts'])(
+    'reports %s',
+    (path) => {
+      const name = path.split('/').at(-1);
 
-    expect(found(indexFileProblems([path]))).toEqual([[path, 'no-index-file', name]]);
-  });
+      expect(found(indexFileProblems([path]))).toEqual([[path, 'no-index-file', name]]);
+    },
+  );
 
   it.each(['src/indexes.ts', 'src/index.test.ts', 'src/index.md'])('accepts %s', (path) => {
     expect(indexFileProblems([path])).toEqual([]);
@@ -94,6 +97,7 @@ describe('testFileNameProblems', () => {
     { name: 'a lower-case continuation', files: ['src/report.ts', 'src/reporting.test.ts'] },
     { name: 'another test as owner', files: ['src/report.test.ts', 'src/reportX.test.ts'] },
     { name: 'an owner in another folder', files: ['lib/report.ts', 'src/report.test.ts'] },
+    { name: 'a dotfile as the only owner', files: ['src/.DS_Store', 'src/List.test.ts'] },
   ])('reports $name', ({ files }) => {
     const rules = testFileNameProblems(files).map(({ rule }) => rule);
 
