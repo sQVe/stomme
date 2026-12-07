@@ -24,7 +24,6 @@ type PinPlan =
   | {
       readonly kind: 'planned';
       readonly manifest: JsonObject;
-      readonly fields: readonly JsonObject[];
       readonly changes: readonly PinChange[];
     }
   | Extract<ReadManifest, { readonly kind: 'broken' }>;
@@ -37,6 +36,9 @@ interface PackagePinProblem {
 export const manifestFile = 'package.json';
 
 const dependencyFields = ['dependencies', 'devDependencies'] as const;
+
+// A retired name is stale in any field that names a dependency, not only in the pinned ones.
+const declaringFields = [...dependencyFields, 'optionalDependencies', 'peerDependencies'] as const;
 
 // `stomme sync` does not swap a retired name, so the project must replace it by hand.
 const retiredPackages: Readonly<Record<string, string>> = {
@@ -106,7 +108,7 @@ const planPins = (text: string, pins: Readonly<Record<string, string>>): PinPlan
     }
   }
 
-  return { kind: 'planned', manifest: read.manifest, fields: read.fields, changes };
+  return { kind: 'planned', manifest: read.manifest, changes };
 };
 
 // Sets each stomme package the project already declares to the release's pin, and adds none.
@@ -131,10 +133,16 @@ export const pinPackages = (
   return { kind: 'changed', text: `${JSON.stringify(plan.manifest, undefined, 2)}\n` };
 };
 
-const retiredProblems = (fields: readonly JsonObject[]): PackagePinProblem[] => {
+const retiredProblems = (manifest: JsonObject): PackagePinProblem[] => {
   const problems: PackagePinProblem[] = [];
 
-  for (const dependencies of fields) {
+  for (const field of declaringFields) {
+    const dependencies = manifest[field];
+
+    if (!isJsonObject(dependencies)) {
+      continue;
+    }
+
     for (const [name, replacement] of Object.entries(retiredPackages)) {
       if (Object.hasOwn(dependencies, name)) {
         problems.push({
@@ -165,5 +173,5 @@ export const findPackagePinProblems = (
     message: `uses \`${name}\` ${version}; the pinned version is ${pinned}; run \`stomme sync\``,
   }));
 
-  return [...mismatches, ...retiredProblems(plan.fields)];
+  return [...mismatches, ...retiredProblems(plan.manifest)];
 };
