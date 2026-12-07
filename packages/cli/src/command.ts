@@ -34,7 +34,7 @@ export interface CommandResult {
   readonly outputLines?: readonly string[];
 }
 
-type ArgumentCommand = (
+type Command = (
   root: string,
   commandArguments: readonly string[],
 ) => Effect.Effect<CommandResult, never, FileSystem.FileSystem | DirectoryEntries>;
@@ -78,6 +78,8 @@ const formatInitRefusal = (refusal: InitRefusalDetail): string => {
 };
 
 const failed = (lines: readonly string[]): CommandResult => ({ exitCode: 1, lines });
+
+const showUsage = Effect.succeed(failed([usage]));
 
 const check = (root: string) =>
   readRelease.pipe(
@@ -131,7 +133,7 @@ const signals = (root: string, commandArguments: readonly string[]) => {
     return listSignals(root, true);
   }
 
-  return Effect.succeed(failed([usage]));
+  return showUsage;
 };
 
 const write = <Services>(
@@ -223,10 +225,27 @@ const ocrCoverage = Effect.fn('ocrCoverage')(
     ),
 );
 
-// Commands that read their own arguments.
-const argumentCommands = new Map<string | undefined, ArgumentCommand>([
-  ['init', init],
+const withoutArguments =
+  (run: (root: string) => ReturnType<Command>): Command =>
+  (root, commandArguments) =>
+    commandArguments.length === 0 ? run(root) : showUsage;
+
+const withOneOperand =
+  (run: (root: string, operand: string) => ReturnType<Command>): Command =>
+  (root, commandArguments) => {
+    const [operand = ''] = commandArguments;
+    const hasOneOperand = commandArguments.length === 1 && operand !== '';
+
+    return hasOneOperand ? run(root, operand) : showUsage;
+  };
+
+const commands = new Map<string | undefined, Command>([
+  ['check', withoutArguments(check)],
   ['signals', signals],
+  ['sync', withoutArguments(sync)],
+  ['guides', withOneOperand((root, operand) => guides(pathFrom(root, operand)))],
+  ['init', init],
+  ['ocr-coverage', withOneOperand(ocrCoverage)],
 ]);
 
 // Returns what to print and the exit code, so only the entry point writes to the terminal.
@@ -234,33 +253,8 @@ export const runCommand = (
   commandArguments: readonly string[],
   root: string,
 ): Effect.Effect<CommandResult, never, FileSystem.FileSystem | DirectoryEntries> => {
-  const [command, ...rest] = commandArguments;
-  const [operand = ''] = rest;
-  const argumentCommand = argumentCommands.get(command);
+  const [name, ...rest] = commandArguments;
+  const command = commands.get(name);
 
-  if (command === 'check' && rest.length === 0) {
-    return check(root);
-  }
-
-  if (argumentCommand !== undefined) {
-    return argumentCommand(root, rest);
-  }
-
-  if (command === 'sync' && rest.length === 0) {
-    return sync(root);
-  }
-
-  const hasOneOperand = rest.length === 1 && operand !== '';
-
-  if (command === 'guides' && hasOneOperand) {
-    const directory = pathFrom(root, operand);
-
-    return guides(directory);
-  }
-
-  if (command === 'ocr-coverage' && hasOneOperand) {
-    return ocrCoverage(root, operand);
-  }
-
-  return Effect.succeed(failed([usage]));
+  return command === undefined ? showUsage : command(root, rest);
 };
