@@ -275,6 +275,97 @@ export const loadingTests: PackageTests = (context) => {
     expect(withoutPresets.stdout).not.toContain('prefer-import-in-mock');
   });
 
+  it('treats Effect tests as test blocks and bans their focused and skipped forms', async ({
+    expect,
+    onTestFinished,
+  }) => {
+    // The consumer does not install `@effect/vitest`, so a declaration types its `it`.
+    const files = {
+      'effectVitest.d.ts': lines(
+        "declare module '@effect/vitest' {",
+        '  type Body = (...values: unknown[]) => unknown;',
+        '  type Test = (name: string, body: Body) => void;',
+        '  type Tester = Test & {',
+        '    only: Test;',
+        '    skip: Test;',
+        '    fails: Test;',
+        '    runIf: (condition: boolean) => Test;',
+        '    skipIf: (condition: boolean) => Test;',
+        '    prop: (name: string, values: unknown[], body: Body) => void;',
+        '    each: (cases: unknown[]) => Test;',
+        '  };',
+        '  export const it: { effect: Tester; live: Tester };',
+        '  export const expect: (value: unknown) => { toBe: (expected: unknown) => void };',
+        '}',
+      ),
+      'effect.test.ts': lines(
+        "import { expect, it } from '@effect/vitest';",
+        '',
+        "it.effect('runs', () => {",
+        '  expect(1).toBe(1);',
+        '});',
+        '',
+        "it.live('runs live', () => {",
+        '  expect(2).toBe(2);',
+        '});',
+        '',
+        "it.effect.fails('fails', () => {",
+        '  expect(1).toBe(2);',
+        '});',
+        '',
+        "it.effect.runIf(true)('runs when asked', () => {",
+        '  expect(3).toBe(3);',
+        '});',
+        '',
+        "it.live.skipIf(false)('runs unless skipped', () => {",
+        '  expect(4).toBe(4);',
+        '});',
+        '',
+        "it.effect.prop('holds', [], () => {",
+        '  expect(5).toBe(5);',
+        '});',
+        '',
+        "it.live.each([6])('runs %s', (value) => {",
+        '  expect(value).toBe(6);',
+        '});',
+      ),
+      'focused.test.ts': lines(
+        "import { expect, it } from '@effect/vitest';",
+        '',
+        "it.effect.only('runs', () => {",
+        '  expect(1).toBe(1);',
+        '});',
+        '',
+        "it.live.skip('skips', () => {",
+        '  expect(1).toBe(1);',
+        '});',
+      ),
+      'standalone.test.ts': lines(
+        "import { expect } from '@effect/vitest';",
+        '',
+        'expect(1).toBe(1);',
+      ),
+    };
+
+    const { folder } = await context.caseFolder(files, onTestFinished, 'presets');
+    const presets = join(context.consumer.directory, 'presets');
+    // Editors run only the ordinary rules, so the ban must hold without the house rules.
+    const run = (file: string) => context.consumer.ordinaryLint([join(folder, file)], presets);
+    const effect = await run('effect.test.ts');
+    const focused = await run('focused.test.ts');
+    const standalone = await run('standalone.test.ts');
+
+    expect(diagnosticOutput(effect.stdout)).toBe('');
+    expect(effect.status).toBe(0);
+
+    expect(linesWith(focused.stdout, 'no-focused-or-skipped-effect-tests')).toEqual([
+      expect.stringContaining(':3:1: error stomme-tests(no-focused-or-skipped-effect-tests)'),
+      expect.stringContaining(':7:1: error stomme-tests(no-focused-or-skipped-effect-tests)'),
+    ]);
+
+    expect(standalone.stdout).toContain('error vitest(no-standalone-expect)');
+  });
+
   it('lints JSX without a React import under the React preset', async ({
     expect,
     onTestFinished,
@@ -600,6 +691,36 @@ export const behaviorTests: PackageTests = (context) => {
           '};',
           '',
           ...Array.from({ length: 501 }, (_, index) => `export const value${index} = ${index};`),
+        ),
+      },
+      onTestFinished,
+    );
+
+    const result = await context.consumer.styleLint([folder]);
+
+    expect(diagnosticOutput(result.stdout)).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it('accepts an error class built by a curried factory such as Schema.TaggedError', async ({
+    expect,
+    onTestFinished,
+  }) => {
+    const { folder } = await context.caseFolder(
+      {
+        'missingFile.ts': lines(
+          'type ErrorClass = new (fields: { readonly path: string }) => Error;',
+          '',
+          'const schema = {',
+          '  TaggedError: () => (tag: string): ErrorClass =>',
+          '    class extends Error {',
+          '      constructor(fields: { readonly path: string }) {',
+          "        super([tag, fields.path].join(': '));",
+          '      }',
+          '    },',
+          '};',
+          '',
+          "export class MissingFile extends schema.TaggedError()('MissingFile') {}",
         ),
       },
       onTestFinished,

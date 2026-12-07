@@ -1,5 +1,12 @@
 {
+  "scripts": {
+    "typecheck": "effect-tsgo tsc --noEmit"
+  },
   "dependencies": {
     "effect": "4.2.0"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.74.1",
+    "@effect/vitest": "4.2.0"
   }
 }

@@ -1,7 +1,8 @@
 import { join } from 'node:path';
 
+import { NodeServices } from '@effect/platform-node';
+import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
-import { expect, it } from 'vitest';
 
 import { hasAdrIndex } from '../src/adr/adr.ts';
 import { checkProject } from '../src/checkProject.ts';
@@ -9,7 +10,6 @@ import { ruleFixtures, ruleIds, rules } from '../src/rule.ts';
 import type { CheckedRule, Rule } from '../src/rule.ts';
 import { pathsAndRules } from './pathsAndRules.ts';
 import { repositoryRoot } from './repositoryRoot.ts';
-import { runOnDisk } from './runOnDisk.ts';
 
 type Applies = (typeof rules)[CheckedRule]['applies'];
 
@@ -47,23 +47,32 @@ const rulesThatRuleOut = {
 const fixture = (rule: Rule, kind: 'fail' | 'pass') =>
   join(repositoryRoot, ruleFixtures(rule), kind);
 
-const reported = (root: string) => runOnDisk(Effect.map(checkProject(root), pathsAndRules));
+const reported = (root: string) => Effect.map(checkProject(root), pathsAndRules);
 
-it.each(checkedRules)('%s is reported at its path for its fail fixture', async (rule) => {
-  expect(await reported(fixture(rule, 'fail'))).toContainEqual([failPaths[rule], rule]);
-});
+it.effect.each(checkedRules)('%s is reported at its path for its fail fixture', (rule) =>
+  Effect.gen(function* () {
+    const root = fixture(rule, 'fail');
+    const problems = yield* reported(root);
 
-it.each(checkedRules)(
+    expect(problems).toContainEqual([failPaths[rule], rule]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each(checkedRules)(
   '%s is not reported for its pass fixture, which it applies to',
-  async (rule) => {
-    const root = fixture(rule, 'pass');
-    const reportedRules = (await reported(root)).map(([, reportedRule]) => reportedRule);
-    const { applies } = rules[rule];
-    const needsAdrIndex = applies === '`docs/adr/README.md` exists';
-    const rulingOut: readonly Rule[] = rulesThatRuleOut[applies];
+  (rule) =>
+    Effect.gen(function* () {
+      const root = fixture(rule, 'pass');
+      const problems = yield* reported(root);
+      const reportedRules = problems.map(([, reportedRule]) => reportedRule);
+      const { applies } = rules[rule];
+      const needsAdrIndex = applies === '`docs/adr/README.md` exists';
+      const rulingOut: readonly Rule[] = rulesThatRuleOut[applies];
 
-    expect(reportedRules).not.toContain(rule);
-    expect(reportedRules.filter((reportedRule) => rulingOut.includes(reportedRule))).toEqual([]);
-    expect(!needsAdrIndex || (await runOnDisk(hasAdrIndex(root, 'docs/adr')))).toBe(true);
-  },
+      expect(reportedRules).not.toContain(rule);
+      expect(reportedRules.filter((reportedRule) => rulingOut.includes(reportedRule))).toEqual([]);
+      const appliesToFixture = !needsAdrIndex || (yield* hasAdrIndex(root, 'docs/adr'));
+
+      expect(appliesToFixture).toBe(true);
+    }).pipe(Effect.provide(NodeServices.layer)),
 );

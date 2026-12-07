@@ -42,49 +42,42 @@ const problemOf = (row: ModuleRow, { path, kind }: ExpectedPath): Problem => {
   };
 };
 
-const entryProblem = (root: string, row: ModuleRow) =>
-  Effect.gen(function* () {
-    if (row.kind !== 'closed') {
-      return undefined;
-    }
+const entryProblem = Effect.fn('entryProblem')(function* (root: string, row: ModuleRow) {
+  if (row.kind !== 'closed') {
+    return undefined;
+  }
 
-    const entry = entryOf(row.path);
+  const entry = entryOf(row.path);
 
-    const candidates = sourceExtensions.map((extension) =>
-      posix.join(root, `${entry}.${extension}`),
-    );
+  const candidates = sourceExtensions.map((extension) => posix.join(root, `${entry}.${extension}`));
 
-    const kinds = yield* Effect.all(candidates.map((path) => pathKind(path)));
+  const kinds = yield* Effect.all(candidates.map((path) => pathKind(path)));
 
-    if (kinds.includes('file')) {
-      return undefined;
-    }
+  if (kinds.includes('file')) {
+    return undefined;
+  }
 
-    return {
-      rule: 'folder-module-entry',
-      path: configFile,
-      message: `has a closed module \`${row.name}\` without its entry file \`${entry}.ts\``,
-      key: row.name,
-    } satisfies Problem;
-  });
+  return {
+    rule: 'folder-module-entry',
+    path: configFile,
+    message: `has a closed module \`${row.name}\` without its entry file \`${entry}.ts\``,
+    key: row.name,
+  } satisfies Problem;
+});
 
-const rowProblems = (root: string, row: ModuleRow) =>
-  Effect.gen(function* () {
-    const expected = pathsOf(row);
-    const kinds = yield* Effect.all(expected.map(({ path }) => pathKind(posix.join(root, path))));
-    const missing = expected.filter((path, index) => kinds[index] !== path.kind);
+const rowProblems = Effect.fn('rowProblems')(function* (root: string, row: ModuleRow) {
+  const expected = pathsOf(row);
+  const kinds = yield* Effect.all(expected.map(({ path }) => pathKind(posix.join(root, path))));
+  const missing = expected.filter((path, index) => kinds[index] !== path.kind);
 
-    if (missing.some(({ kind }) => kind === 'directory')) {
-      return missing.map((path) => problemOf(row, path));
-    }
+  if (missing.some(({ kind }) => kind === 'directory')) {
+    return missing.map((path) => problemOf(row, path));
+  }
 
-    const entry = yield* entryProblem(root, row);
+  const entry = yield* entryProblem(root, row);
 
-    return [
-      ...missing.map((path) => problemOf(row, path)),
-      ...(entry === undefined ? [] : [entry]),
-    ];
-  });
+  return [...missing.map((path) => problemOf(row, path)), ...(entry === undefined ? [] : [entry])];
+});
 
 export const checkModuleRowPaths = (
   root: string,

@@ -357,7 +357,16 @@ export const rules = {
     enforcement: { kind: 'projectLocal' },
   },
   'effect-pin': {
-    summary: '`effect` and every `@effect/*` package that releases with it pin one exact version.',
+    summary:
+      '`effect` and every `@effect/*` package that releases with it pin one exact version, and each upgrade counts as breaking.',
+    owner: { layer: 'effect' },
+    applies: 'a package that imports `effect` or an `effect/*` module',
+    fields: [],
+    enforcement: { kind: 'guidanceOnly' },
+  },
+  'effect-diagnostics': {
+    summary:
+      'The check type-checks each Effect package with `effect-tsgo`, so Effect errors and warnings fail it.',
     owner: { layer: 'effect' },
     applies: 'a package that imports `effect` or an `effect/*` module',
     fields: [],
@@ -371,7 +380,8 @@ export const rules = {
     enforcement: { kind: 'guidanceOnly' },
   },
   'effect-signature': {
-    summary: 'An exported function that returns an `Effect` writes out its full type.',
+    summary:
+      'An exported function that returns an `Effect` writes out its full type, and a function whose body is a generator uses `Effect.fn`.',
     owner: { layer: 'effect' },
     applies: 'a package that imports `effect` or an `effect/*` module',
     fields: [],
@@ -385,7 +395,7 @@ export const rules = {
     enforcement: { kind: 'guidanceOnly' },
   },
   'effect-tagged-error': {
-    summary: 'A failure a caller branches on is its own `Data.TaggedError` class.',
+    summary: 'A failure a caller branches on is its own `Schema.TaggedError` class.',
     owner: { layer: 'effect' },
     applies: 'a package that imports `effect` or an `effect/*` module',
     fields: [],
@@ -421,7 +431,8 @@ export const rules = {
     enforcement: { kind: 'guidanceOnly' },
   },
   'effect-test-run': {
-    summary: 'Tests use plain Vitest and run an `Effect` through one shared helper.',
+    summary:
+      'A test that runs an `Effect` uses `it.effect` from `@effect/vitest` and provides its layers itself.',
     owner: { layer: 'effect' },
     applies: 'a package that imports `effect` or an `effect/*` module',
     fields: [],

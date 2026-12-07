@@ -27,14 +27,21 @@ package that imports `effect` or an `effect/*` module. The `effect` layer's guid
 ### Where Effect applies
 
 A function that does I/O, or that fails in a way its caller handles, returns an `Effect`. Its full
-type shows what it can fail with and which services it reaches. Domain calculations stay plain
-functions, so most rules are tested without Effect. Only an entry point and tests run an `Effect`.
+type shows what it can fail with and which services it reaches. A function whose body is a
+generator is defined with `Effect.fn`, so each call gets a named span and stack frame. Domain
+calculations stay plain functions, so most rules are tested without Effect. Only an entry point and
+tests run an `Effect`.
+
+The `effect` package ships docs for agents, and the guide points to them. Where they differ from
+the guide, the guide wins.
 
 ### Errors
 
-A failure that a caller branches on is a tagged error class in the error channel. A failed platform
-operation stays the platform's error, because its message already names the operation and the path.
-Wrap it only when a caller branches on the wrapped condition.
+A failure that a caller branches on is a `Schema.TaggedError` class in the error channel. A schema
+error can be encoded where it crosses a boundary, such as an HTTP API or an RPC, and it is the form
+Effect's own docs use. A failed platform operation stays the platform's error, because its message
+already names the operation and the path. Wrap it only when a caller branches on the wrapped
+condition.
 A bug is a defect, outside the error channel, so a caller never handles a bug as an outcome. Effect
 Schema parses untrusted data once, where it enters.
 
@@ -46,9 +53,20 @@ that requires `effect` may replace this rule, because a UI component can own a s
 
 ### Tests
 
-Tests run an `Effect` with plain Vitest through one shared helper. Code that touches files runs
-against a scoped temporary directory and the real platform layer. A test fakes one service operation
-only for an outcome the real boundary cannot produce.
+A test runs an `Effect` with `it.effect` from `@effect/vitest`, which gives each test its own scope,
+a test clock, and schema-based property tests. Each test provides its own layers, so no service
+state carries from one test to the next. Code that touches files runs against a scoped temporary
+directory and the real platform layer. A test fakes one service operation only for an outcome the
+real boundary cannot produce. The shared `vitest` preset treats `it.effect` as a test and bans its
+focused and skipped forms.
+
+### Diagnostics
+
+The project's check type-checks each Effect package with `effect-tsgo` from `@effect/tsgo`. Its
+diagnostics catch mistakes the types accept, such as an `Effect` that is created but never run, or
+a signature that leaves out an error or a service. Its errors and warnings fail the check, and its
+suggestions stay advice. The layer's starter runs `effect-tsgo` in place of
+`tsc`, so a project configures nothing and type-checks once.
 
 ## Consequences
 
@@ -63,6 +81,7 @@ only for an outcome the real boundary cannot produce.
 - A reader must know generators and Effect's three type parameters to follow I/O code.
 - Effect is a large dependency, and its major versions rename API.
 - A project with Effect and plain packages follows two mechanisms, one per package.
+- `@effect/tsgo` must support a TypeScript version before a project can upgrade to it.
 
 ## Alternatives considered
 
@@ -72,16 +91,31 @@ Use Effect for errors, and pass side effects as the records of the default mecha
 because Effect's file system, process, and clock are already services, so each would need a
 hand-written record around it, and the services type would no longer list a function's effects.
 
+### `Data.TaggedError` for every failure
+
+Rejected because its errors cannot be encoded, so an error that later crosses a boundary would
+need a second schema.
+
 ### An error class around every platform error
 
 Wrap each failed file or process operation in a project error class. Rejected because no caller
 tells these failures apart, and the platform error already names the operation and the path.
 
-### The Effect test runner for Vitest
+### Plain Vitest through one shared helper
 
-Write tests with `it.effect` and `layer` from `@effect/vitest`. Rejected because the shared style
-preset rejects both forms: `vitest/no-standalone-expect` does not see `it.effect` as a test, and
-`eslint/no-shadow` rejects the `it` that `layer` passes in.
+Run each `Effect` with `Effect.runPromise` in a project helper, and assert on the result. Rejected
+because each project rebuilds what `@effect/vitest` gives: a scope per test, a test clock, and
+property tests from schemas.
+
+### A layer shared by a suite
+
+Provide a suite's services once with `layer()` from `@effect/vitest`. Rejected because the suite
+shares one instance of each service, so state that one test leaves behind reaches the next test.
+
+### Effect diagnostics in the editor only
+
+Add the language service plugin for editors, and keep plain `tsc` in the check. Rejected because a
+diagnostic that only an editor shows does not stop a change that breaks it.
 
 ### The layer for the whole project
 

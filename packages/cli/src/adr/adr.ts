@@ -17,44 +17,45 @@ export const hasAdrIndex = (
 ): Effect.Effect<boolean, PlatformError.PlatformError, FileSystem.FileSystem> =>
   isRegularFile(join(root, folder, indexFile));
 
-const readAdrEntries = (directory: string, names: readonly string[]) =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const entries: AdrEntry[] = [];
+const readAdrEntries = Effect.fn('readAdrEntries')(function* (
+  directory: string,
+  names: readonly string[],
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const entries: AdrEntry[] = [];
 
-    for (const name of names) {
-      const classified = classifyAdrName(name);
-      const path = join(directory, name);
+  for (const name of names) {
+    const classified = classifyAdrName(name);
+    const path = join(directory, name);
 
-      if (classified === undefined || !(yield* isRegularFile(path))) {
-        continue;
-      }
-
-      if (classified.kind === 'misnamed') {
-        entries.push(classified);
-      } else {
-        entries.push({ ...classified, text: yield* fileSystem.readFileString(path) });
-      }
+    if (classified === undefined || !(yield* isRegularFile(path))) {
+      continue;
     }
 
-    return entries;
-  });
+    if (classified.kind === 'misnamed') {
+      entries.push(classified);
+    } else {
+      entries.push({ ...classified, text: yield* fileSystem.readFileString(path) });
+    }
+  }
+
+  return entries;
+});
 
 // A project without an ADR index has no ADR rules to keep.
-export const checkAdrs = (
+export const checkAdrs = Effect.fn('checkAdrs')(function* (
   root: string,
   folder: string,
-): Effect.Effect<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    if (!(yield* hasAdrIndex(root, folder))) {
-      return [];
-    }
+): Effect.fn.Return<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> {
+  if (!(yield* hasAdrIndex(root, folder))) {
+    return [];
+  }
 
-    const fileSystem = yield* FileSystem.FileSystem;
-    const directory = join(root, folder);
-    const indexText = yield* fileSystem.readFileString(join(directory, indexFile));
-    const names = yield* fileSystem.readDirectory(directory);
-    const entries = yield* readAdrEntries(directory, names.toSorted());
+  const fileSystem = yield* FileSystem.FileSystem;
+  const directory = join(root, folder);
+  const indexText = yield* fileSystem.readFileString(join(directory, indexFile));
+  const names = yield* fileSystem.readDirectory(directory);
+  const entries = yield* readAdrEntries(directory, names.toSorted());
 
-    return findAdrProblems(folder, entries, indexText);
-  });
+  return findAdrProblems(folder, entries, indexText);
+});

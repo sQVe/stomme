@@ -1,0 +1,63 @@
+import { ruleTester } from '../../tests/ruleTester.ts';
+import { noFocusedOrSkippedEffectTestsRule } from './noFocusedOrSkippedEffectTests.ts';
+
+const effectImport = "import { effect, it, live } from '@effect/vitest';\n";
+
+ruleTester.run('no-focused-or-skipped-effect-tests', noFocusedOrSkippedEffectTestsRule, {
+  valid: [
+    `${effectImport}it.effect('runs', () => Effect.void);`,
+    `${effectImport}it.live('runs', () => Effect.void);`,
+    `${effectImport}it.effect.each([1, 2])('runs %s', () => Effect.void);`,
+    `${effectImport}it.effect.skipIf(isWindows)('runs', () => Effect.void);`,
+    `${effectImport}it.effect.fails('fails', () => Effect.fail('broken'));`,
+    `${effectImport}export const name = String(it.effect.toString());`,
+    `${effectImport}export const owner = live.constructor;`,
+    'export const read = (it: { effect: { only: boolean } }) => it.effect.only;',
+    `${effectImport}export const read = (it: { effect: { only: boolean } }) => it.effect.only;`,
+    `${effectImport}export const read = (effect: { only: boolean }) => effect.only;`,
+    "import { it } from 'vitest';\nit.effect.only('runs', () => Effect.void);",
+    'export const options = { only: true, skip: false };\nexport const value = options.only;',
+  ],
+  invalid: [
+    {
+      code: `${effectImport}it.effect.only('runs', () => Effect.void);`,
+      errors: [{ messageId: 'focused' }],
+    },
+    {
+      code: `${effectImport}it.live.only('runs', () => Effect.void);`,
+      errors: [{ messageId: 'focused' }],
+    },
+    {
+      code: `${effectImport}it.effect.skip('runs', () => Effect.void);`,
+      errors: [{ messageId: 'skipped' }],
+    },
+    {
+      code: `${effectImport}it.live.skip('runs', () => Effect.void);`,
+      errors: [{ messageId: 'skipped' }],
+    },
+    {
+      code: `${effectImport}it['effect'].skip('runs', () => Effect.void);`,
+      errors: [{ messageId: 'skipped' }],
+    },
+    {
+      code: "import { it as test } from '@effect/vitest';\ntest.effect.only('runs', () => Effect.void);",
+      errors: [{ messageId: 'focused' }],
+    },
+    {
+      code: `${effectImport}effect.only('runs', () => Effect.void);`,
+      errors: [{ messageId: 'focused' }],
+    },
+    {
+      code: "import { live as liveTest } from '@effect/vitest';\nliveTest.skip('runs', () => Effect.void);",
+      errors: [{ messageId: 'skipped' }],
+    },
+    {
+      code: "import * as Vitest from '@effect/vitest';\nVitest.it.effect.only('runs', () => Effect.void);",
+      errors: [{ messageId: 'focused' }],
+    },
+    {
+      code: "import * as Vitest from '@effect/vitest';\nVitest.live.skip('runs', () => Effect.void);",
+      errors: [{ messageId: 'skipped' }],
+    },
+  ],
+});

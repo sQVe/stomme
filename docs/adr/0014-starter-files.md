@@ -47,6 +47,9 @@ adding a step to the language's file.
   whole file. Only JSON and TOML targets merge.
 - Objects merge key by key. Arrays keep every distinct item in first-seen order. Equal values
   merge. Two different values at one key are an error that names both owners and the dotted key.
+- The TypeScript base's `scripts.typecheck` is the one value a layer may replace, so a layer
+  with its own type checker, such as `effect`, keeps one type-check pass before the tests. Two
+  layers that both set it are still an error.
 - Sources apply in a fixed order: common, TypeScript, then layers by name. Merged
   keys are written sorted, so the selection order on the command line never changes the output.
 - `stomme.toml` is generated from the request, not copied from a skeleton.
