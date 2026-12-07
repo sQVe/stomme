@@ -170,6 +170,14 @@ describe('fileCaseProblems', () => {
     },
   );
 
+  it('reports a test of a .tsx file outside a component layer', () => {
+    const files = ['src/List.tsx', 'src/List.test.ts'];
+
+    const paths = fileCaseProblems(files, noClasses, false).map(({ path }) => path);
+
+    expect(paths).toEqual(files);
+  });
+
   it.each([
     { name: 'a camelCase file', files: ['src/reportCard.ts'], classes: [] },
     { name: 'a camelCase file with digits', files: ['src/base64.ts'], classes: [] },
