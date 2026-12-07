@@ -21,19 +21,27 @@ const skippedFolders = new Set(['node_modules', 'dist', 'fixtures']);
 
 const isSkipped = (name: string): boolean => name.startsWith('.') || skippedFolders.has(name);
 
-const isPermissionDenied = ({ reason }: PlatformError.PlatformError): boolean =>
-  Predicate.isTagged(reason, 'PermissionDenied');
-
 // A folder below the root that the user cannot read or search holds no source this check could
-// read, such as a database volume another user owns, so the walk leaves it out.
+// read, such as a database volume another user owns. A folder that another process removes during
+// the walk holds none either. The walk leaves both out, but fails when the root itself fails.
+const isSkippedError = ({ reason }: PlatformError.PlatformError): boolean =>
+  Predicate.isTagged(reason, 'PermissionDenied') || Predicate.isTagged(reason, 'NotFound');
+
+const belowRoot = <A, R>(
+  folder: string,
+  effect: Effect.Effect<A, PlatformError.PlatformError, R>,
+  fallback: A,
+): Effect.Effect<A, PlatformError.PlatformError, R> =>
+  folder === ''
+    ? effect
+    : effect.pipe(Effect.catchIf(isSkippedError, () => Effect.succeed(fallback)));
+
 const readFolder = (root: string, folder: string) => {
   const names = FileSystem.FileSystem.use((fileSystem) =>
     fileSystem.readDirectory(posix.join(root, folder)),
   );
 
-  return folder === ''
-    ? names
-    : names.pipe(Effect.catchIf(isPermissionDenied, () => Effect.succeed<string[]>([])));
+  return belowRoot(folder, names, []);
 };
 
 // Lists every file under the root without following links. Paths are relative to the root and
@@ -50,9 +58,7 @@ export const readSourceFiles = Effect.fn('readSourceFiles')(function* (
     for (const name of names) {
       const path = folder === '' ? name : `${folder}/${name}`;
 
-      const kind = yield* entryKind(posix.join(root, path)).pipe(
-        Effect.catchIf(isPermissionDenied, () => Effect.succeed('other' as const)),
-      );
+      const kind = yield* belowRoot(folder, entryKind(posix.join(root, path)), 'other' as const);
 
       if (kind === 'file') {
         files.push(path);

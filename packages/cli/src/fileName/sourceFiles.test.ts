@@ -7,6 +7,10 @@ import { Effect, FileSystem, PlatformError, Predicate } from 'effect';
 import { writeProject } from '../../tests/writeProject.ts';
 import { readSourceFiles } from './sourceFiles.ts';
 
+type FailedMethod = 'readDirectory' | 'readLink';
+
+type FailureTag = 'PermissionDenied' | 'NotFound';
+
 it.effect('readSourceFiles lists files, skipping folders no source lives in', () =>
   Effect.gen(function* () {
     const root = yield* writeProject({
@@ -37,59 +41,63 @@ it.effect('readSourceFiles does not follow a linked folder', () =>
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-const denied = (method: string, path: string) =>
+const systemError = (tag: FailureTag, method: FailedMethod, path: string) =>
   PlatformError.systemError({
-    _tag: 'PermissionDenied',
+    _tag: tag,
     module: 'FileSystem',
     method,
     pathOrDescriptor: path,
   });
 
-// Fails one file system call for paths that end with `locked`, the way a folder without read or
-// search permission does for a user the mode bits apply to.
-const denyingLocked =
-  (method: 'readDirectory' | 'readLink') =>
+// Fails one file system call for a folder named `locked` or the entries inside it, the way a
+// folder without read or search permission does, or one another process removes during the walk.
+const failingLocked =
+  (method: FailedMethod, tag: FailureTag) =>
   (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
     ...fileSystem,
     readDirectory: (path, options) =>
       method === 'readDirectory' && path.endsWith('locked')
-        ? Effect.fail(denied(method, path))
+        ? Effect.fail(systemError(tag, method, path))
         : fileSystem.readDirectory(path, options),
     readLink: (path) =>
       method === 'readLink' && path.includes('/locked/')
-        ? Effect.fail(denied(method, path))
+        ? Effect.fail(systemError(tag, method, path))
         : fileSystem.readLink(path),
   });
 
-it.effect.each(['readDirectory', 'readLink'] as const)(
-  'readSourceFiles skips a folder whose %s is denied',
-  (method) =>
-    Effect.gen(function* () {
-      const root = yield* writeProject({ 'src/horse/horse.ts': '', 'data/locked/a.ts': '' });
-
-      const files = yield* Effect.updateService(
-        readSourceFiles(root),
-        FileSystem.FileSystem,
-        denyingLocked(method),
-      );
-
-      expect(files).toEqual(['src/horse/horse.ts']);
-    }).pipe(Effect.provide(NodeServices.layer)),
-);
-
-it.effect('readSourceFiles fails when it cannot read the root', () =>
+it.effect.each([
+  { method: 'readDirectory', tag: 'PermissionDenied' },
+  { method: 'readLink', tag: 'PermissionDenied' },
+  { method: 'readDirectory', tag: 'NotFound' },
+] as const)('readSourceFiles skips a folder when $method fails with $tag', ({ method, tag }) =>
   Effect.gen(function* () {
-    const parent = yield* writeProject({ 'locked/src/horse.ts': '' });
-    const root = join(parent, 'locked');
+    const root = yield* writeProject({ 'src/horse/horse.ts': '', 'data/locked/a.ts': '' });
 
-    const error = yield* Effect.flip(
-      Effect.updateService(
-        readSourceFiles(root),
-        FileSystem.FileSystem,
-        denyingLocked('readDirectory'),
-      ),
+    const files = yield* Effect.updateService(
+      readSourceFiles(root),
+      FileSystem.FileSystem,
+      failingLocked(method, tag),
     );
 
-    expect(Predicate.isTagged(error.reason, 'PermissionDenied')).toBe(true);
+    expect(files).toEqual(['src/horse/horse.ts']);
   }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each(['readDirectory', 'readLink'] as const)(
+  'readSourceFiles fails when %s is denied on the root',
+  (method) =>
+    Effect.gen(function* () {
+      const parent = yield* writeProject({ 'locked/src/horse.ts': '' });
+      const root = join(parent, 'locked');
+
+      const error = yield* Effect.flip(
+        Effect.updateService(
+          readSourceFiles(root),
+          FileSystem.FileSystem,
+          failingLocked(method, 'PermissionDenied'),
+        ),
+      );
+
+      expect(Predicate.isTagged(error.reason, 'PermissionDenied')).toBe(true);
+    }).pipe(Effect.provide(NodeServices.layer)),
 );
