@@ -102,6 +102,7 @@ describe('testFileNameProblems', () => {
     { name: 'a lower-case continuation', files: ['src/report.ts', 'src/reporting.test.ts'] },
     { name: 'another test as owner', files: ['src/report.test.ts', 'src/reportX.test.ts'] },
     { name: 'a .test.mts as owner', files: ['src/report.test.mts', 'src/reportX.test.ts'] },
+    { name: 'a fixture as the only owner', files: ['src/report.fixture.ts', 'src/report.test.ts'] },
     { name: 'an owner in another folder', files: ['lib/report.ts', 'src/report.test.ts'] },
     { name: 'a dotfile as the only owner', files: ['src/.DS_Store', 'src/List.test.ts'] },
   ])('reports $name', ({ files }) => {

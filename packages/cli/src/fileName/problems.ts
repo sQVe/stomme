@@ -83,11 +83,17 @@ const isUnitTest = (path: string): boolean =>
 const isOwnedBy = (testStem: string, ownerStem: string): boolean =>
   testStem === ownerStem || extendsName(testStem, ownerStem);
 
-// The stems of the files that can own a test, by folder. A dotfile has no stem, so it owns nothing.
+// A file name with at most one dot can own a test. Tests, fixtures and other support files have two
+// dots, and a dotfile has no stem, so none of them owns a test.
+const canOwnTest = (path: string): boolean => {
+  const name = posix.basename(path);
+
+  return stemOf(path) !== '' && name.split('.').length <= 2;
+};
+
+// The stems of the files that can own a test, by folder.
 const ownerStemsByFolder = (files: readonly string[]): Map<string, string[]> => {
-  const owners = files.filter(
-    (path) => !testFile.test(posix.basename(path)) && stemOf(path) !== '',
-  );
+  const owners = files.filter((path) => canOwnTest(path));
 
   const byFolder = Map.groupBy(owners, (path) => posix.dirname(path));
 
