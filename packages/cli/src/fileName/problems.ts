@@ -65,7 +65,7 @@ export const entryOutsideProblems = (files: readonly string[]): Problem[] => {
   return production.filter((path) => isOutsideItsFolder(path)).map(entryOutsideProblem);
 };
 
-const indexFile = /^index\.tsx?$/u;
+const indexFile = new RegExp(`^index\\.(?:${sourceExtensions.join('|')})$`, 'u');
 
 export const indexFileProblems = (files: readonly string[]): Problem[] =>
   files

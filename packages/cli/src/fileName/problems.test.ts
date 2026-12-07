@@ -58,7 +58,7 @@ describe('entryOutsideProblems', () => {
 });
 
 describe('indexFileProblems', () => {
-  it.each(['src/kit/index.ts', 'src/index.tsx'])('reports %s', (path) => {
+  it.each(['src/kit/index.ts', 'src/index.tsx', 'src/index.mts', 'src/index.cts'])('reports %s', (path) => {
     const name = path.split('/').at(-1);
 
     expect(found(indexFileProblems([path]))).toEqual([[path, 'no-index-file', name]]);
