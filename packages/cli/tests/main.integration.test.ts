@@ -59,13 +59,17 @@ it.effect(
 
       expect(result.exitCode).toBe(1);
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('stomme ocr-coverage exits 2 for a partial review', () =>
-  Effect.gen(function* () {
-    const fixture = join(repositoryRoot, 'packages/cli/tests/fixtures/ocr-results/partial.json');
-    const result = yield* runNode(entryPoint, ['ocr-coverage', fixture]);
+it.effect(
+  'stomme ocr-coverage exits 2 for a partial review',
+  () =>
+    Effect.gen(function* () {
+      const fixture = join(repositoryRoot, 'packages/cli/tests/fixtures/ocr-results/partial.json');
+      const result = yield* runNode(entryPoint, ['ocr-coverage', fixture]);
 
-    expect(result.exitCode).toBe(2);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(2);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
