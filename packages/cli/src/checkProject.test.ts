@@ -98,6 +98,16 @@ it.effect('checkProject skips LICENSE for a private manifest with a broken pin',
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect('checkProject skips LICENSE for a private manifest with array dependencies', () =>
+  Effect.gen(function* () {
+    const { LICENSE: _license, ...files } = completeProject;
+    const manifest = '{"private":true,"dependencies":[]}';
+    const problems = yield* check(files, { 'package.json': manifest });
+
+    expect(problems).toEqual([['package.json', 'package-pin']]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect('checkProject requires LICENSE when only a nested manifest is private', () =>
   Effect.gen(function* () {
     const { LICENSE: _license, ...files } = completeProject;

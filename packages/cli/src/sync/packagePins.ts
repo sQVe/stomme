@@ -9,9 +9,14 @@ export type PinnedManifest =
 
 type JsonObject = Record<string, unknown>;
 
-type ReadManifest =
-  | { readonly kind: 'read'; readonly manifest: JsonObject; readonly fields: readonly JsonObject[] }
-  | { readonly kind: 'broken'; readonly reason: string };
+interface Broken {
+  readonly kind: 'broken';
+  readonly reason: string;
+}
+
+type ParsedManifest = { readonly kind: 'parsed'; readonly manifest: JsonObject } | Broken;
+
+type DependencyFields = { readonly kind: 'read'; readonly fields: readonly JsonObject[] } | Broken;
 
 interface PinChange {
   readonly dependencies: JsonObject;
@@ -26,7 +31,7 @@ type PinPlan =
       readonly manifest: JsonObject;
       readonly changes: readonly PinChange[];
     }
-  | Extract<ReadManifest, { readonly kind: 'broken' }>;
+  | Broken;
 
 interface PackagePinProblem {
   readonly kind: 'broken' | 'mismatch';
@@ -39,8 +44,7 @@ const dependencyFields = ['dependencies', 'devDependencies'] as const;
 
 const isJsonObject = Schema.is(Schema.Record(Schema.String, Schema.Unknown));
 
-// The manifest with the dependency fields it declares, which are the fields that hold pins.
-const readManifest = (text: string): ReadManifest => {
+const parseManifest = (text: string): ParsedManifest => {
   const parsed = readJson(text);
 
   if (Result.isFailure(parsed)) {
@@ -51,10 +55,15 @@ const readManifest = (text: string): ReadManifest => {
     return { kind: 'broken', reason: 'is not a JSON object' };
   }
 
+  return { kind: 'parsed', manifest: parsed.success };
+};
+
+// The dependency fields the manifest declares, which are the fields that hold pins.
+const readDependencyFields = (manifest: JsonObject): DependencyFields => {
   const fields: JsonObject[] = [];
 
   for (const field of dependencyFields) {
-    const dependencies = parsed.success[field];
+    const dependencies = manifest[field];
 
     if (dependencies === undefined) {
       continue;
@@ -67,11 +76,11 @@ const readManifest = (text: string): ReadManifest => {
     fields.push(dependencies);
   }
 
-  return { kind: 'read', manifest: parsed.success, fields };
+  return { kind: 'read', fields };
 };
 
-const planPins = (text: string, pins: Readonly<Record<string, string>>): PinPlan => {
-  const read = readManifest(text);
+const planPins = (manifest: JsonObject, pins: Readonly<Record<string, string>>): PinPlan => {
+  const read = readDependencyFields(manifest);
 
   if (read.kind === 'broken') {
     return read;
@@ -98,7 +107,7 @@ const planPins = (text: string, pins: Readonly<Record<string, string>>): PinPlan
     }
   }
 
-  return { kind: 'planned', manifest: read.manifest, changes };
+  return { kind: 'planned', manifest, changes };
 };
 
 // Sets each stomme package the project already declares to the release's pin, and adds none.
@@ -106,7 +115,13 @@ export const pinPackages = (
   text: string,
   pins: Readonly<Record<string, string>>,
 ): PinnedManifest => {
-  const plan = planPins(text, pins);
+  const parsed = parseManifest(text);
+
+  if (parsed.kind === 'broken') {
+    return parsed;
+  }
+
+  const plan = planPins(parsed.manifest, pins);
 
   if (plan.kind === 'broken') {
     return plan;
@@ -123,23 +138,19 @@ export const pinPackages = (
   return { kind: 'changed', text: `${JSON.stringify(plan.manifest, undefined, 2)}\n` };
 };
 
-// A manifest that parses counts as private even when its dependency fields are broken.
-const isPrivateManifest = (text: string): boolean => {
-  const parsed = readJson(text);
-
-  if (Result.isFailure(parsed) || !isJsonObject(parsed.success)) {
-    return false;
-  }
-
-  return parsed.success.private === true;
-};
-
 export const inspectPackageManifest = (
   text: string,
   pins: Readonly<Record<string, string>>,
 ): { privateProject: boolean; problems: PackagePinProblem[] } => {
-  const privateProject = isPrivateManifest(text);
-  const plan = planPins(text, pins);
+  const parsed = parseManifest(text);
+
+  if (parsed.kind === 'broken') {
+    return { privateProject: false, problems: [{ kind: 'broken', message: parsed.reason }] };
+  }
+
+  // A manifest that parses keeps its private flag even when its dependency fields are broken.
+  const privateProject = parsed.manifest.private === true;
+  const plan = planPins(parsed.manifest, pins);
 
   if (plan.kind === 'broken') {
     return { privateProject, problems: [{ kind: 'broken', message: plan.reason }] };
