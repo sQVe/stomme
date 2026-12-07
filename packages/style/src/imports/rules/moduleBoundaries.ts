@@ -77,11 +77,46 @@ const locateModule = (config: ProjectConfig, row: ModuleRow): LocatedModule => {
 const locateModules = (config: ProjectConfig): LocatedModule[] =>
   [...config.modules.values()].map((row) => locateModule(config, row));
 
+const sourceExtensions = ['cjs', 'cts', 'js', 'jsx', 'mjs', 'mts', 'ts', 'tsx'];
+
+const hasSourceFile = (stem: string): boolean =>
+  sourceExtensions.some((extension) => existsSync(`${stem}.${extension}`));
+
+const matchesFile = (location: string, path: string): boolean => {
+  const stripped = stripExtension(path);
+
+  if (stripped === location) {
+    return true;
+  }
+
+  if (!stripped.startsWith(location)) {
+    return false;
+  }
+
+  const suffix = stripped.slice(location.length);
+
+  if (!/^(?:\p{Lu}[^/]*)?\.test$/u.test(suffix)) {
+    return false;
+  }
+
+  const ownerStem = stripped.slice(0, -'.test'.length);
+
+  return ownerStem === location || !hasSourceFile(ownerStem);
+};
+
 // A folder row matches the path with its extension, so `src/jobs.ts` stays outside the row `src/jobs`.
 const containsPath = (module: LocatedModule, path: string): boolean =>
   module.row.kind === 'file'
-    ? stripExtension(path) === module.location
+    ? matchesFile(module.location, path)
     : path === module.location || path.startsWith(`${module.location}/`);
+
+const isPublicPath = (target: LocatedModule, targetPath: string): boolean => {
+  if (target.row.kind === 'file') {
+    return targetPath === target.location;
+  }
+
+  return target.row.kind !== 'closed' || target.publicPaths.has(targetPath);
+};
 
 const moduleOf = (modules: readonly LocatedModule[], path: string): LocatedModule | undefined =>
   modules
@@ -148,6 +183,8 @@ export const moduleBoundariesRule: Rule = {
         'Module "{{source}}" must not import module "{{target}}". Add "{{target}}" to imports of [modules.{{source}}] in stomme.toml if the edge is intended.',
       private:
         'Import module "{{folder}}" through its entry file, not its private file "{{file}}". Add the file to public of [modules.{{folder}}] in stomme.toml if other modules depend on it.',
+      testFile:
+        'Do not import "{{file}}", the test file of module "{{module}}". Import the module itself.',
       unknownFile:
         'File "{{file}}" is not in a module. Add a [modules.<name>] row whose path holds it in stomme.toml.',
       computedImport:
@@ -191,20 +228,25 @@ export const moduleBoundariesRule: Rule = {
     const allowedTargets = permittedTargetsOf(config, ownModule, support);
 
     const checkPrivateFile = (node: ESTree.Node, target: LocatedModule, targetPath: string) => {
-      if (target.row.kind !== 'closed' || target.publicPaths.has(targetPath)) {
+      if (isPublicPath(target, targetPath) || target === ownModule) {
         return;
       }
 
-      if (target !== ownModule) {
+      if (target.row.kind === 'file') {
         context.report({
           node,
-          messageId: 'private',
-          data: {
-            folder: target.row.name,
-            file: targetPath.slice(target.location.length + 1),
-          },
+          messageId: 'testFile',
+          data: { module: target.row.name, file: posix.basename(targetPath) },
         });
+
+        return;
       }
+
+      context.report({
+        node,
+        messageId: 'private',
+        data: { folder: target.row.name, file: targetPath.slice(target.location.length + 1) },
+      });
     };
 
     const checkTarget = (node: ESTree.Node, specifier: string) => {

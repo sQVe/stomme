@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -41,6 +41,60 @@ path = "src/beta.ts"
 imports = ["alpha"]
 `,
 );
+
+const singleFileRoot = projectRoot(
+  `${configHeader}
+[modules."check/config"]
+path = "src/core/check/config"
+imports = ["check/shared"]
+
+[modules."check/copy"]
+path = "src/core/check/copy.ts"
+imports = ["check/config", "check/git", "check/snapshot"]
+
+[modules."check/git"]
+path = "src/core/check/git.ts"
+
+[modules."check/gitRemote"]
+path = "src/core/check/gitRemote.ts"
+
+[modules."check/shared"]
+path = "src/core/check/shared.ts"
+
+[modules."check/snapshot"]
+path = "src/core/check/snapshot.ts"
+
+[modules.main]
+path = "src/main.ts"
+`,
+);
+
+const singleFileEdgeRoot = projectRoot(
+  `${configHeader}
+[modules.button]
+path = "src/button.tsx"
+
+[modules.git]
+path = "src/git.ts"
+
+[modules.main]
+path = "src/main.ts"
+imports = ["git"]
+`,
+);
+
+const nestedFileRoot = projectRoot(
+  `${configHeader}
+[modules.check]
+path = "src/core/check"
+
+[modules."check/git"]
+path = "src/core/check/git.ts"
+`,
+);
+
+mkdirSync(join(nestedFileRoot, 'src/core/check'), { recursive: true });
+writeFileSync(join(nestedFileRoot, 'src/core/check/gitHelpers.ts'), 'export const helper = 1;\n');
 
 const folderRoot = projectRoot(
   `${configHeader}
@@ -129,6 +183,46 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       name: 'allows an import that the table lists',
       code: "import { alpha } from './alpha';\n\nexport const value = alpha;",
       filename: join(crossingRoot, 'src/beta.ts'),
+    },
+    {
+      name: 'allows a sibling test to import its single-file owner',
+      code: "import { git } from './git.ts';\n\nexport const value = git;",
+      filename: join(singleFileRoot, 'src/core/check/git.test.ts'),
+    },
+    {
+      name: 'allows a sibling test to use the imports of its single-file owner',
+      code: "import { git } from './git.ts';\nimport { snapshot } from './snapshot.ts';\n\nexport const value = [git, snapshot];",
+      filename: join(singleFileRoot, 'src/core/check/copy.test.ts'),
+    },
+    {
+      name: 'allows a test with a behavior suffix to import its single-file owner',
+      code: "import { git } from './git.ts';\n\nexport const value = git;",
+      filename: join(singleFileRoot, 'src/core/check/gitFetch.test.ts'),
+    },
+    {
+      name: 'allows a sibling test to import a shared target like any test',
+      code: "import { shared } from './shared.ts';\n\nexport const value = shared;",
+      filename: join(singleFileRoot, 'src/core/check/copy.test.ts'),
+    },
+    {
+      name: 'allows a sibling test to import a private file like any test',
+      code: "import { hidden } from './config/hidden.ts';\n\nexport const value = hidden;",
+      filename: join(singleFileRoot, 'src/core/check/copy.test.ts'),
+    },
+    {
+      name: 'allows a behavior suffix that starts with a non-ASCII uppercase letter',
+      code: "import { git } from './git.ts';\n\nexport const value = git;",
+      filename: join(singleFileRoot, 'src/core/check/gitÖverföring.test.ts'),
+    },
+    {
+      name: 'allows a TSX test to import its single-file owner',
+      code: "import { button } from './button.tsx';\n\nexport const value = button;",
+      filename: join(singleFileEdgeRoot, 'src/button.test.tsx'),
+    },
+    {
+      name: 'leaves a test with its own owner file to that file',
+      code: "import { helper } from './gitHelpers.ts';\n\nexport const value = helper;",
+      filename: join(nestedFileRoot, 'src/core/check/gitHelpers.test.ts'),
     },
     {
       name: 'ignores a target in no module',
@@ -271,6 +365,66 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
     },
   ],
   invalid: [
+    {
+      name: 'uses the longest matching stem as the single-file owner',
+      code: "import { git } from './git.ts';\n\nexport const value = git;",
+      filename: join(singleFileRoot, 'src/core/check/gitRemoteFetch.test.ts'),
+      errors: [
+        { messageId: 'notAllowed', data: { source: 'check/gitRemote', target: 'check/git' } },
+      ],
+    },
+    {
+      name: 'keeps a test with a lowercase suffix outside the single-file module',
+      code: "import { git } from './git.ts';\n\nexport const value = git;",
+      filename: join(singleFileRoot, 'src/core/check/gitx.test.ts'),
+      errors: [
+        { messageId: 'notAllowed', data: { source: 'core/check/gitx.test', target: 'check/git' } },
+      ],
+    },
+    {
+      name: 'keeps a test in a subfolder outside the single-file module',
+      code: "import { git } from '../git.ts';\n\nexport const value = git;",
+      filename: join(singleFileRoot, 'src/core/check/gitRemote/fetch.test.ts'),
+      errors: [
+        {
+          messageId: 'notAllowed',
+          data: { source: 'core/check/gitRemote/fetch.test', target: 'check/git' },
+        },
+      ],
+    },
+    {
+      name: 'checks a sibling test imported with a JavaScript extension',
+      code: "import { value } from './core/check/git.test.js';\n\nexport default value;",
+      filename: join(singleFileRoot, 'src/main.ts'),
+      errors: [
+        { messageId: 'testFile', data: { module: 'check/git', file: 'git.test' } },
+        { messageId: 'notAllowed', data: { source: 'main', target: 'check/git' } },
+      ],
+    },
+    {
+      name: 'checks a sibling test imported without an extension',
+      code: "import { value } from './core/check/git.test';\n\nexport default value;",
+      filename: join(singleFileRoot, 'src/main.ts'),
+      errors: [
+        { messageId: 'testFile', data: { module: 'check/git', file: 'git.test' } },
+        { messageId: 'notAllowed', data: { source: 'main', target: 'check/git' } },
+      ],
+    },
+    {
+      name: 'refuses a sibling test through an edge to its single-file module',
+      code: "import { value } from './git.test.ts';\n\nexport default value;",
+      filename: join(singleFileEdgeRoot, 'src/main.ts'),
+      errors: [{ messageId: 'testFile', data: { module: 'git', file: 'git.test' } }],
+    },
+    {
+      name: 'checks an imported sibling test against its single-file module',
+      code: "import { value } from './core/check/git.test.ts';\n\nexport default value;",
+      filename: join(singleFileRoot, 'src/main.ts'),
+      errors: [
+        { messageId: 'testFile', data: { module: 'check/git', file: 'git.test' } },
+        { messageId: 'notAllowed', data: { source: 'main', target: 'check/git' } },
+      ],
+    },
     {
       code: "import { names } from '../names.js';\n\nexport const value = names;",
       filename: tauFile('src/extensions/subagents/controller/controller.ts'),
