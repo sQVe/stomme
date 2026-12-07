@@ -22,7 +22,7 @@ and a reader can no longer tell the owner from the name.
 ## Decision
 
 Each module grows from a flat file into a folder with an entry file, owner behavior lives in private
-files that share the owner's noun, and no module has a catch-all file.
+files named for their job, and no module has a catch-all file.
 
 ### Folders and entry files
 
@@ -60,8 +60,11 @@ and `parsers`. Code lives with the owner it serves.
 
 - Use camelCase for TypeScript files. Use PascalCase only when the file mainly exports one class
   with the same name, or one component that a selected layer names in PascalCase.
-- Use one noun for one concept inside a module. Files about the same concept form one local family
-  that shares its noun, such as `report` and `reportIncomplete`, or `verify` and `verifyDecisions`.
+- Use one noun for one concept inside a module. Flat files about the same concept form one local
+  family that shares its noun, such as `report` and `reportIncomplete`, or `verify` and
+  `verifyDecisions`.
+- A file inside a folder does not repeat the folder's noun, because the path already says it. Write
+  `feedback/diff.ts`, not `feedback/feedbackDiff.ts`. Only the entry file repeats it.
 - No file reverses its module's name, such as `captureReview` beside `reviewCapture`.
 - A noun alone names what the file holds, such as `record`. A plural noun alone names a collection.
 - Keep an established domain phrase when it matches a config key or an exported concept, such as
@@ -88,6 +91,8 @@ and `parsers`. Code lives with the owner it serves.
 - Each new command or layout slot still edits its coordinator once to register.
 - Which noun names a concept is a judgment call, and two slices can pick different nouns for one
   feature.
+- File names repeat across folders, such as `feedback/diff.ts` and `review/diff.ts`, so a reader
+  needs the path to tell them apart in an editor tab or a stack trace.
 
 ## Alternatives considered
 
@@ -111,6 +116,12 @@ UI code would share a folder, and the import table could no longer tell them apa
 Require `<owner><job>` for every private file. Rejected because it made established names worse, such
 as `incompleteReport` turning into `reportIncomplete`, while the local-family rule already keeps one
 concept's files together.
+
+### Owner noun in every file inside a folder
+
+Name each file inside a folder `<owner><job>`, such as `feedback/feedbackDiff.ts`. Rejected because
+the path already names the owner, and the repeated noun makes every name longer without telling the
+reader anything new.
 
 ### Check that each noun family sits in its owner's folder
 
