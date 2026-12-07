@@ -15,9 +15,9 @@ Zero-config Oxlint house style for TypeScript projects, published as `@sqve/stom
 - Put each plugin rule in its own file under `src/rules/`, with its `RuleTester` test beside it.
   Shared syntax helpers go in `src/syntax/`. The `stomme-imports` plugin and its rules live in
   `src/imports/`, and its packed package tests in `tests/imports/`.
-- Pin `vite-plus`, `@stylistic/eslint-plugin`, `@oxlint/plugins`, `oxlint`, `oxlint-tsgolint`, and
-  `vitest` to exact versions, and upgrade them together. `tests/pins.test.ts` fails when a pin
-  differs from the version Vite Plus declares.
+- Pin `vite-plus`, `@stylistic/eslint-plugin`, `@oxlint/plugins`, `oxlint`, and `vitest` to exact
+  versions, and upgrade them together. `tests/pins.test.ts` fails when a pin differs from the
+  version Vite Plus declares.
 - Name values in camelCase and types in PascalCase. Never SCREAMING_CASE, not even for module
   constants.
 - Declare a helper before the code that uses it. Join at most three checks in one condition, and do
