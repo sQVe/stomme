@@ -36,3 +36,18 @@ it.effect('readSourceFiles does not follow a linked folder', () =>
     expect(files).toEqual(['src/horse/horseSaddle.ts']);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+it.effect('readSourceFiles skips a folder it cannot read', () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const root = yield* writeProject({ 'src/horse/horse.ts': '', 'data/locked/a.ts': '' });
+
+    yield* fileSystem.chmod(join(root, 'data/locked'), 0o000);
+
+    const files = yield* readSourceFiles(root).pipe(
+      Effect.ensuring(Effect.orDie(fileSystem.chmod(join(root, 'data/locked'), 0o755))),
+    );
+
+    expect(files).toEqual(['src/horse/horse.ts']);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
