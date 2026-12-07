@@ -8,12 +8,12 @@ const startsWithCapital = /^[A-Z]/u;
 
 const isEntry = (path: string): boolean => stemOf(path) === posix.basename(posix.dirname(path));
 
-const repeatsFolderNoun = (path: string): boolean => {
-  const folder = posix.basename(posix.dirname(path));
-  const stem = stemOf(path);
+// `horseSaddle` extends `horse`, while `horseshoe` is another word.
+const extendsName = (stem: string, name: string): boolean =>
+  stem.startsWith(name) && startsWithCapital.test(stem.slice(name.length));
 
-  return stem.startsWith(folder) && startsWithCapital.test(stem.slice(folder.length));
-};
+const repeatsFolderNoun = (path: string): boolean =>
+  extendsName(stemOf(path), posix.basename(posix.dirname(path)));
 
 const fileProblem = (rule: Problem['rule'], path: string, message: string): Problem => ({
   rule,
@@ -74,12 +74,8 @@ const isUnitTest = (path: string): boolean =>
   testFile.test(posix.basename(path)) && !isInTestsFolder(path);
 
 // `report.test.ts` and `reportIncomplete.test.ts` both belong to `report`.
-const isOwnedBy = (testStem: string, ownerStem: string): boolean => {
-  const namesBehavior =
-    testStem.startsWith(ownerStem) && startsWithCapital.test(testStem.slice(ownerStem.length));
-
-  return testStem === ownerStem || namesBehavior;
-};
+const isOwnedBy = (testStem: string, ownerStem: string): boolean =>
+  testStem === ownerStem || extendsName(testStem, ownerStem);
 
 export const testFileNameProblems = ({ files }: SourceTree): Problem[] => {
   const owners = files.filter((path) => !testFile.test(posix.basename(path)));
