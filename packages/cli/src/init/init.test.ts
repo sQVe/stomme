@@ -88,7 +88,10 @@ it.effect('initProject with the effect layer makes Effect suggestions fail the t
       }),
     );
 
+    const manifest: unknown = JSON.parse(files['package.json'] ?? '{}');
     const tsconfig: unknown = JSON.parse(files['tsconfig.json'] ?? '{}');
+
+    expect(manifest).toHaveProperty('scripts.typecheck', 'effect-tsgo tsc --noEmit');
 
     expect(tsconfig).toHaveProperty(
       'compilerOptions.plugins',

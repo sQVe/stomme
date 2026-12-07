@@ -179,10 +179,7 @@ it.effect(
         failure: { _tag: 'RegistryFailure', name: 'RegistryFailure' },
       });
 
-      expect(packed.result).toHaveProperty(
-        'failure.packageName',
-        expect.stringMatching(/^@sqve\//u),
-      );
+      expect(packed.result).toHaveProperty('failure.packageName', style);
 
       expect(packed.result).toHaveProperty(
         'failure.output',
