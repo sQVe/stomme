@@ -103,11 +103,7 @@ export const growthProblems = (
   }
 
   if (target.kind === 'unavailable') {
-    return [
-      growthProblem(
-        `cannot read \`stomme.toml\` from \`${reference}\`: ${target.reason}; fetch \`${reference}\` and try again`,
-      ),
-    ];
+    return [growthProblem(`${target.reason}; fetch \`${reference}\` and try again`)];
   }
 
   return growthAgainst(violations, target.text, reference);

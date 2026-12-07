@@ -121,7 +121,7 @@ describe('growthProblems', () => {
       [
         'violation-growth',
         'stomme.toml',
-        'cannot read `stomme.toml` from `refs/remotes/origin/main`: the ref `x` does not resolve; fetch `refs/remotes/origin/main` and try again',
+        'the ref `x` does not resolve; fetch `refs/remotes/origin/main` and try again',
       ],
     ]);
   });
