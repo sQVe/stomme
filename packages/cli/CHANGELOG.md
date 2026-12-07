@@ -1,5 +1,30 @@
 # @sqve/stomme
 
+## 0.5.0
+
+### Minor Changes
+
+- [#175](https://github.com/sQVe/stomme/pull/175)
+  [`69ec64c`](https://github.com/sQVe/stomme/commit/69ec64c6976a9b49d8c36d29009aa4e3edb3fd4e) Thanks
+  [@sQVe](https://github.com/sQVe)! - `stomme check` now checks file names. `folder-noun-repeat`
+  fails a file that repeats its folder's name, such as `horse/horseSaddle.ts`.
+  `entry-outside-folder` fails `x.ts` beside a folder `x/` that holds production files and no entry
+  file, such as `x/x.ts` or `x/x.js`. `no-index-file` and `test-file-name` are now enforced. Each
+  problem's key is the file name, so a project can record a hit in `[[violations]]` until it renames
+  the file.
+
+  The new `stomme signals [--json]` command lists four or more files in one folder that share a noun
+  and have no folder of their own. A signal never fails it. It exits 1 when it cannot read the
+  project or gets an unknown argument.
+
+### Patch Changes
+
+- [#173](https://github.com/sQVe/stomme/pull/173)
+  [`fcdc6cc`](https://github.com/sQVe/stomme/commit/fcdc6cc607be91a285517320496fc1b7536585a6) Thanks
+  [@sQVe](https://github.com/sQVe)! - Count a unit test beside a single-file module row as part of
+  that module, so it may import the module it tests. If several file stems match the test file name,
+  use the longest one.
+
 ## 0.4.0
 
 ### Minor Changes
