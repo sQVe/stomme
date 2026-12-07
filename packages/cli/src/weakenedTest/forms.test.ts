@@ -11,9 +11,14 @@ describe('addedMarker', () => {
     'xit(',
     'xtest(',
     'xdescribe(',
-    'it.skip.each(',
-    'test.skip.each(',
-    'describe.skip.each(',
+    'it.skip.each',
+    'test.skip.each',
+    'describe.skip.each',
+    'suite.skip.each',
+    'it.effect.skip(',
+    'it.live.skip(',
+    'it.scoped.skip(',
+    'it.scopedLive.skip(',
   ])('finds the skip %s at the start of a line', (marker) => {
     expect(addedMarker(`  ${marker}'case', () => {});`)).toEqual({ kind: 'skip', marker });
   });
@@ -41,7 +46,26 @@ describe('addedMarker', () => {
   });
 });
 
+it('finds the tagged template form of a skip', () => {
+  expect(addedMarker("test.skip.each`a | b`('adds', f);")).toEqual({
+    kind: 'skip',
+    marker: 'test.skip.each',
+  });
+});
+
 describe('caseDeclarations', () => {
+  it.each([
+    "it.effect('case', () => Effect.void);",
+    "it.live('case', () => Effect.void);",
+    "it.scoped('case', () => Effect.void);",
+    "it.scopedLive('case', () => Effect.void);",
+    "it.effect.skip('case', () => Effect.void);",
+    "it.effect.only('case', () => Effect.void);",
+    "it('case' /* note */, () => {});",
+  ])('names the case in %s', (line) => {
+    expect(caseDeclarations(line)).toEqual([{ name: 'case', line: 1 }]);
+  });
+
   it('names a case whose arguments continue on the next line', () => {
     expect(caseDeclarations("it('first'\nit('second')")).toEqual([
       { name: 'first', line: 1 },

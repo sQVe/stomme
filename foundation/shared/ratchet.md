@@ -21,7 +21,7 @@ using paths relative to it. A project inside a larger repository compares only i
 
 | Form | Markers |
 | --- | --- |
-| Test skip | `it.skip(`, `test.skip(`, `describe.skip(`, `suite.skip(`, `xit(`, `xtest(`, `xdescribe(`, `it.skip.each(`, `test.skip.each(`, `describe.skip.each(` |
+| Test skip | `it.skip(`, `test.skip(`, `describe.skip(`, `suite.skip(`, `xit(`, `xtest(`, `xdescribe(`, `it.skip.each`, `test.skip.each`, `describe.skip.each`, `suite.skip.each`, `it.effect.skip(`, `it.live.skip(`, `it.scoped.skip(`, `it.scopedLive.skip(` |
 | Suppression | `// eslint-disable`, `/* eslint-disable`, `// oxlint-disable`, `/* oxlint-disable`, `// @ts-ignore`, `// @ts-expect-error`, `// @ts-nocheck` |
 
 A problem for an added line names the line in the current file. A skip produces ``adds the test
@@ -33,9 +33,11 @@ fix the finding instead of hiding it``.
 A test case has a name. The check identifies a case by its file and its name.
 
 A test case is a line that starts with `it(`, `test(`, `it.skip(`, `test.skip(`, `it.only(`,
-`test.only(`, `xit(`, or `xtest(`. The name is the quoted first argument after the first `(`, and a
-backslash escapes the next character. The closing quote must end the argument or the line, so a
-computed first argument, such as `'case ' + suffix`, is not a declaration.
+`test.only(`, `xit(`, or `xtest(`. An `@effect/vitest` case starts with `it.effect(`, `it.live(`,
+`it.scoped(`, or `it.scopedLive(`, or one of those with `.skip(` or `.only(`. The name is the quoted
+first argument after the first `(`, and a backslash escapes the next character. The closing quote
+must end the argument, start a comment, or end the line, so a computed first argument, such as
+`'case ' + suffix`, is not a declaration.
 
 A base case is deleted when no current case has the same file and name, unless a case with that
 name was added elsewhere in the change. One added case exempts one deleted case of the same name. A

@@ -10,6 +10,10 @@ export interface CaseDeclaration {
   readonly line: number;
 }
 
+// The runners of `@effect/vitest`, which the Effect guide requires for Effect tests.
+const effectRunners = ['effect', 'live', 'scoped', 'scopedLive'];
+
+// A `.skip.each` marker has no `(`, so it matches the tagged template form too.
 const skips = [
   'it.skip(',
   'test.skip(',
@@ -18,9 +22,11 @@ const skips = [
   'xit(',
   'xtest(',
   'xdescribe(',
-  'it.skip.each(',
-  'test.skip.each(',
-  'describe.skip.each(',
+  'it.skip.each',
+  'test.skip.each',
+  'describe.skip.each',
+  'suite.skip.each',
+  ...effectRunners.map((runner) => `it.${runner}.skip(`),
 ];
 
 const suppressions = [
@@ -42,6 +48,11 @@ const caseStarts = [
   'test.only(',
   'xit(',
   'xtest(',
+  ...effectRunners.flatMap((runner) => [
+    `it.${runner}(`,
+    `it.${runner}.skip(`,
+    `it.${runner}.only(`,
+  ]),
 ];
 
 export const addedMarker = (line: string): Marker | undefined => {
@@ -59,7 +70,8 @@ export const addedMarker = (line: string): Marker | undefined => {
 
 const quotes = new Set(["'", '"']);
 
-const argumentEnds = new Set(['', ',', ')']);
+// A `/` after a string starts a comment, since a string cannot be divided.
+const argumentEnds = new Set(['', ',', ')', '/']);
 
 // The quoted first argument after the first `(`. A backslash escapes the next character. A
 // computed argument names no case, so the quote must end the argument or the line.
