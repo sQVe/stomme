@@ -1,5 +1,15 @@
 # @sqve/stomme-style
 
+## 4.0.1
+
+### Patch Changes
+
+- [#173](https://github.com/sQVe/stomme/pull/173)
+  [`fcdc6cc`](https://github.com/sQVe/stomme/commit/fcdc6cc607be91a285517320496fc1b7536585a6) Thanks
+  [@sQVe](https://github.com/sQVe)! - Count a unit test beside a single-file module row as part of
+  that module, so it may import the module it tests. If several file stems match the test file name,
+  use the longest one.
+
 ## 4.0.0
 
 ### Major Changes
