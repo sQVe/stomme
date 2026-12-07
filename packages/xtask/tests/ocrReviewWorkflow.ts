@@ -53,14 +53,15 @@ type Workflow = typeof workflowSchema.Type;
 export const readWorkflow = (source: string): Workflow =>
   Schema.decodeUnknownSync(workflowSchema)(parse(source));
 
-export const readRepositoryFile = (
-  path = '.github/workflows/ocr-review.yml',
-): Effect.Effect<string, PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
+export const readRepositoryFile = Effect.fn('readRepositoryFile')(function* (
+  path?: string,
+): Effect.fn.Return<string, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fileSystem = yield* FileSystem.FileSystem;
 
-    return yield* fileSystem.readFileString(join(repositoryRoot, path));
-  });
+  return yield* fileSystem.readFileString(
+    join(repositoryRoot, path ?? '.github/workflows/ocr-review.yml'),
+  );
+});
 
 export const loadWorkflow = (
   path?: string,

@@ -1,10 +1,10 @@
 import { join } from 'node:path';
 
+import { NodeServices } from '@effect/platform-node';
+import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem, Schema } from 'effect';
 import * as ChildProcess from 'effect/process/ChildProcess';
-import { expect, it } from 'vitest';
 
-import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
 import { gitText } from '../src/ocrSmoke/process.ts';
 import {
@@ -24,12 +24,14 @@ interface Change {
   readonly kind: 'admission' | 'catch-all' | 'narrow-glob' | 'missing';
 }
 
-it('accepts the checked-in repository and TypeScript consumer rules with pinned OCR', async () => {
-  const result = await runOnDisk(runOcrSmoke(repositoryRoot));
+it.effect('accepts the checked-in repository and TypeScript consumer rules with pinned OCR', () =>
+  Effect.gen(function* () {
+    const result = yield* runOcrSmoke(repositoryRoot);
 
-  expect(result.exitCode, result.lines.join('\n')).toBe(0);
-  expect(result.lines).toHaveLength(4);
-});
+    expect(result.exitCode, result.lines.join('\n')).toBe(0);
+    expect(result.lines).toHaveLength(4);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 const repositoryRules = 'docs/stomme/ocr-rules.json';
 const repositoryText = 'docs/stomme/ocr-rules/packages.md';
@@ -65,43 +67,32 @@ const changeRules = (text: string, change: Exclude<Change['kind'], 'missing'>) =
   return text.replace('packages/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}', replacement);
 };
 
-const smokeWithRules = (change: Change) =>
-  runOnDisk(
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
+const smokeWithRules = Effect.fn('smokeWithRules')(function* (change: Change) {
+  const fileSystem = yield* FileSystem.FileSystem;
 
-      const originals = [
-        repositoryRules,
-        repositoryText,
-        consumerRules,
-        consumerText,
-        'package.json',
-      ];
+  const originals = [repositoryRules, repositoryText, consumerRules, consumerText, 'package.json'];
 
-      const files: Record<string, string> = {};
+  const files: Record<string, string> = {};
 
-      for (const relative of originals) {
-        if (relative === change.path && change.kind === 'missing') {
-          continue;
-        }
+  for (const relative of originals) {
+    if (relative === change.path && change.kind === 'missing') {
+      continue;
+    }
 
-        const text = yield* fileSystem.readFileString(join(repositoryRoot, relative));
+    const text = yield* fileSystem.readFileString(join(repositoryRoot, relative));
 
-        files[relative] =
-          relative === change.path && change.kind !== 'missing'
-            ? changeRules(text, change.kind)
-            : text;
-      }
+    files[relative] =
+      relative === change.path && change.kind !== 'missing' ? changeRules(text, change.kind) : text;
+  }
 
-      const root = yield* writeProject(files);
-      yield* fileSystem.makeDirectory(join(root, 'node_modules/.bin'), { recursive: true });
-      yield* fileSystem.symlink(join(repositoryRoot, binary), join(root, binary));
+  const root = yield* writeProject(files);
+  yield* fileSystem.makeDirectory(join(root, 'node_modules/.bin'), { recursive: true });
+  yield* fileSystem.symlink(join(repositoryRoot, binary), join(root, binary));
 
-      return yield* runOcrSmoke(root);
-    }),
-  );
+  return yield* runOcrSmoke(root);
+});
 
-it.each([
+it.effect.each([
   {
     name: 'the repository include is missing',
     path: repositoryRules,
@@ -137,10 +128,9 @@ it.each([
     findings: [nestedTestPath, colocatedTestPath],
     rule: 'precedence',
   },
-] as const)(
-  'reports the affected rules and paths when $name',
-  async ({ path, kind, findings, rule }) => {
-    const result = await smokeWithRules({ path, kind });
+] as const)('reports the affected rules and paths when $name', ({ path, kind, findings, rule }) =>
+  Effect.gen(function* () {
+    const result = yield* smokeWithRules({ path, kind });
     const errors = result.lines.filter((line) => /\[(?:precedence|admission)\]$/.test(line));
 
     expect(result.exitCode, result.lines.join('\n')).toBe(1);
@@ -150,44 +140,45 @@ it.each([
       expect(errors[index]).toContain(`${findingPath}:`);
       expect(errors[index]).toContain(`[${rule}]`);
     }
-  },
+  }).pipe(Effect.provide(NodeServices.layer)),
 );
 
 const packageName = '@alibaba-group/open-code-review';
 
-const probe = (body: string) =>
-  runOnDisk(
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const manifest = JSON.stringify({ devDependencies: { [packageName]: '1.2.3' } });
-      const script = ['#!/bin/sh', 'printf "%s\\n" "$*" >> calls', body].join('\n');
-      const root = yield* writeProject({ 'package.json': manifest });
-      yield* writeExecutable(join(root, binary), script);
+const probe = Effect.fn('probe')(function* (body: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const manifest = JSON.stringify({ devDependencies: { [packageName]: '1.2.3' } });
+  const script = ['#!/bin/sh', 'printf "%s\\n" "$*" >> calls', body].join('\n');
+  const root = yield* writeProject({ 'package.json': manifest });
+  yield* writeExecutable(join(root, binary), script);
 
-      const result = yield* runOcrSmoke(root);
-      const calls = yield* fileSystem.readFileString(join(root, 'calls'));
+  const result = yield* runOcrSmoke(root);
+  const calls = yield* fileSystem.readFileString(join(root, 'calls'));
 
-      return { ...result, calls };
-    }),
-  );
-
-it('rejects a different installed version before running the OCR checks', async () => {
-  const result = await probe("printf '%s\\n' 'open-code-review v1.2.4'");
-
-  expect(result.exitCode).toBe(1);
-  expect(result.lines[0]).toContain(binary);
-  expect(result.lines[0]).toContain('1.2.3');
-  expect(result.lines[0]).toContain('1.2.4');
-  expect(result.calls).toBe('--color never --version\n');
+  return { ...result, calls };
 });
 
-it('retains stdout and stderr when OCR version output is unrecognized', async () => {
-  const result = await probe('echo version-output; echo version-diagnostic >&2');
+it.effect('rejects a different installed version before running the OCR checks', () =>
+  Effect.gen(function* () {
+    const result = yield* probe("printf '%s\\n' 'open-code-review v1.2.4'");
 
-  expect(result.exitCode).toBe(1);
-  expect(result.lines[0]).toContain('version-output');
-  expect(result.lines[0]).toContain('version-diagnostic');
-});
+    expect(result.exitCode).toBe(1);
+    expect(result.lines[0]).toContain(binary);
+    expect(result.lines[0]).toContain('1.2.3');
+    expect(result.lines[0]).toContain('1.2.4');
+    expect(result.calls).toBe('--color never --version\n');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('retains stdout and stderr when OCR version output is unrecognized', () =>
+  Effect.gen(function* () {
+    const result = yield* probe('echo version-output; echo version-diagnostic >&2');
+
+    expect(result.exitCode).toBe(1);
+    expect(result.lines[0]).toContain('version-output');
+    expect(result.lines[0]).toContain('version-diagnostic');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 const simulateOcr = (preview: string, check = '') => `
 case "$3" in
@@ -197,79 +188,80 @@ case "$3" in
 esac
 `;
 
-it.each(['not json', '{}', '{"files":[{"path":"src/add.ts"}]}'])(
+it.effect.each(['not json', '{}', '{"files":[{"path":"src/add.ts"}]}'])(
   'rejects an invalid preview %j and preserves its stderr',
-  async (preview) => {
-    const result = await probe(simulateOcr(preview));
+  (preview) =>
+    Effect.gen(function* () {
+      const result = yield* probe(simulateOcr(preview));
 
-    expect(result.exitCode).toBe(1);
-    expect(result.lines[0]).toContain('ocr review --preview');
-    expect(result.lines[0]).toContain('preview-diagnostic');
-    expect(result.calls).toContain('--preview --format json');
-    expect(result.calls).not.toContain('rules check');
-  },
+      expect(result.exitCode).toBe(1);
+      expect(result.lines[0]).toContain('ocr review --preview');
+      expect(result.lines[0]).toContain('preview-diagnostic');
+      expect(result.calls).toContain('--preview --format json');
+      expect(result.calls).not.toContain('rules check');
+    }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it('rejects a rule check with no pattern and preserves its stderr', async () => {
-  const result = await probe(simulateOcr('{"files":[]}', 'Source: Custom (--rule)'));
+it.effect('rejects a rule check with no pattern and preserves its stderr', () =>
+  Effect.gen(function* () {
+    const result = yield* probe(simulateOcr('{"files":[]}', 'Source: Custom (--rule)'));
 
-  expect(result.exitCode).toBe(1);
-  expect(result.lines[0]).toContain(nestedTestPath);
-  expect(result.lines[0]).toContain('rule-diagnostic');
-  expect(result.calls).toMatch(new RegExp(`rules check .* ${nestedTestPath}\\n`));
-});
+    expect(result.exitCode).toBe(1);
+    expect(result.lines[0]).toContain(nestedTestPath);
+    expect(result.lines[0]).toContain('rule-diagnostic');
+    expect(result.calls).toMatch(new RegExp(`rules check .* ${nestedTestPath}\\n`));
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('sets a temporary home and disables OCR updates and Git configuration', async () => {
-  const result = await probe(`
+it.effect('sets a temporary home and disables OCR updates and Git configuration', () =>
+  Effect.gen(function* () {
+    const result = yield* probe(`
 printf '%s\\n' "$HOME" "$XDG_CONFIG_HOME" "$OCR_NO_UPDATE" "$GIT_CONFIG_GLOBAL" "$GIT_CONFIG_NOSYSTEM" >> calls
 echo invalid-version
 `);
 
-  const [command, home, configurationHome, updates, gitGlobal, gitSystem] = result.calls
-    .trimEnd()
-    .split('\n');
+    const [command, home, configurationHome, updates, gitGlobal, gitSystem] = result.calls
+      .trimEnd()
+      .split('\n');
 
-  expect(result.exitCode).toBe(1);
-  expect(command).toBe('--color never --version');
-  expect(home).toContain('stomme-ocr-smoke-home-');
-  expect(configurationHome).toBe(home);
-  expect(updates).toBe('1');
-  expect(gitGlobal).toBe('/dev/null');
-  expect(gitSystem).toBe('1');
-});
+    expect(result.exitCode).toBe(1);
+    expect(command).toBe('--color never --version');
+    expect(home).toContain('stomme-ocr-smoke-home-');
+    expect(configurationHome).toBe(home);
+    expect(updates).toBe('1');
+    expect(gitGlobal).toBe('/dev/null');
+    expect(gitSystem).toBe('1');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('stages the TypeScript files in the smoke review range', async () => {
-  const paths = await runOnDisk(
-    Effect.gen(function* () {
-      const range = yield* buildReviewRange();
-      const diff = yield* gitText(range.folder, ['diff', '--name-only', range.base, range.head]);
+it.effect('stages the TypeScript files in the smoke review range', () =>
+  Effect.gen(function* () {
+    const range = yield* buildReviewRange();
+    const diff = yield* gitText(range.folder, ['diff', '--name-only', range.base, range.head]);
 
-      return diff.split('\n');
-    }),
-  );
+    const paths = diff.split('\n');
 
-  expect(paths).toEqual([fixturePath, colocatedTestPath, sourcePath, nestedTestPath]);
-});
+    expect(paths).toEqual([fixturePath, colocatedTestPath, sourcePath, nestedTestPath]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('runs the smoke task with repository-local Git variables inherited from the caller', async () => {
-  const result = await runOnDisk(
-    Effect.gen(function* () {
-      const scratch = yield* writeProject({});
-      const entryPoint = join(repositoryRoot, 'packages/xtask/src/main.ts');
+it.effect('runs the smoke task with repository-local Git variables inherited from the caller', () =>
+  Effect.gen(function* () {
+    const scratch = yield* writeProject({});
+    const entryPoint = join(repositoryRoot, 'packages/xtask/src/main.ts');
 
-      const command = ChildProcess.make(process.execPath, [entryPoint, 'ocr-smoke'], {
-        cwd: scratch,
-        extendEnv: true,
-        env: {
-          GIT_DIR: join(scratch, 'missing-git-directory'),
-          GIT_INDEX_FILE: join(scratch, 'missing-index'),
-          GIT_WORK_TREE: join(scratch, 'missing-work-tree'),
-        },
-      });
+    const command = ChildProcess.make(process.execPath, [entryPoint, 'ocr-smoke'], {
+      cwd: scratch,
+      extendEnv: true,
+      env: {
+        GIT_DIR: join(scratch, 'missing-git-directory'),
+        GIT_INDEX_FILE: join(scratch, 'missing-index'),
+        GIT_WORK_TREE: join(scratch, 'missing-work-tree'),
+      },
+    });
 
-      return yield* runProcess(command);
-    }),
-  );
+    const result = yield* runProcess(command);
 
-  expect(result.exitCode, result.stderr).toBe(0);
-});
+    expect(result.exitCode, result.stderr).toBe(0);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);

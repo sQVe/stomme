@@ -39,37 +39,38 @@ test('adds a negative number', () => {
   [fixturePath]: baseSource,
 };
 
-const stageTree = (folder: string, files: Readonly<Record<string, string>>) =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
+const stageTree = Effect.fn('stageTree')(function* (
+  folder: string,
+  files: Readonly<Record<string, string>>,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
 
-    for (const [relative, contents] of Object.entries(files)) {
-      const path = join(folder, relative);
+  for (const [relative, contents] of Object.entries(files)) {
+    const path = join(folder, relative);
 
-      yield* fileSystem.makeDirectory(dirname(path), { recursive: true });
-      yield* fileSystem.writeFileString(path, contents);
-    }
+    yield* fileSystem.makeDirectory(dirname(path), { recursive: true });
+    yield* fileSystem.writeFileString(path, contents);
+  }
 
-    yield* gitText(folder, ['add', '-A']);
+  yield* gitText(folder, ['add', '-A']);
 
-    return yield* gitText(folder, ['write-tree']);
-  });
+  return yield* gitText(folder, ['write-tree']);
+});
 
-export const buildReviewRange = (): Effect.Effect<
+export const buildReviewRange = Effect.fn('buildReviewRange')(function* (): Effect.fn.Return<
   ReviewRange,
   CommandFailed | PlatformError.PlatformError,
   FileSystem.FileSystem | ChildProcessSpawner | Scope.Scope
-> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: 'stomme-ocr-smoke-' });
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: 'stomme-ocr-smoke-' });
 
-    yield* gitText(folder, ['init', '-q', '--template=']);
+  yield* gitText(folder, ['init', '-q', '--template=']);
 
-    const baseTree = yield* stageTree(folder, { [sourcePath]: baseSource });
-    const base = yield* gitText(folder, ['commit-tree', baseTree, '-m', 'base']);
-    const headTree = yield* stageTree(folder, headFiles);
-    const head = yield* gitText(folder, ['commit-tree', headTree, '-p', base, '-m', 'head']);
+  const baseTree = yield* stageTree(folder, { [sourcePath]: baseSource });
+  const base = yield* gitText(folder, ['commit-tree', baseTree, '-m', 'base']);
+  const headTree = yield* stageTree(folder, headFiles);
+  const head = yield* gitText(folder, ['commit-tree', headTree, '-p', base, '-m', 'head']);
 
-    return { folder, base, head };
-  });
+  return { folder, base, head };
+});

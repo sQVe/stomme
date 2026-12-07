@@ -1,9 +1,9 @@
 import { join, matchesGlob } from 'node:path';
 
+import { NodeServices } from '@effect/platform-node';
+import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem, Schema } from 'effect';
-import { expect, it } from 'vitest';
 
-import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
 import { repositoryRoot } from '../src/repositoryRoot.ts';
 
 interface Update {
@@ -66,15 +66,12 @@ const decodePreset = Schema.decodeUnknownSync(presetSchema);
 type Manager = typeof managerSchema.Type;
 type PackageRule = typeof ruleSchema.Type;
 
-const readPreset = () =>
-  runOnDisk(
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const source = yield* fileSystem.readFileString(join(repositoryRoot, presetPath));
+const readPreset = Effect.fn('readPreset')(function* () {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const source = yield* fileSystem.readFileString(join(repositoryRoot, presetPath));
 
-      return decodePreset(source);
-    }),
-  );
+  return decodePreset(source);
+});
 
 const stommeManagersFor = (managers: readonly Manager[], filePattern: string) =>
   managers.filter(
@@ -82,8 +79,8 @@ const stommeManagersFor = (managers: readonly Manager[], filePattern: string) =>
       manager.depNameTemplate === stomme && manager.managerFilePatterns.includes(filePattern),
   );
 
-const readManager = async (filePattern: string): Promise<Manager> => {
-  const { customManagers } = await readPreset();
+const readManager = Effect.fn('readManager')(function* (filePattern: string) {
+  const { customManagers } = yield* readPreset();
   const [manager] = stommeManagersFor(customManagers, filePattern);
 
   if (manager === undefined) {
@@ -91,17 +88,17 @@ const readManager = async (filePattern: string): Promise<Manager> => {
   }
 
   return manager;
-};
+});
 
-const readPackageRules = async (manager: string): Promise<readonly PackageRule[]> => {
-  const { packageRules } = await readPreset();
+const readPackageRules = Effect.fn('readPackageRules')(function* (manager: string) {
+  const { packageRules } = yield* readPreset();
 
   return packageRules.filter(
     (rule) =>
       (rule.matchManagers ?? []).includes(manager) &&
       (rule.matchPackageNames ?? []).includes(stomme),
   );
-};
+});
 
 const matches = (manager: Manager, text: string) =>
   manager.matchStrings.flatMap((pattern) => [...text.matchAll(new RegExp(pattern, 'gu'))]);
@@ -146,36 +143,40 @@ const call = (kind: string, tag: string, digest?: string) => {
   return `    uses: ${reference(kind)}@${pin}\n`;
 };
 
-it('leaves the stomme version to the npm package alone', async () => {
-  const { customManagers, packageRules } = await readPreset();
+it.effect('leaves the stomme version to the npm package alone', () =>
+  Effect.gen(function* () {
+    const { customManagers, packageRules } = yield* readPreset();
 
-  expect(
-    customManagers.map((manager) => manager.managerFilePatterns),
-    presetPath,
-  ).toEqual([[workflowPattern]]);
+    expect(
+      customManagers.map((manager) => manager.managerFilePatterns),
+      presetPath,
+    ).toEqual([[workflowPattern]]);
 
-  expect(
-    packageRules.filter((rule) => (rule.matchManagers ?? []).includes('mise')),
-    presetPath,
-  ).toEqual([]);
-});
+    expect(
+      packageRules.filter((rule) => (rule.matchManagers ?? []).includes('mise')),
+      presetPath,
+    ).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('defines one regex manager that keeps release tags for both reusable workflows', async () => {
-  const { customManagers } = await readPreset();
-  const managers = stommeManagersFor(customManagers, workflowPattern);
+it.effect('defines one regex manager that keeps release tags for both reusable workflows', () =>
+  Effect.gen(function* () {
+    const { customManagers } = yield* readPreset();
+    const managers = stommeManagersFor(customManagers, workflowPattern);
 
-  expect(managers, presetPath).toEqual([
-    expect.objectContaining({
-      customType: 'regex',
-      managerFilePatterns: [workflowPattern],
-      matchStrings: [expect.any(String)],
-      matchStringsStrategy: 'any',
-      datasourceTemplate: 'github-releases',
-    }),
-  ]);
+    expect(managers, presetPath).toEqual([
+      expect.objectContaining({
+        customType: 'regex',
+        managerFilePatterns: [workflowPattern],
+        matchStrings: [expect.any(String)],
+        matchStringsStrategy: 'any',
+        datasourceTemplate: 'github-releases',
+      }),
+    ]);
 
-  expect(managers[0], presetPath).not.toHaveProperty('extractVersionTemplate');
-});
+    expect(managers[0], presetPath).not.toHaveProperty('extractVersionTemplate');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 const pinForms = [
   { form: 'tag', digest: undefined },
@@ -186,13 +187,15 @@ const workflowPins = workflowKinds.flatMap((kind) =>
   pinForms.map((pin) => ({ kind, form: pin.form, digest: pin.digest })),
 );
 
-it.each(workflowPins)('extracts the $form of a $kind call', async ({ kind, digest }) => {
-  const manager = await readManager(workflowPattern);
+it.effect.each(workflowPins)('extracts the $form of a $kind call', ({ kind, digest }) =>
+  Effect.gen(function* () {
+    const manager = yield* readManager(workflowPattern);
 
-  expect(dependencies(manager, call(kind, originalTag, digest)), presetPath).toEqual([
-    { depType: kind, currentValue: originalTag, currentDigest: digest },
-  ]);
-});
+    expect(dependencies(manager, call(kind, originalTag, digest)), presetPath).toEqual([
+      { depType: kind, currentValue: originalTag, currentDigest: digest },
+    ]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 const replacementTags = ['v0.2.3', 'v1.0.0', 'v10.11.12'];
 
@@ -200,20 +203,21 @@ const workflowUpdates = workflowPins.flatMap((pin) =>
   replacementTags.map((tag) => ({ kind: pin.kind, form: pin.form, digest: pin.digest, tag })),
 );
 
-it.each(workflowUpdates)(
+it.effect.each(workflowUpdates)(
   'rewrites a $kind $form to a pin that extracts as $tag',
-  async ({ kind, digest, tag }) => {
-    const manager = await readManager(workflowPattern);
-    const prefix = 'jobs:\n  update:\n';
-    const original = prefix + call(kind, originalTag, digest);
-    const rewritten = rewriteWorkflows(manager, original, newDigest, tag);
+  ({ kind, digest, tag }) =>
+    Effect.gen(function* () {
+      const manager = yield* readManager(workflowPattern);
+      const prefix = 'jobs:\n  update:\n';
+      const original = prefix + call(kind, originalTag, digest);
+      const rewritten = rewriteWorkflows(manager, original, newDigest, tag);
 
-    expect(rewritten, presetPath).toBe(prefix + call(kind, tag, newDigest));
+      expect(rewritten, presetPath).toBe(prefix + call(kind, tag, newDigest));
 
-    expect(dependencies(manager, rewritten), presetPath).toEqual([
-      { depType: kind, currentValue: tag, currentDigest: newDigest },
-    ]);
-  },
+      expect(dependencies(manager, rewritten), presetPath).toEqual([
+        { depType: kind, currentValue: tag, currentDigest: newDigest },
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
 );
 
 const ignoredCalls = workflowPins.flatMap(({ kind, form, digest }) => {
@@ -233,70 +237,78 @@ const mainComments = workflowKinds.map((kind) => ({
   text: `    uses: ${reference(kind)}@${originalDigest} # main at 961e6c7, before the next release\n`,
 }));
 
-it.each([...ignoredCalls, ...mainComments])('ignores a $name', async ({ text }) => {
-  const manager = await readManager(workflowPattern);
+it.effect.each([...ignoredCalls, ...mainComments])('ignores a $name', ({ text }) =>
+  Effect.gen(function* () {
+    const manager = yield* readManager(workflowPattern);
 
-  expect(dependencies(manager, text), presetPath).toEqual([]);
-  expect(rewriteWorkflows(manager, text, newDigest, newTag), presetPath).toBe(text);
-});
+    expect(dependencies(manager, text), presetPath).toEqual([]);
+    expect(rewriteWorkflows(manager, text, newDigest, newTag), presetPath).toBe(text);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 const workflowWithBothCalls = (tag: string, digest?: string) =>
   `jobs:\n  sync:\n${call('sync-update', tag, digest)}  review:\n${call('ocr-review', tag, digest)}`;
 
-it('rewrites two calls in the same file independently', async () => {
-  const manager = await readManager(workflowPattern);
+it.effect('rewrites two calls in the same file independently', () =>
+  Effect.gen(function* () {
+    const manager = yield* readManager(workflowPattern);
 
-  const original = workflowWithBothCalls(originalTag);
-  const rewritten = rewriteWorkflows(manager, original, newDigest, newTag);
+    const original = workflowWithBothCalls(originalTag);
+    const rewritten = rewriteWorkflows(manager, original, newDigest, newTag);
 
-  expect(dependencies(manager, original), presetPath).toEqual([
-    { depType: 'sync-update', currentValue: originalTag, currentDigest: undefined },
-    { depType: 'ocr-review', currentValue: originalTag, currentDigest: undefined },
-  ]);
+    expect(dependencies(manager, original), presetPath).toEqual([
+      { depType: 'sync-update', currentValue: originalTag, currentDigest: undefined },
+      { depType: 'ocr-review', currentValue: originalTag, currentDigest: undefined },
+    ]);
 
-  expect(rewritten, presetPath).toBe(workflowWithBothCalls(newTag, newDigest));
+    expect(rewritten, presetPath).toBe(workflowWithBothCalls(newTag, newDigest));
 
-  expect(dependencies(manager, rewritten), presetPath).toEqual([
-    { depType: 'sync-update', currentValue: newTag, currentDigest: newDigest },
-    { depType: 'ocr-review', currentValue: newTag, currentDigest: newDigest },
-  ]);
-});
+    expect(dependencies(manager, rewritten), presetPath).toEqual([
+      { depType: 'sync-update', currentValue: newTag, currentDigest: newDigest },
+      { depType: 'ocr-review', currentValue: newTag, currentDigest: newDigest },
+    ]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 const matchKeys = (rule: PackageRule) =>
   Object.keys(rule)
     .filter((key) => key.startsWith('match'))
     .toSorted();
 
-it('pins custom regex digests only for stomme workflows', async () => {
-  const rules = await readPackageRules('custom.regex');
+it.effect('pins custom regex digests only for stomme workflows', () =>
+  Effect.gen(function* () {
+    const rules = yield* readPackageRules('custom.regex');
 
-  expect(rules, presetPath).toEqual([
-    expect.objectContaining({
-      matchManagers: ['custom.regex'],
-      matchPackageNames: [stomme],
-      matchFileNames: ['.github/workflows/**'],
-      pinDigests: true,
-    }),
-  ]);
+    expect(rules, presetPath).toEqual([
+      expect.objectContaining({
+        matchManagers: ['custom.regex'],
+        matchPackageNames: [stomme],
+        matchFileNames: ['.github/workflows/**'],
+        pinDigests: true,
+      }),
+    ]);
 
-  expect(rules.map(matchKeys), presetPath).toEqual([
-    ['matchFileNames', 'matchManagers', 'matchPackageNames'],
-  ]);
-});
+    expect(rules.map(matchKeys), presetPath).toEqual([
+      ['matchFileNames', 'matchManagers', 'matchPackageNames'],
+    ]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('disables the GitHub Actions manager for the stomme package', async () => {
-  const rules = await readPackageRules('github-actions');
+it.effect('disables the GitHub Actions manager for the stomme package', () =>
+  Effect.gen(function* () {
+    const rules = yield* readPackageRules('github-actions');
 
-  expect(rules, presetPath).toEqual([
-    expect.objectContaining({
-      matchManagers: ['github-actions'],
-      matchPackageNames: [stomme],
-      enabled: false,
-    }),
-  ]);
+    expect(rules, presetPath).toEqual([
+      expect.objectContaining({
+        matchManagers: ['github-actions'],
+        matchPackageNames: [stomme],
+        enabled: false,
+      }),
+    ]);
 
-  expect(rules.map(matchKeys), presetPath).toEqual([['matchManagers', 'matchPackageNames']]);
-});
+    expect(rules.map(matchKeys), presetPath).toEqual([['matchManagers', 'matchPackageNames']]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 const listMatches = (allowed: readonly string[] | undefined, value: string) =>
   allowed === undefined || allowed.includes(value);
@@ -339,35 +351,39 @@ const stommeUpdates: readonly Update[] = [
   },
 ];
 
-it.each(stommeUpdates)('moves the $name in the one stomme update', async (update) => {
-  const { packageRules } = await readPreset();
-  const settings = settingsFor(packageRules, update);
+it.effect.each(stommeUpdates)('moves the $name in the one stomme update', (update) =>
+  Effect.gen(function* () {
+    const { packageRules } = yield* readPreset();
+    const settings = settingsFor(packageRules, update);
 
-  expect(settings, presetPath).toMatchObject({
-    groupName: 'stomme',
-    groupSlug: 'stomme',
-    groupSingleUpdates: true,
-    separateMajorMinor: false,
-  });
+    expect(settings, presetPath).toMatchObject({
+      groupName: 'stomme',
+      groupSlug: 'stomme',
+      groupSingleUpdates: true,
+      separateMajorMinor: false,
+    });
 
-  expect(settings.enabled, presetPath).not.toBe(false);
-});
+    expect(settings.enabled, presetPath).not.toBe(false);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('groups the npm package with the workflow pins by package name only', async () => {
-  const { customManagers, packageRules } = await readPreset();
-  const managers = stommeManagersFor(customManagers, workflowPattern);
+it.effect('groups the npm package with the workflow pins by package name only', () =>
+  Effect.gen(function* () {
+    const { customManagers, packageRules } = yield* readPreset();
+    const managers = stommeManagersFor(customManagers, workflowPattern);
 
-  const packageNames = managers.map(
-    (manager) => manager.packageNameTemplate ?? manager.depNameTemplate,
-  );
+    const packageNames = managers.map(
+      (manager) => manager.packageNameTemplate ?? manager.depNameTemplate,
+    );
 
-  const groups = packageRules.filter((rule) => rule.groupSlug === 'stomme');
+    const groups = packageRules.filter((rule) => rule.groupSlug === 'stomme');
 
-  expect(packageNames, presetPath).toEqual([stomme]);
+    expect(packageNames, presetPath).toEqual([stomme]);
 
-  expect(groups, presetPath).toEqual([
-    expect.objectContaining({ matchPackageNames: [stomme, stommePackage] }),
-  ]);
+    expect(groups, presetPath).toEqual([
+      expect.objectContaining({ matchPackageNames: [stomme, stommePackage] }),
+    ]);
 
-  expect(groups.map(matchKeys), presetPath).toEqual([['matchPackageNames']]);
-});
+    expect(groups.map(matchKeys), presetPath).toEqual([['matchPackageNames']]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);

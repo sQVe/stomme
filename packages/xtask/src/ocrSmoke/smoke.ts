@@ -1,11 +1,11 @@
 import { join } from 'node:path';
 
-import { Data, Effect, FileSystem, Schema } from 'effect';
+import { Effect, FileSystem, Schema } from 'effect';
 import type { Scope } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
 import type { CommandResult } from '../../../cli/src/command.ts';
-import type { ProcessOutput } from '../runProcess.ts';
+import { processOutputSchema } from '../runProcess.ts';
 import { checkAdmission, checkPrecedence } from './assertions.ts';
 import type { Admission, SmokeFinding } from './assertions.ts';
 import { runOcr } from './process.ts';
@@ -47,101 +47,107 @@ const previewSchema = Schema.fromJsonString(
   }),
 );
 
-class InvalidOutput extends Data.TaggedError('InvalidOutput')<{
-  readonly command: string;
-  readonly expected: string;
-  readonly output: ProcessOutput;
-}> {}
+class InvalidOutput extends Schema.TaggedError<InvalidOutput>()('InvalidOutput', {
+  command: Schema.String,
+  expected: Schema.String,
+  output: processOutputSchema,
+}) {}
 
-class InvalidPin extends Data.TaggedError('InvalidPin')<{ readonly path: string }> {}
+class InvalidPin extends Schema.TaggedError<InvalidPin>()('InvalidPin', { path: Schema.String }) {}
 
-class VersionMismatch extends Data.TaggedError('VersionMismatch')<{
-  readonly pinned: string;
-  readonly installed: string;
-}> {}
+class VersionMismatch extends Schema.TaggedError<VersionMismatch>()('VersionMismatch', {
+  pinned: Schema.String,
+  installed: Schema.String,
+}) {}
 
-const checkVersion = (installation: OcrInstallation) =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const text = yield* fileSystem.readFileString(join(installation.root, packagePath));
+const checkVersion = Effect.fn('checkVersion')(function* (installation: OcrInstallation) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const text = yield* fileSystem.readFileString(join(installation.root, packagePath));
 
-    const manifest = yield* Schema.decodeUnknownEffect(manifestSchema)(text).pipe(
-      Effect.mapError(() => new InvalidPin({ path: packagePath })),
-    );
+  const manifest = yield* Schema.decodeUnknownEffect(manifestSchema)(text).pipe(
+    Effect.mapError(() => new InvalidPin({ path: packagePath })),
+  );
 
-    const pinned = manifest.devDependencies['@alibaba-group/open-code-review'];
-    const output = yield* runOcr(installation, ['--version']);
+  const pinned = manifest.devDependencies['@alibaba-group/open-code-review'];
+  const output = yield* runOcr(installation, ['--version']);
 
-    const firstLine = output.stdout.split(/\r?\n/, 1)[0] ?? '';
-    const installed = /(?:^|\s)v(\d\S*)(?=\s|$)/.exec(firstLine)?.[1];
+  const firstLine = output.stdout.split(/\r?\n/, 1)[0] ?? '';
+  const installed = /(?:^|\s)v(\d\S*)(?=\s|$)/.exec(firstLine)?.[1];
 
-    if (installed === undefined) {
-      return yield* new InvalidOutput({ command: 'ocr --version', expected: 'a version', output });
-    }
+  if (installed === undefined) {
+    return yield* new InvalidOutput({ command: 'ocr --version', expected: 'a version', output });
+  }
 
-    if (installed !== pinned) {
-      return yield* new VersionMismatch({ pinned, installed });
-    }
+  if (installed !== pinned) {
+    return yield* new VersionMismatch({ pinned, installed });
+  }
 
-    return undefined;
-  });
+  return undefined;
+});
 
-const inspectRule = (installation: OcrInstallation, folder: string, rule: string, path: string) =>
-  Effect.gen(function* () {
-    const output = yield* runOcr(installation, [
-      'rules',
-      'check',
-      '--repo',
-      folder,
-      '--rule',
-      rule,
-      path,
-    ]);
+const inspectRule = Effect.fn('inspectRule')(function* (
+  installation: OcrInstallation,
+  folder: string,
+  rule: string,
+  path: string,
+) {
+  const output = yield* runOcr(installation, [
+    'rules',
+    'check',
+    '--repo',
+    folder,
+    '--rule',
+    rule,
+    path,
+  ]);
 
-    const source = /^Source: (.+)$/m.exec(output.stdout)?.[1]?.trim();
-    const pattern = /^Pattern: (.+)$/m.exec(output.stdout)?.[1]?.trim();
+  const source = /^Source: (.+)$/m.exec(output.stdout)?.[1]?.trim();
+  const pattern = /^Pattern: (.+)$/m.exec(output.stdout)?.[1]?.trim();
 
-    if (source === undefined || pattern === undefined) {
-      return yield* new InvalidOutput({
-        command: `ocr rules check ${path}`,
-        expected: 'Source and Pattern fields',
-        output,
-      });
-    }
+  if (source === undefined || pattern === undefined) {
+    return yield* new InvalidOutput({
+      command: `ocr rules check ${path}`,
+      expected: 'Source and Pattern fields',
+      output,
+    });
+  }
 
-    const hasStommeText = output.stdout.includes("Apply stomme's coding guides below.");
+  const hasStommeText = output.stdout.includes("Apply stomme's coding guides below.");
 
-    return { source, pattern, hasStommeText };
-  });
+  return { source, pattern, hasStommeText };
+});
 
-const preview = (installation: OcrInstallation, range: ReviewRange, rule: string) =>
-  Effect.gen(function* () {
-    const output = yield* runOcr(installation, [
-      'review',
-      '--repo',
-      range.folder,
-      '--rule',
-      rule,
-      '--from',
-      range.base,
-      '--to',
-      range.head,
-      '--preview',
-      '--format',
-      'json',
-    ]);
+const preview = Effect.fn('preview')(function* (
+  installation: OcrInstallation,
+  range: ReviewRange,
+  rule: string,
+) {
+  const output = yield* runOcr(installation, [
+    'review',
+    '--repo',
+    range.folder,
+    '--rule',
+    rule,
+    '--from',
+    range.base,
+    '--to',
+    range.head,
+    '--preview',
+    '--format',
+    'json',
+  ]);
 
-    return yield* Schema.decodeUnknownEffect(previewSchema)(output.stdout).pipe(
-      Effect.mapError(
-        () =>
-          new InvalidOutput({
-            command: 'ocr review --preview',
-            expected: 'a JSON preview with files',
-            output,
-          }),
-      ),
-    );
-  });
+  return yield* Schema.decodeUnknownEffect(previewSchema)(output.stdout).pipe(
+    Effect.mapError(
+      () =>
+        new InvalidOutput({
+          command: 'ocr review --preview',
+          expected: 'a JSON preview with files',
+          output,
+        }),
+    ),
+  );
+});
 
 const typeScriptPattern = '**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}';
 const packagePattern = `packages/${typeScriptPattern}`;
@@ -169,31 +175,34 @@ const cases: readonly SmokeCase[] = [
   },
 ];
 
-const runCase = (installation: OcrInstallation, range: ReviewRange, smokeCase: SmokeCase) =>
-  Effect.gen(function* () {
-    const ruleFile = join(installation.root, smokeCase.ruleFile);
-    const { files } = yield* preview(installation, range, ruleFile);
-    const findings: SmokeFinding[] = [];
+const runCase = Effect.fn('runCase')(function* (
+  installation: OcrInstallation,
+  range: ReviewRange,
+  smokeCase: SmokeCase,
+) {
+  const ruleFile = join(installation.root, smokeCase.ruleFile);
+  const { files } = yield* preview(installation, range, ruleFile);
+  const findings: SmokeFinding[] = [];
 
-    for (const expected of smokeCase.admission) {
-      const finding = checkAdmission(files, expected);
+  for (const expected of smokeCase.admission) {
+    const finding = checkAdmission(files, expected);
 
-      if (finding !== undefined) {
-        findings.push(finding);
-      }
+    if (finding !== undefined) {
+      findings.push(finding);
     }
+  }
 
-    for (const [path, expected] of Object.entries(smokeCase.precedence)) {
-      const checked = yield* inspectRule(installation, range.folder, ruleFile, path);
-      const finding = checkPrecedence(path, checked, expected);
+  for (const [path, expected] of Object.entries(smokeCase.precedence)) {
+    const checked = yield* inspectRule(installation, range.folder, ruleFile, path);
+    const finding = checkPrecedence(path, checked, expected);
 
-      if (finding !== undefined) {
-        findings.push(finding);
-      }
+    if (finding !== undefined) {
+      findings.push(finding);
     }
+  }
 
-    return findings;
-  });
+  return findings;
+});
 
 const smokeRules: readonly SmokeFinding['rule'][] = ['admission', 'precedence'];
 
@@ -208,28 +217,27 @@ const report = (name: string, findings: readonly SmokeFinding[]) =>
     return failures.map(({ path, reason }) => `ocr-smoke: ${name}: ${path}: ${reason} [${rule}]`);
   });
 
-const check = (root: string) =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: 'stomme-ocr-smoke-home-' });
-    const installation = { binary: join(root, binaryPath), root, home };
+const check = Effect.fn('check')(function* (root: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: 'stomme-ocr-smoke-home-' });
+  const installation = { binary: join(root, binaryPath), root, home };
 
-    yield* checkVersion(installation);
+  yield* checkVersion(installation);
 
-    const range = yield* buildReviewRange();
+  const range = yield* buildReviewRange();
 
-    const lines: string[] = [];
-    let failed = false;
+  const lines: string[] = [];
+  let failed = false;
 
-    for (const smokeCase of cases) {
-      const findings = yield* runCase(installation, range, smokeCase);
+  for (const smokeCase of cases) {
+    const findings = yield* runCase(installation, range, smokeCase);
 
-      failed ||= findings.length > 0;
-      lines.push(...report(smokeCase.name, findings));
-    }
+    failed ||= findings.length > 0;
+    lines.push(...report(smokeCase.name, findings));
+  }
 
-    return { exitCode: failed ? 1 : 0, lines };
-  });
+  return { exitCode: failed ? 1 : 0, lines };
+});
 
 const failed = (reason: string): CommandResult => ({
   exitCode: 1,

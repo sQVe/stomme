@@ -28,45 +28,43 @@ export const reviewJob = loadWorkflow().pipe(
   Effect.map((workflow) => workflowJob(workflow, 'review')),
 );
 
-export const readOutput = (
+export const readOutput = Effect.fn('readOutput')(function* (
   root: string,
   name: string,
-): Effect.Effect<string | undefined, PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const path = join(root, name);
-    const exists = yield* fileSystem.exists(path);
+): Effect.fn.Return<string | undefined, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = join(root, name);
+  const exists = yield* fileSystem.exists(path);
 
-    return exists ? yield* fileSystem.readFileString(path) : undefined;
-  });
+  return exists ? yield* fileSystem.readFileString(path) : undefined;
+});
 
 const localizeOcrPaths = (script: string) => script.replaceAll('/tmp/ocr-', './ocr-');
 
-export const runShell = (
+export const runShell = Effect.fn('runShell')(function* (
   root: string,
   script: ShellScript,
   variables: Environment,
-): Effect.Effect<ProcessOutput, PlatformError.PlatformError, TestServices> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const scriptPath = join(root, 'step.sh');
+): Effect.fn.Return<ProcessOutput, PlatformError.PlatformError, TestServices> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const scriptPath = join(root, 'step.sh');
 
-    yield* fileSystem.writeFileString(scriptPath, script.body);
+  yield* fileSystem.writeFileString(scriptPath, script.body);
 
-    const [executable, ...shellArguments] = script.shell;
-    const commandArguments = shellArguments.map((token) => token.replace('{0}', scriptPath));
-    const inheritedPath = yield* searchPath;
+  const [executable, ...shellArguments] = script.shell;
+  const commandArguments = shellArguments.map((token) => token.replace('{0}', scriptPath));
+  const inheritedPath = yield* searchPath;
 
-    const path = [join(root, 'bin'), inheritedPath].join(delimiter);
+  const path = [join(root, 'bin'), inheritedPath].join(delimiter);
 
-    const env = {
-      ...isolatedGitEnvironment,
-      PATH: path,
-      ...variables,
-    };
+  const env = {
+    ...isolatedGitEnvironment,
+    PATH: path,
+    ...variables,
+  };
 
-    return yield* runProcess(ChildProcess.make(executable, commandArguments, { cwd: root, env }));
-  });
+  return yield* runProcess(ChildProcess.make(executable, commandArguments, { cwd: root, env }));
+});
 
 export const shellScript = (
   name: string,
@@ -165,41 +163,40 @@ const github = {rest: {
 
 const decodeObservation = Schema.decodeUnknownSync(observationSchema);
 
-export const runGithubStep = (
+export const runGithubStep = Effect.fn('runGithubStep')(function* (
   name: string,
   { variables, files }: GithubRun = {},
-): Effect.Effect<
+): Effect.fn.Return<
   ProcessOutput & { root: string; observation: typeof observationSchema.Type },
   PlatformError.PlatformError,
   TestServices
-> =>
-  Effect.gen(function* () {
-    const job = yield* reviewJob;
-    const step = workflowStep(job, name);
-    const script = step.with?.script;
+> {
+  const job = yield* reviewJob;
+  const step = workflowStep(job, name);
+  const script = step.with?.script;
 
-    if (typeof script !== 'string') {
-      throw new TypeError(`The ${name} step has no GitHub script`);
-    }
+  if (typeof script !== 'string') {
+    throw new TypeError(`The ${name} step has no GitHub script`);
+  }
 
-    const body = localizeOcrPaths(script);
+  const body = localizeOcrPaths(script);
 
-    const runner = [
-      githubRunner,
-      '(async () => {',
-      body,
-      '})().catch((error) => { console.error(error); process.exitCode = 1; })',
-      '  .finally(() => process.stdout.write(JSON.stringify(state)));',
-    ].join('\n');
+  const runner = [
+    githubRunner,
+    '(async () => {',
+    body,
+    '})().catch((error) => { console.error(error); process.exitCode = 1; })',
+    '  .finally(() => process.stdout.write(JSON.stringify(state)));',
+  ].join('\n');
 
-    const root = yield* writeProject({ ...files, 'runner.cjs': runner });
+  const root = yield* writeProject({ ...files, 'runner.cjs': runner });
 
-    const output = yield* runProcess(
-      ChildProcess.make(process.execPath, ['runner.cjs'], {
-        cwd: root,
-        env: { ...variables, GITHUB_WORKSPACE: root },
-      }),
-    );
+  const output = yield* runProcess(
+    ChildProcess.make(process.execPath, ['runner.cjs'], {
+      cwd: root,
+      env: { ...variables, GITHUB_WORKSPACE: root },
+    }),
+  );
 
-    return { ...output, root, observation: decodeObservation(output.stdout) };
-  });
+  return { ...output, root, observation: decodeObservation(output.stdout) };
+});

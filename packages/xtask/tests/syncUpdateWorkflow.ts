@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { Effect, FileSystem, Schema } from 'effect';
 import { parse } from 'yaml';
 
-import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
 import { repositoryRoot } from '../src/repositoryRoot.ts';
 
 interface PackageCommandStep {
@@ -66,16 +65,13 @@ type WorkflowStep = typeof stepSchema.Type;
 export const stepLabel = (step: WorkflowStep): string | undefined =>
   step.id ?? step.name ?? step.uses?.split('@')[0];
 
-export const readSyncWorkflow = (): Promise<typeof workflowSchema.Type> =>
-  runOnDisk(
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const source = yield* fileSystem.readFileString(join(repositoryRoot, syncWorkflowPath));
-      const document: unknown = parse(source);
+export const readSyncWorkflow = Effect.fn('readSyncWorkflow')(function* () {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const source = yield* fileSystem.readFileString(join(repositoryRoot, syncWorkflowPath));
+  const document: unknown = parse(source);
 
-      return decodeWorkflow(document);
-    }),
-  );
+  return decodeWorkflow(document);
+});
 
 const packageManager = /(?:^|[\s;&|(])(?:npm|npx|pnpm|bun|yarn)(?=$|[\s;&|()<>])/u;
 

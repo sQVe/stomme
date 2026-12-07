@@ -1,9 +1,9 @@
 import { join } from 'node:path';
 
+import { NodeServices } from '@effect/platform-node';
+import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem, Schema } from 'effect';
-import { expect, it } from 'vitest';
 
-import { runOnDisk } from '../../cli/tests/runOnDisk.ts';
 import { repositoryRoot } from '../src/repositoryRoot.ts';
 import {
   mergeBase,
@@ -72,195 +72,214 @@ const postedSchema = Schema.fromJsonString(
 const decodeOptions = Schema.decodeUnknownSync(optionsSchema);
 const decodePosted = Schema.decodeUnknownSync(postedSchema);
 
-const post = (run: PostRun = {}) =>
-  runOnDisk(
+const post = Effect.fn('post')(function* (run: PostRun = {}) {
+  const resultPath = run.resultPath ?? 'ocr-result.json';
+  const files: Record<string, string> = { [postingHelperPath]: helperRecorder };
+
+  if (run.contents !== undefined) {
+    files[resultPath] = run.contents;
+  }
+
+  const variables: Record<string, string> = {
+    RESULT_PATH: resultPath,
+    STDERR_PATH: run.stderrPath ?? 'ocr-stderr.log',
+    PR_NUMBER: '7',
+    OCR_STICKY_SUMMARY: 'true',
+    OCR_INCREMENTAL: 'true',
+    RESOLVE_OUTDATED: 'true',
+    OCR_APP_SLUG: 'github-actions',
+  };
+
+  if (run.targeted === true) {
+    Object.assign(variables, {
+      PR_NUMBER: '11',
+      BASE_REF: 'main',
+      LIVE_PULL: JSON.stringify({ base: { ref: run.liveBase ?? 'main' } }),
+      REVIEW_FROM: mergeBase,
+      REVIEW_TO: otherHead,
+      COVERAGE_VERDICT: 'complete',
+      GITHUB_SERVER_URL: 'https://github.com',
+      GITHUB_REPOSITORY: 'owner/repository',
+      GITHUB_RUN_ID: '102',
+    });
+  }
+
+  const result = yield* runGithubStep('Post the review', { files, variables });
+  const record = yield* readOutput(result.root, 'post-options.json');
+  const options = record === undefined ? undefined : decodeOptions(record);
+  const original = yield* readOutput(result.root, resultPath);
+
+  const posted =
+    options === undefined ? undefined : yield* readOutput(result.root, options.resultPath);
+
+  return { ...result, options, original, posted };
+});
+
+it.effect(
+  'drops low findings before the helper reads the result and leaves the artifact untouched',
+  () =>
     Effect.gen(function* () {
-      const resultPath = run.resultPath ?? 'ocr-result.json';
-      const files: Record<string, string> = { [postingHelperPath]: helperRecorder };
+      const result = yield* post({ contents: severityResult });
+      const posted = decodePosted(result.posted);
 
-      if (run.contents !== undefined) {
-        files[resultPath] = run.contents;
-      }
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(posted.session_id).toBe('session-1');
 
-      const variables: Record<string, string> = {
-        RESULT_PATH: resultPath,
-        STDERR_PATH: run.stderrPath ?? 'ocr-stderr.log',
-        PR_NUMBER: '7',
-        OCR_STICKY_SUMMARY: 'true',
-        OCR_INCREMENTAL: 'true',
-        RESOLVE_OUTDATED: 'true',
-        OCR_APP_SLUG: 'github-actions',
-      };
+      expect(posted.comments.map((comment) => comment.content)).toEqual([
+        'critical finding',
+        'high finding',
+        'medium finding',
+        'unrated finding',
+      ]);
 
-      if (run.targeted === true) {
-        Object.assign(variables, {
-          PR_NUMBER: '11',
-          BASE_REF: 'main',
-          LIVE_PULL: JSON.stringify({ base: { ref: run.liveBase ?? 'main' } }),
-          REVIEW_FROM: mergeBase,
-          REVIEW_TO: otherHead,
-          COVERAGE_VERDICT: 'complete',
-          GITHUB_SERVER_URL: 'https://github.com',
-          GITHUB_REPOSITORY: 'owner/repository',
-          GITHUB_RUN_ID: '102',
-        });
-      }
+      expect(result.original).toBe(severityResult);
+      expect(result.options?.resultPath).toBe('ocr-result.posted.json');
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-      const result = yield* runGithubStep('Post the review', { files, variables });
-      const record = yield* readOutput(result.root, 'post-options.json');
-      const options = record === undefined ? undefined : decodeOptions(record);
-      const original = yield* readOutput(result.root, resultPath);
+it.effect('replaces the finding count when all findings were low', () =>
+  Effect.gen(function* () {
+    const contents = JSON.stringify({ message: 'Found 2 issues.', comments: comments.slice(3, 5) });
+    const result = yield* post({ contents });
+    const posted = decodePosted(result.posted);
 
-      const posted =
-        options === undefined ? undefined : yield* readOutput(result.root, options.resultPath);
+    expect(posted.comments).toEqual([]);
+    expect(posted.message).toBe('No medium-or-higher findings.');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-      return { ...result, options, original, posted };
-    }),
-  );
+it.effect('keeps the original review message when the filter drops nothing', () =>
+  Effect.gen(function* () {
+    const result = yield* post({ contents: '{"message":"Looks good."}' });
 
-it('drops low findings before the helper reads the result and leaves the artifact untouched', async () => {
-  const result = await post({ contents: severityResult });
-  const posted = decodePosted(result.posted);
+    expect(decodePosted(result.posted).message).toBe('Looks good.');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(result.exitCode, result.stderr).toBe(0);
-  expect(posted.session_id).toBe('session-1');
+it.effect('writes the dropped count only to the job summary', () =>
+  Effect.gen(function* () {
+    const result = yield* post({ contents: severityResult });
 
-  expect(posted.comments.map((comment) => comment.content)).toEqual([
-    'critical finding',
-    'high finding',
-    'medium finding',
-    'unrated finding',
-  ]);
+    expect(result.observation.summary).toMatch(/\b2 low findings\b/);
+    expect(result.posted).not.toContain('2 low findings');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  expect(result.original).toBe(severityResult);
-  expect(result.options?.resultPath).toBe('ocr-result.posted.json');
-});
-
-it('replaces the finding count when all findings were low', async () => {
-  const contents = JSON.stringify({ message: 'Found 2 issues.', comments: comments.slice(3, 5) });
-  const result = await post({ contents });
-  const posted = decodePosted(result.posted);
-
-  expect(posted.comments).toEqual([]);
-  expect(posted.message).toBe('No medium-or-higher findings.');
-});
-
-it('keeps the original review message when the filter drops nothing', async () => {
-  const result = await post({ contents: '{"message":"Looks good."}' });
-
-  expect(decodePosted(result.posted).message).toBe('Looks good.');
-});
-
-it('writes the dropped count only to the job summary', async () => {
-  const result = await post({ contents: severityResult });
-
-  expect(result.observation.summary).toMatch(/\b2 low findings\b/);
-  expect(result.posted).not.toContain('2 low findings');
-});
-
-it.each([
+it.effect.each([
   'not json',
   '{"comments":{"path":"src/add.ts","severity":"low"}}',
   '{"comments":"none"}',
   '[{"path":"src/add.ts","severity":"low"}]',
-])('passes an unreadable or unknown result %j through unchanged', async (contents) => {
-  const result = await post({ contents });
+])('passes an unreadable or unknown result %j through unchanged', (contents) =>
+  Effect.gen(function* () {
+    const result = yield* post({ contents });
 
-  expect(result.exitCode, result.stderr).toBe(0);
-  expect(result.options?.resultPath).toBe('ocr-result.json');
-  expect(result.posted).toBe(contents);
-});
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.options?.resultPath).toBe('ocr-result.json');
+    expect(result.posted).toBe(contents);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it.each([
+it.effect.each([
   { resultPath: 'ocr-result.json', stderrPath: 'ocr-stderr.log' },
   { resultPath: 'ocr-resume.json', stderrPath: 'ocr-resume.err' },
-])('passes the posting helper its options for $resultPath', async ({ resultPath, stderrPath }) => {
-  const result = await post({ resultPath, stderrPath });
+])('passes the posting helper its options for $resultPath', ({ resultPath, stderrPath }) =>
+  Effect.gen(function* () {
+    const result = yield* post({ resultPath, stderrPath });
 
-  expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.exitCode, result.stderr).toBe(0);
 
-  expect(result.options).toEqual({
-    github: 'object',
-    context: 'object',
-    core: 'object',
-    fs: 'object',
-    prNumber: 7,
-    resultPath,
-    stderrPath,
-    stickySummary: true,
-    incremental: true,
-    resolveOutdated: 'true',
-    appSlug: 'github-actions',
-  });
-});
+    expect(result.options).toEqual({
+      github: 'object',
+      context: 'object',
+      core: 'object',
+      fs: 'object',
+      prNumber: 7,
+      resultPath,
+      stderrPath,
+      stickySummary: true,
+      incremental: true,
+      resolveOutdated: 'true',
+      appSlug: 'github-actions',
+    });
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('posts a separate targeted summary with the selected range and no low findings or full-review marker', async () => {
-  const targetedComments = [...comments, finding(`quoted ${summaryMarker}`)];
-
-  const result = await post({
-    contents: JSON.stringify({ comments: targetedComments }),
-    targeted: true,
-  });
-
-  const [comment] = result.observation.created;
-
-  expect(result.exitCode, result.stderr).toBe(0);
-  expect(comment?.issue_number).toBe(11);
-  expect(comment?.body).toContain(`${mergeBase}..${otherHead}`);
-  expect(comment?.body).toContain('medium finding');
-  expect(comment?.body).toContain('https://github.com/owner/repository/actions/runs/102');
-  expect(comment?.body).not.toMatch(/low finding|shouted low|<!-- ocr-summary -->/);
-  expect(result.options).toBeUndefined();
-});
-
-it('reports that OCR skipped the targeted range', async () => {
-  const result = await runOnDisk(
+it.effect(
+  'posts a separate targeted summary with the selected range and no low findings or full-review marker',
+  () =>
     Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
+      const targetedComments = [...comments, finding(`quoted ${summaryMarker}`)];
 
-      return yield* fileSystem.readFileString(
-        join(repositoryRoot, 'packages/cli/tests/fixtures/ocr-results/skipped.json'),
-      );
-    }),
-  );
+      const result = yield* post({
+        contents: JSON.stringify({ comments: targetedComments }),
+        targeted: true,
+      });
 
-  const posted = await post({ contents: result, targeted: true });
-  const [comment] = posted.observation.created;
-  const { message } = decodePosted(result);
+      const [comment] = result.observation.created;
 
-  expect(comment?.body).toContain('Coverage: skipped.');
-  expect(comment?.body).toContain(message);
-  expect(comment?.body).not.toContain('Coverage: complete');
-});
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(comment?.issue_number).toBe(11);
+      expect(comment?.body).toContain(`${mergeBase}..${otherHead}`);
+      expect(comment?.body).toContain('medium finding');
+      expect(comment?.body).toContain('https://github.com/owner/repository/actions/runs/102');
+      expect(comment?.body).not.toMatch(/low finding|shouted low|<!-- ocr-summary -->/);
+      expect(result.options).toBeUndefined();
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('includes warned files in the targeted summary', async () => {
-  const warnings = [
-    { file: 'src/add.ts', message: 'tool request limit reached', type: 'review_limit_reached' },
-  ];
+it.effect('reports that OCR skipped the targeted range', () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
 
-  const result = await post({ contents: JSON.stringify({ warnings }), targeted: true });
+    const result = yield* fileSystem.readFileString(
+      join(repositoryRoot, 'packages/cli/tests/fixtures/ocr-results/skipped.json'),
+    );
 
-  expect(result.observation.created[0]?.body).toContain('src/add.ts: tool request limit reached');
-});
+    const posted = yield* post({ contents: result, targeted: true });
+    const [comment] = posted.observation.created;
+    const { message } = decodePosted(result);
 
-it('includes a file-level finding without adding a line number', async () => {
-  const fileFinding = { ...finding('file-level finding'), start_line: 0, end_line: 0 };
+    expect(comment?.body).toContain('Coverage: skipped.');
+    expect(comment?.body).toContain(message);
+    expect(comment?.body).not.toContain('Coverage: complete');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-  const result = await post({
-    contents: JSON.stringify({ comments: [fileFinding] }),
-    targeted: true,
-  });
+it.effect('includes warned files in the targeted summary', () =>
+  Effect.gen(function* () {
+    const warnings = [
+      { file: 'src/add.ts', message: 'tool request limit reached', type: 'review_limit_reached' },
+    ];
 
-  const [comment] = result.observation.created;
+    const result = yield* post({ contents: JSON.stringify({ warnings }), targeted: true });
 
-  expect(comment?.body).toContain('#### `src/add.ts`');
-  expect(comment?.body).toContain('file-level finding');
-});
+    expect(result.observation.created[0]?.body).toContain('src/add.ts: tool request limit reached');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
-it('refuses to post a targeted summary after a base branch change', async () => {
-  const result = await post({ contents: severityResult, targeted: true, liveBase: 'release' });
+it.effect('includes a file-level finding without adding a line number', () =>
+  Effect.gen(function* () {
+    const fileFinding = { ...finding('file-level finding'), start_line: 0, end_line: 0 };
 
-  expect(result.exitCode).toBe(1);
-  expect(result.observation.created).toEqual([]);
-  expect(result.options).toBeUndefined();
-});
+    const result = yield* post({
+      contents: JSON.stringify({ comments: [fileFinding] }),
+      targeted: true,
+    });
+
+    const [comment] = result.observation.created;
+
+    expect(comment?.body).toContain('#### `src/add.ts`');
+    expect(comment?.body).toContain('file-level finding');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('refuses to post a targeted summary after a base branch change', () =>
+  Effect.gen(function* () {
+    const result = yield* post({ contents: severityResult, targeted: true, liveBase: 'release' });
+
+    expect(result.exitCode).toBe(1);
+    expect(result.observation.created).toEqual([]);
+    expect(result.options).toBeUndefined();
+  }).pipe(Effect.provide(NodeServices.layer)),
+);

@@ -16,13 +16,12 @@ export const head = '8c6c9a2f49891c7f86c7a82f380f5c32519c52a6';
 export const otherHead = '0b836765f754d4d652906821e5d850a9c90d778f';
 export const mergeBase = 'aabbccddeeff00112233445566778899aabbccdd';
 
-export const readPinnedHelper = (): Effect.Effect<
+export const readPinnedHelper = Effect.fn('readPinnedHelper')(function* (): Effect.fn.Return<
   string,
   PlatformError.PlatformError,
   FileSystem.FileSystem
-> =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
+> {
+  const fileSystem = yield* FileSystem.FileSystem;
 
-    return yield* fileSystem.readFileString(postingHelperFixture);
-  });
+  return yield* fileSystem.readFileString(postingHelperFixture);
+});
