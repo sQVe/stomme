@@ -1,0 +1,35 @@
+import { NodeServices } from '@effect/platform-node';
+import { expect, it } from '@effect/vitest';
+import { Effect } from 'effect';
+
+import { writeProject } from '../../tests/writeProject.ts';
+import { checkFileNames } from './fileName.ts';
+
+const caseProblemPaths = (root: string, layers: readonly string[]) =>
+  Effect.map(checkFileNames(root, layers), (problems) =>
+    problems.filter(({ rule }) => rule === 'typescript-file-case').map(({ path }) => path),
+  );
+
+it.effect('checkFileNames accepts a PascalCase file only when its text exports its class', () =>
+  Effect.gen(function* () {
+    const root = yield* writeProject({
+      'src/Report.ts': 'export class Report {}\n',
+      'src/Ledger.ts': 'export const Ledger = {};\n',
+    });
+
+    const paths = yield* caseProblemPaths(root, []);
+
+    expect(paths).toEqual(['src/Ledger.ts']);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('checkFileNames leaves .tsx files to the react layer when it is selected', () =>
+  Effect.gen(function* () {
+    const root = yield* writeProject({ 'src/List.tsx': 'export const List = () => null;\n' });
+
+    const withReact = yield* caseProblemPaths(root, ['react']);
+    const withoutReact = yield* caseProblemPaths(root, ['effect']);
+
+    expect({ withReact, withoutReact }).toEqual({ withReact: [], withoutReact: ['src/List.tsx'] });
+  }).pipe(Effect.provide(NodeServices.layer)),
+);

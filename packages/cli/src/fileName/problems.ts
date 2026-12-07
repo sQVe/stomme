@@ -113,3 +113,116 @@ export const testFileNameProblems = (files: readonly string[]): Problem[] => {
     .filter((path) => isUnitTest(path) && !hasOwner(path))
     .map((path) => fileProblem('test-file-name', path, 'is not named after a file beside it'));
 };
+
+const catchAllNames = new Set(['shared', 'utils', 'helpers', 'common', 'types']);
+
+const typeScriptFile = /\.(?:ts|tsx|mts|cts)$/u;
+
+const declarationFile = /\.d\.(?:ts|mts|cts)$/u;
+
+const isTypeScript = (path: string): boolean =>
+  typeScriptFile.test(path) && !declarationFile.test(path);
+
+// Every folder above the file, up to the root.
+const foldersOf = (path: string): string[] => {
+  const folders: string[] = [];
+
+  for (let folder = posix.dirname(path); folder !== '.'; folder = posix.dirname(folder)) {
+    folders.push(folder);
+  }
+
+  return folders;
+};
+
+const catchAllFileProblem = (path: string): Problem =>
+  fileProblem(
+    'typescript-catch-all-name',
+    path,
+    `names the file \`${posix.basename(path)}\` after a catch-all; name it after its owner`,
+  );
+
+const catchAllFolderProblem = (folder: string): Problem => {
+  const name = posix.basename(folder);
+
+  return {
+    rule: 'typescript-catch-all-name',
+    path: folder,
+    message: `names the folder \`${name}\` after a catch-all; name it after its owner`,
+    key: name,
+  };
+};
+
+const isCatchAllFile = (path: string): boolean => catchAllNames.has(stemOf(path));
+
+const isCatchAllFolder = (folder: string): boolean => catchAllNames.has(posix.basename(folder));
+
+export const catchAllNameProblems = (files: readonly string[]): Problem[] => {
+  const typeScript = files.filter((path) => isTypeScript(path));
+  const folders = new Set(typeScript.flatMap((path) => foldersOf(path)));
+
+  const catchAllFiles = typeScript.filter((path) => isCatchAllFile(path));
+  const catchAllFolders = [...folders].filter((folder) => isCatchAllFolder(folder));
+
+  return [
+    ...catchAllFiles.map((path) => catchAllFileProblem(path)),
+    ...catchAllFolders.toSorted().map((folder) => catchAllFolderProblem(folder)),
+  ];
+};
+
+const camelCase = /^[a-z][\dA-Za-z]*$/u;
+
+const pascalCase = /^[A-Z][\dA-Za-z]*$/u;
+
+const testName = /\.test\.[^.]+$/u;
+
+const isTest = (path: string): boolean => testName.test(posix.basename(path));
+
+const isPascalCase = (path: string): boolean => pascalCase.test(stemOf(path));
+
+// The files whose text `fileCaseProblems` needs: a PascalCase file passes only when it exports a
+// class of its own name.
+export const classCandidates = (files: readonly string[]): string[] =>
+  files.filter((path) => isTypeScript(path) && isPascalCase(path) && !isTest(path));
+
+// The stem is PascalCase, so it holds no character a pattern would read as syntax.
+export const exportsOwnClass = (path: string, text: string): boolean =>
+  new RegExp(`\\bexport (?:default )?class ${stemOf(path)}\\b`, 'u').test(text);
+
+const fileCaseProblem = (path: string): Problem =>
+  fileProblem(
+    'typescript-file-case',
+    path,
+    `names the file \`${posix.basename(path)}\`; use camelCase, or PascalCase for a file that exports one class`,
+  );
+
+const ownsTest = (owner: string, test: string): boolean =>
+  !isTest(owner) &&
+  posix.dirname(owner) === posix.dirname(test) &&
+  isOwnedBy(stemOf(test), stemOf(owner));
+
+// `classFiles` holds the files that export a class named after their stem. When a selected layer
+// names components in PascalCase, `.tsx` files follow that layer's rule instead.
+export const fileCaseProblems = (
+  files: readonly string[],
+  classFiles: ReadonlySet<string>,
+  componentLayer: boolean,
+): Problem[] => {
+  const followsLayer = (path: string) => componentLayer && path.endsWith('.tsx');
+  const checked = files.filter((path) => isTypeScript(path) && !followsLayer(path));
+
+  const hasClassOwner = (test: string) => [...classFiles].some((owner) => ownsTest(owner, test));
+
+  const passes = (path: string) => {
+    if (camelCase.test(stemOf(path))) {
+      return true;
+    }
+
+    if (!isPascalCase(path)) {
+      return false;
+    }
+
+    return isTest(path) ? hasClassOwner(path) : classFiles.has(path);
+  };
+
+  return checked.filter((path) => !passes(path)).map((path) => fileCaseProblem(path));
+};

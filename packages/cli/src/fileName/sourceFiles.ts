@@ -16,8 +16,9 @@ export const isInTestsFolder = (path: string): boolean => path.split('/').includ
 export const isProduction = (path: string): boolean =>
   typeScriptName.test(posix.basename(path)) && !isInTestsFolder(path);
 
-// Folders that hold dependencies, build output or test data, never a project's own source.
-const skippedFolders = new Set(['node_modules', 'dist', 'fixtures']);
+// Folders that hold dependencies, build output, test data or starter templates, never a project's
+// own source.
+const skippedFolders = new Set(['node_modules', 'dist', 'fixtures', 'skeleton']);
 
 const isSkipped = (name: string): boolean => name.startsWith('.') || skippedFolders.has(name);
 

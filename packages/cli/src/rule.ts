@@ -281,14 +281,14 @@ export const rules = {
     owner: 'typescript',
     applies: 'always',
     fields: [],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/fileName/fileName.ts' },
   },
   'typescript-catch-all-name': {
     summary: 'A TypeScript file or folder is not named after a catch-all.',
     owner: 'typescript',
     applies: 'always',
     fields: [],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/fileName/fileName.ts' },
   },
   'no-index-file': {
     summary: 'Source folders hold no index files.',

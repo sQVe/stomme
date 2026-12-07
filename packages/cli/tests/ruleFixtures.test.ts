@@ -42,6 +42,8 @@ const failPaths = {
   'entry-outside-folder': 'src/host.ts',
   'no-index-file': 'src/index.ts',
   'test-file-name': 'src/missing.test.ts',
+  'typescript-catch-all-name': 'src/helpers.ts',
+  'typescript-file-case': 'src/BadName.ts',
 } satisfies Record<CheckedRule, string>;
 
 // A pass fixture proves nothing when the rule does not apply to it, so each condition a checked

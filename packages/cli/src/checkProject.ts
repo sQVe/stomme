@@ -29,7 +29,7 @@ export const checkProject = Effect.fn('checkProject')(function* (
   const adrProblems = yield* checkAdrs(root, adrFolder);
   const roleProblems = config === undefined ? [] : yield* checkRoles(root, config.roles);
   const workflowPinProblems = yield* checkWorkflowPins(root, release.version);
-  const fileNameProblems = yield* checkFileNames(root);
+  const fileNameProblems = yield* checkFileNames(root, config?.layers ?? []);
 
   const moduleRowProblems =
     config === undefined ? [] : yield* checkModuleRowPaths(root, config.modules);
