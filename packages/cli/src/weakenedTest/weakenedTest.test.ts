@@ -1,4 +1,4 @@
-import { mkdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
@@ -250,6 +250,22 @@ describe('checkWeakenedTests', () => {
       const root = yield* writeProject({ 'src/a.test.ts': testText });
 
       expect(yield* checkWeakenedTests(root, target, false)).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('reports a target that does not resolve when Git cannot open `.git`', () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({ 'app/src/a.test.ts': testText });
+
+      yield* initRepository(root);
+      yield* commitAll(root, 'local');
+      yield* Effect.promise(() => chmod(join(root, '.git'), 0o000));
+
+      const problems = yield* checkWeakenedTests(join(root, 'app'), target, false);
+
+      yield* Effect.promise(() => chmod(join(root, '.git'), 0o755));
+
+      expect(problems.map(({ path }) => path)).toEqual(['refs/remotes/origin/main']);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 

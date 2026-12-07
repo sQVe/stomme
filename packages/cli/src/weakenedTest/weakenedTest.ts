@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { Effect, FileSystem, Schema } from 'effect';
 import type { PlatformError } from 'effect';
@@ -26,14 +26,29 @@ const problemAt = (path: string, message: string): Problem => ({
   message,
 });
 
+// Git reports a `.git` it cannot open the same way as no repository, so a `.git` entry in the root
+// or a folder above it counts as a repository.
+const hasGitEntry = Effect.fn('hasGitEntry')(function* (root: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+
+  for (let folder = root; ; folder = dirname(folder)) {
+    if (yield* fileSystem.exists(join(folder, '.git'))) {
+      return true;
+    }
+
+    if (dirname(folder) === folder) {
+      return false;
+    }
+  }
+});
+
 // A folder outside a repository, or a repository with no commit, has no target branch yet. A
-// history that Git cannot read counts as one. Git reports a `.git` it cannot open the same way as no
-// repository, so that case reports nothing.
+// repository or history that Git cannot read counts as one.
 const hasHistory = Effect.fn('hasHistory')(function* (root: string) {
   const repository = yield* runGit(root, ['rev-parse', '--git-dir']);
 
   if (repository.exitCode !== 0) {
-    return false;
+    return yield* hasGitEntry(root);
   }
 
   const commits = yield* runGit(root, ['rev-list', '--all', '--count']);
