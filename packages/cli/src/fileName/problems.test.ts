@@ -178,6 +178,15 @@ describe('fileCaseProblems', () => {
     expect(paths).toEqual(files);
   });
 
+  it('reports a test whose only PascalCase owner is a support file', () => {
+    const files = ['src/Report.fixture.ts', 'src/Report.test.ts'];
+    const classes = new Set(['src/Report.fixture.ts']);
+
+    const paths = fileCaseProblems(files, classes, false).map(({ path }) => path);
+
+    expect(paths).toEqual(['src/Report.test.ts']);
+  });
+
   it.each([
     { name: 'a camelCase file', files: ['src/reportCard.ts'], classes: [] },
     { name: 'a camelCase file with digits', files: ['src/base64.ts'], classes: [] },

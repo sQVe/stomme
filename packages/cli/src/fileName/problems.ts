@@ -220,7 +220,8 @@ export const fileCaseProblems = (
   // In a layer that names components in PascalCase, a component file is `.tsx`, so a test of it may
   // share its PascalCase name.
   const components = files.filter((path) => followsLayer(path, componentLayer) && canOwnTest(path));
-  const pascalOwners = [...classFiles, ...components];
+  const classOwners = [...classFiles].filter((path) => canOwnTest(path));
+  const pascalOwners = [...classOwners, ...components];
   const hasPascalOwner = (test: string) => pascalOwners.some((owner) => ownsTest(owner, test));
 
   const passes = (path: string) => {
