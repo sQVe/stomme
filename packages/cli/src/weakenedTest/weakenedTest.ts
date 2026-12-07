@@ -131,16 +131,17 @@ const compareChanges = Effect.fn('compareChanges')(function* (
     return Result.fail(problemAt(reference, message));
   }
 
-  // Decoding replaces bytes that are not UTF-8, so such a path names no file Git can read back.
-  if (listed.stdout.includes('\uFFFD')) {
-    const message = `cannot compare a path that is not valid UTF-8 with \`${reference}\``;
-
-    return Result.fail(problemAt(reference, message));
-  }
-
   const files: ComparedFile[] = [];
 
   for (const changed of changedPaths(listed.stdout)) {
+    // Decoding replaces bytes that are not UTF-8, so such a path may name no file Git can read
+    // back. A checked source with U+FFFD stops the comparison rather than pass unread.
+    if (`${changed.base}${changed.current}`.includes('\uFFFD')) {
+      const message = `cannot compare a path that is not valid UTF-8 with \`${reference}\``;
+
+      return Result.fail(problemAt(reference, message));
+    }
+
     const compared = yield* compareFile(root, commit.success, reference, changed);
 
     if (Result.isFailure(compared)) {

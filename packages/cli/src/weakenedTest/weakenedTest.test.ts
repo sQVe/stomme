@@ -221,6 +221,19 @@ describe('checkWeakenedTests', () => {
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
   );
 
+  it.effect('compares the sources beside a changed file whose valid name holds U+FFFD', () =>
+    Effect.gen(function* () {
+      const root = yield* changedRepository(
+        { 'notes/\uFFFD.md': 'one', 'src/a.test.ts': testText },
+        { 'notes/\uFFFD.md': 'two', 'src/a.test.ts': "it('kept', () => {});\n" },
+      );
+
+      const problems = yield* checkWeakenedTests(root, target, false);
+
+      expect(problems.map(({ path }) => path)).toEqual(['src/a.test.ts']);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect('reports nothing in a repository with no commit', () =>
     Effect.gen(function* () {
       const root = yield* writeProject({ 'src/a.test.ts': testText });
