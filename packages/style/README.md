@@ -47,9 +47,9 @@ Add scripts to `package.json`:
 }
 ```
 
-`stomme-style [--fix] [paths...]` runs `vp lint --deny-warnings` with the house rules on.
-Warnings fail the check. With `--fix` as the first argument, it fixes what it can, then runs
-`vp fmt` on the same paths, even when some lint errors remain. Paths default to the whole project.
+`stomme-style [--fix] [paths...]` runs `vp lint --deny-warnings` with the house rules on. Warnings
+fail the check. With `--fix` as the first argument, it fixes what it can, then runs `vp fmt` on the
+same paths, even when some lint errors remain. Paths default to the whole project.
 
 The command runs Vite Plus with the runtime that started it. Under Bun, run it with
 `bun run --bun lint` so Vite Plus also runs on Bun.
@@ -151,8 +151,8 @@ These rules are not house rules, so they also run in editors and plain `vp lint`
 
 ### Plugin
 
-The `stomme-style` plugin is also exported on its own, as `@sqve/stomme-style/plugin`. Its rules
-are named `stomme-style/<rule>`.
+The `stomme-style` plugin is also exported on its own, as `@sqve/stomme-style/plugin`. Its rules are
+named `stomme-style/<rule>`.
 
 ## Development
 

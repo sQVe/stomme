@@ -1,13 +1,12 @@
 # stomme-style
 
-Zero-config Oxlint house style for TypeScript projects, published as `@sqve/stomme-style`. Read
-the [README](README.md) for usage.
+Zero-config Oxlint house style for TypeScript projects, published as `@sqve/stomme-style`. Read the
+[README](README.md) for usage.
 
-- Run `pnpm --filter @sqve/stomme-style run check` before finishing changes. It runs
-  typechecking, the self-lint through `stomme-style`, the format check, the build, and all tests
-  on Node and Bun.
-- Fix style with `pnpm --filter @sqve/stomme-style style:fix`; it lints with the house rules,
-  then formats.
+- Run `pnpm --filter @sqve/stomme-style run check` before finishing changes. It runs typechecking,
+  the self-lint through `stomme-style`, the format check, the build, and all tests on Node and Bun.
+- Fix style with `pnpm --filter @sqve/stomme-style style:fix`; it lints with the house rules, then
+  formats.
 - A change to `src/` needs a changeset. Create it with `pnpm changeset` from the repository root.
 - Follow the decisions in [docs/adr](../../docs/adr/README.md), and record new decisions there. Read
   that guide before adding an ADR. Do not write documents that explain how a rule works.
