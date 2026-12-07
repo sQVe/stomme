@@ -752,8 +752,8 @@ it.effect('runCommand check compares with the branch that GITHUB_BASE_REF names'
   }).pipe(Effect.provide(services)),
 );
 
-// A synced project whose working tree deletes a test case and skips another, against a target
-// branch at the reference.
+// A synced project whose working tree deletes a test case, skips another and adds a suppression,
+// against a target branch at the reference.
 const deletingRepository = Effect.fn('deletingRepository')(function* (
   reference = 'refs/remotes/origin/main',
 ) {
@@ -763,6 +763,7 @@ const deletingRepository = Effect.fn('deletingRepository')(function* (
     ...completeProject,
     'src/a.test.ts': "it('gone', f);\n",
     'src/b.test.ts': "it('kept', f);\n",
+    'src/c.ts': 'export const c = 1;\n',
   });
 
   yield* runCommand(['sync'], root);
@@ -771,12 +772,15 @@ const deletingRepository = Effect.fn('deletingRepository')(function* (
   yield* git(root, ['update-ref', reference, commit]);
   yield* fileSystem.writeFileString(join(root, 'src/a.test.ts'), '');
   yield* fileSystem.writeFileString(join(root, 'src/b.test.ts'), "it.skip('kept', f);\n");
+  yield* fileSystem.writeFileString(join(root, 'src/c.ts'), '// @ts-ignore\nexport const c = 1;\n');
 
   return root;
 });
 
-const skipLine =
-  'stomme: src/b.test.ts:1: adds the test skip `it.skip(`; keep the test running [weakened-test]';
+const markerLines = [
+  'stomme: src/b.test.ts:1: adds the test skip `it.skip(`; keep the test running [weakened-test]',
+  'stomme: src/c.ts:1: adds the suppression `// @ts-ignore`; fix the finding instead of hiding it [weakened-test]',
+];
 
 const weakenedLines = (lines: readonly string[]) =>
   lines.filter((line) => line.endsWith('[weakened-test]'));
@@ -800,16 +804,18 @@ const checkWithEvent = Effect.fn('checkWithEvent')(function* (labels: readonly s
 it.effect('runCommand check reports a deleted test case in a pull request without the label', () =>
   Effect.gen(function* () {
     expect(yield* checkWithEvent(['bug'])).toEqual([
-      skipLine,
+      ...markerLines,
       'stomme: src/a.test.ts: deletes the test case `gone` that `refs/remotes/origin/main` declares on line 1; keep the case, or label the pull request `stomme:deleted-tests` when its behavior is gone [weakened-test]',
     ]);
   }).pipe(Effect.provide(services)),
 );
 
-it.effect('runCommand check accepts a deleted test case but not a skip with the label', () =>
-  Effect.gen(function* () {
-    expect(yield* checkWithEvent(['stomme:deleted-tests'])).toEqual([skipLine]);
-  }).pipe(Effect.provide(services)),
+it.effect(
+  'runCommand check accepts a deleted test case but no skip or suppression with the label',
+  () =>
+    Effect.gen(function* () {
+      expect(yield* checkWithEvent(['stomme:deleted-tests'])).toEqual(markerLines);
+    }).pipe(Effect.provide(services)),
 );
 
 it.effect('runCommand check --base compares the test cases with that revision', () =>
@@ -818,7 +824,7 @@ it.effect('runCommand check --base compares the test cases with that revision', 
     const result = yield* runCommand(['check', '--base', 'target'], root);
 
     expect(weakenedLines(result.lines)).toEqual([
-      skipLine,
+      ...markerLines,
       'stomme: src/a.test.ts: deletes the test case `gone` that `target` declares on line 1; keep the case, or label the pull request `stomme:deleted-tests` when its behavior is gone [weakened-test]',
     ]);
   }).pipe(Effect.provide(services)),
@@ -835,6 +841,6 @@ it.effect('runCommand check reports a deleted test case when the event file is m
     const check = runCommand(['check'], root);
     const result = yield* Effect.provideService(check, ConfigProvider.ConfigProvider, variables);
 
-    expect(weakenedLines(result.lines)).toHaveLength(2);
+    expect(weakenedLines(result.lines)).toHaveLength(3);
   }).pipe(Effect.provide(services)),
 );
