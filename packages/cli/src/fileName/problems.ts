@@ -192,7 +192,10 @@ export const classCandidates = (files: readonly string[], componentLayer: boolea
 
 // The stem is PascalCase, so it holds no character a pattern would read as syntax.
 export const exportsOwnClass = (path: string, text: string): boolean =>
-  new RegExp(`\\bexport (?:default )?(?:abstract )?class ${stemOf(path)}\\b`, 'u').test(text);
+  new RegExp(
+    `\\bexport\\s+(?:default\\s+)?(?:abstract\\s+)?class\\s+${stemOf(path)}(?![\\w$])`,
+    'u',
+  ).test(text);
 
 const fileCaseProblem = (path: string): Problem =>
   fileProblem(
@@ -215,7 +218,8 @@ export const fileCaseProblems = (
   const checked = files.filter((path) => isCaseChecked(path, componentLayer));
 
   // A component file is `.tsx`, so a test of it may share its PascalCase name.
-  const pascalOwners = [...classFiles, ...files.filter((path) => path.endsWith('.tsx'))];
+  const components = files.filter((path) => path.endsWith('.tsx') && canOwnTest(path));
+  const pascalOwners = [...classFiles, ...components];
   const hasPascalOwner = (test: string) => pascalOwners.some((owner) => ownsTest(owner, test));
 
   const passes = (path: string) => {

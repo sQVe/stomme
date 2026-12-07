@@ -223,6 +223,14 @@ describe('fileCaseProblems', () => {
     expect(problems).toEqual([]);
   });
 
+  it('reports a PascalCase test whose only .tsx file beside it is a fixture', () => {
+    const files = ['tests/Card.fixture.tsx', 'tests/Card.test.ts'];
+
+    expect(found(fileCaseProblems(files, noClasses, true))).toEqual([
+      ['tests/Card.test.ts', 'typescript-file-case', 'Card.test.ts'],
+    ]);
+  });
+
   it('still reports a PascalCase .ts file when a layer names components', () => {
     const problems = fileCaseProblems(['src/Report.ts'], noClasses, true);
 
@@ -254,6 +262,7 @@ describe('exportsOwnClass', () => {
     'export default class Report extends Base {}',
     'export abstract class Report {}',
     'export default abstract class Report {}',
+    'export class\nReport {}',
   ])('accepts %s in Report.ts', (text) => {
     expect(exportsOwnClass('src/Report.ts', text)).toBe(true);
   });
@@ -261,6 +270,7 @@ describe('exportsOwnClass', () => {
   it.each([
     'class Report {}',
     'export class ReportCard {}',
+    'export class Report$ {}',
     'export const Report = 1;',
     'export class Ledger {}',
   ])('rejects %s in Report.ts', (text) => {
