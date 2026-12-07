@@ -18,10 +18,13 @@ export interface StrayLink {
 export interface AdrIndex {
   readonly entries: readonly IndexEntry[];
   readonly strayLinks: readonly StrayLink[];
+  readonly plainItems: readonly StrayLink[];
   readonly retiredNumbers: ReadonlySet<string>;
 }
 
 const currentFolder = './';
+// A retired cell may hold a prefix such as `ADR` before the four-digit number.
+const adrNumberInText = /(?<!\d)\d{4}(?!\d)/u;
 const fragmentOrQuery = /[#?]/u;
 
 const linkTags = new Set(['a', 'area', 'img', 'link']);
@@ -122,12 +125,49 @@ const isLink = (document: MarkdownDocument, node: Nodes) => {
   return linkTypes.has(node.type);
 };
 
+const containsLink = (document: MarkdownDocument, node: Nodes): boolean => {
+  if (isLink(document, node)) {
+    return true;
+  }
+
+  return 'children' in node && node.children.some((child) => containsLink(document, child));
+};
+
+// A list item that is no entry, holds no link and has no nested list holds text where an entry
+// belongs. A list item with a nested list may name the topic of the entries under it.
+const isPlainItem = (document: MarkdownDocument, item: ListItem) =>
+  entryOf(document, item) === undefined &&
+  !item.children.some((child) => child.type === 'list') &&
+  !containsLink(document, item);
+
+// Walks only the lists that may hold entries: lists of the section and lists nested in their items.
+const plainItemsOf = (document: MarkdownDocument, nodes: readonly Nodes[]): StrayLink[] =>
+  nodes.flatMap((node) => {
+    if (node.type === 'list') {
+      return plainItemsOf(document, node.children);
+    }
+
+    if (node.type !== 'listItem') {
+      return [];
+    }
+
+    const nested = plainItemsOf(document, node.children);
+
+    if (!isPlainItem(document, node)) {
+      return nested;
+    }
+
+    return [{ source: nodeSource(document, node), line: node.position?.start.line }, ...nested];
+  });
+
 const retiredNumbers = (document: MarkdownDocument): Set<string> => {
   const tables = sectionContent(document, 'Retired').filter((node) => node.type === 'table');
   const rows = tables.flatMap((table) => table.children.slice(1));
   const numbers = rows.flatMap((row) => row.children.slice(0, 1));
 
-  return new Set(numbers.map((cell) => plainText(cell).trim()));
+  const found = numbers.map((cell) => adrNumberInText.exec(plainText(cell))?.[0]);
+
+  return new Set(found.filter((number) => number !== undefined));
 };
 
 export const readAdrIndex = (text: string): AdrIndex => {
@@ -161,9 +201,13 @@ export const readAdrIndex = (text: string): AdrIndex => {
     }
   };
 
-  for (const node of sectionContent(document, 'Index')) {
+  const indexSection = sectionContent(document, 'Index');
+
+  for (const node of indexSection) {
     visit(node, true);
   }
 
-  return { entries, strayLinks, retiredNumbers: retiredNumbers(document) };
+  const plainItems = plainItemsOf(document, indexSection);
+
+  return { entries, strayLinks, plainItems, retiredNumbers: retiredNumbers(document) };
 };

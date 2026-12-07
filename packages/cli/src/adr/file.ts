@@ -18,10 +18,13 @@ export interface AdrFile extends AdrName {
 export type AdrEntry = AdrFile | MisnamedAdr;
 
 const adrFileName = /^(?<number>\d{4})-[^/]+\.md$/u;
+const kebabAdrFileName = /^\d{4}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/u;
 const numberedMarkdownFileName = /^\d.*\.md$/su;
 
 export const adrNumber = (name: string): string | undefined =>
   adrFileName.exec(name)?.groups?.number;
+
+export const hasKebabSlug = (name: string): boolean => kebabAdrFileName.test(name);
 
 export const classifyAdrName = (name: string): AdrName | MisnamedAdr | undefined => {
   const number = adrNumber(name);

@@ -131,7 +131,7 @@ export const rules = {
     enforcement: { kind: 'notPorted' },
   },
   'adr-file-name': {
-    summary: 'An ADR file is named `NNNN-slug.md` with a non-empty slug.',
+    summary: 'An ADR file is named `NNNN-slug.md` with a kebab-case slug.',
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
@@ -182,7 +182,7 @@ export const rules = {
   },
   'adr-index-entry': {
     summary:
-      "Every link in the ADR index's Index section is a list item that holds only `[NNNN: Title](./NNNN-slug.md)`.",
+      "Every link in the ADR index's Index section is a list item that holds only `[NNNN: Title](./NNNN-slug.md)`, and every item of the section's own lists has a link or a nested list.",
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
