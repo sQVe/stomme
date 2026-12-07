@@ -32,7 +32,7 @@ export const loadingTests: PackageTests = (context) => {
     expect(await vitePlusSeenByPackage(context.consumer.directory)).toBe(consumerVitePlus);
   });
 
-  it('enforces house rules only through the stomme-ts-style command', async ({
+  it('enforces house rules only through the stomme-style command', async ({
     expect,
     onTestFinished,
   }) => {
@@ -113,7 +113,7 @@ export const loadingTests: PackageTests = (context) => {
       'package.json': JSON.stringify({ name: 'local', private: true, type: 'module' }),
       'tsconfig.json': JSON.stringify({ extends: '../tsconfig.json' }),
       'vite.config.ts': lines(
-        "import { lint } from '@sqve/stomme-ts-style';",
+        "import { lint } from '@sqve/stomme-style';",
         "import { defineConfig } from 'vite-plus';",
         '',
         'export default defineConfig({',
@@ -171,7 +171,7 @@ export const loadingTests: PackageTests = (context) => {
       'package.json': JSON.stringify({ name: 'modules', private: true, type: 'module' }),
       'tsconfig.json': JSON.stringify({ extends: '../tsconfig.json' }),
       'vite.config.ts': lines(
-        "import { lint } from '@sqve/stomme-ts-style';",
+        "import { lint } from '@sqve/stomme-style';",
         "import { defineConfig } from 'vite-plus';",
         '',
         'export default defineConfig({ lint });',
@@ -796,8 +796,8 @@ export const behaviorTests: PackageTests = (context) => {
     const { folder } = await context.caseFolder(
       {
         'usage.ts': lines(
-          "import { format, lint, react, vitest } from '@sqve/stomme-ts-style';",
-          "import plugin from '@sqve/stomme-ts-style/plugin';",
+          "import { format, lint, react, vitest } from '@sqve/stomme-style';",
+          "import plugin from '@sqve/stomme-style/plugin';",
           "import type { OxlintConfig } from 'vite-plus/lint';",
           '',
           'export const configs: OxlintConfig[] = [lint, react, vitest];',
@@ -805,7 +805,7 @@ export const behaviorTests: PackageTests = (context) => {
           'export const ruleNames: string[] = Object.keys(plugin.rules);',
         ),
         'misuse.ts': lines(
-          "import { lint } from '@sqve/stomme-ts-style';",
+          "import { lint } from '@sqve/stomme-style';",
           '',
           'export const wrong: number = lint;',
         ),

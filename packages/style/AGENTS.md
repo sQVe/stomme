@@ -1,12 +1,12 @@
-# stomme-ts-style
+# stomme-style
 
-Zero-config Oxlint house style for TypeScript projects, published as `@sqve/stomme-ts-style`. Read
+Zero-config Oxlint house style for TypeScript projects, published as `@sqve/stomme-style`. Read
 the [README](README.md) for usage.
 
-- Run `pnpm --filter @sqve/stomme-ts-style run check` before finishing changes. It runs
-  typechecking, the self-lint through `stomme-ts-style`, the format check, the build, and all tests
+- Run `pnpm --filter @sqve/stomme-style run check` before finishing changes. It runs
+  typechecking, the self-lint through `stomme-style`, the format check, the build, and all tests
   on Node and Bun.
-- Fix style with `pnpm --filter @sqve/stomme-ts-style style:fix`; it lints with the house rules,
+- Fix style with `pnpm --filter @sqve/stomme-style style:fix`; it lints with the house rules,
   then formats.
 - A change to `src/` needs a changeset. Create it with `pnpm changeset` from the repository root.
 - Follow the decisions in [docs/adr](../../docs/adr/README.md), and record new decisions there. Read
@@ -14,7 +14,8 @@ the [README](README.md) for usage.
 - Every rule in the package is on for every consumer. Do not add a rule that a consumer would need
   to turn off, and do not add options for turning rules off. Area-specific rules go in a preset.
 - Put each plugin rule in its own file under `src/rules/`, with its `RuleTester` test beside it.
-  Shared syntax helpers go in `src/syntax/`.
+  Shared syntax helpers go in `src/syntax/`. The `stomme-imports` plugin and its rules live in
+  `src/imports/`, and its packed package tests in `tests/imports/`.
 - Pin `vite-plus`, `@stylistic/eslint-plugin`, `@oxlint/plugins`, `oxlint`, `oxlint-tsgolint`, and
   `vitest` to exact versions, and upgrade them together. `tests/pins.test.ts` fails when a pin
   differs from the version Vite Plus declares.

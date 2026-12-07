@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 
 import { afterAll } from 'vitest';
 
-import { ruleTester } from '../../tests/ruleTester.ts';
+import { ruleTester } from '../../../tests/ruleTester.ts';
 import { roleImportsRule } from './roleImports.ts';
 
 const temporaryRoots: string[] = [];
