@@ -5,12 +5,14 @@ import { Effect } from 'effect';
 import { adrIndex, completeProject, minimalConfigText } from '../tests/completeProject.ts';
 import { writeText } from '../tests/fileTree.ts';
 import { fixtureRelease } from '../tests/fixtureRelease.ts';
+import { commitAll, git, initRepository } from '../tests/gitRepository.ts';
 import { pathsAndRules } from '../tests/pathsAndRules.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import { checkProject } from './checkProject.ts';
 import { readRelease } from './sync/foundation.ts';
 import type { Release } from './sync/foundation.ts';
 import { syncProject } from './sync/sync.ts';
+import { targetBranch } from './targetBranch.ts';
 
 type Files = Readonly<Record<string, string>>;
 
@@ -28,7 +30,23 @@ const checkedProblems = Effect.fn('checkedProblems')(function* (
     yield* writeText(root, path, text);
   }
 
-  return yield* checkProject(root, release);
+  return yield* checkProject(root, release, targetBranch(undefined, undefined));
+});
+
+// Checks the project in a repository whose target branch holds the same files, so recorded
+// violations do not grow.
+const checkedAgainstItself = Effect.fn('checkedAgainstItself')(function* (
+  files: Files,
+  release: Release = fixtureRelease,
+) {
+  const root = yield* writeProject(files);
+
+  yield* syncProject(root, release).pipe(Effect.catchTag('InstallationRefusal', () => Effect.void));
+  yield* initRepository(root);
+  const commit = yield* commitAll(root, 'target');
+  yield* git(root, ['update-ref', 'refs/remotes/origin/main', commit]);
+
+  return yield* checkProject(root, release, targetBranch(undefined, undefined));
 });
 
 const check = Effect.fn('check')(function* (
@@ -84,7 +102,7 @@ it.effect('checkProject reports the problems of every check in one run', () =>
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect('checkProject skips only problems that match a recorded violation', () =>
+it.effect('checkProject skips the problems a violation records and reports stale entries', () =>
   Effect.gen(function* () {
     const files = {
       ...completeProject,
@@ -117,12 +135,14 @@ path = "src/c.ts"
 
     const release = yield* readRelease;
 
-    const problems = yield* checkedProblems(files, {}, release);
+    const problems = yield* checkedAgainstItself(files, release);
     const identities = problems.map(({ path, rule, key }) => [path, rule, key]);
 
     expect(identities).toEqual([
       ['stomme.toml', 'module-row-path', 'b:src/b.ts'],
       ['stomme.toml', 'module-row-path', 'c:src/c.ts'],
+      ['stomme.toml', 'violation-stale', undefined],
+      ['stomme.toml', 'violation-stale', undefined],
     ]);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
@@ -141,7 +161,7 @@ key = "cliRun.ts"
       'src/cli/cliStop.ts': '',
     };
 
-    const problems = yield* check(files);
+    const problems = pathsAndRules(yield* checkedAgainstItself(files));
 
     expect(problems).toEqual([['src/cli/cliStop.ts', 'folder-noun-repeat']]);
   }).pipe(Effect.provide(NodeServices.layer)),

@@ -12,12 +12,15 @@ import { roles } from '../src/role.ts';
 import { readFoundation, readRelease } from '../src/sync/foundation.ts';
 import { renderOcrRules } from '../src/sync/ocrRules.ts';
 import { readProjectRules } from '../src/sync/projectRulesFile.ts';
+import { targetBranch } from '../src/targetBranch.ts';
 import { repositoryRoot } from './repositoryRoot.ts';
 
 it.effect('stomme passes its own check', () =>
   Effect.gen(function* () {
     const ownCheck = readRelease.pipe(
-      Effect.flatMap((release) => checkProject(repositoryRoot, release)),
+      Effect.flatMap((release) =>
+        checkProject(repositoryRoot, release, targetBranch(undefined, undefined)),
+      ),
     );
 
     const problems = yield* ownCheck;

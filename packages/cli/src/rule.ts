@@ -66,14 +66,14 @@ export const rules = {
     owner: 'common',
     applies: '`stomme.toml` is valid',
     fields: ['violations'],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/violation.ts' },
   },
   'violation-growth': {
     summary: '`[[violations]]` does not grow against the target branch.',
     owner: 'common',
     applies: '`stomme.toml` is valid and has entries',
     fields: ['violations'],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/violation.ts' },
   },
   'weakened-test': {
     summary:

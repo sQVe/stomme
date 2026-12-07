@@ -1,2 +1,10 @@
 schema = 1
 full_check = ["pnpm", "run", "check"]
+
+[[violations]]
+path = "stomme.toml"
+rule = "module-row-path"
+key = "domain:src/domain"
+
+[modules.domain]
+path = "src/domain"

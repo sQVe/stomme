@@ -8,7 +8,9 @@ import { checkProject } from '../src/checkProject.ts';
 import { pathKind } from '../src/pathKind.ts';
 import { ruleFixtures, ruleIds, rules } from '../src/rule.ts';
 import type { CheckedRule, Rule } from '../src/rule.ts';
+import { targetBranch } from '../src/targetBranch.ts';
 import { fixtureRelease } from './fixtureRelease.ts';
+import { fixtureRepository } from './fixtureRepository.ts';
 import { pathsAndRules } from './pathsAndRules.ts';
 import { repositoryRoot } from './repositoryRoot.ts';
 
@@ -44,6 +46,8 @@ const failPaths = {
   'test-file-name': 'src/missing.test.ts',
   'typescript-catch-all-name': 'src/helpers.ts',
   'typescript-file-case': 'src/BadName.ts',
+  'violation-stale': 'stomme.toml',
+  'violation-growth': 'stomme.toml',
 } satisfies Record<CheckedRule, string>;
 
 // A pass fixture proves nothing when the rule does not apply to it, so each condition a checked
@@ -52,6 +56,7 @@ const rulesThatRuleOut = {
   always: [],
   '`stomme.toml` exists': ['no-stomme'],
   '`stomme.toml` is valid': ['no-stomme', 'broken-installation'],
+  '`stomme.toml` is valid and has entries': ['no-stomme', 'broken-installation'],
   '`stomme.toml` is valid and `AGENTS.md` exists': ['no-stomme', 'broken-installation'],
   '`docs/adr/README.md` exists': [],
   'the root `package.json` exists': [],
@@ -67,12 +72,19 @@ const neededFiles: Partial<Record<Applies, string>> = {
 const fixture = (rule: Rule, kind: 'fail' | 'pass') =>
   join(repositoryRoot, ruleFixtures(rule), kind);
 
-const reported = (root: string) => Effect.map(checkProject(root, fixtureRelease), pathsAndRules);
+const target = targetBranch(undefined, undefined);
+
+const checkFixture = Effect.fn('checkFixture')(function* (fixturePath: string) {
+  const root = yield* fixtureRepository(fixturePath);
+
+  return yield* checkProject(root, fixtureRelease, target);
+});
+
+const reported = (fixturePath: string) => Effect.map(checkFixture(fixturePath), pathsAndRules);
 
 it.effect.each(checkedRules)('%s is reported at its path for its fail fixture', (rule) =>
   Effect.gen(function* () {
-    const root = fixture(rule, 'fail');
-    const problems = yield* reported(root);
+    const problems = yield* reported(fixture(rule, 'fail'));
 
     expect(problems).toContainEqual([failPaths[rule], rule]);
   }).pipe(Effect.provide(NodeServices.layer)),
@@ -101,7 +113,7 @@ it.effect.each(checkedRules)(
 
 it.effect('workflow-pin is reported for each kind of unpinned call in its fail fixture', () =>
   Effect.gen(function* () {
-    const problems = yield* checkProject(fixture('workflow-pin', 'fail'), fixtureRelease);
+    const problems = yield* checkFixture(fixture('workflow-pin', 'fail'));
     const pinProblems = problems.filter(({ rule }) => rule === 'workflow-pin');
 
     expect(pinProblems.map(({ path, line }) => [path, line])).toEqual(
