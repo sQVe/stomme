@@ -1,5 +1,60 @@
 # @sqve/seam
 
+## 3.0.0
+
+### Major Changes
+
+- [#162](https://github.com/sQVe/stomme/pull/162)
+  [`eb9aa6f`](https://github.com/sQVe/stomme/commit/eb9aa6f660751c852b2e3412639327f71f4d2de8) Thanks
+  [@sQVe](https://github.com/sQVe)! - The style package now loads `@sqve/stomme-ts-imports` and
+  turns on `stomme-imports/module-boundaries` and `stomme-imports/role-imports` in every project,
+  with or without `STOMME_STYLE`. A project whose `stomme.toml` has module rows or roles now fails
+  lint on an import that breaks them.
+
+  Module rows use `path` instead of `entry`. A row claims a file or a whole folder, and
+  `open = true` makes every file of a folder module public. Imports between `[roles]` paths follow
+  the shared role directions. Without a `stomme.toml`, the plugin reports nothing. Rewrite each row:
+  `entry = "src/config/config.ts"` becomes `path = "src/config"`, and `entry = "src/errors.ts"`
+  becomes `path = "src/errors.ts"`.
+
+### Minor Changes
+
+- [#156](https://github.com/sQVe/stomme/pull/156)
+  [`7cf2f61`](https://github.com/sQVe/stomme/commit/7cf2f619abd09ad364c928098710fa35d4f8be36) Thanks
+  [@sQVe](https://github.com/sQVe)! - Add the `effectUi` preset. It lets a `const` made by a call on
+  an `effect` or `effect/*` import, or by `.pipe` on a PascalCase value, use a PascalCase name, as
+  Effect UI components, mounts, and schemas do. The `naming-convention` rule takes the modules as
+  its `pascalCaseCallModules` option and the methods, such as `pipe`, as its `pascalCaseMethods`
+  option. The preset also lets a call chain that starts at the view builder `h`, or whose first call
+  takes an `h` element directly or as an option, stay inline as an argument, through the new
+  `chainRoots` option of `no-unnamed-arguments`.
+
+- [#167](https://github.com/sQVe/stomme/pull/167)
+  [`f20f46d`](https://github.com/sQVe/stomme/commit/f20f46d3e696f0d69b8998fed56a3c793d6c3e0e) Thanks
+  [@sQVe](https://github.com/sQVe)! - Support `@effect/vitest` in the `vitest` preset.
+  `vitest/no-standalone-expect` now treats `it.effect` and `it.live`, with their `each`, `fails`,
+  `prop`, `runIf`, and `skipIf` forms, as test blocks. The new
+  `stomme-tests/no-focused-or-skipped-effect-tests` rule bans `.only` and `.skip` on `it.effect` and
+  `it.live`, which the Vitest rules do not see. It loads without the house rules.
+
+### Patch Changes
+
+- [#171](https://github.com/sQVe/stomme/pull/171)
+  [`0fbada7`](https://github.com/sQVe/stomme/commit/0fbada74b9fab3d4e285d4f90386b53775727068) Thanks
+  [@sQVe](https://github.com/sQVe)! - Turn off `unicorn/no-array-method-this-argument`. It reported
+  the callback of `Effect.forEach(items, run)` as a `thisArg`. Delete any disable directive for the
+  rule, because the house style reports an unused directive as an error.
+
+- [#167](https://github.com/sQVe/stomme/pull/167)
+  [`f20f46d`](https://github.com/sQVe/stomme/commit/f20f46d3e696f0d69b8998fed56a3c793d6c3e0e) Thanks
+  [@sQVe](https://github.com/sQVe)! - Turn off `unicorn/throw-new-error`. It reported every call of
+  a function named like an error, such as Effect's `Schema.TaggedError<Self>()` factory in a class's
+  `extends` clause. `unicorn/new-for-builtins` still requires `new Error()`.
+- Updated dependencies
+  [[`eb9aa6f`](https://github.com/sQVe/stomme/commit/eb9aa6f660751c852b2e3412639327f71f4d2de8),
+  [`01b2d5e`](https://github.com/sQVe/stomme/commit/01b2d5e2b92f76cbd3f1accd56a1745ceafaa95d)]:
+  - @sqve/stomme-ts-imports@0.3.0
+
 ## 2.0.0
 
 ### Major Changes

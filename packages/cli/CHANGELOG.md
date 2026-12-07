@@ -1,0 +1,32 @@
+# @sqve/stomme
+
+## 0.3.0
+
+### Minor Changes
+
+- [#171](https://github.com/sQVe/stomme/pull/171)
+  [`0fbada7`](https://github.com/sQVe/stomme/commit/0fbada74b9fab3d4e285d4f90386b53775727068) Thanks
+  [@sQVe](https://github.com/sQVe)! - The `effect` layer now fails the check on Effect suggestions,
+  such as `allOfMapToForEach` and `schemaClassMissingBrand`. Its starter `tsconfig.json` sets
+  `ignoreEffectSuggestionsInTscExitCode` to `false`, and the `effect-diagnostics` rule asks for the
+  same.
+
+- [#165](https://github.com/sQVe/stomme/pull/165)
+  [`01b2d5e`](https://github.com/sQVe/stomme/commit/01b2d5e2b92f76cbd3f1accd56a1745ceafaa95d) Thanks
+  [@sQVe](https://github.com/sQVe)! - Release stomme as a TypeScript CLI on npm. Add `@sqve/stomme`
+  as an exact development dependency and run `stomme check`. The mise pin is gone. `stomme.toml` no
+  longer takes `language` or `version`, and it names the project's full check in `full_check`. The
+  imports plugin reads the new `stomme.toml`.
+
+  To move a project to 0.3:
+
+  1. Remove the stomme mise pin, and `language` and `version` from `stomme.toml`. Add `full_check`
+     to `stomme.toml`: the argument list of the project's full check, such as
+     `["pnpm", "run", "check"]`.
+  2. Add `@sqve/stomme` as an exact development dependency and replace `mise exec -- stomme check`
+     with `stomme check`.
+  3. Pin the `sync-update.yml` and `ocr-review.yml` calls to the 0.3.0 release commit with a
+     `# v0.3.0` comment.
+  4. Delete `docs/stomme/`, run `stomme sync` through the package manager, such as
+     `pnpm exec stomme sync`, then install again, because `sync` moves the pins of the other stomme
+     packages.
