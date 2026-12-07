@@ -135,14 +135,14 @@ export const rules = {
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/problems.ts' },
   },
   'adr-duplicate-number': {
     summary: 'No two ADR files share a number.',
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/problems.ts' },
   },
   'adr-heading': {
     summary:
@@ -150,35 +150,35 @@ export const rules = {
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/problems.ts' },
   },
   'adr-retired-number': {
     summary: 'No ADR file uses a number from the Retired table.',
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/problems.ts' },
   },
   'adr-index-count': {
     summary: 'The ADR index lists each ADR file once.',
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/problems.ts' },
   },
   'adr-index-label': {
     summary: "An ADR index entry's label is the ADR's number and title.",
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/problems.ts' },
   },
   'adr-index-missing-file': {
     summary: 'Every file the ADR index lists exists.',
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/problems.ts' },
   },
   'adr-index-entry': {
     summary:
@@ -186,7 +186,7 @@ export const rules = {
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/adrProblems.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/adr/problems.ts' },
   },
   'module-imports': {
     summary: 'Imports follow the module table: a module imports only the modules its row allows.',

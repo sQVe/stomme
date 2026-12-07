@@ -2,8 +2,8 @@ import { expect, it } from 'vitest';
 
 import { pathsAndRules as found } from '../../tests/pathsAndRules.ts';
 import type { Problem } from '../problem.ts';
-import type { AdrFile, MisnamedAdr } from './adrFile.ts';
-import { findAdrProblems } from './adrProblems.ts';
+import type { AdrFile, MisnamedAdr } from './file.ts';
+import { findAdrProblems } from './problems.ts';
 
 const folder = 'docs/adr';
 const indexPath = 'docs/adr/README.md';

@@ -2,7 +2,7 @@ import type { ListItem, Nodes, PhrasingContent } from 'mdast';
 
 import { innerSource, nodeSource, parseMarkdown, plainText, sectionContent } from '../markdown.ts';
 import type { MarkdownDocument } from '../markdown.ts';
-import { adrNumber } from './adrFile.ts';
+import { adrNumber } from './file.ts';
 
 export interface IndexEntry {
   readonly file: string;

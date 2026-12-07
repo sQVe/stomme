@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { classifyAdrName } from './adrFile.ts';
+import { classifyAdrName } from './file.ts';
 
 it('classifyAdrName reads the number of an ADR file', () => {
   expect(classifyAdrName('0001-documentation-scope.md')).toEqual({

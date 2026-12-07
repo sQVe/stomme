@@ -1,8 +1,8 @@
 import type { Problem } from '../problem.ts';
-import { headingTitle } from './adrFile.ts';
-import type { AdrEntry, AdrFile, MisnamedAdr } from './adrFile.ts';
-import { readAdrIndex } from './adrIndex.ts';
-import type { AdrIndex } from './adrIndex.ts';
+import { headingTitle } from './file.ts';
+import type { AdrEntry, AdrFile, MisnamedAdr } from './file.ts';
+import { readAdrIndex } from './indexEntries.ts';
+import type { AdrIndex } from './indexEntries.ts';
 
 export const indexFile = 'README.md';
 

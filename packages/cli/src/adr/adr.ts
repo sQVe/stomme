@@ -5,9 +5,9 @@ import type { PlatformError } from 'effect';
 
 import { pathKind } from '../pathKind.ts';
 import type { Problem } from '../problem.ts';
-import { classifyAdrName } from './adrFile.ts';
-import type { AdrEntry } from './adrFile.ts';
-import { findAdrProblems, indexFile } from './adrProblems.ts';
+import { classifyAdrName } from './file.ts';
+import type { AdrEntry } from './file.ts';
+import { findAdrProblems, indexFile } from './problems.ts';
 
 const isRegularFile = (path: string) => Effect.map(pathKind(path), (kind) => kind === 'file');
 
