@@ -86,29 +86,28 @@ const withRuleText = (root: string, rule: ProjectRule, index: number): Files<Pro
 
 // The project's own review rules, with each rule that names a file replaced by that file's text.
 // Returns undefined for a project without the rule file.
-export const readProjectRules = (
+export const readProjectRules = Effect.fn('readProjectRules')(function* (
   root: string,
-): Effect.Effect<
+): Effect.fn.Return<
   ProjectRules | undefined,
   SyncRefusal | PlatformError.PlatformError,
   FileSystem.FileSystem
-> =>
-  Effect.gen(function* () {
-    const text = yield* readText(root, projectRuleFile);
+> {
+  const text = yield* readText(root, projectRuleFile);
 
-    if (text === undefined) {
-      return undefined;
-    }
+  if (text === undefined) {
+    return undefined;
+  }
 
-    const parsed = parseProjectRules(text);
+  const parsed = parseProjectRules(text);
 
-    if (parsed.kind === 'broken') {
-      return yield* refuse({ reason: 'ocr-rules', path: projectRuleFile, problem: parsed.reason });
-    }
+  if (parsed.kind === 'broken') {
+    return yield* refuse({ reason: 'ocr-rules', path: projectRuleFile, problem: parsed.reason });
+  }
 
-    const rules = yield* Effect.all(
-      parsed.rules.rules.map((rule, index) => withRuleText(root, rule, index)),
-    );
+  const rules = yield* Effect.all(
+    parsed.rules.rules.map((rule, index) => withRuleText(root, rule, index)),
+  );
 
-    return { ...parsed.rules, rules };
-  });
+  return { ...parsed.rules, rules };
+});

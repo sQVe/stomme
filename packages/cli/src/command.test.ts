@@ -179,7 +179,9 @@ const coverage = (file: string) => run(['ocr-coverage', file], {});
 
 it.effect('runCommand ocr-coverage exits 0 for the complete result', () =>
   Effect.gen(function* () {
-    expect(yield* coverage(join(resultFixtures, 'complete.json'))).toEqual({
+    const result = yield* coverage(join(resultFixtures, 'complete.json'));
+
+    expect(result).toEqual({
       exitCode: 0,
       outputLines: ['### Review coverage', '', 'OCR reviewed 1 of 1 selected file.'],
       lines: ['stomme: OCR review complete: reviewed 1 of 1 selected file'],
@@ -191,7 +193,9 @@ it.effect(
   'runCommand ocr-coverage exits 2 for the partial result and names only the unreviewed file',
   () =>
     Effect.gen(function* () {
-      expect(yield* coverage(join(resultFixtures, 'partial.json'))).toEqual({
+      const result = yield* coverage(join(resultFixtures, 'partial.json'));
+
+      expect(result).toEqual({
         exitCode: 2,
         outputLines: [
           '### Review coverage',
@@ -229,7 +233,9 @@ it.effect(
 
 it.effect('runCommand ocr-coverage exits 1 for the failed result and names every file', () =>
   Effect.gen(function* () {
-    expect(yield* coverage(join(resultFixtures, 'failed.json'))).toEqual({
+    const result = yield* coverage(join(resultFixtures, 'failed.json'));
+
+    expect(result).toEqual({
       exitCode: 1,
       outputLines: [
         '### Review coverage',
@@ -250,7 +256,9 @@ it.effect('runCommand ocr-coverage exits 1 for the failed result and names every
 
 it.effect('runCommand ocr-coverage exits 0 for the skipped result', () =>
   Effect.gen(function* () {
-    expect(yield* coverage(join(resultFixtures, 'skipped.json'))).toEqual({
+    const result = yield* coverage(join(resultFixtures, 'skipped.json'));
+
+    expect(result).toEqual({
       exitCode: 0,
       outputLines: [
         '### Review coverage',

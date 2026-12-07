@@ -131,8 +131,8 @@ const guides = (directory: string) =>
 
 // Prints the Markdown section on standard output and one line for each unreviewed file on
 // standard error, both of which the review workflow reads.
-const ocrCoverage = (root: string, file: string) =>
-  Effect.gen(function* () {
+const ocrCoverage = Effect.fn('ocrCoverage')(
+  function* (root: string, file: string) {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = pathFrom(root, file);
     const bytes = yield* fileSystem.readFile(path);
@@ -156,13 +156,16 @@ const ocrCoverage = (root: string, file: string) =>
       lines: coverageStatusLines(coverage).map((line) => `stomme: ${line}`),
       outputLines: coverageFragment(coverage),
     };
-  }).pipe(
-    Effect.catchTag('PlatformError', (error) => {
-      const cause = escapedText(error.message);
+  },
+  (effect, _root, file) =>
+    effect.pipe(
+      Effect.catchTag('PlatformError', (error) => {
+        const cause = escapedText(error.message);
 
-      return Effect.succeed(failed([`stomme: could not read ${escapedText(file)}: ${cause}`]));
-    }),
-  );
+        return Effect.succeed(failed([`stomme: could not read ${escapedText(file)}: ${cause}`]));
+      }),
+    ),
+);
 
 // Returns what to print and the exit code, so only the entry point writes to the terminal.
 export const runCommand = (

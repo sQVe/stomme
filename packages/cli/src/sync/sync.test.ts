@@ -630,6 +630,7 @@ it.effect('syncProject scopes the role text of the shared role ADR to the declar
       ...projectFiles,
       'stomme.toml': `${minimalConfig}\n[roles]\ncli = "src/cli"\n`,
     };
+
     const adr = '# Roles\n\n- `cli` is the command line entry point. <!-- role:cli -->\n';
 
     const text = yield* inProject(files, (setup) =>
@@ -688,9 +689,11 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const file = '.stomme-staging.9.1.AGENTS.md';
+
       const rules = JSON.stringify({
         rules: [{ name: 'web', path: 'src/**', rule: `../${file}` }],
       });
+
       const files = { ...projectFiles, [ruleFile]: rules, [file]: 'Keep modules small.\n' };
       const run = yield* refusedRun(files, () => Effect.void);
 
