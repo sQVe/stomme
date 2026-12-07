@@ -9,10 +9,22 @@ import { fixtureRepository } from '../../tests/fixtureRepository.ts';
 import { commitAll, git, initRepository } from '../../tests/gitRepository.ts';
 import { repositoryRoot } from '../../tests/repositoryRoot.ts';
 import { writeProject } from '../../tests/writeProject.ts';
-import { targetBranch } from '../targetBranch.ts';
-import { checkWeakenedTests } from './weakenedTest.ts';
+import { resolveTarget, targetBranch } from '../targetBranch.ts';
+import type { TargetBranch } from '../targetBranch.ts';
+import { checkWeakenedTests, unresolvedTargetProblems } from './weakenedTest.ts';
 
 const target = targetBranch(undefined, undefined);
+
+// Resolves the target the way `stomme check` does, then compares with it.
+const checkAgainst = (root: string, branch: TargetBranch, deletionsApproved: boolean) =>
+  resolveTarget(root, branch).pipe(
+    Effect.flatMap((commit) =>
+      checkWeakenedTests(root, commit, branch.reference, deletionsApproved),
+    ),
+    Effect.catchTag('TargetUnresolved', (unresolved) =>
+      unresolvedTargetProblems(root, branch.reference, unresolved),
+    ),
+  );
 
 // Commits the files as the target branch, then writes the change into the working tree. A file
 // set to `undefined` is deleted.
@@ -46,7 +58,7 @@ describe('checkWeakenedTests', () => {
         { 'src/a.test.ts': "it.skip('kept', () => {});\n" },
       );
 
-      const problems = yield* checkWeakenedTests(root, target, false);
+      const problems = yield* checkAgainst(root, target, false);
 
       expect(problems.map(({ path, line }) => [path, line])).toEqual([
         ['src/a.test.ts', 1],
@@ -62,7 +74,7 @@ describe('checkWeakenedTests', () => {
         { 'src/a.test.ts': undefined },
       );
 
-      const problems = yield* checkWeakenedTests(root, target, false);
+      const problems = yield* checkAgainst(root, target, false);
 
       expect(problems.map(({ message }) => message.split(';')[0])).toEqual([
         'deletes the test case `kept` declared on line 1 where the change forked from `refs/remotes/origin/main`',
@@ -77,7 +89,7 @@ describe('checkWeakenedTests', () => {
 
       yield* git(root, ['mv', 'src/a.test.ts', 'src/b.test.ts']);
 
-      expect(yield* checkWeakenedTests(root, target, false)).toEqual([]);
+      expect(yield* checkAgainst(root, target, false)).toEqual([]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
@@ -88,14 +100,14 @@ describe('checkWeakenedTests', () => {
         { 'app/src/a.test.ts': testText, 'other/b.test.ts': '' },
       );
 
-      expect(yield* checkWeakenedTests(join(root, 'app'), target, false)).toEqual([]);
+      expect(yield* checkAgainst(join(root, 'app'), target, false)).toEqual([]);
 
       const changed = yield* changedRepository(
         { 'app/src/a.test.ts': testText },
         { 'app/src/a.test.ts': "it('kept', () => {});\n" },
       );
 
-      const problems = yield* checkWeakenedTests(join(changed, 'app'), target, false);
+      const problems = yield* checkAgainst(join(changed, 'app'), target, false);
 
       expect(problems.map(({ path }) => path)).toEqual(['src/a.test.ts']);
     }).pipe(Effect.provide(NodeServices.layer)),
@@ -108,7 +120,7 @@ describe('checkWeakenedTests', () => {
       yield* initRepository(root);
       yield* commitAll(root, 'local');
 
-      expect(yield* checkWeakenedTests(root, target, false)).toEqual([
+      expect(yield* checkAgainst(root, target, false)).toEqual([
         {
           rule: 'weakened-test',
           path: 'refs/remotes/origin/main',
@@ -133,7 +145,7 @@ describe('checkWeakenedTests', () => {
         `${'1'.repeat(40)}\n`,
       );
 
-      const problems = yield* checkWeakenedTests(root, target, false);
+      const problems = yield* checkAgainst(root, target, false);
 
       expect(problems.map(({ path }) => path)).toEqual(['refs/remotes/origin/main']);
     }).pipe(Effect.provide(NodeServices.layer)),
@@ -151,7 +163,7 @@ describe('checkWeakenedTests', () => {
 
       yield* Effect.promise(() => replace(join(root, 'src/a.test.ts')));
 
-      const problems = yield* checkWeakenedTests(root, target, false);
+      const problems = yield* checkAgainst(root, target, false);
 
       expect(problems.map(({ path }) => path)).toEqual(['src/a.test.ts', 'src/a.test.ts']);
     }).pipe(Effect.provide(NodeServices.layer)),
@@ -167,7 +179,7 @@ describe('checkWeakenedTests', () => {
       yield* Effect.promise(() => rm(join(root, 'src/tests'), { recursive: true }));
       yield* Effect.promise(() => symlink('../shadow', join(root, 'src/tests')));
 
-      const problems = yield* checkWeakenedTests(root, target, false);
+      const problems = yield* checkAgainst(root, target, false);
 
       expect(problems.map(({ path }) => path)).toEqual([
         'src/tests/a.test.ts',
@@ -192,7 +204,7 @@ describe('checkWeakenedTests', () => {
       yield* git(root, ['update-ref', 'refs/remotes/origin/main', commit]);
       yield* Effect.promise(() => writeFile(name, ''));
 
-      const problems = yield* checkWeakenedTests(root, target, false);
+      const problems = yield* checkAgainst(root, target, false);
 
       expect(problems.map(({ message }) => message)).toEqual([
         'cannot compare a path that is not valid UTF-8 with `refs/remotes/origin/main`',
@@ -204,7 +216,7 @@ describe('checkWeakenedTests', () => {
     Effect.gen(function* () {
       const fixture = join(repositoryRoot, 'packages/cli/tests/fixtures/rules/weakened-test/fail');
       const root = yield* fixtureRepository(fixture);
-      const problems = yield* checkWeakenedTests(root, target, false);
+      const problems = yield* checkAgainst(root, target, false);
 
       expect(
         problems.map(({ rule, path, line, message }) => [rule, path, line, message.split(';')[0]]),
@@ -229,7 +241,7 @@ describe('checkWeakenedTests', () => {
         { 'notes/\uFFFD.md': 'two', 'src/a.test.ts': "it('kept', () => {});\n" },
       );
 
-      const problems = yield* checkWeakenedTests(root, target, false);
+      const problems = yield* checkAgainst(root, target, false);
 
       expect(problems.map(({ path }) => path)).toEqual(['src/a.test.ts']);
     }).pipe(Effect.provide(NodeServices.layer)),
@@ -241,7 +253,7 @@ describe('checkWeakenedTests', () => {
 
       yield* initRepository(root);
 
-      expect(yield* checkWeakenedTests(root, target, false)).toEqual([]);
+      expect(yield* checkAgainst(root, target, false)).toEqual([]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
@@ -249,7 +261,7 @@ describe('checkWeakenedTests', () => {
     Effect.gen(function* () {
       const root = yield* writeProject({ 'src/a.test.ts': testText });
 
-      expect(yield* checkWeakenedTests(root, target, false)).toEqual([]);
+      expect(yield* checkAgainst(root, target, false)).toEqual([]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
@@ -261,7 +273,7 @@ describe('checkWeakenedTests', () => {
       yield* commitAll(root, 'local');
       yield* Effect.promise(() => chmod(join(root, '.git'), 0o000));
 
-      const problems = yield* checkWeakenedTests(join(root, 'app'), target, false);
+      const problems = yield* checkAgainst(join(root, 'app'), target, false);
 
       yield* Effect.promise(() => chmod(join(root, '.git'), 0o755));
 
@@ -278,7 +290,7 @@ describe('checkWeakenedTests', () => {
 
       yield* git(root, ['config', 'diff.hide.textconv', 'sed s/@ts-ignore/note/']);
 
-      const problems = yield* checkWeakenedTests(root, target, false);
+      const problems = yield* checkAgainst(root, target, false);
 
       expect(problems.map(({ path, line }) => [path, line])).toEqual([['src/a.test.ts', 1]]);
     }).pipe(Effect.provide(NodeServices.layer)),
@@ -293,7 +305,7 @@ describe('checkWeakenedTests', () => {
 
       yield* git(root, ['mv', 'fixtures/a.test.ts', 'src/a.test.ts']);
 
-      const problems = yield* checkWeakenedTests(root, target, false);
+      const problems = yield* checkAgainst(root, target, false);
 
       expect(problems.map(({ path, line }) => [path, line])).toEqual([['src/a.test.ts', 1]]);
     }).pipe(Effect.provide(NodeServices.layer)),

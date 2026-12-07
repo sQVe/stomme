@@ -130,24 +130,3 @@ export const readFileAt = Effect.fn('readFileAt')(function* (
 
   return { kind: 'text', text: shown.stdout } satisfies TargetFile;
 });
-
-// Reads a file of the project from the target branch. A target that does not resolve makes the
-// file unavailable, so the caller reports it. A `git` that cannot run fails the read.
-export const readTargetFile = Effect.fn('readTargetFile')(
-  function* (
-    root: string,
-    target: TargetBranch,
-    path: string,
-  ): Effect.fn.Return<
-    TargetFile,
-    TargetUnresolved | PlatformError.PlatformError,
-    ChildProcessSpawner.ChildProcessSpawner
-  > {
-    const commit = yield* resolveTarget(root, target);
-
-    return yield* readFileAt(root, commit, path, target.reference);
-  },
-  Effect.catchTag('TargetUnresolved', ({ reason }) =>
-    Effect.succeed({ kind: 'unavailable', reason } satisfies TargetFile),
-  ),
-);

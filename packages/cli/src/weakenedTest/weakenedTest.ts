@@ -7,8 +7,8 @@ import type { ChildProcessSpawner } from 'effect/process';
 import { runGit } from '../git.ts';
 import { entryKind } from '../pathKind.ts';
 import type { Problem } from '../problem.ts';
-import { readFileAt, resolveTarget } from '../targetBranch.ts';
-import type { TargetBranch, TargetUnresolved } from '../targetBranch.ts';
+import { readFileAt } from '../targetBranch.ts';
+import type { TargetUnresolved } from '../targetBranch.ts';
 import { addedLines, changedPaths } from './changes.ts';
 import type { ChangedPath } from './changes.ts';
 import { weakenedTestProblems } from './problems.ts';
@@ -152,7 +152,7 @@ const listChanges = Effect.fn('listChanges')(function* (
 });
 
 // A target that does not resolve stops the comparison, except in a project with no history yet.
-const unresolvedTarget = Effect.fn('unresolvedTarget')(function* (
+export const unresolvedTargetProblems = Effect.fn('unresolvedTargetProblems')(function* (
   root: string,
   reference: string,
   { reason }: TargetUnresolved,
@@ -161,48 +161,33 @@ const unresolvedTarget = Effect.fn('unresolvedTarget')(function* (
     return [];
   }
 
-  return yield* new ComparisonStopped({
-    path: reference,
-    message: `${reason}; fetch \`${reference}\` and try again`,
-  });
+  return [problemAt(reference, `${reason}; fetch \`${reference}\` and try again`)];
 });
 
-const compareChanges = Effect.fn('compareChanges')(
-  function* (
-    root: string,
-    target: TargetBranch,
-  ): Effect.fn.Return<
-    ComparedFile[],
-    TargetUnresolved | ComparisonStopped | PlatformError.PlatformError,
-    FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner
-  > {
-    const { reference } = target;
-    const commit = yield* resolveTarget(root, target);
-    const changes = yield* listChanges(root, commit, reference);
+const compareChanges = Effect.fn('compareChanges')(function* (
+  root: string,
+  commit: string,
+  reference: string,
+) {
+  const changes = yield* listChanges(root, commit, reference);
 
-    return yield* Effect.forEach(changes, (changed) =>
-      compareFile(root, commit, reference, changed),
-    );
-  },
-  (effect, root, target) =>
-    Effect.catchTag(effect, 'TargetUnresolved', (unresolved) =>
-      unresolvedTarget(root, target.reference, unresolved),
-    ),
-);
+  return yield* Effect.forEach(changes, (changed) => compareFile(root, commit, reference, changed));
+});
 
-// Compares the working tree of the project with the target branch. A `git` that cannot run fails
-// the check, so the gate never passes without a comparison.
+// Compares the working tree of the project with the commit the change forked from. A `git` that
+// cannot run fails the check, so the gate never passes without a comparison.
 export const checkWeakenedTests = (
   root: string,
-  target: TargetBranch,
+  commit: string,
+  reference: string,
   deletionsApproved: boolean,
 ): Effect.Effect<
   Problem[],
   PlatformError.PlatformError,
   FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner
 > =>
-  compareChanges(root, target).pipe(
-    Effect.map((files) => weakenedTestProblems(files, target.reference, deletionsApproved)),
+  compareChanges(root, commit, reference).pipe(
+    Effect.map((files) => weakenedTestProblems(files, reference, deletionsApproved)),
     Effect.catchTag('ComparisonStopped', ({ path, message }) =>
       Effect.succeed([problemAt(path, message)]),
     ),

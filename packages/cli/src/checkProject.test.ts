@@ -308,3 +308,42 @@ it.effect.each([
     ]);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+const recordedConfig = `${minimalConfigText}
+[[violations]]
+path = "stomme.toml"
+rule = "module-row-path"
+key = "a:src/a.ts"
+
+[modules.a]
+path = "src/a.ts"
+`;
+
+it.effect('checkProject reports a target that does not resolve once', () =>
+  Effect.gen(function* () {
+    const release = yield* readRelease;
+    const root = yield* writeProject({ ...completeProject, 'stomme.toml': recordedConfig });
+
+    yield* syncProject(root, release);
+    yield* initRepository(root);
+    yield* commitAll(root, 'local');
+
+    const problems = yield* checkProject(root, release, targetBranch(undefined, undefined), false);
+
+    expect(pathsAndRules(problems)).toEqual([['refs/remotes/origin/main', 'weakened-test']]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('checkProject compares nothing with a target in a project with no history', () =>
+  Effect.gen(function* () {
+    const release = yield* readRelease;
+
+    const problems = yield* checkedProblems(
+      { ...completeProject, 'stomme.toml': recordedConfig },
+      {},
+      release,
+    );
+
+    expect(problems).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
