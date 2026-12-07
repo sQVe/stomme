@@ -1,4 +1,4 @@
-import { sep } from 'node:path';
+import { isAbsolute, parse, sep } from 'node:path';
 
 import { Effect, FileSystem, Predicate } from 'effect';
 import type { PlatformError } from 'effect';
@@ -38,13 +38,35 @@ export const pathKind = Effect.fn('pathKind')(
   Effect.catchIf(isMissingPath, () => Effect.succeed('missing' as const)),
 );
 
+const pathSeparator = sep === '\\' ? /[/\\]/u : /\//u;
+
+// Trailing separators and dot parts make readLink follow the final entry.
+const linkEntryPath = (path: string) => {
+  const { root } = parse(path);
+  const parts = path.slice(root.length).split(pathSeparator);
+  let end = path.length;
+
+  for (const part of parts.toReversed()) {
+    if (part !== '' && part !== '.') {
+      break;
+    }
+
+    end -= part.length + 1;
+  }
+
+  const entry = path.slice(0, Math.max(root.length, end));
+
+  return entry === '' ? path : entry;
+};
+
 export const isSymbolicLink = Effect.fn('isSymbolicLink')(
   function* (
     path: string,
   ): Effect.fn.Return<boolean, PlatformError.PlatformError, FileSystem.FileSystem> {
     const fileSystem = yield* FileSystem.FileSystem;
+    const entry = linkEntryPath(path);
 
-    yield* fileSystem.readLink(path);
+    yield* fileSystem.readLink(entry);
 
     return true;
   },
@@ -62,3 +84,14 @@ export const resolvesInside = Effect.fn('resolvesInside')(function* (
 
   return resolvedPath === resolvedFolder || resolvedPath.startsWith(`${resolvedFolder}${sep}`);
 });
+
+// Keep parent parts so the file system can follow links before it resolves them.
+export const pathFrom = (base: string, path: string): string => {
+  if (isAbsolute(path)) {
+    return path;
+  }
+
+  const separator = base.endsWith(sep) ? '' : sep;
+
+  return `${base}${separator}${path}`;
+};

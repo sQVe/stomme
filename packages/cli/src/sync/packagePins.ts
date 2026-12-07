@@ -1,4 +1,6 @@
-import { Predicate } from 'effect';
+import { Predicate, Result } from 'effect';
+
+import { readJson } from '../readJson.ts';
 
 export type PinnedManifest =
   | { readonly kind: 'unchanged' }
@@ -11,18 +13,6 @@ const dependencyFields = ['dependencies', 'devDependencies'] as const;
 
 const isJsonObject = (value: unknown): value is JsonObject =>
   Predicate.isObject(value) && !Array.isArray(value);
-
-const parseJson = (text: string): { readonly value: unknown } | undefined => {
-  try {
-    return { value: JSON.parse(text) };
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) {
-      throw error;
-    }
-
-    return undefined;
-  }
-};
 
 // Returns the reason the field cannot be pinned, or undefined after pinning it in place.
 const pinField = (
@@ -49,17 +39,17 @@ export const pinPackages = (
   text: string,
   pins: Readonly<Record<string, string>>,
 ): PinnedManifest => {
-  const parsed = parseJson(text);
+  const parsed = readJson(text);
 
-  if (parsed === undefined) {
+  if (Result.isFailure(parsed)) {
     return { kind: 'broken', reason: 'is not valid JSON' };
   }
 
-  if (!isJsonObject(parsed.value)) {
+  if (!isJsonObject(parsed.success)) {
     return { kind: 'broken', reason: 'is not a JSON object' };
   }
 
-  const manifest = parsed.value;
+  const manifest = parsed.success;
   const before = JSON.stringify(manifest);
 
   for (const field of dependencyFields) {

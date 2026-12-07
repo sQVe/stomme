@@ -32,7 +32,7 @@ const refusalSchema = Schema.Union([
     marker: Schema.Literals(['end', 'start']),
   }),
   Schema.Struct({
-    reason: Schema.Literals(['malformed-record', 'package-manifest']),
+    reason: Schema.Literals(['malformed-record', 'ocr-rules', 'package-manifest']),
     path: Schema.String,
     problem: Schema.String,
   }),

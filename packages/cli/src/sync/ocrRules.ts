@@ -1,0 +1,137 @@
+import { syncedFolder } from '../config/configText.ts';
+import type { Config } from '../config/configText.ts';
+import { normalizePath } from '../projectPath.ts';
+import { roles } from '../role.ts';
+import { layerGuidesOf } from './foundation.ts';
+import type { Foundation } from './foundation.ts';
+import { languageRuleName } from './projectRules.ts';
+import type { ProjectRules } from './projectRules.ts';
+import { markedBlocks, withoutMarkedBlocks } from './roleBlocks.ts';
+import type { SyncedFile } from './syncedLinks.ts';
+
+interface Entry {
+  readonly name: string;
+  readonly path: string;
+  readonly text: string;
+}
+
+export const ocrRuleFile = 'ocr-rules.json';
+
+// OCR resolves a rule that names a file from the folder of the rule file.
+const ruleTextFolder = 'ocr-rules';
+
+const generalGuide = 'shared/coding.md';
+const roleAdr = 'shared/adr/0004-roles-languages-and-layers.md';
+
+const guideIntro =
+  "Apply stomme's coding guides below. Each guide starts with its repository path. Resolve its relative links from that path, and read linked files with file_read.";
+
+const guideOutro =
+  "Also apply the rules in the project's AGENTS.md and the decisions in docs/adr/ that cover the change. Read them with file_read.";
+
+const sourceExtensions = '{ts,tsx,js,jsx,mjs,cjs,mts,cts}';
+const sourceGlob = `**/*.${sourceExtensions}`;
+
+// OCR's default path filter skips test files, and the guides apply to tests too.
+const testPatterns = [
+  `**/*.test.${sourceExtensions}`,
+  `**/*.spec.${sourceExtensions}`,
+  `**/__tests__/**/*.${sourceExtensions}`,
+];
+
+const sharedFile = (foundation: Foundation, key: string): SyncedFile => {
+  const file = foundation.shared.find((candidate) => candidate.key === key);
+
+  if (file === undefined) {
+    throw new Error(`the foundation has no \`${key}\``);
+  }
+
+  return file;
+};
+
+// One clause for each declared role, in the closed role order. The trailing slash keeps `src/ui/`
+// from matching `src/uikit`. A role path that normalizes to nothing gets no clause.
+const roleClauses = (
+  foundation: Foundation,
+  guides: readonly SyncedFile[],
+  declared: Config['roles'],
+): string[] => {
+  const clauses: string[] = [];
+
+  for (const role of roles) {
+    const root = Object.hasOwn(declared, role) ? normalizePath(declared[role] ?? '') : '';
+
+    if (root === '') {
+      continue;
+    }
+
+    const adrBlocks = markedBlocks(sharedFile(foundation, roleAdr).content, role);
+
+    if (adrBlocks.length === 0) {
+      throw new Error(`\`${roleAdr}\` marks no block for the role \`${role}\``);
+    }
+
+    const guideBlocks = guides.flatMap((guide) => markedBlocks(guide.content, role));
+    const blocks = [...adrBlocks, ...guideBlocks];
+
+    clauses.push(`If the file path starts with ${root}/, apply: ${blocks.join('\n\n')}`);
+  }
+
+  return clauses;
+};
+
+// A marked rule is read once, in the clause of its role, so it leaves the guide it comes from.
+const guideText = (guides: readonly SyncedFile[], clauses: readonly string[]): string => {
+  const quoted = guides.map(({ key, content }) => {
+    const body = withoutMarkedBlocks(content).trimEnd();
+
+    return `File: ${syncedFolder}/${key}\n\n${body}`;
+  });
+
+  return [guideIntro, ...quoted, ...clauses, guideOutro].join('\n\n');
+};
+
+const ruleFileText = (entries: readonly Entry[], project: ProjectRules | undefined): string => {
+  const rules = entries.map(({ name, path }) => ({
+    path,
+    rule: `${ruleTextFolder}/${name}.md`,
+    merge_system_rule: true,
+  }));
+
+  const include = [...new Set([...(project?.include ?? []), ...testPatterns])];
+  const exclude = project?.exclude ?? [];
+  const document = { rules, include, ...(exclude.length === 0 ? {} : { exclude }) };
+
+  return `${JSON.stringify(document, undefined, 2)}\n`;
+};
+
+// The rule file and one rule text for each entry, keyed below the synced folder. OCR applies the
+// first entry that matches a file, so the project's entries come before the language entry.
+export const renderOcrRules = (
+  foundation: Foundation,
+  config: Pick<Config, 'layers' | 'roles'>,
+  project: ProjectRules | undefined,
+): SyncedFile[] => {
+  const guides = [
+    sharedFile(foundation, generalGuide),
+    foundation.typescriptGuide,
+    ...layerGuidesOf(foundation, config.layers),
+  ];
+
+  const text = guideText(guides, roleClauses(foundation, guides, config.roles));
+
+  const projectEntries = (project?.rules ?? []).map(({ name, path, rule }) => ({
+    name,
+    path,
+    text: `${rule}\n\n${text}`,
+  }));
+
+  const entries = [...projectEntries, { name: languageRuleName, path: sourceGlob, text }];
+
+  const texts = entries.map((entry) => ({
+    key: `${ruleTextFolder}/${entry.name}.md`,
+    content: `${entry.text}\n`,
+  }));
+
+  return [{ key: ocrRuleFile, content: ruleFileText(entries, project) }, ...texts];
+};

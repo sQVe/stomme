@@ -8,10 +8,12 @@ import { pathKind, resolvesInside } from './pathKind.ts';
 import type { Problem } from './problem.ts';
 import { hasParentPart, normalizePath } from './projectPath.ts';
 
-const roles = ['core', 'ui', 'kit', 'app', 'cli'] as const;
+export const roles = ['core', 'ui', 'kit', 'app', 'cli'] as const;
 
 const roleNames = new Set<string>(roles);
 const roleList = new Intl.ListFormat('en').format(roles.map((role) => `\`${role}\``));
+
+export const isRole = (name: string): name is (typeof roles)[number] => roleNames.has(name);
 
 const pathShapeProblem = (name: string, path: string) => {
   if (path === '') {
@@ -54,7 +56,7 @@ const pathProblem = Effect.fn('pathProblem')(function* (root: string, name: stri
 });
 
 const roleProblem = Effect.fn('roleProblem')(function* (root: string, name: string, path: string) {
-  if (!roleNames.has(name)) {
+  if (!isRole(name)) {
     const message = `names the unknown role \`${name}\`; the roles are ${roleList}`;
 
     return { rule: 'role-name', path: configFile, message } satisfies Problem;
