@@ -50,7 +50,7 @@
       "excluded": [
         {
           "item_id": "439872b08f81f32fe6cb7e1c15d60edb1a85de1567b1936d4832c64fc6703ee6",
-          "path": "main.rs",
+          "path": "main.ts",
           "exclude_reason": "user_exclude"
         }
       ]

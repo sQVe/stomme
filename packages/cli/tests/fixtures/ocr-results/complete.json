@@ -23,9 +23,9 @@
   "comments": [],
   "groups": [
     {
-      "label": "main.rs",
+      "label": "main.ts",
       "files": [
-        "main.rs"
+        "main.ts"
       ]
     }
   ],
@@ -53,14 +53,14 @@
       "selected": [
         {
           "item_id": "439872b08f81f32fe6cb7e1c15d60edb1a85de1567b1936d4832c64fc6703ee6",
-          "path": "main.rs",
+          "path": "main.ts",
           "fingerprint": "ec4797a876211a6707cc81e9137e0759d472d950bae9723b18eda6479e2d9332"
         }
       ],
       "completed": [
         {
           "item_id": "439872b08f81f32fe6cb7e1c15d60edb1a85de1567b1936d4832c64fc6703ee6",
-          "path": "main.rs",
+          "path": "main.ts",
           "fingerprint": "ec4797a876211a6707cc81e9137e0759d472d950bae9723b18eda6479e2d9332"
         }
       ],

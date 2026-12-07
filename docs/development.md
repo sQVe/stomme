@@ -40,11 +40,11 @@
   and `packages.toml` into `dist/`, so the package holds them.
 - `packages/cli/tests/fixtures` holds the CLI fixtures, including the module table fixtures used by
   the imports package.
-- `packages/xtask` holds the repository tasks. It is private and never published. Run a task with
-  `pnpm xtask <task>`, and run `pnpm xtask` alone to list the tasks.
+- `packages/tasks` holds the repository tasks. It is private and never published. Run a task with
+  `pnpm task <task>`, and run `pnpm task` alone to list the tasks.
 - `foundation/` holds the shared guides, ADRs, manifests, and starter files. The
   [rules table](../foundation/shared/rules.md) is generated from the rule registry in
-  `packages/cli/src/rule.ts`. After you change the registry, run `pnpm xtask rules`. It writes
+  `packages/cli/src/rule.ts`. After you change the registry, run `pnpm task rules`. It writes
   the table, its synced copy in `docs/stomme/`, and the hash of the copy in the sync record.
 
 ## Check your work
@@ -72,8 +72,8 @@ Fix problems with these commands:
 | Import package style | `pnpm --filter @sqve/stomme-ts-imports run style:fix` |
 | Import package formatting | `pnpm --filter @sqve/stomme-ts-imports run format` |
 | CLI style and formatting | `pnpm --filter @sqve/stomme run style:fix` |
-| Repository task style and formatting | `pnpm --filter @sqve/stomme-xtask run style:fix` |
-| Rules table that differs from the registry | `pnpm xtask rules` |
+| Repository task style and formatting | `pnpm --filter @sqve/stomme-tasks run style:fix` |
+| Rules table that differs from the registry | `pnpm task rules` |
 
 The pre-commit hook runs typos and checks TOML formatting.
 
@@ -185,9 +185,9 @@ tarballs=$(mktemp -d)
 project=$(mktemp -d)
 commit=$(git rev-parse HEAD)
 
-pnpm xtask release-pack --all --commit "$commit" "$tarballs"
-pnpm xtask release-pin --tarballs "$tarballs" --commit "$commit" "$project"
-pnpm xtask release-gate --tarballs "$tarballs" "$project"
+pnpm task release-pack --all --commit "$commit" "$tarballs"
+pnpm task release-pin --tarballs "$tarballs" --commit "$commit" "$project"
+pnpm task release-gate --tarballs "$tarballs" "$project"
 ```
 
 With `--tag`, `release-pack` asks npm and packs the CLI and the other packages whose versions

@@ -94,7 +94,7 @@ open = true
 it.each([
   { name: 'a version', line: 'version = "0.3.0"', field: '`version`' },
   { name: 'a language', line: 'language = "typescript"', field: '`language`' },
-  { name: 'a kind', line: 'kind = "rust-cli"', field: '`kind`' },
+  { name: 'a kind', line: 'kind = "cli"', field: '`kind`' },
 ])('parseConfig reports $name as a field it does not read', ({ line, field }) => {
   const found = reasons(`${minimalConfigText}${line}\n`);
 
@@ -237,11 +237,11 @@ it('parseConfig reports every field that does not match the schema', () => {
 
 it('parseConfig reports a violation of an unknown rule, naming the rule', () => {
   const found = reasons(
-    `${minimalConfigText}[[violations]]\npath = "src"\nrule = "rust-file-case"\nkey = "k"\n`,
+    `${minimalConfigText}[[violations]]\npath = "src"\nrule = "unknown-file-case"\nkey = "k"\n`,
   );
 
   expect(found).toHaveLength(1);
-  expect(found?.[0]).toContain('`rust-file-case`');
+  expect(found?.[0]).toContain('`unknown-file-case`');
 });
 
 it('parseConfig reports a violation that is recorded twice', () => {

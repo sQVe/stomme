@@ -16,7 +16,7 @@ The check compares the trimmed text of each added line with a marker by prefix. 
 the line. Text that merely contains a marker is not reported.
 
 The check reads `.ts` and `.tsx` source files. It skips `.d.ts` files and paths with a hidden folder
-or a `target`, `node_modules`, `vendor`, `dist`, or `fixtures` folder. It compares the project folder
+or a `node_modules`, `vendor`, `dist`, or `fixtures` folder. It compares the project folder
 using paths relative to it. A project inside a larger repository compares only its own files.
 
 | Form | Markers |

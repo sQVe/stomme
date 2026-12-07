@@ -114,7 +114,7 @@ repository setup.
 
 ### Tau owns the foundation
 
-Put shared rules and checks in Tau. Rejected because Rust projects would need Tau tooling, and
+Put shared rules and checks in Tau. Rejected because every project would need Tau tooling, and
 foundation changes would require a Tau update.
 
 ### A starting template and a drift report
