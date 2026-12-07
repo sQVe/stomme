@@ -2,6 +2,7 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 
+import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
 import {
   head,
   otherHead,
@@ -71,6 +72,7 @@ it.effect.each([summaryMarker, `${summaryMarker}\n${runTag}`])(
         { comment_id: 42, body: `${header}\n${block(reviewed)}\nSummary` },
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect.each([
@@ -78,16 +80,19 @@ it.effect.each([
   { name: 'CRLF lines', ending: '\r\n', trailing: '' },
   { name: 'trailing whitespace', ending: '\n', trailing: '  ' },
   { name: 'trailing whitespace before CRLF', ending: '\r\n', trailing: '  ' },
-])('replaces an existing block with $name', ({ ending, trailing }) =>
-  Effect.gen(function* () {
-    const first = `${summaryMarker}${ending}`;
-    const last = `${trailing}${ending}Summary`;
-    const body = first + [start, 'old', end].join(ending) + last;
-    const result = yield* insert({ body });
+])(
+  'replaces an existing block with $name',
+  ({ ending, trailing }) =>
+    Effect.gen(function* () {
+      const first = `${summaryMarker}${ending}`;
+      const last = `${trailing}${ending}Summary`;
+      const body = first + [start, 'old', end].join(ending) + last;
+      const result = yield* insert({ body });
 
-    expect(result.exitCode, result.stderr).toBe(0);
-    expect(result.observation.updated[0]?.body).toBe(first + block(reviewed) + last);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(result.observation.updated[0]?.body).toBe(first + block(reviewed) + last);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 const quotedMarker = `- src/${end}.ts`;
@@ -103,57 +108,70 @@ it.effect.each(['Summary', `Findings name ${quotedMarker}`])(
         [summaryMarker, block(reviewed, 'partial'), after].join('\n'),
       );
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect.each([
   { verdict: 'partial', sha: head, expected: 'partial' },
   { verdict: '', sha: otherHead, expected: 'failed' },
-])('records the verdict $expected and the reviewed head $sha', ({ verdict, sha, expected }) =>
-  Effect.gen(function* () {
-    const result = yield* insert({ verdict, sha });
+])(
+  'records the verdict $expected and the reviewed head $sha',
+  ({ verdict, sha, expected }) =>
+    Effect.gen(function* () {
+      const result = yield* insert({ verdict, sha });
 
-    expect(result.observation.updated[0]?.body).toContain(block(reviewed, expected, sha));
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.observation.updated[0]?.body).toContain(block(reviewed, expected, sha));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('refuses a short head before it reads or writes a comment or summary', () =>
-  Effect.gen(function* () {
-    const result = yield* insert({ sha: head.slice(0, 7) });
+it.effect(
+  'refuses a short head before it reads or writes a comment or summary',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* insert({ sha: head.slice(0, 7) });
 
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain('HEAD_SHA');
-    expect(result.observation.summary).toBe('');
-    expect(result.observation.fetched).toEqual([]);
-    expect(result.observation.updated).toEqual([]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain('HEAD_SHA');
+      expect(result.observation.summary).toBe('');
+      expect(result.observation.fetched).toEqual([]);
+      expect(result.observation.updated).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect.each(['42', '43'])('edits only the comment this run posted (%s)', (commentId) =>
-  Effect.gen(function* () {
-    const result = yield* insert({ commentId });
+it.effect.each(['42', '43'])(
+  'edits only the comment this run posted (%s)',
+  (commentId) =>
+    Effect.gen(function* () {
+      const result = yield* insert({ commentId });
 
-    expect(result.observation.fetched).toEqual([Number(commentId)]);
+      expect(result.observation.fetched).toEqual([Number(commentId)]);
 
-    expect(result.observation.updated.map((comment) => comment.comment_id)).toEqual([
-      Number(commentId),
-    ]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.observation.updated.map((comment) => comment.comment_id)).toEqual([
+        Number(commentId),
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('keeps unposted resume coverage out of the pull request comment', () =>
-  Effect.gen(function* () {
-    const result = yield* insert({ unposted: 'resume coverage', verdict: 'partial' });
-    const comment = result.observation.updated[0]?.body;
-    const { summary } = result.observation;
+it.effect(
+  'keeps unposted resume coverage out of the pull request comment',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* insert({ unposted: 'resume coverage', verdict: 'partial' });
+      const comment = result.observation.updated[0]?.body;
+      const { summary } = result.observation;
 
-    expect(comment).toBe([summaryMarker, block(reviewed, 'partial'), 'Summary'].join('\n'));
+      expect(comment).toBe([summaryMarker, block(reviewed, 'partial'), 'Summary'].join('\n'));
 
-    expect(summary).toMatch(
-      /^Covered: src\/add\.ts[\s\S]*### Unposted resume[\s\S]*resume coverage$/,
-    );
+      expect(summary).toMatch(
+        /^Covered: src\/add\.ts[\s\S]*### Unposted resume[\s\S]*resume coverage$/,
+      );
 
-    expect(summary).not.toContain('stomme-ocr-coverage-verdict');
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(summary).not.toContain('stomme-ocr-coverage-verdict');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect.each([
@@ -171,37 +189,47 @@ it.effect.each([
       expect(result.observation.fetched).toEqual([]);
       expect(result.observation.updated).toEqual([]);
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('writes coverage only to the summary when no comment was posted', () =>
-  Effect.gen(function* () {
-    const result = yield* insert({ commentId: '' });
+it.effect(
+  'writes coverage only to the summary when no comment was posted',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* insert({ commentId: '' });
 
-    expect(result.exitCode).toBe(0);
-    expect(result.observation.summary).toBe(reviewed);
-    expect(result.observation.fetched).toEqual([]);
-    expect(result.observation.updated).toEqual([]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(0);
+      expect(result.observation.summary).toBe(reviewed);
+      expect(result.observation.fetched).toEqual([]);
+      expect(result.observation.updated).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect.each([null, ' \n'])('leaves the comment alone when coverage is %j', (coverage) =>
-  Effect.gen(function* () {
-    const result = yield* insert({ coverage });
+it.effect.each([null, ' \n'])(
+  'leaves the comment alone when coverage is %j',
+  (coverage) =>
+    Effect.gen(function* () {
+      const result = yield* insert({ coverage });
 
-    expect(result.exitCode).toBe(0);
-    expect(result.observation.summary).toBe('');
-    expect(result.observation.fetched).toEqual([]);
-    expect(result.observation.updated).toEqual([]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(0);
+      expect(result.observation.summary).toBe('');
+      expect(result.observation.fetched).toEqual([]);
+      expect(result.observation.updated).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('warns without editing a comment that lacks the summary marker', () =>
-  Effect.gen(function* () {
-    const result = yield* insert({ body: 'No marker here' });
+it.effect(
+  'warns without editing a comment that lacks the summary marker',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* insert({ body: 'No marker here' });
 
-    expect(result.exitCode).toBe(0);
-    expect(result.observation.fetched).toEqual([42]);
-    expect(result.observation.updated).toEqual([]);
-    expect(result.observation.warnings).toHaveLength(1);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(0);
+      expect(result.observation.fetched).toEqual([42]);
+      expect(result.observation.updated).toEqual([]);
+      expect(result.observation.warnings).toHaveLength(1);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );

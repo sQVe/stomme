@@ -6,6 +6,7 @@ import { Effect, FileSystem } from 'effect';
 import type { PlatformError, Scope } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
+import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
 import { fakeTool } from './fakeTool.ts';
 import {
@@ -38,68 +39,80 @@ it.effect.each([
   },
   { name: 'other branch', event: 'push', ref: 'refs/heads/main', actor: renovateActor, run: false },
   { name: 'sync app push', event: 'push', ref: updateBranch, actor: '42', run: false },
-])('gates a $name at the trigger check', ({ event, ref, actor, run }) =>
-  Effect.gen(function* () {
-    const { jobs } = yield* readSyncWorkflow();
-    const script = stepScript(jobs.sync.steps, 'guard');
+])(
+  'gates a $name at the trigger check',
+  ({ event, ref, actor, run }) =>
+    Effect.gen(function* () {
+      const { jobs } = yield* readSyncWorkflow();
+      const script = stepScript(jobs.sync.steps, 'guard');
 
-    const fileSystem = yield* FileSystem.FileSystem;
-    const root = yield* writeProject({ output: '' });
-    const output = join(root, 'output');
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* writeProject({ output: '' });
+      const output = join(root, 'output');
 
-    const process = yield* runScript(root, script, {
-      EVENT_NAME: event,
-      REF: ref,
-      ACTOR_ID: actor,
-      GITHUB_OUTPUT: output,
-    });
+      const process = yield* runScript(root, script, {
+        EVENT_NAME: event,
+        REF: ref,
+        ACTOR_ID: actor,
+        GITHUB_OUTPUT: output,
+      });
 
-    const result = { exitCode: process.exitCode, output: yield* fileSystem.readFileString(output) };
+      const result = {
+        exitCode: process.exitCode,
+        output: yield* fileSystem.readFileString(output),
+      };
 
-    expect(result, `${syncWorkflowPath}: jobs.sync.steps.guard`).toEqual({
-      exitCode: 0,
-      output: `run=${run}\n`,
-    });
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result, `${syncWorkflowPath}: jobs.sync.steps.guard`).toEqual({
+        exitCode: 0,
+        output: `run=${run}\n`,
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect.each([
   { name: 'triggering Renovate commit', author: renovateAuthor, moved: false, run: true },
   { name: 'branch moved since the trigger', author: renovateAuthor, moved: true, run: false },
   { name: 'tip from another author', author: 'test@example.com', moved: false, run: false },
-])('gates a $name at the commit check', ({ author, moved, run }) =>
-  Effect.gen(function* () {
-    const { jobs } = yield* readSyncWorkflow();
-    const script = stepScript(jobs.sync.steps, 'check');
+])(
+  'gates a $name at the commit check',
+  ({ author, moved, run }) =>
+    Effect.gen(function* () {
+      const { jobs } = yield* readSyncWorkflow();
+      const script = stepScript(jobs.sync.steps, 'check');
 
-    const fileSystem = yield* FileSystem.FileSystem;
-    const root = yield* writeProject({ 'src/index.ts': 'export const value = 1;\n', output: '' });
-    const output = join(root, 'output');
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* writeProject({ 'src/index.ts': 'export const value = 1;\n', output: '' });
+      const output = join(root, 'output');
 
-    yield* git(root, ['init', '--quiet']);
-    yield* git(root, ['add', '--', 'src/index.ts']);
-    yield* git(root, ['commit', '--quiet', '-m', 'Update package'], { GIT_AUTHOR_EMAIL: author });
+      yield* git(root, ['init', '--quiet']);
+      yield* git(root, ['add', '--', 'src/index.ts']);
+      yield* git(root, ['commit', '--quiet', '-m', 'Update package'], { GIT_AUTHOR_EMAIL: author });
 
-    const expected = yield* git(root, ['rev-parse', 'HEAD']);
+      const expected = yield* git(root, ['rev-parse', 'HEAD']);
 
-    if (moved) {
-      yield* git(root, ['commit', '--quiet', '--allow-empty', '-m', 'New update'], {
-        GIT_AUTHOR_EMAIL: author,
+      if (moved) {
+        yield* git(root, ['commit', '--quiet', '--allow-empty', '-m', 'New update'], {
+          GIT_AUTHOR_EMAIL: author,
+        });
+      }
+
+      const process = yield* runScript(root, script, {
+        EXPECTED_SHA: expected,
+        GITHUB_OUTPUT: output,
       });
-    }
 
-    const process = yield* runScript(root, script, {
-      EXPECTED_SHA: expected,
-      GITHUB_OUTPUT: output,
-    });
+      const result = {
+        exitCode: process.exitCode,
+        output: yield* fileSystem.readFileString(output),
+      };
 
-    const result = { exitCode: process.exitCode, output: yield* fileSystem.readFileString(output) };
-
-    expect(result, `${syncWorkflowPath}: jobs.sync.steps.check`).toEqual({
-      exitCode: 0,
-      output: `run=${run}\n`,
-    });
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result, `${syncWorkflowPath}: jobs.sync.steps.check`).toEqual({
+        exitCode: 0,
+        output: `run=${run}\n`,
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect.each([
@@ -170,6 +183,7 @@ it.effect.each([
 
       expect(after.toSorted(), `${step}: ${destination}`).toEqual(before.toSorted());
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect.each([
@@ -180,28 +194,31 @@ it.effect.each([
     paths: ['vendor/stomme/shared/coding.md'],
   },
   { name: 'no ignored guides', ignore: '', exitCode: 0, paths: [] },
-])('checks written guides with $name', ({ ignore, exitCode, paths }) =>
-  Effect.gen(function* () {
-    const { jobs } = yield* readSyncWorkflow();
-    const script = stepScript(jobs.sync.steps, 'Check the written guides');
+])(
+  'checks written guides with $name',
+  ({ ignore, exitCode, paths }) =>
+    Effect.gen(function* () {
+      const { jobs } = yield* readSyncWorkflow();
+      const script = stepScript(jobs.sync.steps, 'Check the written guides');
 
-    const root = yield* writeProject({
-      '.gitignore': ignore,
-      'vendor/stomme/coding.md': '# Coding\n',
-      'vendor/stomme/shared/coding.md': '# Shared coding\n',
-    });
+      const root = yield* writeProject({
+        '.gitignore': ignore,
+        'vendor/stomme/coding.md': '# Coding\n',
+        'vendor/stomme/shared/coding.md': '# Shared coding\n',
+      });
 
-    yield* git(root, ['init', '--quiet']);
+      yield* git(root, ['init', '--quiet']);
 
-    const result = yield* runScript(root, script, { GUIDES_DIRECTORY: 'vendor/stomme' });
+      const result = yield* runScript(root, script, { GUIDES_DIRECTORY: 'vendor/stomme' });
 
-    const reportedPaths = result.stdout.split('\n').filter((line) => line.startsWith('vendor/'));
+      const reportedPaths = result.stdout.split('\n').filter((line) => line.startsWith('vendor/'));
 
-    expect({ exitCode: result.exitCode, paths: reportedPaths }, syncWorkflowPath).toEqual({
-      exitCode,
-      paths,
-    });
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect({ exitCode: result.exitCode, paths: reportedPaths }, syncWorkflowPath).toEqual({
+        exitCode,
+        paths,
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 const installStep = 'Install the pinned stomme';
@@ -265,6 +282,7 @@ it.effect.each(['0.3.1', '10.20.30', '0.3.0-rc.1'])(
 
       expect(result.searchPath, step).toBe(`${directory}/node_modules/.bin\n`);
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 const refusals = [
@@ -327,31 +345,34 @@ const refusals = [
   })),
 ];
 
-it.effect.each(refusals)('refuses to install stomme with $name', ({ files, error }) =>
-  Effect.gen(function* () {
-    const script = stepScript((yield* readSyncWorkflow()).jobs.sync.steps, installStep);
+it.effect.each(refusals)(
+  'refuses to install stomme with $name',
+  ({ files, error }) =>
+    Effect.gen(function* () {
+      const script = stepScript((yield* readSyncWorkflow()).jobs.sync.steps, installStep);
 
-    const fileSystem = yield* FileSystem.FileSystem;
-    const install = yield* installPinnedStomme(script, files);
-    const created = yield* fileSystem.readDirectory(install.temporary);
+      const fileSystem = yield* FileSystem.FileSystem;
+      const install = yield* installPinnedStomme(script, files);
+      const created = yield* fileSystem.readDirectory(install.temporary);
 
-    const result = { ...install, created };
+      const result = { ...install, created };
 
-    expect(
-      {
-        exitCode: result.exitCode,
-        stdout: result.stdout,
-        npm: result.npm,
-        searchPath: result.searchPath,
-        created: result.created,
-      },
-      `${syncWorkflowPath}: jobs.sync.steps.${installStep}`,
-    ).toEqual({
-      exitCode: 1,
-      stdout: `::error::${error}\n`,
-      npm: undefined,
-      searchPath: '',
-      created: ['.keep'],
-    });
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(
+        {
+          exitCode: result.exitCode,
+          stdout: result.stdout,
+          npm: result.npm,
+          searchPath: result.searchPath,
+          created: result.created,
+        },
+        `${syncWorkflowPath}: jobs.sync.steps.${installStep}`,
+      ).toEqual({
+        exitCode: 1,
+        stdout: `::error::${error}\n`,
+        npm: undefined,
+        searchPath: '',
+        created: ['.keep'],
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );

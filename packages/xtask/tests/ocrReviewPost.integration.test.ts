@@ -4,6 +4,7 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem, Schema } from 'effect';
 
+import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
 import { repositoryRoot } from '../src/repositoryRoot.ts';
 import {
   mergeBase,
@@ -135,34 +136,48 @@ it.effect(
       expect(result.original).toBe(severityResult);
       expect(result.options?.resultPath).toBe('ocr-result.posted.json');
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('replaces the finding count when all findings were low', () =>
-  Effect.gen(function* () {
-    const contents = JSON.stringify({ message: 'Found 2 issues.', comments: comments.slice(3, 5) });
-    const result = yield* post({ contents });
-    const posted = decodePosted(result.posted);
+it.effect(
+  'replaces the finding count when all findings were low',
+  () =>
+    Effect.gen(function* () {
+      const contents = JSON.stringify({
+        message: 'Found 2 issues.',
+        comments: comments.slice(3, 5),
+      });
 
-    expect(posted.comments).toEqual([]);
-    expect(posted.message).toBe('No medium-or-higher findings.');
-  }).pipe(Effect.provide(NodeServices.layer)),
+      const result = yield* post({ contents });
+      const posted = decodePosted(result.posted);
+
+      expect(posted.comments).toEqual([]);
+      expect(posted.message).toBe('No medium-or-higher findings.');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('keeps the original review message when the filter drops nothing', () =>
-  Effect.gen(function* () {
-    const result = yield* post({ contents: '{"message":"Looks good."}' });
+it.effect(
+  'keeps the original review message when the filter drops nothing',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* post({ contents: '{"message":"Looks good."}' });
 
-    expect(decodePosted(result.posted).message).toBe('Looks good.');
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(decodePosted(result.posted).message).toBe('Looks good.');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('writes the dropped count only to the job summary', () =>
-  Effect.gen(function* () {
-    const result = yield* post({ contents: severityResult });
+it.effect(
+  'writes the dropped count only to the job summary',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* post({ contents: severityResult });
 
-    expect(result.observation.summary).toMatch(/\b2 low findings\b/);
-    expect(result.posted).not.toContain('2 low findings');
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.observation.summary).toMatch(/\b2 low findings\b/);
+      expect(result.posted).not.toContain('2 low findings');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect.each([
@@ -170,39 +185,45 @@ it.effect.each([
   '{"comments":{"path":"src/add.ts","severity":"low"}}',
   '{"comments":"none"}',
   '[{"path":"src/add.ts","severity":"low"}]',
-])('passes an unreadable or unknown result %j through unchanged', (contents) =>
-  Effect.gen(function* () {
-    const result = yield* post({ contents });
+])(
+  'passes an unreadable or unknown result %j through unchanged',
+  (contents) =>
+    Effect.gen(function* () {
+      const result = yield* post({ contents });
 
-    expect(result.exitCode, result.stderr).toBe(0);
-    expect(result.options?.resultPath).toBe('ocr-result.json');
-    expect(result.posted).toBe(contents);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(result.options?.resultPath).toBe('ocr-result.json');
+      expect(result.posted).toBe(contents);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect.each([
   { resultPath: 'ocr-result.json', stderrPath: 'ocr-stderr.log' },
   { resultPath: 'ocr-resume.json', stderrPath: 'ocr-resume.err' },
-])('passes the posting helper its options for $resultPath', ({ resultPath, stderrPath }) =>
-  Effect.gen(function* () {
-    const result = yield* post({ resultPath, stderrPath });
+])(
+  'passes the posting helper its options for $resultPath',
+  ({ resultPath, stderrPath }) =>
+    Effect.gen(function* () {
+      const result = yield* post({ resultPath, stderrPath });
 
-    expect(result.exitCode, result.stderr).toBe(0);
+      expect(result.exitCode, result.stderr).toBe(0);
 
-    expect(result.options).toEqual({
-      github: 'object',
-      context: 'object',
-      core: 'object',
-      fs: 'object',
-      prNumber: 7,
-      resultPath,
-      stderrPath,
-      stickySummary: true,
-      incremental: true,
-      resolveOutdated: 'true',
-      appSlug: 'github-actions',
-    });
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.options).toEqual({
+        github: 'object',
+        context: 'object',
+        core: 'object',
+        fs: 'object',
+        prNumber: 7,
+        resultPath,
+        stderrPath,
+        stickySummary: true,
+        incremental: true,
+        resolveOutdated: 'true',
+        appSlug: 'github-actions',
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect(
@@ -226,60 +247,75 @@ it.effect(
       expect(comment?.body).not.toMatch(/low finding|shouted low|<!-- ocr-summary -->/);
       expect(result.options).toBeUndefined();
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('reports that OCR skipped the targeted range', () =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
+it.effect(
+  'reports that OCR skipped the targeted range',
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
 
-    const result = yield* fileSystem.readFileString(
-      join(repositoryRoot, 'packages/cli/tests/fixtures/ocr-results/skipped.json'),
-    );
+      const result = yield* fileSystem.readFileString(
+        join(repositoryRoot, 'packages/cli/tests/fixtures/ocr-results/skipped.json'),
+      );
 
-    const posted = yield* post({ contents: result, targeted: true });
-    const [comment] = posted.observation.created;
-    const { message } = decodePosted(result);
+      const posted = yield* post({ contents: result, targeted: true });
+      const [comment] = posted.observation.created;
+      const { message } = decodePosted(result);
 
-    expect(comment?.body).toContain('Coverage: skipped.');
-    expect(comment?.body).toContain(message);
-    expect(comment?.body).not.toContain('Coverage: complete');
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(comment?.body).toContain('Coverage: skipped.');
+      expect(comment?.body).toContain(message);
+      expect(comment?.body).not.toContain('Coverage: complete');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('includes warned files in the targeted summary', () =>
-  Effect.gen(function* () {
-    const warnings = [
-      { file: 'src/add.ts', message: 'tool request limit reached', type: 'review_limit_reached' },
-    ];
+it.effect(
+  'includes warned files in the targeted summary',
+  () =>
+    Effect.gen(function* () {
+      const warnings = [
+        { file: 'src/add.ts', message: 'tool request limit reached', type: 'review_limit_reached' },
+      ];
 
-    const result = yield* post({ contents: JSON.stringify({ warnings }), targeted: true });
+      const result = yield* post({ contents: JSON.stringify({ warnings }), targeted: true });
 
-    expect(result.observation.created[0]?.body).toContain('src/add.ts: tool request limit reached');
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.observation.created[0]?.body).toContain(
+        'src/add.ts: tool request limit reached',
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('includes a file-level finding without adding a line number', () =>
-  Effect.gen(function* () {
-    const fileFinding = { ...finding('file-level finding'), start_line: 0, end_line: 0 };
+it.effect(
+  'includes a file-level finding without adding a line number',
+  () =>
+    Effect.gen(function* () {
+      const fileFinding = { ...finding('file-level finding'), start_line: 0, end_line: 0 };
 
-    const result = yield* post({
-      contents: JSON.stringify({ comments: [fileFinding] }),
-      targeted: true,
-    });
+      const result = yield* post({
+        contents: JSON.stringify({ comments: [fileFinding] }),
+        targeted: true,
+      });
 
-    const [comment] = result.observation.created;
+      const [comment] = result.observation.created;
 
-    expect(comment?.body).toContain('#### `src/add.ts`');
-    expect(comment?.body).toContain('file-level finding');
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(comment?.body).toContain('#### `src/add.ts`');
+      expect(comment?.body).toContain('file-level finding');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('refuses to post a targeted summary after a base branch change', () =>
-  Effect.gen(function* () {
-    const result = yield* post({ contents: severityResult, targeted: true, liveBase: 'release' });
+it.effect(
+  'refuses to post a targeted summary after a base branch change',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* post({ contents: severityResult, targeted: true, liveBase: 'release' });
 
-    expect(result.exitCode).toBe(1);
-    expect(result.observation.created).toEqual([]);
-    expect(result.options).toBeUndefined();
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(1);
+      expect(result.observation.created).toEqual([]);
+      expect(result.options).toBeUndefined();
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );

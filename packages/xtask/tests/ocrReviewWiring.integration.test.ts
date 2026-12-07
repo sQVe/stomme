@@ -5,6 +5,7 @@ import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 import * as ChildProcess from 'effect/process/ChildProcess';
 
+import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
 import { runProcess } from '../src/runProcess.ts';
 import { readPinnedHelper, summaryMarker } from './ocrReviewPostingHelper.ts';
@@ -146,36 +147,45 @@ const resolveWorkspaceBase = Effect.fn('resolveWorkspaceBase')(function* (
   return { resolution, output: yield* readOutput(root, 'output') };
 });
 
-it.effect('provides the pull request base SHA to the workspace checkout', () =>
-  Effect.gen(function* () {
-    const baseSha = 'b'.repeat(40);
-    const result = yield* resolveWorkspaceBase(baseSha, {});
+it.effect(
+  'provides the pull request base SHA to the workspace checkout',
+  () =>
+    Effect.gen(function* () {
+      const baseSha = 'b'.repeat(40);
+      const result = yield* resolveWorkspaceBase(baseSha, {});
 
-    expect(result.resolution.exitCode, result.resolution.stderr).toBe(0);
-    expect(result.output).toBe(`base_sha=${baseSha}\n`);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.resolution.exitCode, result.resolution.stderr).toBe(0);
+      expect(result.output).toBe(`base_sha=${baseSha}\n`);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect.each([
   { reason: 'a missing base SHA', sha: '', occupied: false },
   { reason: 'an occupied checkout path', sha: 'b'.repeat(40), occupied: true },
-])('refuses to check out the workspace CLI with $reason', ({ occupied, sha }) =>
-  Effect.gen(function* () {
-    const files: Readonly<Record<string, string>> = occupied ? { [baseDirectory]: '' } : {};
-    const result = yield* resolveWorkspaceBase(sha, files);
+])(
+  'refuses to check out the workspace CLI with $reason',
+  ({ occupied, sha }) =>
+    Effect.gen(function* () {
+      const files: Readonly<Record<string, string>> = occupied ? { [baseDirectory]: '' } : {};
+      const result = yield* resolveWorkspaceBase(sha, files);
 
-    expect(result.resolution.exitCode).toBe(1);
-    expect(result.output).toBeUndefined();
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.resolution.exitCode).toBe(1);
+      expect(result.output).toBeUndefined();
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('needs no base checkout on the pinned package route', () =>
-  Effect.gen(function* () {
-    const result = yield* resolveWorkspaceBase('', { [baseDirectory]: '' }, 'false');
+it.effect(
+  'needs no base checkout on the pinned package route',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* resolveWorkspaceBase('', { [baseDirectory]: '' }, 'false');
 
-    expect(result.resolution.exitCode, result.resolution.stderr).toBe(0);
-    expect(result.output ?? '').not.toContain('base_sha=');
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.resolution.exitCode, result.resolution.stderr).toBe(0);
+      expect(result.output ?? '').not.toContain('base_sha=');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect('sets up pnpm from the base checkout before installing its dependencies', () =>
@@ -196,48 +206,51 @@ it.effect('sets up pnpm from the base checkout before installing its dependencie
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect('puts a stomme command on the path that runs the CLI of the base checkout', () =>
-  Effect.gen(function* () {
-    const script = yield* shellScript(workspaceStommeStep);
+it.effect(
+  'puts a stomme command on the path that runs the CLI of the base checkout',
+  () =>
+    Effect.gen(function* () {
+      const script = yield* shellScript(workspaceStommeStep);
 
-    const root = yield* writeProject({
-      'packages/cli/src/main.ts': 'console.log("pull request CLI");\n',
-      [`${baseDirectory}/packages/cli/src/main.ts`]:
-        'console.log(JSON.stringify(process.argv.slice(2)));\n',
-      'temporary/.keep': '',
-      path: '',
-    });
+      const root = yield* writeProject({
+        'packages/cli/src/main.ts': 'console.log("pull request CLI");\n',
+        [`${baseDirectory}/packages/cli/src/main.ts`]:
+          'console.log(JSON.stringify(process.argv.slice(2)));\n',
+        'temporary/.keep': '',
+        path: '',
+      });
 
-    yield* writeExecutable(
-      join(root, 'bin/pnpm'),
-      '#!/bin/sh\nprintf \'%s\\n\' "$PWD" "$*" > "$GITHUB_WORKSPACE/pnpm"\n',
-    );
+      yield* writeExecutable(
+        join(root, 'bin/pnpm'),
+        '#!/bin/sh\nprintf \'%s\\n\' "$PWD" "$*" > "$GITHUB_WORKSPACE/pnpm"\n',
+      );
 
-    const install = yield* runShell(root, script, {
-      GITHUB_WORKSPACE: root,
-      GITHUB_PATH: 'path',
-      RUNNER_TEMP: join(root, 'temporary'),
-    });
+      const install = yield* runShell(root, script, {
+        GITHUB_WORKSPACE: root,
+        GITHUB_PATH: 'path',
+        RUNNER_TEMP: join(root, 'temporary'),
+      });
 
-    const searchPath = (yield* readOutput(root, 'path'))?.trimEnd() ?? '';
+      const searchPath = (yield* readOutput(root, 'path'))?.trimEnd() ?? '';
 
-    const stomme = yield* runProcess(
-      ChildProcess.make(join(searchPath, 'stomme'), ['ocr-coverage', 'result file.json'], {
-        cwd: join(root, 'temporary'),
-      }),
-    );
+      const stomme = yield* runProcess(
+        ChildProcess.make(join(searchPath, 'stomme'), ['ocr-coverage', 'result file.json'], {
+          cwd: join(root, 'temporary'),
+        }),
+      );
 
-    const result = { root, install, searchPath, stomme, pnpm: yield* readOutput(root, 'pnpm') };
+      const result = { root, install, searchPath, stomme, pnpm: yield* readOutput(root, 'pnpm') };
 
-    expect(result.install.exitCode, result.install.stderr).toBe(0);
-    expect(result.searchPath).toMatch(new RegExp(`^${result.root}/temporary/stomme\\.[^/]+$`));
-    expect(result.stomme.exitCode, result.stomme.stderr).toBe(0);
-    expect(result.stomme.stdout).toBe('["ocr-coverage","result file.json"]\n');
+      expect(result.install.exitCode, result.install.stderr).toBe(0);
+      expect(result.searchPath).toMatch(new RegExp(`^${result.root}/temporary/stomme\\.[^/]+$`));
+      expect(result.stomme.exitCode, result.stomme.stderr).toBe(0);
+      expect(result.stomme.stdout).toBe('["ocr-coverage","result file.json"]\n');
 
-    expect(result.pnpm).toBe(
-      `${join(result.root, baseDirectory)}\ninstall --frozen-lockfile --ignore-scripts\n`,
-    );
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.pnpm).toBe(
+        `${join(result.root, baseDirectory)}\ninstall --frozen-lockfile --ignore-scripts\n`,
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect('installs workspace dependencies only from the base checkout', () =>
@@ -388,6 +401,7 @@ it.effect(
         }),
       );
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect('routes both first and resumed review results through one posting step', () =>

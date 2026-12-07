@@ -5,6 +5,7 @@ import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem, Schema } from 'effect';
 import * as ChildProcess from 'effect/process/ChildProcess';
 
+import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
 import { gitText } from '../src/ocrSmoke/process.ts';
 import {
@@ -24,13 +25,16 @@ interface Change {
   readonly kind: 'admission' | 'catch-all' | 'narrow-glob' | 'missing';
 }
 
-it.effect('accepts the checked-in repository and TypeScript consumer rules with pinned OCR', () =>
-  Effect.gen(function* () {
-    const result = yield* runOcrSmoke(repositoryRoot);
+it.effect(
+  'accepts the checked-in repository and TypeScript consumer rules with pinned OCR',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* runOcrSmoke(repositoryRoot);
 
-    expect(result.exitCode, result.lines.join('\n')).toBe(0);
-    expect(result.lines).toHaveLength(4);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode, result.lines.join('\n')).toBe(0);
+      expect(result.lines).toHaveLength(4);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 const repositoryRules = 'docs/stomme/ocr-rules.json';
@@ -128,19 +132,22 @@ it.effect.each([
     findings: [nestedTestPath, colocatedTestPath],
     rule: 'precedence',
   },
-] as const)('reports the affected rules and paths when $name', ({ path, kind, findings, rule }) =>
-  Effect.gen(function* () {
-    const result = yield* smokeWithRules({ path, kind });
-    const errors = result.lines.filter((line) => /\[(?:precedence|admission)\]$/.test(line));
+] as const)(
+  'reports the affected rules and paths when $name',
+  ({ path, kind, findings, rule }) =>
+    Effect.gen(function* () {
+      const result = yield* smokeWithRules({ path, kind });
+      const errors = result.lines.filter((line) => /\[(?:precedence|admission)\]$/.test(line));
 
-    expect(result.exitCode, result.lines.join('\n')).toBe(1);
-    expect(errors).toHaveLength(findings.length);
+      expect(result.exitCode, result.lines.join('\n')).toBe(1);
+      expect(errors).toHaveLength(findings.length);
 
-    for (const [index, findingPath] of findings.entries()) {
-      expect(errors[index]).toContain(`${findingPath}:`);
-      expect(errors[index]).toContain(`[${rule}]`);
-    }
-  }).pipe(Effect.provide(NodeServices.layer)),
+      for (const [index, findingPath] of findings.entries()) {
+        expect(errors[index]).toContain(`${findingPath}:`);
+        expect(errors[index]).toContain(`[${rule}]`);
+      }
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 const packageName = '@alibaba-group/open-code-review';
@@ -158,26 +165,32 @@ const probe = Effect.fn('probe')(function* (body: string) {
   return { ...result, calls };
 });
 
-it.effect('rejects a different installed version before running the OCR checks', () =>
-  Effect.gen(function* () {
-    const result = yield* probe("printf '%s\\n' 'open-code-review v1.2.4'");
+it.effect(
+  'rejects a different installed version before running the OCR checks',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* probe("printf '%s\\n' 'open-code-review v1.2.4'");
 
-    expect(result.exitCode).toBe(1);
-    expect(result.lines[0]).toContain(binary);
-    expect(result.lines[0]).toContain('1.2.3');
-    expect(result.lines[0]).toContain('1.2.4');
-    expect(result.calls).toBe('--color never --version\n');
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(1);
+      expect(result.lines[0]).toContain(binary);
+      expect(result.lines[0]).toContain('1.2.3');
+      expect(result.lines[0]).toContain('1.2.4');
+      expect(result.calls).toBe('--color never --version\n');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('retains stdout and stderr when OCR version output is unrecognized', () =>
-  Effect.gen(function* () {
-    const result = yield* probe('echo version-output; echo version-diagnostic >&2');
+it.effect(
+  'retains stdout and stderr when OCR version output is unrecognized',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* probe('echo version-output; echo version-diagnostic >&2');
 
-    expect(result.exitCode).toBe(1);
-    expect(result.lines[0]).toContain('version-output');
-    expect(result.lines[0]).toContain('version-diagnostic');
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(1);
+      expect(result.lines[0]).toContain('version-output');
+      expect(result.lines[0]).toContain('version-diagnostic');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 const simulateOcr = (preview: string, check = '') => `
@@ -200,68 +213,81 @@ it.effect.each(['not json', '{}', '{"files":[{"path":"src/add.ts"}]}'])(
       expect(result.calls).toContain('--preview --format json');
       expect(result.calls).not.toContain('rules check');
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('rejects a rule check with no pattern and preserves its stderr', () =>
-  Effect.gen(function* () {
-    const result = yield* probe(simulateOcr('{"files":[]}', 'Source: Custom (--rule)'));
+it.effect(
+  'rejects a rule check with no pattern and preserves its stderr',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* probe(simulateOcr('{"files":[]}', 'Source: Custom (--rule)'));
 
-    expect(result.exitCode).toBe(1);
-    expect(result.lines[0]).toContain(nestedTestPath);
-    expect(result.lines[0]).toContain('rule-diagnostic');
-    expect(result.calls).toMatch(new RegExp(`rules check .* ${nestedTestPath}\\n`));
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(1);
+      expect(result.lines[0]).toContain(nestedTestPath);
+      expect(result.lines[0]).toContain('rule-diagnostic');
+      expect(result.calls).toMatch(new RegExp(`rules check .* ${nestedTestPath}\\n`));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('sets a temporary home and disables OCR updates and Git configuration', () =>
-  Effect.gen(function* () {
-    const result = yield* probe(`
+it.effect(
+  'sets a temporary home and disables OCR updates and Git configuration',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* probe(`
 printf '%s\\n' "$HOME" "$XDG_CONFIG_HOME" "$OCR_NO_UPDATE" "$GIT_CONFIG_GLOBAL" "$GIT_CONFIG_NOSYSTEM" >> calls
 echo invalid-version
 `);
 
-    const [command, home, configurationHome, updates, gitGlobal, gitSystem] = result.calls
-      .trimEnd()
-      .split('\n');
+      const [command, home, configurationHome, updates, gitGlobal, gitSystem] = result.calls
+        .trimEnd()
+        .split('\n');
 
-    expect(result.exitCode).toBe(1);
-    expect(command).toBe('--color never --version');
-    expect(home).toContain('stomme-ocr-smoke-home-');
-    expect(configurationHome).toBe(home);
-    expect(updates).toBe('1');
-    expect(gitGlobal).toBe('/dev/null');
-    expect(gitSystem).toBe('1');
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(1);
+      expect(command).toBe('--color never --version');
+      expect(home).toContain('stomme-ocr-smoke-home-');
+      expect(configurationHome).toBe(home);
+      expect(updates).toBe('1');
+      expect(gitGlobal).toBe('/dev/null');
+      expect(gitSystem).toBe('1');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('stages the TypeScript files in the smoke review range', () =>
-  Effect.gen(function* () {
-    const range = yield* buildReviewRange();
-    const diff = yield* gitText(range.folder, ['diff', '--name-only', range.base, range.head]);
+it.effect(
+  'stages the TypeScript files in the smoke review range',
+  () =>
+    Effect.gen(function* () {
+      const range = yield* buildReviewRange();
+      const diff = yield* gitText(range.folder, ['diff', '--name-only', range.base, range.head]);
 
-    const paths = diff.split('\n');
+      const paths = diff.split('\n');
 
-    expect(paths).toEqual([fixturePath, colocatedTestPath, sourcePath, nestedTestPath]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(paths).toEqual([fixturePath, colocatedTestPath, sourcePath, nestedTestPath]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('runs the smoke task with repository-local Git variables inherited from the caller', () =>
-  Effect.gen(function* () {
-    const scratch = yield* writeProject({});
-    const entryPoint = join(repositoryRoot, 'packages/xtask/src/main.ts');
+it.effect(
+  'runs the smoke task with repository-local Git variables inherited from the caller',
+  () =>
+    Effect.gen(function* () {
+      const scratch = yield* writeProject({});
+      const entryPoint = join(repositoryRoot, 'packages/xtask/src/main.ts');
 
-    const command = ChildProcess.make(process.execPath, [entryPoint, 'ocr-smoke'], {
-      cwd: scratch,
-      extendEnv: true,
-      env: {
-        GIT_DIR: join(scratch, 'missing-git-directory'),
-        GIT_INDEX_FILE: join(scratch, 'missing-index'),
-        GIT_WORK_TREE: join(scratch, 'missing-work-tree'),
-      },
-    });
+      const command = ChildProcess.make(process.execPath, [entryPoint, 'ocr-smoke'], {
+        cwd: scratch,
+        extendEnv: true,
+        env: {
+          GIT_DIR: join(scratch, 'missing-git-directory'),
+          GIT_INDEX_FILE: join(scratch, 'missing-index'),
+          GIT_WORK_TREE: join(scratch, 'missing-work-tree'),
+        },
+      });
 
-    const result = yield* runProcess(command);
+      const result = yield* runProcess(command);
 
-    expect(result.exitCode, result.stderr).toBe(0);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode, result.stderr).toBe(0);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );

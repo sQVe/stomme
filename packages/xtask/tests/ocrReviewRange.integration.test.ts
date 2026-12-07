@@ -2,6 +2,7 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 
+import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
 import { githubOutputs, readOutput, runShell, shellScript } from './ocrReviewRunner.ts';
 
@@ -67,16 +68,19 @@ it.effect.each([
     name: 'the first parent of a base merge reviewed as a single commit',
     request: `expected_from="$HEAD_SHA"\n${updateBase}\nTARGET_TO="$HEAD_SHA"`,
   },
-])('selects $name', ({ request }) =>
-  Effect.gen(function* () {
-    const result = yield* select(request);
-    const values = githubOutputs(result.environment ?? '');
-    const range = [values.get('REVIEW_FROM'), values.get('REVIEW_TO')];
+])(
+  'selects $name',
+  ({ request }) =>
+    Effect.gen(function* () {
+      const result = yield* select(request);
+      const values = githubOutputs(result.environment ?? '');
+      const range = [values.get('REVIEW_FROM'), values.get('REVIEW_TO')];
 
-    expect(result.exitCode, result.stderr).toBe(0);
-    expect(range).toEqual(result.expected);
-    expect(range.every((commit) => /^[0-9a-f]{40}$/.test(commit ?? ''))).toBe(true);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(range).toEqual(result.expected);
+      expect(range.every((commit) => /^[0-9a-f]{40}$/.test(commit ?? ''))).toBe(true);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect.each([
@@ -95,19 +99,24 @@ export HEAD_SHA=$(git commit-tree "$tree" -p "$HEAD_SHA" -p "$root" -m merge)
 TARGET_TO="$root"
 `,
   },
-])('rejects $name without selecting any range', ({ request }) =>
-  Effect.gen(function* () {
-    const result = yield* select(request);
+])(
+  'rejects $name without selecting any range',
+  ({ request }) =>
+    Effect.gen(function* () {
+      const result = yield* select(request);
 
-    expect(result.exitCode, result.stderr).toBe(1);
-    expect(result.stdout).toMatch(/^::error::/);
-    expect(result.environment).toBeUndefined();
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode, result.stderr).toBe(1);
+      expect(result.stdout).toMatch(/^::error::/);
+      expect(result.environment).toBeUndefined();
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('rejects multiple merge bases without checking ancestry after the lookup', () =>
-  Effect.gen(function* () {
-    const result = yield* select(`
+it.effect(
+  'rejects multiple merge bases without checking ancestry after the lookup',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* select(`
 tree=$(git rev-parse "$MERGE_BASE^{tree}")
 feature_merge=$(git commit-tree "$tree" -p "$parent" -p "$other" -m feature)
 base_merge=$(git commit-tree "$tree" -p "$other" -p "$parent" -m upstream)
@@ -118,17 +127,18 @@ TARGET_FROM=$(git merge-base "$base_merge" "$feature_merge")
 export GIT_TRACE=1
 `);
 
-    const mergeBaseCalls: readonly string[] =
-      result.stderr.match(/git merge-base --(?:is-ancestor|all)\b/g) ?? [];
+      const mergeBaseCalls: readonly string[] =
+        result.stderr.match(/git merge-base --(?:is-ancestor|all)\b/g) ?? [];
 
-    const mergeBaseLookup = mergeBaseCalls.indexOf('git merge-base --all');
-    const laterCalls = mergeBaseCalls.slice(mergeBaseLookup + 1);
+      const mergeBaseLookup = mergeBaseCalls.indexOf('git merge-base --all');
+      const laterCalls = mergeBaseCalls.slice(mergeBaseLookup + 1);
 
-    expect(result.exitCode, result.stderr).toBe(1);
-    expect(result.stdout).toMatch(/^::error::/);
-    expect(result.environment).toBeUndefined();
+      expect(result.exitCode, result.stderr).toBe(1);
+      expect(result.stdout).toMatch(/^::error::/);
+      expect(result.environment).toBeUndefined();
 
-    expect(mergeBaseLookup).toBeGreaterThanOrEqual(0);
-    expect(laterCalls).not.toContain('git merge-base --is-ancestor');
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(mergeBaseLookup).toBeGreaterThanOrEqual(0);
+      expect(laterCalls).not.toContain('git merge-base --is-ancestor');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );

@@ -4,6 +4,7 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 
+import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
 import { githubOutputs, readOutput, runShell, shellScript } from './ocrReviewRunner.ts';
 import { writeExecutable } from './writeExecutable.ts';
@@ -158,28 +159,34 @@ const parsedFailure = (reason: string) =>
     manifest: { run_failure: { classification: 'timeout', reason } },
   });
 
-it.effect('posts complete coverage from the first result without resuming', () =>
-  Effect.gen(function* () {
-    const result = yield* classifyRun({ first: sessionResult });
+it.effect(
+  'posts complete coverage from the first result without resuming',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* classifyRun({ first: sessionResult });
 
-    expect(result.exitCode).toBe(0);
-    expect(result.outputs.get('final')).toBe('0');
-    expect(result.outputs.get('coverage_verdict')).toBe('complete');
-    expect(result.coverage).toContain('ocr-result.json');
-    expect(result.attempts).toEqual([]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(0);
+      expect(result.outputs.get('final')).toBe('0');
+      expect(result.outputs.get('coverage_verdict')).toBe('complete');
+      expect(result.coverage).toContain('ocr-result.json');
+      expect(result.attempts).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('fails a missing result without coverage or a retry', () =>
-  Effect.gen(function* () {
-    const result = yield* classifyRun();
+it.effect(
+  'fails a missing result without coverage or a retry',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* classifyRun();
 
-    expect(result.exitCode).toBe(0);
-    expect(result.outputs.get('final')).toBe('1');
-    expect(result.outputs.get('coverage_verdict')).toBe('failed');
-    expect(result.coverage).toBeUndefined();
-    expect(result.attempts).toEqual([]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(0);
+      expect(result.outputs.get('final')).toBe('1');
+      expect(result.outputs.get('coverage_verdict')).toBe('failed');
+      expect(result.coverage).toBeUndefined();
+      expect(result.attempts).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect(
@@ -195,25 +202,29 @@ it.effect(
       expect(result.coverage).toContain('ocr-result.json');
       expect(result.attempts).toEqual([]);
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect.each([
   { name: 'partially covered', first: providerResult, coverage: 2 },
   { name: 'wholly failed', first: classifiedResult(['provider'], 'failed'), coverage: 1 },
-])('retries a $name provider-only result and posts the complete retry', ({ first, coverage }) =>
-  Effect.gen(function* () {
-    const result = yield* classifyRun({ first, coverage, ocrExit: 1 });
+])(
+  'retries a $name provider-only result and posts the complete retry',
+  ({ first, coverage }) =>
+    Effect.gen(function* () {
+      const result = yield* classifyRun({ first, coverage, ocrExit: 1 });
 
-    expect(result.exitCode).toBe(0);
-    expect(result.outputs.get('final')).toBe('0');
-    expect(result.outputs.get('coverage_verdict')).toBe('complete');
-    expect(result.outputs.get('post_resumed')).toBe('true');
-    expect(result.outputs.get('reason')).toBeUndefined();
-    expect(result.coverage).toContain('ocr-resume.json');
-    expect(result.unpostedCoverage).toBeUndefined();
-    expect(result.outputs.get('unposted_coverage_verdict')).toBeUndefined();
-    expect(result.attempts).toHaveLength(1);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(0);
+      expect(result.outputs.get('final')).toBe('0');
+      expect(result.outputs.get('coverage_verdict')).toBe('complete');
+      expect(result.outputs.get('post_resumed')).toBe('true');
+      expect(result.outputs.get('reason')).toBeUndefined();
+      expect(result.coverage).toContain('ocr-resume.json');
+      expect(result.unpostedCoverage).toBeUndefined();
+      expect(result.outputs.get('unposted_coverage_verdict')).toBeUndefined();
+      expect(result.attempts).toHaveLength(1);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect(
@@ -235,6 +246,7 @@ it.effect(
       expect(result.outputs.get('coverage_verdict')).toBe('partial');
       expect(result.attempts).toHaveLength(2);
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 const classifications = ['provider', 'timeout', 'waived', 'completed'];
@@ -259,60 +271,73 @@ it.effect.each(pairs)(
 
       expect(result.attempts).toHaveLength(Number(retryable));
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('reports each failure classification without retrying mixed failures', () =>
-  Effect.gen(function* () {
-    const result = yield* classifyRun({
-      first: classifiedResult(['provider', 'timeout']),
-      coverage: 2,
-      ocrExit: 1,
-    });
+it.effect(
+  'reports each failure classification without retrying mixed failures',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* classifyRun({
+        first: classifiedResult(['provider', 'timeout']),
+        coverage: 2,
+        ocrExit: 1,
+      });
 
-    expect(result.outputs.get('reason')).toBe('provider, timeout');
-    expect(result.attempts).toEqual([]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.outputs.get('reason')).toBe('provider, timeout');
+      expect(result.attempts).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('reports the coverage error when coverage rejects malformed JSON', () =>
-  Effect.gen(function* () {
-    const result = yield* classifyRun({
-      first: 'not json',
-      coverage: 1,
-      firstUsable: false,
-      ocrExit: 1,
-    });
+it.effect(
+  'reports the coverage error when coverage rejects malformed JSON',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* classifyRun({
+        first: 'not json',
+        coverage: 1,
+        firstUsable: false,
+        ocrExit: 1,
+      });
 
-    expect(result.outputs.get('final')).toBe('1');
-    expect(result.outputs.get('reason')).toContain('ocr-result.json');
-    expect(result.attempts).toEqual([]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.outputs.get('final')).toBe('1');
+      expect(result.outputs.get('reason')).toContain('ocr-result.json');
+      expect(result.attempts).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('does not retry a provider result rejected by the coverage command', () =>
-  Effect.gen(function* () {
-    const first = classifiedResult(['provider'], 'failed');
-    const result = yield* classifyRun({ first, coverage: 1, firstUsable: false, ocrExit: 1 });
+it.effect(
+  'does not retry a provider result rejected by the coverage command',
+  () =>
+    Effect.gen(function* () {
+      const first = classifiedResult(['provider'], 'failed');
+      const result = yield* classifyRun({ first, coverage: 1, firstUsable: false, ocrExit: 1 });
 
-    expect(result.outputs.get('final')).toBe('1');
-    expect(result.attempts).toEqual([]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.outputs.get('final')).toBe('1');
+      expect(result.attempts).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('reports the coverage error when a provider retry is rejected', () =>
-  Effect.gen(function* () {
-    const result = yield* classifyRun({
-      first: classifiedResult(['provider'], 'failed'),
-      coverage: 1,
-      ocrExit: 1,
-      resumeUsable: false,
-    });
+it.effect(
+  'reports the coverage error when a provider retry is rejected',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* classifyRun({
+        first: classifiedResult(['provider'], 'failed'),
+        coverage: 1,
+        ocrExit: 1,
+        resumeUsable: false,
+      });
 
-    expect(result.outputs.get('final')).toBe('1');
-    expect(result.outputs.get('reason')).toContain('ocr-resume.json');
-    expect(result.outputs.get('post_resumed')).toBeUndefined();
-    expect(result.attempts).toHaveLength(1);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.outputs.get('final')).toBe('1');
+      expect(result.outputs.get('reason')).toContain('ocr-resume.json');
+      expect(result.outputs.get('post_resumed')).toBeUndefined();
+      expect(result.attempts).toHaveLength(1);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect.each([
@@ -339,77 +364,87 @@ it.effect.each([
         'review --from merge-base --to head-sha --resume session-1 --rule docs/stomme/ocr-rules.json --format json --audience agent --effort medium',
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('posts the usable partial resume even when OCR exits nonzero', () =>
-  Effect.gen(function* () {
-    const result = yield* classifyRun({
-      first: budgetResult,
-      coverage: 2,
-      resumeBody: budgetResult,
-      resumeCoverage: 2,
-      resumeCode: 1,
-    });
+it.effect(
+  'posts the usable partial resume even when OCR exits nonzero',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* classifyRun({
+        first: budgetResult,
+        coverage: 2,
+        resumeBody: budgetResult,
+        resumeCoverage: 2,
+        resumeCode: 1,
+      });
 
-    expect(result.exitCode).toBe(0);
-    expect(result.outputs.get('final')).toBe('1');
-    expect(result.outputs.get('reason')).toBe('budget');
-    expect(result.outputs.get('post_resumed')).toBe('true');
-    expect(result.coverage).toContain('ocr-resume.json');
-    expect(result.attempts).toHaveLength(1);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(0);
+      expect(result.outputs.get('final')).toBe('1');
+      expect(result.outputs.get('reason')).toBe('budget');
+      expect(result.outputs.get('post_resumed')).toBe('true');
+      expect(result.coverage).toContain('ocr-resume.json');
+      expect(result.attempts).toHaveLength(1);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect.each([
   { resumeCode: 0, final: '2' },
   { resumeCode: 1, final: '1' },
-])('annotates the unreviewed path from the resume for verdict $final', ({ resumeCode, final }) =>
-  Effect.gen(function* () {
-    const { root, outputs } = yield* classify({
-      first: budgetResult,
-      coverage: 2,
-      resumeBody: budgetResult,
-      resumeCoverage: 2,
-      resumeCode,
-    });
+])(
+  'annotates the unreviewed path from the resume for verdict $final',
+  ({ resumeCode, final }) =>
+    Effect.gen(function* () {
+      const { root, outputs } = yield* classify({
+        first: budgetResult,
+        coverage: 2,
+        resumeBody: budgetResult,
+        resumeCoverage: 2,
+        resumeCode,
+      });
 
-    const script = yield* shellScript('Report the OCR result');
-    const verdict = outputs.get('final') ?? '';
+      const script = yield* shellScript('Report the OCR result');
+      const verdict = outputs.get('final') ?? '';
 
-    const report = yield* runShell(root, script, {
-      FINAL: verdict,
-      REASON: outputs.get('reason') ?? '',
-    });
+      const report = yield* runShell(root, script, {
+        FINAL: verdict,
+        REASON: outputs.get('reason') ?? '',
+      });
 
-    const result = { ...report, verdict };
+      const result = { ...report, verdict };
 
-    expect(result.verdict).toBe(final);
-    expect(result.exitCode).toBe(1);
-    expect(result.stdout).toMatch(/^::error::\.\/ocr-resume\.json:/m);
-    expect(result.stdout).not.toMatch(/^::error::\.\/ocr-result\.json:/m);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.verdict).toBe(final);
+      expect(result.exitCode).toBe(1);
+      expect(result.stdout).toMatch(/^::error::\.\/ocr-resume\.json:/m);
+      expect(result.stdout).not.toMatch(/^::error::\.\/ocr-result\.json:/m);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('retains the first coverage and files the failed resume coverage separately', () =>
-  Effect.gen(function* () {
-    const result = yield* classifyRun({
-      first: sessionResult,
-      coverage: 2,
-      resumeCoverage: 1,
-      resumeError: 'retry diagnostic',
-    });
+it.effect(
+  'retains the first coverage and files the failed resume coverage separately',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* classifyRun({
+        first: sessionResult,
+        coverage: 2,
+        resumeCoverage: 1,
+        resumeError: 'retry diagnostic',
+      });
 
-    expect(result.exitCode).toBe(0);
-    expect(result.outputs.get('final')).toBe('1');
-    expect(result.outputs.get('coverage_verdict')).toBe('partial');
-    expect(result.outputs.get('unposted_coverage_verdict')).toBe('failed');
-    expect(result.outputs.get('post_resumed')).toBeUndefined();
-    expect(result.outputs.get('reason')).toBeTruthy();
-    expect(result.outputs.get('reason')).not.toContain('retry diagnostic');
-    expect(result.resumeError).toBe('retry diagnostic\n');
-    expect(result.coverage).toContain('ocr-result.json');
-    expect(result.unpostedCoverage).toContain('ocr-resume.json');
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(0);
+      expect(result.outputs.get('final')).toBe('1');
+      expect(result.outputs.get('coverage_verdict')).toBe('partial');
+      expect(result.outputs.get('unposted_coverage_verdict')).toBe('failed');
+      expect(result.outputs.get('post_resumed')).toBeUndefined();
+      expect(result.outputs.get('reason')).toBeTruthy();
+      expect(result.outputs.get('reason')).not.toContain('retry diagnostic');
+      expect(result.resumeError).toBe('retry diagnostic\n');
+      expect(result.coverage).toContain('ocr-result.json');
+      expect(result.unpostedCoverage).toContain('ocr-resume.json');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect.each([
@@ -431,57 +466,69 @@ it.effect.each([
     error: '',
     expected: 'ocr-resume.json',
   },
-])('keeps the first coverage and reports the cause of $name', ({ body, error, expected }) =>
-  Effect.gen(function* () {
-    const result = yield* classifyRun({
-      first: sessionResult,
-      coverage: 2,
-      resumeUsable: false,
-      resumeBody: body,
-      resumeError: error,
-    });
+])(
+  'keeps the first coverage and reports the cause of $name',
+  ({ body, error, expected }) =>
+    Effect.gen(function* () {
+      const result = yield* classifyRun({
+        first: sessionResult,
+        coverage: 2,
+        resumeUsable: false,
+        resumeBody: body,
+        resumeError: error,
+      });
 
-    expect(result.outputs.get('final')).toBe('1');
-    expect(result.outputs.get('coverage_verdict')).toBe('partial');
-    expect(result.outputs.get('post_resumed')).toBeUndefined();
-    expect(result.outputs.get('reason')).toContain(expected);
-    expect(result.coverage).toContain('ocr-result.json');
-    expect(result.unpostedCoverage).toBeUndefined();
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.outputs.get('final')).toBe('1');
+      expect(result.outputs.get('coverage_verdict')).toBe('partial');
+      expect(result.outputs.get('post_resumed')).toBeUndefined();
+      expect(result.outputs.get('reason')).toContain(expected);
+      expect(result.coverage).toContain('ocr-result.json');
+      expect(result.unpostedCoverage).toBeUndefined();
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('uses an isolated retry log for each workflow run', () =>
-  Effect.gen(function* () {
-    const [first, second] = yield* Effect.all([
-      classify({ first: sessionResult, coverage: 2, resumeError: 'first-run diagnostic' }),
-      classify({ first: parsedFailure(deadlineReason), coverage: 1, ocrExit: 1 }),
-    ]);
+it.effect(
+  'uses an isolated retry log for each workflow run',
+  () =>
+    Effect.gen(function* () {
+      const [first, second] = yield* Effect.all([
+        classify({ first: sessionResult, coverage: 2, resumeError: 'first-run diagnostic' }),
+        classify({ first: parsedFailure(deadlineReason), coverage: 1, ocrExit: 1 }),
+      ]);
 
-    expect(first.resumeError).toBe('first-run diagnostic\n');
-    expect(second.resumeError).toBeUndefined();
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(first.resumeError).toBe('first-run diagnostic\n');
+      expect(second.resumeError).toBeUndefined();
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('does not resume a budget partial without the OCR exit code', () =>
-  Effect.gen(function* () {
-    const result = yield* classifyRun({ first: budgetResult, coverage: 2, ocrExit: null });
+it.effect(
+  'does not resume a budget partial without the OCR exit code',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* classifyRun({ first: budgetResult, coverage: 2, ocrExit: null });
 
-    expect(result.outputs.get('final')).toBe('1');
-    expect(result.attempts).toEqual([]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.outputs.get('final')).toBe('1');
+      expect(result.attempts).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect.each([
   deadlineReason,
   'first line\nsecond line',
   'first line\nfinal=0\nroute_severity_below=low',
-])('keeps the run failure reason %j without changing the outcome outputs', (reason) =>
-  Effect.gen(function* () {
-    const result = yield* classifyRun({ first: parsedFailure(reason), coverage: 1, ocrExit: 1 });
+])(
+  'keeps the run failure reason %j without changing the outcome outputs',
+  (reason) =>
+    Effect.gen(function* () {
+      const result = yield* classifyRun({ first: parsedFailure(reason), coverage: 1, ocrExit: 1 });
 
-    expect(result.outputs.get('final')).toBe('1');
-    expect(result.outputs.get('reason')).toBe(reason);
-    expect(result.outputs.has('route_severity_below')).toBe(false);
-    expect(result.attempts).toEqual([]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.outputs.get('final')).toBe('1');
+      expect(result.outputs.get('reason')).toBe(reason);
+      expect(result.outputs.has('route_severity_below')).toBe(false);
+      expect(result.attempts).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
