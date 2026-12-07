@@ -25,7 +25,7 @@ for TypeScript, and one for each selected layer.
 
 Each source owns one `skeleton/` folder next to the shared material it belongs to:
 
-- `foundation/common/skeleton/` for files every project needs.
+- `foundation/common/skeleton/` for files `init` writes to every project, including `LICENSE`.
 - `foundation/languages/typescript/skeleton/` for the TypeScript base.
 - `foundation/layers/<layer>/skeleton/` for a layer.
 

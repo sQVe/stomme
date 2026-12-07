@@ -85,7 +85,8 @@ export const rules = {
     enforcement: { kind: 'notPorted' },
   },
   'required-part': {
-    summary: 'Every required file exists.',
+    summary:
+      'Every required file exists. A root `package.json` with `"private": true` makes `LICENSE` optional.',
     owner: 'common',
     applies: 'always',
     fields: [],

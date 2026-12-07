@@ -1,4 +1,4 @@
-import { Predicate, Result } from 'effect';
+import { Result, Schema } from 'effect';
 
 import { readJson } from '../readJson.ts';
 
@@ -37,8 +37,7 @@ export const manifestFile = 'package.json';
 
 const dependencyFields = ['dependencies', 'devDependencies'] as const;
 
-const isJsonObject = (value: unknown): value is JsonObject =>
-  Predicate.isObject(value) && !Array.isArray(value);
+const isJsonObject = Schema.is(Schema.Record(Schema.String, Schema.Unknown));
 
 // The manifest with the dependency fields it declares, which are the fields that hold pins.
 const readManifest = (text: string): ReadManifest => {
@@ -124,19 +123,20 @@ export const pinPackages = (
   return { kind: 'changed', text: `${JSON.stringify(plan.manifest, undefined, 2)}\n` };
 };
 
-// A project may leave a stomme package out, but one it declares must have the release's pin.
-export const findPackagePinProblems = (
+export const inspectPackageManifest = (
   text: string,
   pins: Readonly<Record<string, string>>,
-): PackagePinProblem[] => {
+): { privateProject: boolean; problems: PackagePinProblem[] } => {
   const plan = planPins(text, pins);
 
   if (plan.kind === 'broken') {
-    return [{ kind: 'broken', message: plan.reason }];
+    return { privateProject: false, problems: [{ kind: 'broken', message: plan.reason }] };
   }
 
-  return plan.changes.map(({ name, version, pinned }) => ({
+  const problems = plan.changes.map(({ name, version, pinned }): PackagePinProblem => ({
     kind: 'mismatch',
     message: `uses \`${name}\` ${version}; the pinned version is ${pinned}; run \`stomme sync\``,
   }));
+
+  return { privateProject: plan.manifest.private === true, problems };
 };

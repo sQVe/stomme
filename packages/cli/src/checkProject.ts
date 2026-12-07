@@ -11,7 +11,7 @@ import { checkModuleRowPaths } from './moduleRowPath.ts';
 import type { Problem } from './problem.ts';
 import { checkRequiredParts } from './requiredParts.ts';
 import { checkRoles } from './role.ts';
-import { checkPackagePins, checkSynced } from './sync/check.ts';
+import { checkPackageManifest, checkSynced } from './sync/check.ts';
 import type { Release } from './sync/foundation.ts';
 import { readTargetFile } from './targetBranch.ts';
 import type { TargetBranch } from './targetBranch.ts';
@@ -51,8 +51,8 @@ export const checkProject = Effect.fn('checkProject')(function* (
   const installation = yield* readInstallation(root);
   const config = installation.kind === 'valid' ? installation.config : undefined;
   const syncedProblems = config === undefined ? [] : yield* checkSynced(root, config, release);
-  const requiredPartProblems = yield* checkRequiredParts(root);
-  const packagePinProblems = yield* checkPackagePins(root, release.packagePins);
+  const manifest = yield* checkPackageManifest(root, release.packagePins);
+  const requiredPartProblems = yield* checkRequiredParts(root, manifest.privateProject);
   const adrProblems = yield* checkAdrs(root, adrFolder);
   const roleProblems = config === undefined ? [] : yield* checkRoles(root, config.roles);
   const workflowPinProblems = yield* checkWorkflowPins(root, release.version);
@@ -69,7 +69,7 @@ export const checkProject = Effect.fn('checkProject')(function* (
     ...installationProblems(installation),
     ...syncedProblems,
     ...requiredPartProblems,
-    ...packagePinProblems,
+    ...manifest.problems,
     ...adrProblems,
     ...roleProblems,
     ...moduleRowProblems,

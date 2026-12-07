@@ -35,6 +35,15 @@ it.effect('runCommand check exits 0 and prints nothing for a project without pro
   }).pipe(Effect.provide(services)),
 );
 
+it.effect('runCommand check accepts a private project without a LICENSE', () =>
+  Effect.gen(function* () {
+    const { LICENSE: _license, ...files } = completeProject;
+    const result = yield* checkSynced({ ...files, 'package.json': '{"private":true}' });
+
+    expect(result).toEqual({ exitCode: 0, lines: [] });
+  }).pipe(Effect.provide(services)),
+);
+
 it.effect('runCommand check accepts a project even when release.json is malformed', () =>
   Effect.gen(function* () {
     const root = yield* writeProject(completeProject);

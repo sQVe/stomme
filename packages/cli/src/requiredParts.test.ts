@@ -21,7 +21,7 @@ const parts = [
 const completeProject = Object.fromEntries(parts.map((part) => [part, '']));
 
 const check = (files: Readonly<Record<string, string>>) =>
-  Effect.flatMap(writeProject(files), (root) => checkRequiredParts(root));
+  Effect.flatMap(writeProject(files), (root) => checkRequiredParts(root, false));
 
 it.effect('checkRequiredParts reports nothing for a complete project', () =>
   Effect.gen(function* () {
@@ -68,7 +68,7 @@ it.effect('checkRequiredParts accepts a required part that is a link to a file',
 
     yield* fileSystem.symlink(join(root, 'LICENSE.txt'), join(root, 'LICENSE'));
 
-    const problems = yield* checkRequiredParts(root);
+    const problems = yield* checkRequiredParts(root, false);
 
     expect(problems).toEqual([]);
   }).pipe(Effect.provide(NodeServices.layer)),
@@ -94,7 +94,7 @@ it.effect(
       });
 
       const failure = yield* Effect.flip(
-        Effect.updateService(checkRequiredParts(root), FileSystem.FileSystem, denyingStat),
+        Effect.updateService(checkRequiredParts(root, false), FileSystem.FileSystem, denyingStat),
       );
 
       expect(failure).toBe(denied);
@@ -121,7 +121,7 @@ it.effect('checkRequiredParts fails with the path when stat hits an I/O error', 
     });
 
     const failure = yield* Effect.flip(
-      Effect.updateService(checkRequiredParts(root), FileSystem.FileSystem, failingStat),
+      Effect.updateService(checkRequiredParts(root, false), FileSystem.FileSystem, failingStat),
     );
 
     expect(failure).toEqual(statError);
@@ -149,7 +149,7 @@ it.effect('checkRequiredParts fails when an existing required file cannot be rea
     });
 
     const failure = yield* Effect.flip(
-      Effect.updateService(checkRequiredParts(root), FileSystem.FileSystem, denyingRead),
+      Effect.updateService(checkRequiredParts(root, false), FileSystem.FileSystem, denyingRead),
     );
 
     expect(failure).toEqual(denied);

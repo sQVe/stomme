@@ -22,7 +22,7 @@ import {
   readExistingText,
   readRecordAt,
 } from './ownedFiles.ts';
-import { findPackagePinProblems, manifestFile } from './packagePins.ts';
+import { inspectPackageManifest, manifestFile } from './packagePins.ts';
 import { readProjectRules } from './projectRulesFile.ts';
 import { contentHash, recordPath, syncedPath } from './record.ts';
 import type { SyncRecord } from './record.ts';
@@ -35,6 +35,11 @@ type Files<Value> = Effect.Effect<Value, PlatformError.PlatformError, FileSystem
 type ReadRecord =
   | { readonly kind: 'read'; readonly record: SyncRecord }
   | { readonly kind: 'unreadable' | 'unreachable'; readonly problems: readonly Problem[] };
+
+interface PackageManifestCheck {
+  readonly privateProject: boolean;
+  readonly problems: readonly Problem[];
+}
 
 // What sync refuses to read or write is what the check reports, at the path sync names.
 const refusalProblems = (rule: Rule, { refusal }: SyncRefusal): Problem[] => [
@@ -217,24 +222,28 @@ export const checkSynced = Effect.fn('checkSynced')(function* (
   return [...recordProblems, ...syncedProblems, ...agentsProblems];
 });
 
-export const checkPackagePins = (
+export const checkPackageManifest = (
   root: string,
   packagePins: Readonly<Record<string, string>>,
-): Effect.Effect<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> =>
+): Files<PackageManifestCheck> =>
   Effect.gen(function* () {
     const file = yield* readExistingText(root, manifestFile);
 
     if (file === undefined) {
-      return [];
+      return { privateProject: false, problems: [] };
     }
 
-    return findPackagePinProblems(file.text, packagePins).map(({ message }): Problem => ({
+    const manifest = inspectPackageManifest(file.text, packagePins);
+
+    const problems = manifest.problems.map(({ message }): Problem => ({
       rule: 'package-pin',
       path: manifestFile,
       message,
     }));
+
+    return { privateProject: manifest.privateProject, problems };
   }).pipe(
     Effect.catchTag('SyncRefusal', (refusal) =>
-      Effect.succeed(refusalProblems('package-pin', refusal)),
+      Effect.succeed({ privateProject: false, problems: refusalProblems('package-pin', refusal) }),
     ),
   );
