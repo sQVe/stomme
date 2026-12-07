@@ -5,6 +5,7 @@ import type { PlatformError } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process';
 
 import { runGit } from '../git.ts';
+import { entryKind } from '../pathKind.ts';
 import type { Problem } from '../problem.ts';
 import { readFileAt, resolveTarget } from '../targetBranch.ts';
 import type { TargetBranch } from '../targetBranch.ts';
@@ -19,7 +20,8 @@ const problemAt = (path: string, message: string): Problem => ({
   message,
 });
 
-// A folder outside a repository, or a repository with no commit, has no target branch yet.
+// A folder outside a repository, or a repository with no commit, has no target branch yet. A
+// history that Git cannot read counts as one, so a damaged repository never passes the gate.
 const hasHistory = Effect.fn('hasHistory')(function* (root: string) {
   const repository = yield* runGit(root, ['rev-parse', '--git-dir']);
 
@@ -29,16 +31,17 @@ const hasHistory = Effect.fn('hasHistory')(function* (root: string) {
 
   const commits = yield* runGit(root, ['rev-list', '--all', '--count']);
 
-  return commits.exitCode === 0 && commits.stdout.trim() !== '0';
+  return commits.exitCode !== 0 || commits.stdout.trim() !== '0';
 });
 
+// Only a regular file declares cases. A link would compare text from another file, which its own
+// diff never shows.
 const readCurrent = Effect.fn('readCurrent')(function* (root: string, path: string) {
   const fileSystem = yield* FileSystem.FileSystem;
   const absolute = join(root, path);
+  const kind = yield* entryKind(absolute);
 
-  return (yield* fileSystem.exists(absolute))
-    ? yield* fileSystem.readFileString(absolute)
-    : undefined;
+  return kind === 'file' ? yield* fileSystem.readFileString(absolute) : undefined;
 });
 
 const diffArguments = ['diff', '-M', '--no-color', '--no-ext-diff', '--relative'];

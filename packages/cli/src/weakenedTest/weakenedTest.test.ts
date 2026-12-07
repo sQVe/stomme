@@ -1,3 +1,4 @@
+import { mkdir, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
@@ -113,6 +114,43 @@ describe('checkWeakenedTests', () => {
             'the ref `refs/remotes/origin/main` does not resolve; fetch `refs/remotes/origin/main` and try again',
         },
       ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('reports a target that does not resolve when Git cannot read the history', () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* writeProject({ 'src/a.test.ts': testText });
+
+      yield* initRepository(root);
+      yield* commitAll(root, 'local');
+      yield* fileSystem.makeDirectory(join(root, '.git/refs/remotes/origin'), { recursive: true });
+      yield* fileSystem.writeFileString(
+        join(root, '.git/refs/remotes/origin/main'),
+        `${'1'.repeat(40)}\n`,
+      );
+
+      const problems = yield* checkWeakenedTests(root, target, false);
+
+      expect(problems.map(({ path }) => path)).toEqual(['refs/remotes/origin/main']);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect.each([
+    { kind: 'a symbolic link', replace: (path: string) => symlink('other.ts', path) },
+    { kind: 'a folder', replace: (path: string) => mkdir(path) },
+  ])('reports the cases of a test file replaced by $kind', ({ replace }) =>
+    Effect.gen(function* () {
+      const root = yield* changedRepository(
+        { 'src/a.test.ts': testText, 'src/other.ts': testText },
+        { 'src/a.test.ts': undefined },
+      );
+
+      yield* Effect.promise(() => replace(join(root, 'src/a.test.ts')));
+
+      const problems = yield* checkWeakenedTests(root, target, false);
+
+      expect(problems.map(({ path }) => path)).toEqual(['src/a.test.ts', 'src/a.test.ts']);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
