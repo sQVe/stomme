@@ -5,6 +5,7 @@ import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem } from 'effect';
 
 import { fileExists } from '../../../cli/tests/fileTree.ts';
+import { spawnedTestTimeout } from '../../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../../cli/tests/writeProject.ts';
 import { fakeNpm } from '../../tests/fakeNpm.ts';
 import { readPackedPackages } from './packedPackages.ts';
@@ -84,6 +85,7 @@ it.effect(
         'sqve-stomme-ts-style-2.0.0.tgz',
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect(
@@ -95,19 +97,23 @@ it.effect(
       expect(packed.releaseFileInTarball).toBe(`{ "commit": "${commit}" }\n`);
       expect(packed.hasReleaseFile).toBe(false);
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('packRelease keeps an already published CLI as a gate candidate', () =>
-  Effect.gen(function* () {
-    const packed = yield* pack({ published: [`${cli}@1.2.3`, `${style}@1.0.0`] });
+it.effect(
+  'packRelease keeps an already published CLI as a gate candidate',
+  () =>
+    Effect.gen(function* () {
+      const packed = yield* pack({ published: [`${cli}@1.2.3`, `${style}@1.0.0`] });
 
-    expect(packed.list).toEqual([
-      { name: style, version: '2.0.0', file: 'sqve-stomme-ts-style-2.0.0.tgz', publish: true },
-      { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz', publish: false },
-    ]);
+      expect(packed.list).toEqual([
+        { name: style, version: '2.0.0', file: 'sqve-stomme-ts-style-2.0.0.tgz', publish: true },
+        { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz', publish: false },
+      ]);
 
-    expect(packed.hasReleaseFile).toBe(false);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(packed.hasReleaseFile).toBe(false);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect(
@@ -129,123 +135,145 @@ it.effect(
       expect(packed.outputEntries).toEqual([]);
       expect(packed.hasReleaseFile).toBe(false);
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('packRelease lists only the gate candidate when npm has every version', () =>
-  Effect.gen(function* () {
-    const files = { ...repository, 'packages.toml': `"${style}" = "1.0.0"\n` };
-    const packed = yield* pack({ files, published: [`${cli}@1.2.3`, `${style}@2.0.0`] });
+it.effect(
+  'packRelease lists only the gate candidate when npm has every version',
+  () =>
+    Effect.gen(function* () {
+      const files = { ...repository, 'packages.toml': `"${style}" = "1.0.0"\n` };
+      const packed = yield* pack({ files, published: [`${cli}@1.2.3`, `${style}@2.0.0`] });
 
-    expect(packed.list).toEqual([
-      { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz', publish: false },
-    ]);
+      expect(packed.list).toEqual([
+        { name: cli, version: '1.2.3', file: 'sqve-stomme-1.2.3.tgz', publish: false },
+      ]);
 
-    expect(packed.outputEntries).toEqual(['packages.json', 'sqve-stomme-1.2.3.tgz']);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(packed.outputEntries).toEqual(['packages.json', 'sqve-stomme-1.2.3.tgz']);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('packRelease packs every public package without asking npm when the scope is all', () =>
-  Effect.gen(function* () {
-    const packed = yield* pack({ published: 'unreachable', scope: { kind: 'all' } });
+it.effect(
+  'packRelease packs every public package without asking npm when the scope is all',
+  () =>
+    Effect.gen(function* () {
+      const packed = yield* pack({ published: 'unreachable', scope: { kind: 'all' } });
 
-    expect(packed.list).toMatchObject([
-      { name: style, publish: false },
-      { name: cli, publish: false },
-    ]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(packed.list).toMatchObject([
+        { name: style, publish: false },
+        { name: cli, publish: false },
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('packRelease fails and lists nothing when npm cannot say whether it has a version', () =>
-  Effect.gen(function* () {
-    const packed = yield* pack({ published: 'unreachable' });
+it.effect(
+  'packRelease fails and lists nothing when npm cannot say whether it has a version',
+  () =>
+    Effect.gen(function* () {
+      const packed = yield* pack({ published: 'unreachable' });
 
-    expect(packed.result).toMatchObject({
-      _tag: 'Failure',
-      failure: { _tag: 'RegistryFailure' },
-    });
+      expect(packed.result).toMatchObject({
+        _tag: 'Failure',
+        failure: { _tag: 'RegistryFailure' },
+      });
 
-    expect(packed.result).toHaveProperty(
-      'failure.output',
-      expect.stringMatching(/^npm error code ENOTFOUND: view .+@.+ version --json\n$/u),
-    );
+      expect(packed.result).toHaveProperty(
+        'failure.output',
+        expect.stringMatching(/^npm error code ENOTFOUND: view .+@.+ version --json\n$/u),
+      );
 
-    expect(packed.outputEntries).toEqual([]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(packed.outputEntries).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect.each([
   { name: 'another version', tag: 'v1.2.4' },
   { name: 'the version without the prefix', tag: '1.2.3' },
-])('packRelease refuses a tag that names $name and packs nothing', ({ tag }) =>
-  Effect.gen(function* () {
-    const packed = yield* pack({ scope: { kind: 'release', tag } });
+])(
+  'packRelease refuses a tag that names $name and packs nothing',
+  ({ tag }) =>
+    Effect.gen(function* () {
+      const packed = yield* pack({ scope: { kind: 'release', tag } });
 
-    expect(packed.result).toMatchObject({
-      _tag: 'Failure',
-      failure: {
-        _tag: 'PackRefused',
-        refusal: { reason: 'tag-version-mismatch', tag, version: '1.2.3' },
-      },
-    });
+      expect(packed.result).toMatchObject({
+        _tag: 'Failure',
+        failure: {
+          _tag: 'PackRefused',
+          refusal: { reason: 'tag-version-mismatch', tag, version: '1.2.3' },
+        },
+      });
 
-    expect(packed.outputEntries).toEqual([]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(packed.outputEntries).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('packRelease refuses an output folder that holds a file and packs nothing', () =>
-  Effect.gen(function* () {
-    const packed = yield* pack({ outputFiles: { 'old.tgz': 'previous run' } });
+it.effect(
+  'packRelease refuses an output folder that holds a file and packs nothing',
+  () =>
+    Effect.gen(function* () {
+      const packed = yield* pack({ outputFiles: { 'old.tgz': 'previous run' } });
 
-    expect(packed.result).toMatchObject({
-      _tag: 'Failure',
-      failure: {
-        _tag: 'PackRefused',
-        refusal: { reason: 'output-not-empty', path: packed.output },
-      },
-    });
+      expect(packed.result).toMatchObject({
+        _tag: 'Failure',
+        failure: {
+          _tag: 'PackRefused',
+          refusal: { reason: 'output-not-empty', path: packed.output },
+        },
+      });
 
-    expect(packed.outputEntries).toEqual(['old.tgz']);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(packed.outputEntries).toEqual(['old.tgz']);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('packRelease refuses a prerelease package before packing any tarball', () =>
-  Effect.gen(function* () {
-    const version = '2.0.0-rc.1';
+it.effect(
+  'packRelease refuses a prerelease package before packing any tarball',
+  () =>
+    Effect.gen(function* () {
+      const version = '2.0.0-rc.1';
 
-    const files = {
-      ...repository,
-      'packages/imports/package.json': manifest({
-        name: '@sqve/stomme-ts-imports',
-        version: '2.0.0',
-      }),
-      'packages/style/package.json': manifest({ name: style, version }),
-    };
+      const files = {
+        ...repository,
+        'packages/imports/package.json': manifest({
+          name: '@sqve/stomme-ts-imports',
+          version: '2.0.0',
+        }),
+        'packages/style/package.json': manifest({ name: style, version }),
+      };
 
-    const packed = yield* pack({ files });
+      const packed = yield* pack({ files });
 
-    expect(packed.result).toMatchObject({
-      _tag: 'Failure',
-      failure: {
-        _tag: 'PackRefused',
-        refusal: { reason: 'prerelease-version', name: style, version },
-      },
-    });
+      expect(packed.result).toMatchObject({
+        _tag: 'Failure',
+        failure: {
+          _tag: 'PackRefused',
+          refusal: { reason: 'prerelease-version', name: style, version },
+        },
+      });
 
-    expect(packed.outputEntries).toEqual([]);
-    expect(packed.hasReleaseFile).toBe(false);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(packed.outputEntries).toEqual([]);
+      expect(packed.hasReleaseFile).toBe(false);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('packRelease refuses a repository without the CLI package', () =>
-  Effect.gen(function* () {
-    const { 'packages/cli/package.json': _removed, ...files } = repository;
-    const packed = yield* pack({ files });
+it.effect(
+  'packRelease refuses a repository without the CLI package',
+  () =>
+    Effect.gen(function* () {
+      const { 'packages/cli/package.json': _removed, ...files } = repository;
+      const packed = yield* pack({ files });
 
-    expect(packed.result).toMatchObject({
-      _tag: 'Failure',
-      failure: { _tag: 'PackRefused', refusal: { reason: 'no-cli-package' } },
-    });
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(packed.result).toMatchObject({
+        _tag: 'Failure',
+        failure: { _tag: 'PackRefused', refusal: { reason: 'no-cli-package' } },
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect(
@@ -271,6 +299,7 @@ it.effect(
       expect(packed.list).toBeUndefined();
       expect(packed.hasReleaseFile).toBe(false);
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.each([

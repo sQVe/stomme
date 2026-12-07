@@ -6,6 +6,7 @@ import { Effect, FileSystem } from 'effect';
 import type { Scope } from 'effect';
 
 import { fileExists, readText } from '../../../cli/tests/fileTree.ts';
+import { spawnedTestTimeout } from '../../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../../cli/tests/writeProject.ts';
 import { fakeTool } from '../../tests/fakeTool.ts';
 import { repositoryRoot } from '../repositoryRoot.ts';
@@ -74,40 +75,52 @@ const check = Effect.fn('check')(function* (
   return { outcome, folder };
 });
 
-it.effect('checkPin passes when init writes both workflows pinned at the release commit', () =>
-  Effect.gen(function* () {
-    const { outcome } = yield* check(stommeWriting({ sync: commit, ocr: commit }));
+it.effect(
+  'checkPin passes when init writes both workflows pinned at the release commit',
+  () =>
+    Effect.gen(function* () {
+      const { outcome } = yield* check(stommeWriting({ sync: commit, ocr: commit }));
 
-    expect(outcome).toEqual({ kind: 'passed' });
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(outcome).toEqual({ kind: 'passed' });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('checkPin fails at init with the error output when init fails', () =>
-  Effect.gen(function* () {
-    const { outcome } = yield* check(fakeTool('echo "stomme: boom" >&2\nexit 1'));
+it.effect(
+  'checkPin fails at init with the error output when init fails',
+  () =>
+    Effect.gen(function* () {
+      const { outcome } = yield* check(fakeTool('echo "stomme: boom" >&2\nexit 1'));
 
-    expect(outcome).toEqual({ kind: 'failed', step: 'init', output: 'stomme: boom\n' });
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(outcome).toEqual({ kind: 'failed', step: 'init', output: 'stomme: boom\n' });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('checkPin fails at pin and names each workflow that init did not write', () =>
-  Effect.gen(function* () {
-    const { outcome, folder } = yield* check(fakeTool('exit 0'));
+it.effect(
+  'checkPin fails at pin and names each workflow that init did not write',
+  () =>
+    Effect.gen(function* () {
+      const { outcome, folder } = yield* check(fakeTool('exit 0'));
 
-    expect(outcome).toMatchObject({ kind: 'failed', step: 'pin' });
-    expect(outcome).toHaveProperty('output', expect.stringContaining(join(folder, syncWorkflow)));
-    expect(outcome).toHaveProperty('output', expect.stringContaining(join(folder, ocrWorkflow)));
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(outcome).toMatchObject({ kind: 'failed', step: 'pin' });
+      expect(outcome).toHaveProperty('output', expect.stringContaining(join(folder, syncWorkflow)));
+      expect(outcome).toHaveProperty('output', expect.stringContaining(join(folder, ocrWorkflow)));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('checkPin fails at pin and names only the workflow that differs', () =>
-  Effect.gen(function* () {
-    const { outcome, folder } = yield* check(stommeWriting({ sync: commit, ocr: otherCommit }));
+it.effect(
+  'checkPin fails at pin and names only the workflow that differs',
+  () =>
+    Effect.gen(function* () {
+      const { outcome, folder } = yield* check(stommeWriting({ sync: commit, ocr: otherCommit }));
 
-    expect(outcome).toMatchObject({ kind: 'failed', step: 'pin' });
-    expect(outcome).toHaveProperty('output', expect.stringContaining(join(folder, ocrWorkflow)));
-    expect(outcome).toHaveProperty('output', expect.not.stringContaining(syncWorkflow));
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(outcome).toMatchObject({ kind: 'failed', step: 'pin' });
+      expect(outcome).toHaveProperty('output', expect.stringContaining(join(folder, ocrWorkflow)));
+      expect(outcome).toHaveProperty('output', expect.not.stringContaining(syncWorkflow));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect(
@@ -130,53 +143,60 @@ it.effect(
       expect(kept).toBe('previous run');
       expect(hasMarker).toBe(false);
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('checkPin fails at folder and names a folder that cannot be read', () =>
-  Effect.gen(function* () {
-    const { outcome, missing } = yield* Effect.gen(function* () {
-      const folder = join(yield* writeProject({}), 'missing');
-      const stomme = yield* fakeTool('exit 0');
+it.effect(
+  'checkPin fails at folder and names a folder that cannot be read',
+  () =>
+    Effect.gen(function* () {
+      const { outcome, missing } = yield* Effect.gen(function* () {
+        const folder = join(yield* writeProject({}), 'missing');
+        const stomme = yield* fakeTool('exit 0');
 
-      return {
-        outcome: yield* checkPin(repositoryRoot, { stomme, version, commit, folder }),
-        missing: folder,
-      };
-    });
+        return {
+          outcome: yield* checkPin(repositoryRoot, { stomme, version, commit, folder }),
+          missing: folder,
+        };
+      });
 
-    expect(outcome).toMatchObject({ kind: 'failed', step: 'folder' });
-    expect(outcome).toHaveProperty('output', expect.stringContaining(missing));
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(outcome).toMatchObject({ kind: 'failed', step: 'folder' });
+      expect(outcome).toHaveProperty('output', expect.stringContaining(missing));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('checkPin runs `init --name gate` in the folder without the commit override', () =>
-  Effect.gen(function* () {
-    vi.stubEnv('STOMME_RELEASE_COMMIT', otherCommit);
+it.effect(
+  'checkPin runs `init --name gate` in the folder without the commit override',
+  () =>
+    Effect.gen(function* () {
+      vi.stubEnv('STOMME_RELEASE_COMMIT', otherCommit);
 
-    const report = [
-      'echo "arguments: $*" >&2',
-      'echo "override: $(printenv STOMME_RELEASE_COMMIT || echo unset)" >&2',
-      'echo "folder: $(pwd -P)" >&2',
-      'exit 1',
-    ].join('\n');
+      const report = [
+        'echo "arguments: $*" >&2',
+        'echo "override: $(printenv STOMME_RELEASE_COMMIT || echo unset)" >&2',
+        'echo "folder: $(pwd -P)" >&2',
+        'exit 1',
+      ].join('\n');
 
-    const { outcome, realFolder } = yield* Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const folder = yield* writeProject({});
-      const stomme = yield* fakeTool(report);
+      const { outcome, realFolder } = yield* Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const folder = yield* writeProject({});
+        const stomme = yield* fakeTool(report);
 
-      return {
-        outcome: yield* checkPin(repositoryRoot, { stomme, version, commit, folder }),
-        realFolder: yield* fileSystem.realPath(folder),
-      };
-    });
+        return {
+          outcome: yield* checkPin(repositoryRoot, { stomme, version, commit, folder }),
+          realFolder: yield* fileSystem.realPath(folder),
+        };
+      });
 
-    expect(outcome).toEqual({
-      kind: 'failed',
-      step: 'init',
-      output: `arguments: init --name gate\noverride: unset\nfolder: ${realFolder}\n`,
-    });
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(outcome).toEqual({
+        kind: 'failed',
+        step: 'init',
+        output: `arguments: init --name gate\noverride: unset\nfolder: ${realFolder}\n`,
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 const installStomme = (stomme: string) =>
@@ -221,16 +241,20 @@ it.effect(
       expect(installedIn).toBeDefined();
       expect(installedIn).not.toBe(folder);
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('pinRelease fails at candidate when the release lists no CLI tarball', () =>
-  Effect.gen(function* () {
-    const { outcome, tarballs, entries } = yield* pin({ packages: [styleTarball] });
+it.effect(
+  'pinRelease fails at candidate when the release lists no CLI tarball',
+  () =>
+    Effect.gen(function* () {
+      const { outcome, tarballs, entries } = yield* pin({ packages: [styleTarball] });
 
-    expect(outcome).toMatchObject({ kind: 'failed', step: 'candidate' });
-    expect(outcome).toHaveProperty('output', expect.stringContaining(tarballs));
-    expect(entries).toEqual([]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(outcome).toMatchObject({ kind: 'failed', step: 'candidate' });
+      expect(outcome).toHaveProperty('output', expect.stringContaining(tarballs));
+      expect(entries).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect(
@@ -242,4 +266,5 @@ it.effect(
       expect(outcome).toEqual({ kind: 'failed', step: 'candidate', output: 'bad tarball\n' });
       expect(entries).toEqual([]);
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );

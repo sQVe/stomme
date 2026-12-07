@@ -38,4 +38,5 @@ it.effect(
         output: 'xtask: the folder argument is not valid UTF-8\n',
       });
     }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );

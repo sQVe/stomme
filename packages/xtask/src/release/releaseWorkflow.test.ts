@@ -5,6 +5,7 @@ import { expect, it } from '@effect/vitest';
 import { Effect, Schema } from 'effect';
 
 import { fileExists, readText } from '../../../cli/tests/fileTree.ts';
+import { spawnedTestTimeout } from '../../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../../cli/tests/writeProject.ts';
 import { fakeTool } from '../../tests/fakeTool.ts';
 import { repositoryRoot } from '../repositoryRoot.ts';
@@ -52,31 +53,37 @@ const pack = Effect.fn('pack')(function* (gitBody: string) {
   };
 });
 
-it.effect('the pack job refuses a tag outside main before it packs', () =>
-  Effect.gen(function* () {
-    const { result, packed } = yield* pack(
-      'case "$1" in rev-parse) echo off-main-commit ;; *) exit 1 ;; esac',
-    );
+it.effect(
+  'the pack job refuses a tag outside main before it packs',
+  () =>
+    Effect.gen(function* () {
+      const { result, packed } = yield* pack(
+        'case "$1" in rev-parse) echo off-main-commit ;; *) exit 1 ;; esac',
+      );
 
-    expect(result.exitCode).toBe(1);
-    expect(result.output).toContain('is not an ancestor of origin/main');
-    expect(packed).toBeUndefined();
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(1);
+      expect(result.output).toContain('is not an ancestor of origin/main');
+      expect(packed).toBeUndefined();
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('the pack job packs and exports the commit of an annotated tag', () =>
-  Effect.gen(function* () {
-    const { result, packed, outputs } = yield* pack(`case "$*" in
+it.effect(
+  'the pack job packs and exports the commit of an annotated tag',
+  () =>
+    Effect.gen(function* () {
+      const { result, packed, outputs } = yield* pack(`case "$*" in
   'rev-parse --verify refs/tags/v1.2.3^{commit}') echo release-commit ;;
   'merge-base --is-ancestor release-commit refs/remotes/origin/main') exit 0 ;;
   'merge-base --is-ancestor tag-object refs/remotes/origin/main') exit 0 ;;
   *) exit 1 ;;
 esac`);
 
-    expect(result.exitCode).toBe(0);
-    expect(packed).toContain('release-pack --tag v1.2.3 --commit release-commit');
-    expect(outputs).toBe('commit=release-commit\n');
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(0);
+      expect(packed).toContain('release-pack --tag v1.2.3 --commit release-commit');
+      expect(outputs).toBe('commit=release-commit\n');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect('the pack job replaces the tarballs artifact on a rerun', () =>
@@ -125,25 +132,28 @@ it.effect('the release workflow starts on stable version tags', () =>
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect('the publish job passes the release commit to GitHub', () =>
-  Effect.gen(function* () {
-    const workflow = yield* readText(repositoryRoot, workflowFile);
-    const folder = yield* writeProject({});
-    const gh = yield* fakeTool('if [ "$2" = view ]; then exit 1; fi\nprintf "%s\\n" "$*"', 'gh');
-    const jq = yield* fakeTool('exit 0', 'jq');
-    const toolPath = [dirname(gh), dirname(jq), process.env.PATH ?? ''].join(delimiter);
-    const script = stepScript(workflow, 'Create the GitHub Release');
+it.effect(
+  'the publish job passes the release commit to GitHub',
+  () =>
+    Effect.gen(function* () {
+      const workflow = yield* readText(repositoryRoot, workflowFile);
+      const folder = yield* writeProject({});
+      const gh = yield* fakeTool('if [ "$2" = view ]; then exit 1; fi\nprintf "%s\\n" "$*"', 'gh');
+      const jq = yield* fakeTool('exit 0', 'jq');
+      const toolPath = [dirname(gh), dirname(jq), process.env.PATH ?? ''].join(delimiter);
+      const script = stepScript(workflow, 'Create the GitHub Release');
 
-    const result = yield* runStep(script, folder, {
-      PATH: toolPath,
-      TAG: 'v1.2.3',
-      COMMIT: 'release-commit',
-      RUNNER_TEMP: folder,
-    });
+      const result = yield* runStep(script, folder, {
+        PATH: toolPath,
+        TAG: 'v1.2.3',
+        COMMIT: 'release-commit',
+        RUNNER_TEMP: folder,
+      });
 
-    expect(result.exitCode).toBe(0);
-    expect(result.output).toContain('release create v1.2.3 --verify-tag --target release-commit');
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(0);
+      expect(result.output).toContain('release create v1.2.3 --verify-tag --target release-commit');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 const publish = Effect.fn('publish')(function* (view: string, publishes = true) {
@@ -168,79 +178,91 @@ esac`,
   return { result, published: yield* fileExists(tarballs, 'published') };
 });
 
-it.effect('the publish job fails without publishing when npm view cannot reach the registry', () =>
-  Effect.gen(function* () {
-    const { result, published } = yield* publish('echo "npm error code ENOTFOUND" >&2; exit 1');
+it.effect(
+  'the publish job fails without publishing when npm view cannot reach the registry',
+  () =>
+    Effect.gen(function* () {
+      const { result, published } = yield* publish('echo "npm error code ENOTFOUND" >&2; exit 1');
 
-    expect(result.exitCode).toBe(1);
-    expect(result.output).toContain('npm error code ENOTFOUND');
-    expect(published).toBe(false);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(1);
+      expect(result.output).toContain('npm error code ENOTFOUND');
+      expect(published).toBe(false);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('the publish job skips the tarball marked for the gate alone', () =>
-  Effect.gen(function* () {
-    const { result, published } = yield* publish('echo "npm error code E404" >&2; exit 1', false);
+it.effect(
+  'the publish job skips the tarball marked for the gate alone',
+  () =>
+    Effect.gen(function* () {
+      const { result, published } = yield* publish('echo "npm error code E404" >&2; exit 1', false);
 
-    expect(result.exitCode).toBe(0);
-    expect(published).toBe(false);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(0);
+      expect(published).toBe(false);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
 it.effect.each([
   { name: 'already on npm', view: 'exit 0', publishes: false },
   { name: 'missing from npm', view: 'echo "npm error code E404" >&2; exit 1', publishes: true },
-])('the publish job succeeds when the version is $name', ({ view, publishes }) =>
-  Effect.gen(function* () {
-    const { result, published } = yield* publish(view);
+])(
+  'the publish job succeeds when the version is $name',
+  ({ view, publishes }) =>
+    Effect.gen(function* () {
+      const { result, published } = yield* publish(view);
 
-    expect(result.exitCode).toBe(0);
-    expect(published).toBe(publishes);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(result.exitCode).toBe(0);
+      expect(published).toBe(publishes);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
 
-it.effect('the version script formats changelogs across the workspace', () =>
-  Effect.gen(function* () {
-    const manifest = yield* readText(repositoryRoot, 'package.json');
+it.effect(
+  'the version script formats changelogs across the workspace',
+  () =>
+    Effect.gen(function* () {
+      const manifest = yield* readText(repositoryRoot, 'package.json');
 
-    const scriptsSchema = Schema.fromJsonString(
-      Schema.Struct({ scripts: Schema.Record(Schema.String, Schema.String) }),
-    );
+      const scriptsSchema = Schema.fromJsonString(
+        Schema.Struct({ scripts: Schema.Record(Schema.String, Schema.String) }),
+      );
 
-    const scripts = yield* Schema.decodeUnknownEffect(scriptsSchema)(manifest);
-    const packages = ['@sqve/stomme', '@sqve/stomme-ts-imports', '@sqve/stomme-ts-style'];
+      const scripts = yield* Schema.decodeUnknownEffect(scriptsSchema)(manifest);
+      const packages = ['@sqve/stomme', '@sqve/stomme-ts-imports', '@sqve/stomme-ts-style'];
 
-    const files: Record<string, string> = {
-      'package.json': JSON.stringify(scripts),
-      'pnpm-workspace.yaml': 'packages: [packages/*]\n',
-    };
+      const files: Record<string, string> = {
+        'package.json': JSON.stringify(scripts),
+        'pnpm-workspace.yaml': 'packages: [packages/*]\n',
+      };
 
-    for (const name of packages) {
-      const path = `packages/${name.replace('@sqve/', '')}`;
+      for (const name of packages) {
+        const path = `packages/${name.replace('@sqve/', '')}`;
 
-      files[`${path}/package.json`] = JSON.stringify({
-        name,
-        scripts: { format: 'echo formatted > CHANGELOG.md' },
+        files[`${path}/package.json`] = JSON.stringify({
+          name,
+          scripts: { format: 'echo formatted > CHANGELOG.md' },
+        });
+
+        files[`${path}/CHANGELOG.md`] = 'unformatted\n';
+      }
+
+      const folder = yield* writeProject(files);
+      const changeset = yield* fakeTool('exit 0', 'changeset');
+      const toolPath = [dirname(changeset), process.env.PATH ?? ''].join(delimiter);
+
+      const result = yield* runProcess('pnpm', ['run', 'changeset:version'], {
+        cwd: folder,
+        env: { PATH: toolPath },
       });
 
-      files[`${path}/CHANGELOG.md`] = 'unformatted\n';
-    }
+      const paths = Object.keys(files).filter((path) => path.endsWith('/CHANGELOG.md'));
+      const changelogs = yield* Effect.all(paths.map((path) => readText(folder, path)));
 
-    const folder = yield* writeProject(files);
-    const changeset = yield* fakeTool('exit 0', 'changeset');
-    const toolPath = [dirname(changeset), process.env.PATH ?? ''].join(delimiter);
+      const versioned = { result, changelogs };
 
-    const result = yield* runProcess('pnpm', ['run', 'changeset:version'], {
-      cwd: folder,
-      env: { PATH: toolPath },
-    });
-
-    const paths = Object.keys(files).filter((path) => path.endsWith('/CHANGELOG.md'));
-    const changelogs = yield* Effect.all(paths.map((path) => readText(folder, path)));
-
-    const versioned = { result, changelogs };
-
-    expect(versioned.result.exitCode, versioned.result.output).toBe(0);
-    expect(versioned.changelogs).toEqual(['formatted\n', 'formatted\n', 'formatted\n']);
-  }).pipe(Effect.provide(NodeServices.layer)),
+      expect(versioned.result.exitCode, versioned.result.output).toBe(0);
+      expect(versioned.changelogs).toEqual(['formatted\n', 'formatted\n', 'formatted\n']);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
 );
