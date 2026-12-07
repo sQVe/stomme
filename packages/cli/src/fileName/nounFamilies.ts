@@ -10,8 +10,9 @@ export interface NounFamily {
 
 const familySize = 4;
 
-// A run of capitals before a capitalized word is one word, so `HTTPClient` starts with `HTTP`.
-const firstWord = /^(?:[A-Z]+(?=[A-Z][a-z\d]|$)|[A-Za-z][a-z\d]*)/u;
+// A run of capitals and digits before a capitalized word is one word, so `HTTP2Client` starts
+// with `HTTP2`.
+const firstWord = /^(?:[A-Z]+\d*(?=[A-Z][a-z]|$)|[A-Za-z][a-z\d]*)/u;
 
 // The first camelCase word of the file name, in lower case.
 const nounOf = (path: string): string => (firstWord.exec(stemOf(path))?.[0] ?? '').toLowerCase();

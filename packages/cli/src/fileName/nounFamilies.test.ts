@@ -27,15 +27,14 @@ describe('nounFamilies', () => {
     expect(families.map(({ noun }) => noun)).toEqual(['pane']);
   });
 
-  it('reads a run of capitals as one word', () => {
-    const files = [
-      'src/HTTPClient.ts',
-      'src/HTTPServer.ts',
-      'src/HTMLParser.ts',
-      'src/HTMLWriter.ts',
-    ];
+  it.each([
+    { noun: 'http', stems: ['HTTPClient', 'HTTPServer', 'HTTPProxy', 'HTTP'] },
+    { noun: 'http2', stems: ['HTTP2Client', 'HTTP2Server', 'HTTP2Proxy', 'HTTP2Upgrade'] },
+  ])('reads a run of capitals as the noun $noun', ({ noun, stems }) => {
+    const files = stems.map((stem) => `src/${stem}.ts`);
+    const nouns = nounFamilies(files).map((family) => family.noun);
 
-    expect(nounFamilies(files)).toEqual([]);
+    expect(nouns).toEqual([noun]);
   });
 
   it('keeps a family whose folder exists only in another case', () => {
@@ -55,6 +54,10 @@ describe('nounFamilies', () => {
       files: [...tarball.slice(0, 3), 'src/github/tarballHeader.test.ts'],
     },
     { name: 'a family beside its folder', files: [...tarball, 'src/github/tarball/run.sh'] },
+    {
+      name: 'a family beside its folder in another case',
+      files: [...tarball, 'src/github/Tarball/run.sh'],
+    },
     {
       name: 'a family in a folder with its noun',
       files: tarball.map((path) => path.replace('github/', 'tarball/')),
