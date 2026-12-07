@@ -22,6 +22,7 @@
    [CI](../.github/workflows/ci.yml), and the pnpm version in
    [package.json](../package.json). The package's `engines` field sets the minimum Node and Bun
    versions. Bun is needed for the packed package tests, even when developing with Node.
+   Install `jq` to run the workflow tests.
 3. Install JavaScript dependencies from the repository root:
 
    ```sh
@@ -83,8 +84,9 @@ The pre-commit hook runs typos and checks TOML formatting.
 - `Check` runs `pnpm run check:tools` and `pnpm run check:stomme` on Linux.
 - `Test (Linux)` sets up Bun and runs `pnpm run check:packages` on Linux.
 - `review / OCR review` runs the [reusable OCR workflow](../.github/workflows/ocr-review.yml).
-  The workflow reads the checked-in [OCR rules](./stomme/ocr-rules.json) and uses the binary in
-  [mise.toml](../mise.toml) to classify the review result.
+  The workflow reads the checked-in [OCR rules](./stomme/ocr-rules.json). stomme's callers set
+  `workspace-cli`, so the job installs dependencies from the pull request's base commit and
+  classifies the review result with the CLI from that commit.
 
 The `Check` and `Test (Linux)` jobs set up Node and pnpm, then run `pnpm install --frozen-lockfile`.
 Renovate updates dependencies and actions every Monday, after a release is three days old. The six

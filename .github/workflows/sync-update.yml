@@ -12,6 +12,12 @@ on:
       app-private-key:
         required: true
 
+concurrency:
+  # A push from the sync app must also leave pending Renovate runs in their group.
+  # A rerun must leave the runs started by new pushes in their group.
+  group: sync-update-${{ github.repository }}-${{ github.ref }}-${{ github.event_name }}-${{ github.actor_id }}-${{ github.run_attempt }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -75,8 +81,41 @@ jobs:
             exit 0
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
-      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         if: steps.guard.outputs.run == 'true' && steps.check.outputs.run == 'true'
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install the pinned stomme
+        if: steps.guard.outputs.run == 'true' && steps.check.outputs.run == 'true'
+        run: |
+          if ! pin=$(jq -cs '
+            if length == 1 then .[0] else error("Expected one JSON value") end
+            | .devDependencies["@sqve/stomme"] | select(. != null)
+          ' package.json); then
+            echo "::error::Could not read package.json, so the stomme version is unknown."
+            exit 1
+          fi
+
+          if [ -z "$pin" ]; then
+            echo "::error::package.json names no @sqve/stomme under devDependencies."
+            exit 1
+          fi
+
+          # Validate the JSON string before removing its quotes so escapes cannot become part of a version.
+          number='(0|[1-9][0-9]*)'
+          identifier="($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+          if ! [[ "$pin" =~ ^\"$number\.$number\.$number(-$identifier(\.$identifier)*)?\"$ ]]; then
+            printf '::error::package.json must pin @sqve/stomme to an exact version, such as 0.3.0, not: %s\n' "${pin//%/%25}"
+            exit 1
+          fi
+          pin=${pin:1:-1}
+
+          # npm must not read the checkout's .npmrc, which could name another registry.
+          directory=$(mktemp -d "$RUNNER_TEMP/stomme.XXXXXX")
+          cd "$directory"
+          npm install --prefix "$directory" --ignore-scripts --no-audit --no-fund "@sqve/stomme@$pin"
+          echo "$directory/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Sync stomme files
         if: steps.guard.outputs.run == 'true' && steps.check.outputs.run == 'true'
         run: stomme sync
@@ -128,7 +167,7 @@ jobs:
           fi
 
           if [ "$status" -eq 0 ]; then
-            echo "::error::Git ignores the guides directory, so the sync cannot commit the guides: $destination"
+            echo "::error title=Ignored guides directory::Git ignores the guides directory, so the sync cannot commit the guides: $destination"
             exit 1
           fi
 
@@ -176,10 +215,6 @@ jobs:
           fi
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         if: steps.guard.outputs.run == 'true' && steps.check.outputs.run == 'true' && steps.lockfile.outputs.kind == 'pnpm'
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        if: steps.guard.outputs.run == 'true' && steps.check.outputs.run == 'true' && steps.lockfile.outputs.kind == 'pnpm'
-        with:
-          node-version: 24
       - name: Refresh the pnpm lockfile
         if: steps.guard.outputs.run == 'true' && steps.check.outputs.run == 'true' && steps.lockfile.outputs.kind == 'pnpm'
         run: pnpm install --lockfile-only

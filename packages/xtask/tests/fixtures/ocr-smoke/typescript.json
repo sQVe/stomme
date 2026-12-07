@@ -1,0 +1,14 @@
+{
+  "rules": [
+    {
+      "path": "**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+      "rule": "typescript.md",
+      "merge_system_rule": true
+    }
+  ],
+  "include": [
+    "**/*.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+    "**/*.spec.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+    "**/__tests__/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
+  ]
+}

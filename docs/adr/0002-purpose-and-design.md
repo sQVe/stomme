@@ -83,12 +83,11 @@ Each row names the rule's ID, owner, and status. Each enforced CLI rule has a pa
 failing fixture. A local check is removed only after stomme passes its fixtures; rules not enforced
 remain explicitly identified as such.
 
-For the 0.2.x releases, Renovate updates the `stomme.toml` version, the binary pin, and the sync and
-OCR workflow references in one update. It leaves the stomme npm packages alone. The `stomme.toml`
-version and the `mise.toml` binary pin both use the same bare version, such as `0.2.0`. The workflow references are
-commits, and their trailing comments keep the `v` tag prefix. The sync workflow then writes synced
-files and package pins, and runs CI on the final commit. Sync must be idempotent and stop on a push
-conflict.
+Renovate updates the `@sqve/stomme` package and the sync and OCR workflow references in one update.
+It leaves the other stomme npm packages alone. The package pin is a bare version, such as `0.3.0`.
+The workflow references are commits, and their trailing comments keep the `v` tag prefix. The sync
+workflow then writes synced files and package pins, and runs CI on the final commit. Sync must be
+idempotent and stop on a push conflict.
 
 stomme follows its own rules. Project adoption and enforcement are separate work from the initial
 repository setup.

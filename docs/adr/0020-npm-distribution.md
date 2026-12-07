@@ -41,6 +41,16 @@ dependency with an exact version.
 - The files stay plain files in the package. A reader can open the guide that a CLI version
   writes without running it.
 
+### In the reusable workflows
+
+- The sync and OCR workflows read the version from the `devDependencies` of the calling project's
+  `package.json`. They refuse a missing version and a version that is not exact.
+- They install that one package with npm, in a folder outside the checkout, and never install the
+  project's dependencies. The project's package manager and its `.npmrc` play no part, so a change
+  to either cannot change the CLI that the job runs.
+- stomme's own OCR callers set the `workspace-cli` input. The job installs dependencies from the
+  pull request's base commit and runs the CLI from that commit.
+
 ### Release
 
 A package version reaches npm only through the release in
@@ -59,6 +69,8 @@ A package version reaches npm only through the release in
 - stomme runs only where Node or Bun runs.
 - A project that installs with a moving range would run a CLI its workflow pins do not name, so
   the dependency must be exact.
+- The workflows install the CLI and its dependencies from npm on every run, without the project's
+  lockfile, so the versions of the CLI's own dependencies can differ from the project's install.
 - The build must copy the foundation, and a package built without the copy does not work outside
   the repository. The release gate runs the packed package to catch this.
 
@@ -75,6 +87,12 @@ none of its other packages use.
 Let a project depend on `github:sQVe/stomme` at a tag. Rejected because the repository holds no
 built JavaScript, so every install would build the CLI, and Renovate would need a second
 datasource for one package.
+
+### Run the CLI from the project's installed dependencies
+
+Let the reusable workflows run the project's own install and call `stomme` from `node_modules`.
+Rejected because the OCR job holds the model token and a write token, and a dependency update
+would then run its code next to both.
 
 ### Generate the foundation into the code
 
