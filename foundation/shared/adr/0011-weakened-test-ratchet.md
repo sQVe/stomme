@@ -63,6 +63,8 @@ change reruns the check.
 - A local branch behind the target can report a target-only test as an apparent deletion.
 - The check cannot record an accepted skip or suppression, so a project must fix the change.
 - Anyone who can label the pull request can approve a deleted case, the author included.
+- A pull request that edits its own workflow can set `GITHUB_EVENT_PATH` and approve its deletions,
+  as such an edit can bypass any check the workflow runs. Review workflow changes.
 
 ## Alternatives considered
 

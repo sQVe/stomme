@@ -89,6 +89,8 @@ The check does not report these forms. Fix them by hand.
 
 - `it.todo` and `test.todo`.
 - A conditional skip, such as `it.skipIf(...)` or `it.runIf(...)`.
+- A computed name whose operator starts on the next line, such as `it('case '` and then
+  `+ suffix, ...`. The check reads it as the case `case `.
 - `/* @ts-ignore */`.
 - A suppression in a config file, such as an Oxlint override, a Vitest `exclude`, or a test command
   flag.
