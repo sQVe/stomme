@@ -281,7 +281,7 @@ export const rules = {
       'A TypeScript file name is camelCase, or PascalCase for a file that mainly exports one class or one component that a selected layer names in PascalCase.',
     owner: 'typescript',
     applies: 'always',
-    fields: [],
+    fields: ['layers'],
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/fileName/fileName.ts' },
   },
   'typescript-catch-all-name': {
