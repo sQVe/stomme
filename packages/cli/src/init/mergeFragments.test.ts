@@ -42,6 +42,43 @@ it('mergeFragments merges JSON objects key by key and writes the keys sorted', (
   );
 });
 
+it('mergeFragments writes a list of plain values on one line when it fits the formatter width', () => {
+  const text = textOf('tsconfig.json', [
+    json({ compilerOptions: { lib: ['ES2024'], strict: true } }),
+    json({ include: ['src/**/*.ts', 'vite.config.ts'] }),
+  ]);
+
+  expect(text).toBe(
+    [
+      '{',
+      '  "compilerOptions": {',
+      '    "lib": ["ES2024"],',
+      '    "strict": true',
+      '  },',
+      '  "include": ["src/**/*.ts", "vite.config.ts"]',
+      '}',
+      '',
+    ].join('\n'),
+  );
+});
+
+it('mergeFragments writes one list item per line when the list passes the formatter width', () => {
+  const longName = 'a'.repeat(44);
+  const text = textOf('tsconfig.json', [json({ include: [`${longName}1`, `${longName}2`] })]);
+
+  expect(text).toBe(
+    ['{', '  "include": [', `    "${longName}1",`, `    "${longName}2"`, '  ]', '}', ''].join('\n'),
+  );
+});
+
+it('mergeFragments writes a list that holds an object with one item per line', () => {
+  const text = textOf('tsconfig.json', [json({ plugins: [{ name: 'one' }] })]);
+
+  expect(text).toBe(
+    ['{', '  "plugins": [', '    {', '      "name": "one"', '    }', '  ]', '}', ''].join('\n'),
+  );
+});
+
 it('mergeFragments keeps every distinct array item in first-seen order', () => {
   const text = textOf('package.json', [
     json({ files: ['b', { deep: [1] }, 'b', { deep: [1] }] }),

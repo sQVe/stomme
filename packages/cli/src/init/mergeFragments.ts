@@ -1,3 +1,4 @@
+import { basename } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 import { Result } from 'effect';
@@ -6,6 +7,7 @@ import { parse as parseToml, stringify as stringifyToml, TomlError } from 'smol-
 import { readJson } from '../readJson.ts';
 import { refused } from './initRefusal.ts';
 import type { Refused } from './initRefusal.ts';
+import { renderJson } from './renderJson.ts';
 
 export interface Fragment {
   readonly owner: string;
@@ -22,7 +24,7 @@ type Merge =
 
 interface Format {
   readonly parse: (text: string) => Result.Result<unknown, string>;
-  readonly render: (document: unknown) => string;
+  readonly render: (document: unknown, target: string) => string;
 }
 
 interface Document {
@@ -48,7 +50,11 @@ const readToml = (text: string): Result.Result<unknown, string> => {
 const formats: Readonly<Record<string, Format>> = {
   '.json': {
     parse: readJson,
-    render: (document) => `${JSON.stringify(document, undefined, 2)}\n`,
+    // Formatters keep the JSON.stringify layout for package.json.
+    render: (document, target) =>
+      basename(target) === 'package.json'
+        ? `${JSON.stringify(document, undefined, 2)}\n`
+        : renderJson(document),
   },
   '.toml': {
     parse: readToml,
@@ -258,5 +264,5 @@ export const mergeFragments = (
     return merged;
   }
 
-  return { kind: 'merged', text: format.render(sortedKeys(merged.value)) };
+  return { kind: 'merged', text: format.render(sortedKeys(merged.value), target) };
 };
