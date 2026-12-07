@@ -17,7 +17,7 @@ export interface AdrFile extends AdrName {
 
 export type AdrEntry = AdrFile | MisnamedAdr;
 
-const adrFileName = /^(?<number>\d{4})-[^/]+\.md$/u;
+const adrFileName = /^(?<number>\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/u;
 const numberedMarkdownFileName = /^\d.*\.md$/su;
 
 export const adrNumber = (name: string): string | undefined =>

@@ -131,7 +131,7 @@ export const rules = {
     enforcement: { kind: 'notPorted' },
   },
   'adr-file-name': {
-    summary: 'An ADR file is named `NNNN-slug.md` with a non-empty slug.',
+    summary: 'An ADR file is named `NNNN-slug.md` with a kebab-case slug.',
     owner: 'common',
     applies: '`docs/adr/README.md` exists',
     fields: [],

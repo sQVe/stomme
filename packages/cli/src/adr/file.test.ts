@@ -10,7 +10,18 @@ it('classifyAdrName reads the number of an ADR file', () => {
   });
 });
 
-it.each(['0001-.md', '0001.md', '001-short.md', '00001-long.md', '1.md', '001-draft\nnotes.md'])(
+it.each([
+  '0001-.md',
+  '0001.md',
+  '001-short.md',
+  '00001-long.md',
+  '1.md',
+  '001-draft\nnotes.md',
+  '0024-New_Decision.md',
+  '0024-new decision.md',
+  '0024-two--dashes.md',
+  '0024-trailing-.md',
+])(
   'classifyAdrName marks a numbered Markdown file that is not NNNN-slug.md as misnamed: %s',
   (name) => {
     expect(classifyAdrName(name)).toEqual({ kind: 'misnamed', name });

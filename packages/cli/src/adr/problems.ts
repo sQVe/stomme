@@ -10,7 +10,7 @@ const fileNameProblems = (folder: string, misnamed: readonly MisnamedAdr[]): Pro
   misnamed.map(({ name }) => ({
     rule: 'adr-file-name',
     path: `${folder}/${name}`,
-    message: `\`${name}\` is not named \`NNNN-slug.md\`: four digits, a dash, and a slug`,
+    message: `\`${name}\` is not named \`NNNN-slug.md\`: four digits, a dash, and a kebab-case slug`,
   }));
 
 const duplicateNumberProblems = (folder: string, files: readonly AdrFile[]): Problem[] => {
