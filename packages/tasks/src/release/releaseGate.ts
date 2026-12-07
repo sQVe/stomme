@@ -35,55 +35,52 @@ const install = Effect.fn('install')(function* (
   return yield* runProcess(request.pnpm, ['install', '--no-frozen-lockfile'], options);
 });
 
-const importsPackage = '@sqve/stomme-ts-imports';
 const importsRule = 'stomme-imports/module-boundaries';
 
-const importsLintConfig = {
-  jsPlugins: [importsPackage],
-  rules: { [importsRule]: 'error' },
+// A package of its own inside the project, so Vite Plus reads this config and Node resolves the
+// style package that the project installed.
+const importsFixture = {
+  'package.json': '{ "private": true, "type": "module" }\n',
+  'tsconfig.json': `${JSON.stringify({
+    compilerOptions: { strict: true, module: 'NodeNext', target: 'ES2024', noEmit: true },
+    include: ['src/**/*.ts'],
+  })}\n`,
+  'vite.config.ts': [
+    "import { lint } from '@sqve/stomme-style';",
+    "import { defineConfig } from 'vite-plus';",
+    '',
+    'export default defineConfig({ lint });',
+    '',
+  ].join('\n'),
+  [configFile]: [
+    'schema = 1',
+    '',
+    '[modules.example]',
+    'path = "src/example.ts"',
+    '',
+    '[modules.value]',
+    'path = "src/value.ts"',
+    '',
+  ].join('\n'),
+  'src/example.ts': "import { value } from './value.js';\n\nexport const example = value;\n",
+  'src/value.ts': 'export const value = 1;\n',
 };
 
-const checkImports = (request: ReleaseRequest, imports: PackedPackage): Gate =>
+// The style package always loads the imports plugin, so its `lint` config must refuse the
+// fixture's import between modules that the table does not allow.
+const checkImports = (request: ReleaseRequest): Gate =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
-    const folder = yield* fileSystem.makeTempDirectoryScoped();
-    const tarball = join(request.tarballs, imports.file);
+    const folder = yield* fileSystem.makeTempDirectoryScoped({ directory: request.folder });
 
-    yield* fileSystem.writeFileString(join(folder, 'package.json'), '{ "private": true }\n');
+    yield* fileSystem.makeDirectory(join(folder, 'src'));
 
-    const installed = yield* runProcess(request.pnpm, ['add', tarball], { cwd: folder });
-
-    if (installed.exitCode !== 0) {
-      return failedAt('imports install', installed.output);
+    for (const [name, text] of Object.entries(importsFixture)) {
+      yield* fileSystem.writeFileString(join(folder, name), text);
     }
 
-    yield* fileSystem.writeFileString(
-      join(folder, '.oxlintrc.json'),
-      JSON.stringify(importsLintConfig),
-    );
-
-    const config = `schema = 1
-
-[modules.example]
-entry = "src/example.ts"
-
-[modules.value]
-entry = "src/value.ts"
-`;
-
-    const example = "import { value } from './value.js';\n\nexport const example = value;\n";
-
-    yield* fileSystem.writeFileString(join(folder, configFile), config);
-    yield* fileSystem.makeDirectory(join(folder, 'src'));
-    yield* fileSystem.writeFileString(join(folder, 'src/example.ts'), example);
-    yield* fileSystem.writeFileString(join(folder, 'src/value.ts'), 'export const value = 1;\n');
-
     const vitePlus = join(request.folder, 'node_modules/.bin/vp');
-
-    const checked = yield* runProcess(vitePlus, ['lint', '--config', '.oxlintrc.json', 'src'], {
-      cwd: folder,
-    });
-
+    const checked = yield* runProcess(vitePlus, ['lint', 'src'], { cwd: folder });
     const reported = checked.output.includes('stomme-imports(module-boundaries)');
 
     if (checked.exitCode !== 0 && reported) {
@@ -135,7 +132,5 @@ export const gateProject = (request: ReleaseRequest): Gate =>
       return failedAt('check', checked.output);
     }
 
-    const imports = candidate.packages.find(({ name }) => name === importsPackage);
-
-    return imports === undefined ? passed : yield* checkImports(request, imports);
+    return yield* checkImports(request);
   });
