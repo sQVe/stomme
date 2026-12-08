@@ -101,7 +101,7 @@ bash`, and a failure fails the sync. It runs in the sync job, which has a read-o
 secrets. It runs before any project dependencies are installed, so it can use only Node 24, the
 pinned `stomme` command, the runner's tools and the files in the repository. Git leaves out files it
 ignores, so the command must not write its output to an ignored path. The input needs v0.6.0 or
-later:
+later, so use the commit of tag `v0.6.0` or a later release in place of `<commit>`:
 
 ```yaml
 name: Sync stomme
