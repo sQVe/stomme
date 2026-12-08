@@ -1,5 +1,7 @@
 #!/usr/bin/env node
+import * as NodeChildProcessSpawner from '@effect/platform-node/NodeChildProcessSpawner';
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem';
+import * as NodePath from '@effect/platform-node/NodePath';
 import * as NodeRuntime from '@effect/platform-node/NodeRuntime';
 import { ConfigProvider, Console, Effect, Layer } from 'effect';
 
@@ -18,6 +20,12 @@ const main = Effect.gen(function* () {
 });
 
 const environment = ConfigProvider.layer(ConfigProvider.fromEnv({ preserveEmptyStrings: true }));
-const services = Layer.mergeAll(NodeFileSystem.layer, directoryEntriesLayer, environment);
+const fileSystem = NodeFileSystem.layer;
+
+const spawner = NodeChildProcessSpawner.layer.pipe(
+  Layer.provide(Layer.merge(fileSystem, NodePath.layer)),
+);
+
+const services = Layer.mergeAll(fileSystem, spawner, directoryEntriesLayer, environment);
 
 NodeRuntime.runMain(main.pipe(Effect.provide(services)));

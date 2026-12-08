@@ -25,7 +25,7 @@ const modulesSchema = tomlTable.pipe(
   Schema.decodeTo(Schema.Record(Schema.String, moduleRowSchema)),
 );
 
-const violationSchema = Schema.Struct({
+export const violationSchema = Schema.Struct({
   path: Schema.String,
   rule: Schema.String,
   key: Schema.String,

@@ -16,15 +16,23 @@ export const isInTestsFolder = (path: string): boolean => path.split('/').includ
 export const isProduction = (path: string): boolean =>
   typeScriptName.test(posix.basename(path)) && !isInTestsFolder(path);
 
-// Folders that hold dependencies, build output or test data, never a project's own source.
-const skippedFolders = new Set(['node_modules', 'dist', 'fixtures']);
+// Folders that hold dependencies, build output, test data or starter templates, never a project's
+// own source.
+const skippedFolders = new Set([
+  'node_modules',
+  'vendor',
+  'target',
+  'dist',
+  'fixtures',
+  'skeleton',
+]);
 
 const isSkipped = (name: string): boolean => name.startsWith('.') || skippedFolders.has(name);
 
 // A folder below the root that the user cannot read or search holds no source this check could
 // read, such as a database volume another user owns. A folder that another process removes during
 // the walk holds none either. The walk leaves both out, but fails when the root itself fails.
-const isSkippedError = ({ reason }: PlatformError.PlatformError): boolean =>
+export const isSkippedError = ({ reason }: PlatformError.PlatformError): boolean =>
   Predicate.isTagged(reason, 'PermissionDenied') || Predicate.isTagged(reason, 'NotFound');
 
 const belowRoot = <A, R>(

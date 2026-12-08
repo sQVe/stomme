@@ -4,8 +4,9 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { ConfigProvider, Effect, FileSystem, Layer, PlatformError } from 'effect';
 
-import { completeProject } from '../tests/completeProject.ts';
+import { completeProject, minimalConfigText } from '../tests/completeProject.ts';
 import { linkTo, snapshot } from '../tests/fileTree.ts';
+import { commitAll, git, initRepository } from '../tests/gitRepository.ts';
 import { repositoryRoot } from '../tests/repositoryRoot.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import { formatProblem, runCommand } from './command.ts';
@@ -124,7 +125,11 @@ it.effect(
 it.effect.each([
   { name: 'no command', commandArguments: [] },
   { name: 'an unknown command', commandArguments: ['lint'] },
-  { name: 'an argument after check', commandArguments: ['check', '--base'] },
+  { name: 'a --base without a ref after check', commandArguments: ['check', '--base'] },
+  { name: 'an empty --base ref after check', commandArguments: ['check', '--base', ''] },
+  { name: 'an unknown argument after check', commandArguments: ['check', '--json'] },
+  { name: 'two refs after check', commandArguments: ['check', '--base', 'a', 'b'] },
+  { name: 'a flag as the --base ref', commandArguments: ['check', '--base', '--json'] },
   { name: 'an unknown argument after signals', commandArguments: ['signals', '--xml'] },
 ])('runCommand exits 1 with the usage for $name', ({ commandArguments }) =>
   Effect.gen(function* () {
@@ -681,5 +686,59 @@ it.effect('runCommand init reports an invalid request before it looks for the re
     expect(init.lines[0]).toContain('vue');
     expect(init.lines[0]).toContain('[invalid-layers]');
     expect(files).toEqual({});
+  }).pipe(Effect.provide(services)),
+);
+
+const recordedConfig = `${minimalConfigText}
+[[violations]]
+path = "stomme.toml"
+rule = "module-row-path"
+key = "a:src/a.ts"
+
+[modules.a]
+path = "src/a.ts"
+`;
+
+// A synced project in a repository whose only commit records no violation, with a recorded
+// violation in the working tree.
+const growingRepository = Effect.fn('growingRepository')(function* () {
+  const root = yield* writeProject(completeProject);
+
+  yield* runCommand(['sync'], root);
+  yield* initRepository(root);
+  const commit = yield* commitAll(root, 'target');
+  yield* git(root, ['update-ref', 'refs/remotes/origin/release', commit]);
+  yield* git(root, ['update-ref', 'refs/tags/target', commit]);
+
+  const fileSystem = yield* FileSystem.FileSystem;
+  yield* fileSystem.writeFileString(join(root, 'stomme.toml'), recordedConfig);
+
+  return root;
+});
+
+const growthLines = (lines: readonly string[]) =>
+  lines.filter((line) => line.endsWith('[violation-growth]'));
+
+it.effect('runCommand check --base compares the recorded violations with that revision', () =>
+  Effect.gen(function* () {
+    const root = yield* growingRepository();
+    const result = yield* runCommand(['check', '--base', 'target'], root);
+
+    expect(growthLines(result.lines)).toEqual([
+      'stomme: stomme.toml: records rule `module-row-path` at `stomme.toml` with key `a:src/a.ts`, which `target` does not record; fix the break instead of recording it [violation-growth]',
+    ]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand check compares with the branch that GITHUB_BASE_REF names', () =>
+  Effect.gen(function* () {
+    const root = yield* growingRepository();
+    const variables = ConfigProvider.fromEnvRecord({ GITHUB_BASE_REF: 'release' });
+    const check = runCommand(['check'], root);
+    const result = yield* Effect.provideService(check, ConfigProvider.ConfigProvider, variables);
+
+    expect(growthLines(result.lines)).toEqual([
+      'stomme: stomme.toml: records rule `module-row-path` at `stomme.toml` with key `a:src/a.ts`, which `refs/remotes/origin/release` does not record; fix the break instead of recording it [violation-growth]',
+    ]);
   }).pipe(Effect.provide(services)),
 );

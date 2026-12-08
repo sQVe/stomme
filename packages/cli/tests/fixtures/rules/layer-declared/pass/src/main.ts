@@ -1,3 +1,1 @@
-import { Effect } from 'effect';
-
-export const main = Effect.succeed(1);
+export const main = 1;

@@ -4,6 +4,7 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { ConfigProvider, Effect, FileSystem, Layer, PlatformError, Result, Stream } from 'effect';
 import type { Scope } from 'effect';
+import type { ChildProcessSpawner } from 'effect/process';
 
 import { fileExists, snapshot } from '../../tests/fileTree.ts';
 import { writeProject } from '../../tests/writeProject.ts';
@@ -12,6 +13,7 @@ import { layerRequires, layers } from '../layer.ts';
 import { readRelease } from '../sync/foundation.ts';
 import type { Release } from '../sync/foundation.ts';
 import { recordPath } from '../sync/record.ts';
+import { targetBranch } from '../targetBranch.ts';
 import { DirectoryEntries, directoryEntriesLayer } from './directoryEntries.ts';
 import { initProject } from './init.ts';
 import { InitRefusal } from './refusal.ts';
@@ -19,7 +21,11 @@ import { InitRefusal } from './refusal.ts';
 type Step<Value> = (
   root: string,
   release: Release,
-) => Effect.Effect<Value, unknown, DirectoryEntries | FileSystem.FileSystem | Scope.Scope>;
+) => Effect.Effect<
+  Value,
+  unknown,
+  ChildProcessSpawner.ChildProcessSpawner | DirectoryEntries | FileSystem.FileSystem | Scope.Scope
+>;
 
 const services = Layer.merge(NodeServices.layer, directoryEntriesLayer);
 
@@ -69,7 +75,10 @@ it.effect.each(selections)(
         Effect.gen(function* () {
           yield* initProject(root, { name: 'demo', layers: selected }, release);
 
-          return { problems: yield* checkProject(root, release), files: yield* textsIn(root) };
+          return {
+            problems: yield* checkProject(root, release, targetBranch(undefined, undefined)),
+            files: yield* textsIn(root),
+          };
         }),
       );
 

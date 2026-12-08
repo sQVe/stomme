@@ -1,0 +1,167 @@
+import { join } from 'node:path';
+
+import { NodeServices } from '@effect/platform-node';
+import { describe, expect, it } from '@effect/vitest';
+import { Effect, FileSystem } from 'effect';
+
+import { commitAll, git, initRepository } from '../tests/gitRepository.ts';
+import { writeProject } from '../tests/writeProject.ts';
+import { readTargetFile, targetBranch } from './targetBranch.ts';
+
+const configText = 'schema = 1\n';
+
+describe('targetBranch', () => {
+  it.each([
+    { base: undefined, github: undefined, reference: 'refs/remotes/origin/main' },
+    { base: undefined, github: '', reference: 'refs/remotes/origin/main' },
+    { base: undefined, github: 'release', reference: 'refs/remotes/origin/release' },
+  ])(
+    'tracks $reference without --base, given GITHUB_BASE_REF $github',
+    ({ base, github, reference }) => {
+      expect(targetBranch(base, github)).toEqual({ kind: 'remoteTracking', reference });
+    },
+  );
+
+  it('takes --base as an expression over GITHUB_BASE_REF', () => {
+    expect(targetBranch('HEAD~1', 'release')).toEqual({ kind: 'expression', reference: 'HEAD~1' });
+  });
+});
+
+describe('readTargetFile', () => {
+  const repositoryWithTarget = Effect.fn('repositoryWithTarget')(function* (
+    files: Readonly<Record<string, string>>,
+  ) {
+    const root = yield* writeProject(files);
+
+    yield* initRepository(root);
+    const commit = yield* commitAll(root, 'target');
+    yield* git(root, ['update-ref', 'refs/remotes/origin/main', commit]);
+
+    return root;
+  });
+
+  it.effect('reads stomme.toml from the remote-tracking ref', () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* repositoryWithTarget({ 'stomme.toml': configText });
+      const target = targetBranch(undefined, undefined);
+
+      yield* fileSystem.writeFileString(join(root, 'stomme.toml'), 'schema = 2\n');
+
+      expect(yield* readTargetFile(root, target, 'stomme.toml')).toEqual({
+        kind: 'text',
+        text: configText,
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('reads stomme.toml of a project in a folder of the repository', () =>
+    Effect.gen(function* () {
+      const root = yield* repositoryWithTarget({
+        'app/stomme.toml': configText,
+        'stomme.toml': '',
+      });
+
+      const target = targetBranch(undefined, undefined);
+
+      expect(yield* readTargetFile(`${root}/app`, target, 'stomme.toml')).toEqual({
+        kind: 'text',
+        text: configText,
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('reports a target without stomme.toml', () =>
+    Effect.gen(function* () {
+      const root = yield* repositoryWithTarget({ 'README.md': '' });
+
+      expect(
+        yield* readTargetFile(root, targetBranch(undefined, undefined), 'stomme.toml'),
+      ).toEqual({
+        kind: 'missing',
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('reports stomme.toml of a project folder the target does not have as missing', () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* repositoryWithTarget({ 'README.md': '' });
+
+      yield* fileSystem.makeDirectory(join(root, 'app'));
+      yield* fileSystem.writeFileString(join(root, 'app/stomme.toml'), configText);
+
+      const read = yield* readTargetFile(
+        join(root, 'app'),
+        targetBranch(undefined, undefined),
+        'stomme.toml',
+      );
+
+      expect(read).toEqual({ kind: 'missing' });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('reports a target whose tree Git cannot read as unavailable, not missing', () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* repositoryWithTarget({ 'stomme.toml': configText });
+      const tree = yield* git(root, ['rev-parse', 'HEAD^{tree}']);
+
+      yield* fileSystem.remove(join(root, '.git/objects', tree.slice(0, 2), tree.slice(2)));
+
+      const read = yield* readTargetFile(root, targetBranch(undefined, undefined), 'stomme.toml');
+
+      expect(read.kind).toBe('unavailable');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('reports a remote-tracking ref that does not resolve', () =>
+    Effect.gen(function* () {
+      const root = yield* repositoryWithTarget({ 'stomme.toml': configText });
+
+      expect(
+        yield* readTargetFile(root, targetBranch(undefined, 'release'), 'stomme.toml'),
+      ).toEqual({
+        kind: 'unavailable',
+        reason: 'the ref `refs/remotes/origin/release` does not resolve',
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('does not take a tag named like the full remote-tracking ref', () =>
+    Effect.gen(function* () {
+      const root = yield* repositoryWithTarget({ 'stomme.toml': configText });
+
+      yield* git(root, ['update-ref', 'refs/tags/refs/remotes/origin/release', 'HEAD']);
+
+      expect(
+        yield* readTargetFile(root, targetBranch(undefined, 'release'), 'stomme.toml'),
+      ).toEqual({
+        kind: 'unavailable',
+        reason: 'the ref `refs/remotes/origin/release` does not resolve',
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('resolves --base as any revision expression', () =>
+    Effect.gen(function* () {
+      const root = yield* repositoryWithTarget({ 'stomme.toml': configText });
+
+      yield* git(root, ['update-ref', 'refs/tags/base', 'HEAD']);
+
+      expect(yield* readTargetFile(root, targetBranch('base', undefined), 'stomme.toml')).toEqual({
+        kind: 'text',
+        text: configText,
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('reports a folder outside a repository as unavailable', () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({ 'stomme.toml': configText });
+      const read = yield* readTargetFile(root, targetBranch(undefined, undefined), 'stomme.toml');
+
+      expect(read.kind).toBe('unavailable');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+});

@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import type { Problem } from '../problem.ts';
 import {
+  catchAllNameProblems,
+  classCandidates,
+  exportsOwnClass,
+  fileCaseProblems,
   entryOutsideProblems,
   folderNounProblems,
   indexFileProblems,
@@ -109,5 +113,184 @@ describe('testFileNameProblems', () => {
     const rules = testFileNameProblems(files).map(({ rule }) => rule);
 
     expect(rules).toContain('test-file-name');
+  });
+});
+
+describe('catchAllNameProblems', () => {
+  it.each(['shared', 'utils', 'helpers', 'common', 'types'])('reports a file named %s', (name) => {
+    const path = `src/${name}.ts`;
+
+    expect(found(catchAllNameProblems([path]))).toEqual([
+      [path, 'typescript-catch-all-name', `${name}.ts`],
+    ]);
+  });
+
+  it('reports a test of a catch-all file', () => {
+    const problems = catchAllNameProblems(['src/report/utils.test.ts']);
+
+    expect(found(problems)).toEqual([
+      ['src/report/utils.test.ts', 'typescript-catch-all-name', 'utils.test.ts'],
+    ]);
+  });
+
+  it('reports each catch-all folder that holds a TypeScript file once', () => {
+    const problems = catchAllNameProblems([
+      'src/shared/common/date.ts',
+      'src/shared/common/time.ts',
+    ]);
+
+    expect(found(problems)).toEqual([
+      ['src/shared', 'typescript-catch-all-name', 'shared'],
+      ['src/shared/common', 'typescript-catch-all-name', 'common'],
+    ]);
+  });
+
+  it.each([
+    { name: 'a name that starts with a catch-all', files: ['src/typesOf.ts'] },
+    { name: 'a declaration file', files: ['src/types.d.ts'] },
+    { name: 'a file of another language', files: ['src/utils.js'] },
+    { name: 'a catch-all folder without TypeScript', files: ['docs/shared/coding.md'] },
+    { name: 'a catch-all word with a capital', files: ['src/Types.ts'] },
+  ])('accepts $name', ({ files }) => {
+    expect(catchAllNameProblems(files)).toEqual([]);
+  });
+});
+
+describe('fileCaseProblems', () => {
+  const noClasses = new Set<string>();
+
+  it.each(['Report.ts', 'bad_name.ts', 'bad-name.ts', 'BAD.mts', 'List.tsx'])(
+    'reports %s that exports no class',
+    (name) => {
+      const path = `src/${name}`;
+
+      expect(found(fileCaseProblems([path], noClasses, false))).toEqual([
+        [path, 'typescript-file-case', name],
+      ]);
+    },
+  );
+
+  it('reports a test of a .tsx file outside a component layer', () => {
+    const files = ['src/List.tsx', 'src/List.test.ts'];
+
+    const paths = fileCaseProblems(files, noClasses, false).map(({ path }) => path);
+
+    expect(paths).toEqual(files);
+  });
+
+  it('reports a test whose only PascalCase owner is a support file', () => {
+    const files = ['src/Report.fixture.ts', 'src/Report.test.ts'];
+    const classes = new Set(['src/Report.fixture.ts']);
+
+    const paths = fileCaseProblems(files, classes, false).map(({ path }) => path);
+
+    expect(paths).toEqual(['src/Report.test.ts']);
+  });
+
+  it.each([
+    { name: 'a camelCase file', files: ['src/reportCard.ts'], classes: [] },
+    { name: 'a camelCase file with digits', files: ['src/base64.ts'], classes: [] },
+    { name: 'a config file', files: ['vite.config.ts'], classes: [] },
+    { name: 'a declaration file', files: ['src/Env.d.ts'], classes: [] },
+    { name: 'a file of another language', files: ['src/Bad_Name.js'], classes: [] },
+    { name: 'a PascalCase class file', files: ['src/Report.ts'], classes: ['src/Report.ts'] },
+    {
+      name: 'a test of a PascalCase class file',
+      files: ['src/Report.ts', 'src/Report.test.ts'],
+      classes: ['src/Report.ts'],
+    },
+    {
+      name: 'a behavior test of a PascalCase class file',
+      files: ['src/Report.ts', 'src/ReportTotals.test.ts'],
+      classes: ['src/Report.ts'],
+    },
+  ])('accepts $name', ({ files, classes }) => {
+    expect(fileCaseProblems(files, new Set(classes), false)).toEqual([]);
+  });
+
+  it('reports a PascalCase test whose owner exports no class', () => {
+    const problems = fileCaseProblems(['src/Report.ts', 'src/Report.test.ts'], noClasses, false);
+
+    expect(found(problems)).toEqual([
+      ['src/Report.ts', 'typescript-file-case', 'Report.ts'],
+      ['src/Report.test.ts', 'typescript-file-case', 'Report.test.ts'],
+    ]);
+  });
+
+  it.each([
+    { name: 'another stem', files: ['src/Ledger.ts', 'src/Report.test.ts'] },
+    { name: 'another folder', files: ['lib/Report.ts', 'src/Report.test.ts'] },
+  ])('reports a PascalCase test whose class file has $name', ({ files }) => {
+    const problems = fileCaseProblems(files, new Set([files[0] ?? '']), false);
+
+    expect(found(problems)).toEqual([
+      ['src/Report.test.ts', 'typescript-file-case', 'Report.test.ts'],
+    ]);
+  });
+
+  it('accepts a PascalCase .tsx file and its test when a layer names components', () => {
+    const problems = fileCaseProblems(['src/List.tsx', 'src/List.test.tsx'], noClasses, true);
+
+    expect(problems).toEqual([]);
+  });
+
+  it('accepts a test without JSX of a component when a layer names components', () => {
+    const problems = fileCaseProblems(['src/List.tsx', 'src/List.test.ts'], noClasses, true);
+
+    expect(problems).toEqual([]);
+  });
+
+  it('reports a PascalCase test whose only .tsx file beside it is a fixture', () => {
+    const files = ['tests/Card.fixture.tsx', 'tests/Card.test.ts'];
+
+    expect(found(fileCaseProblems(files, noClasses, true))).toEqual([
+      ['tests/Card.test.ts', 'typescript-file-case', 'Card.test.ts'],
+    ]);
+  });
+
+  it('still reports a PascalCase .ts file when a layer names components', () => {
+    const problems = fileCaseProblems(['src/Report.ts'], noClasses, true);
+
+    expect(found(problems)).toEqual([['src/Report.ts', 'typescript-file-case', 'Report.ts']]);
+  });
+});
+
+describe('classCandidates', () => {
+  it('lists the PascalCase TypeScript files that are not tests', () => {
+    const files = [
+      'src/Report.ts',
+      'src/Report.test.ts',
+      'src/report.ts',
+      'src/Env.d.ts',
+      'src/A.js',
+    ];
+
+    expect(classCandidates(files, false)).toEqual(['src/Report.ts']);
+  });
+
+  it('leaves out .tsx files when a layer names components', () => {
+    expect(classCandidates(['src/Button.tsx', 'src/Report.ts'], true)).toEqual(['src/Report.ts']);
+  });
+});
+
+describe('exportsOwnClass', () => {
+  it.each([
+    'export class Report {}',
+    'export default class Report extends Base {}',
+    'export abstract class Report {}',
+    'export default abstract class Report {}',
+    'export class\nReport {}',
+  ])('accepts %s in Report.ts', (text) => {
+    expect(exportsOwnClass('src/Report.ts', text)).toBe(true);
+  });
+
+  it.each([
+    'class Report {}',
+    'export class ReportCard {}',
+    'export class Report$ {}',
+    'export const Report = 1;',
+    'export class Ledger {}',
+  ])('rejects %s in Report.ts', (text) => {
+    expect(exportsOwnClass('src/Report.ts', text)).toBe(false);
   });
 });

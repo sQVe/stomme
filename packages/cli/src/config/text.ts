@@ -44,10 +44,12 @@ type TomlRead =
 
 type ModuleRowFile = NonNullable<ConfigFile['modules']>[string];
 
+export type ConfigViolation = NonNullable<ConfigFile['violations']>[number];
+
 export const docsFolder = 'docs';
 export const syncedFolder = 'docs/stomme';
 
-const readToml = (text: string): TomlRead => {
+export const readToml = (text: string): TomlRead => {
   try {
     return { kind: 'table', table: parseToml(text, { integersAsBigInt: true }) };
   } catch (error) {
@@ -61,12 +63,15 @@ const readToml = (text: string): TomlRead => {
   }
 };
 
-const violationProblems = (violations: NonNullable<ConfigFile['violations']>) => {
+export const violationIdentity = ({ path, rule, key }: ConfigViolation): string =>
+  JSON.stringify([path, rule, key]);
+
+const violationProblems = (violations: readonly ConfigViolation[]) => {
   const problems: string[] = [];
   const seen = new Set<string>();
 
   for (const { path, rule, key } of violations) {
-    const entry = JSON.stringify([path, rule, key]);
+    const entry = violationIdentity({ path, rule, key });
 
     if (!isRule(rule)) {
       problems.push(

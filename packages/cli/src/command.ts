@@ -1,7 +1,8 @@
 import { posix } from 'node:path';
 
-import { Effect, FileSystem } from 'effect';
-import type { Config, PlatformError, Schema } from 'effect';
+import { Config, Effect, FileSystem, Option } from 'effect';
+import type { PlatformError, Schema } from 'effect';
+import type { ChildProcessSpawner } from 'effect/process';
 
 import { checkProject } from './checkProject.ts';
 import { decodeUtf8 } from './decodeUtf8.ts';
@@ -27,6 +28,7 @@ import { writeGuides } from './sync/guides.ts';
 import { refusalMessage } from './sync/refusal.ts';
 import type { InstallationRefusal, SyncRefusal } from './sync/refusal.ts';
 import { syncProject } from './sync/sync.ts';
+import { targetBranch } from './targetBranch.ts';
 
 export interface CommandResult {
   readonly exitCode: number;
@@ -39,12 +41,18 @@ export interface CommandResult {
 type Command = (
   root: string,
   commandArguments: readonly string[],
-) => Effect.Effect<CommandResult, never, FileSystem.FileSystem | DirectoryEntries>;
+) => Effect.Effect<
+  CommandResult,
+  never,
+  FileSystem.FileSystem | DirectoryEntries | ChildProcessSpawner.ChildProcessSpawner
+>;
 
 const usage = [
-  'Usage: stomme <check|signals [--json]|sync|guides <dir>|init --name <name> [--layers <layers>]|ocr-coverage <result-file>>',
+  'Usage: stomme <check [--base <ref>]|signals [--json]|sync|guides <dir>|init --name <name> [--layers <layers>]|ocr-coverage <result-file>>',
   '',
-  'stomme check                      Check the project in the current directory.',
+  'stomme check [--base <ref>]       Check the project in the current directory. Recorded',
+  '                                  violations compare with <ref>, or by default with',
+  '                                  origin/$GITHUB_BASE_REF or origin/main.',
   'stomme signals [--json]           List structure signals for review, such as four files in',
   '                                  one folder that share a noun. Exits 0 when it can read the',
   '                                  project, even with signals.',
@@ -84,9 +92,15 @@ const failed = (lines: readonly string[]): CommandResult => ({ exitCode: 1, line
 
 const showUsage = Effect.succeed(failed([usage]));
 
-const check = (root: string) =>
-  readRelease.pipe(
-    Effect.flatMap((release) => checkProject(root, release)),
+const githubBaseRef = Config.option(Config.String('GITHUB_BASE_REF'));
+
+const check = (root: string, base: string | undefined) =>
+  Effect.all([readRelease, githubBaseRef]).pipe(
+    Effect.flatMap(([release, githubBase]) => {
+      const target = targetBranch(base, Option.getOrUndefined(githubBase));
+
+      return checkProject(root, release, target);
+    }),
     Effect.map((problems): CommandResult => {
       const lines = formatProblems(problems);
 
@@ -242,8 +256,20 @@ const withOneOperand =
     return hasOneOperand ? run(root, operand) : showUsage;
   };
 
+const checkCommand: Command = (root, commandArguments) => {
+  if (commandArguments.length === 0) {
+    return check(root, undefined);
+  }
+
+  const [flag, base = ''] = commandArguments;
+  const isRef = base !== '' && !base.startsWith('-');
+  const hasBase = commandArguments.length === 2 && flag === '--base' && isRef;
+
+  return hasBase ? check(root, base) : showUsage;
+};
+
 const commands = new Map<string | undefined, Command>([
-  ['check', withoutArguments(check)],
+  ['check', checkCommand],
   ['signals', signals],
   ['sync', withoutArguments(sync)],
   ['guides', withOneOperand((root, operand) => guides(pathFrom(root, operand)))],
@@ -255,7 +281,11 @@ const commands = new Map<string | undefined, Command>([
 export const runCommand = (
   commandArguments: readonly string[],
   root: string,
-): Effect.Effect<CommandResult, never, FileSystem.FileSystem | DirectoryEntries> => {
+): Effect.Effect<
+  CommandResult,
+  never,
+  FileSystem.FileSystem | DirectoryEntries | ChildProcessSpawner.ChildProcessSpawner
+> => {
   const [name, ...rest] = commandArguments;
   const command = commands.get(name);
 

@@ -62,18 +62,19 @@ export const rules = {
     },
   },
   'violation-stale': {
-    summary: 'Every entry in `[[violations]]` matches a reported problem.',
+    summary:
+      'Every entry in `[[violations]]` for a rule this package checks matches a reported problem.',
     owner: 'common',
     applies: '`stomme.toml` is valid',
     fields: ['violations'],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/violation.ts' },
   },
   'violation-growth': {
     summary: '`[[violations]]` does not grow against the target branch.',
     owner: 'common',
     applies: '`stomme.toml` is valid and has entries',
     fields: ['violations'],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/violation.ts' },
   },
   'weakened-test': {
     summary:
@@ -128,7 +129,7 @@ export const rules = {
     owner: 'common',
     applies: 'the project uses a framework that has a layer',
     fields: ['layers'],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/layerUse.ts' },
   },
   'adr-file-name': {
     summary: 'An ADR file is named `NNNN-slug.md` with a kebab-case slug.',
@@ -280,15 +281,15 @@ export const rules = {
       'A TypeScript file name is camelCase, or PascalCase for a file that mainly exports one class or one component that a selected layer names in PascalCase.',
     owner: 'typescript',
     applies: 'always',
-    fields: [],
-    enforcement: { kind: 'notPorted' },
+    fields: ['layers'],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/fileName/fileName.ts' },
   },
   'typescript-catch-all-name': {
     summary: 'A TypeScript file or folder is not named after a catch-all.',
     owner: 'typescript',
     applies: 'always',
     fields: [],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/fileName/fileName.ts' },
   },
   'no-index-file': {
     summary: 'Source folders hold no index files.',
