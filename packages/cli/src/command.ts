@@ -29,6 +29,7 @@ import { refusalMessage } from './sync/refusal.ts';
 import type { InstallationRefusal, SyncRefusal } from './sync/refusal.ts';
 import { syncProject } from './sync/sync.ts';
 import { targetBranch } from './targetBranch.ts';
+import { readDeletionApproval } from './weakenedTest/approval.ts';
 
 export interface CommandResult {
   readonly exitCode: number;
@@ -51,8 +52,9 @@ const usage = [
   'Usage: stomme <check [--base <ref>]|signals [--json]|sync|guides <dir>|init --name <name> [--layers <layers>]|ocr-coverage <result-file>>',
   '',
   'stomme check [--base <ref>]       Check the project in the current directory. Recorded',
-  '                                  violations compare with <ref>, or by default with',
-  '                                  origin/$GITHUB_BASE_REF or origin/main.',
+  '                                  violations and tests compare with the merge base of HEAD',
+  '                                  and <ref>, or by default origin/$GITHUB_BASE_REF or',
+  '                                  origin/main.',
   'stomme signals [--json]           List structure signals for review, such as four files in',
   '                                  one folder that share a noun. Exits 0 when it can read the',
   '                                  project, even with signals.',
@@ -94,13 +96,17 @@ const showUsage = Effect.succeed(failed([usage]));
 
 const githubBaseRef = Config.option(Config.String('GITHUB_BASE_REF'));
 
-const check = (root: string, base: string | undefined) =>
-  Effect.all([readRelease, githubBaseRef]).pipe(
-    Effect.flatMap(([release, githubBase]) => {
-      const target = targetBranch(base, Option.getOrUndefined(githubBase));
+const githubEventPath = Config.option(Config.String('GITHUB_EVENT_PATH'));
 
-      return checkProject(root, release, target);
-    }),
+const check = (root: string, base: string | undefined) =>
+  Effect.all([readRelease, githubBaseRef, githubEventPath]).pipe(
+    Effect.flatMap(([release, githubBase, eventPath]) =>
+      Effect.flatMap(readDeletionApproval(Option.getOrUndefined(eventPath)), (approved) => {
+        const target = targetBranch(base, Option.getOrUndefined(githubBase));
+
+        return checkProject(root, release, target, approved);
+      }),
+    ),
     Effect.map((problems): CommandResult => {
       const lines = formatProblems(problems);
 

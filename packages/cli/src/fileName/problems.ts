@@ -2,7 +2,7 @@ import { posix } from 'node:path';
 
 import { sourceExtensions } from '../config/text.ts';
 import type { Problem } from '../problem.ts';
-import { isInTestsFolder, isProduction, stemOf } from './sourceFiles.ts';
+import { isInTestsFolder, isProduction, isTypeScript, stemOf } from './sourceFiles.ts';
 
 const startsWithCapital = /^[A-Z]/u;
 
@@ -116,13 +116,6 @@ export const testFileNameProblems = (files: readonly string[]): Problem[] => {
 };
 
 const catchAllNames = new Set(['shared', 'utils', 'helpers', 'common', 'types']);
-
-const typeScriptFile = /\.(?:ts|tsx|mts|cts)$/u;
-
-const declarationFile = /\.d\.(?:ts|mts|cts)$/u;
-
-const isTypeScript = (path: string): boolean =>
-  typeScriptFile.test(path) && !declarationFile.test(path);
 
 // Every folder above the file, up to the root.
 const foldersOf = (path: string): string[] => {

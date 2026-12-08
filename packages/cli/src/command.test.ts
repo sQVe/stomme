@@ -751,3 +751,101 @@ it.effect('runCommand check compares with the branch that GITHUB_BASE_REF names'
     ]);
   }).pipe(Effect.provide(services)),
 );
+
+// A synced project whose working tree deletes a test case, skips another and adds a suppression,
+// against a target branch at the reference.
+const deletingRepository = Effect.fn('deletingRepository')(function* (
+  reference = 'refs/remotes/origin/main',
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+
+  const root = yield* writeProject({
+    ...completeProject,
+    'src/a.test.ts': "it('gone', f);\n",
+    'src/b.test.ts': "it('kept', f);\n",
+    'src/c.ts': 'export const c = 1;\n',
+  });
+
+  yield* runCommand(['sync'], root);
+  yield* initRepository(root);
+  const commit = yield* commitAll(root, 'target');
+  yield* git(root, ['update-ref', reference, commit]);
+  yield* fileSystem.writeFileString(join(root, 'src/a.test.ts'), '');
+  yield* fileSystem.writeFileString(join(root, 'src/b.test.ts'), "it.skip('kept', f);\n");
+  yield* fileSystem.writeFileString(join(root, 'src/c.ts'), '// @ts-ignore\nexport const c = 1;\n');
+
+  return root;
+});
+
+const markerLines = [
+  'stomme: src/b.test.ts:1: adds the test skip `it.skip(`; keep the test running [weakened-test]',
+  'stomme: src/c.ts:1: adds the suppression `// @ts-ignore`; fix the finding instead of hiding it [weakened-test]',
+];
+
+const weakenedLines = (lines: readonly string[]) =>
+  lines.filter((line) => line.endsWith('[weakened-test]'));
+
+const checkWithEvent = Effect.fn('checkWithEvent')(function* (labels: readonly string[]) {
+  const root = yield* deletingRepository();
+  const names = labels.map((name) => ({ name }));
+  const event = JSON.stringify({ pull_request: { labels: names } });
+  const eventFolder = yield* writeProject({ 'event.json': event });
+
+  const variables = ConfigProvider.fromEnvRecord({
+    GITHUB_EVENT_PATH: join(eventFolder, 'event.json'),
+  });
+
+  const check = runCommand(['check'], root);
+  const result = yield* Effect.provideService(check, ConfigProvider.ConfigProvider, variables);
+
+  return weakenedLines(result.lines);
+});
+
+it.effect('runCommand check reports a deleted test case in a pull request without the label', () =>
+  Effect.gen(function* () {
+    expect(yield* checkWithEvent(['bug'])).toEqual([
+      ...markerLines,
+      'stomme: src/a.test.ts: deletes the test case `gone` declared on line 1 where the change forked from `refs/remotes/origin/main`; keep the case, or label the pull request `stomme:deleted-tests` when its behavior is gone [weakened-test]',
+    ]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect(
+  'runCommand check accepts a deleted test case but no skip or suppression with the label',
+  () =>
+    Effect.gen(function* () {
+      expect(yield* checkWithEvent(['stomme:deleted-tests'])).toEqual(markerLines);
+    }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand check --base compares the test cases with that revision', () =>
+  Effect.gen(function* () {
+    const root = yield* deletingRepository('refs/tags/target');
+    const variables = ConfigProvider.fromEnvRecord({});
+    const check = runCommand(['check', '--base', 'target'], root);
+    const result = yield* Effect.provideService(check, ConfigProvider.ConfigProvider, variables);
+
+    expect(weakenedLines(result.lines)).toEqual([
+      ...markerLines,
+      'stomme: src/a.test.ts: deletes the test case `gone` declared on line 1 where the change forked from `target`; keep the case, or label the pull request `stomme:deleted-tests` when its behavior is gone [weakened-test]',
+    ]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand check reports a deleted test case when the event file is missing', () =>
+  Effect.gen(function* () {
+    const root = yield* deletingRepository();
+
+    const variables = ConfigProvider.fromEnvRecord({
+      GITHUB_EVENT_PATH: join(root, 'missing.json'),
+    });
+
+    const check = runCommand(['check'], root);
+    const result = yield* Effect.provideService(check, ConfigProvider.ConfigProvider, variables);
+
+    expect(weakenedLines(result.lines)).toEqual([
+      ...markerLines,
+      'stomme: src/a.test.ts: deletes the test case `gone` declared on line 1 where the change forked from `refs/remotes/origin/main`; keep the case, or label the pull request `stomme:deleted-tests` when its behavior is gone [weakened-test]',
+    ]);
+  }).pipe(Effect.provide(services)),
+);

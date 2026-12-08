@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import type { PlatformError } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process';
 
@@ -22,6 +22,12 @@ type Spawned<Value> = Effect.Effect<
   PlatformError.PlatformError,
   ChildProcessSpawner.ChildProcessSpawner
 >;
+
+// The target does not name a commit, or shares none with `HEAD`.
+export class TargetUnresolved extends Schema.TaggedError<
+  TargetUnresolved,
+  { readonly brand: unique symbol }
+>()('TargetUnresolved', { reason: Schema.String }) {}
 
 // GitHub sets `GITHUB_BASE_REF` to an empty string outside pull request runs.
 export const targetBranch = (
@@ -50,18 +56,57 @@ const resolveTracking = Effect.fn('resolveTracking')(function* (root: string, re
   return exitCode === 0 ? yield* resolveCommit(root, stdout.trim()) : undefined;
 });
 
-const resolveTarget = (root: string, { kind, reference }: TargetBranch) =>
-  kind === 'remoteTracking' ? resolveTracking(root, reference) : resolveCommit(root, reference);
+// The commit the change forked from: the merge base of `HEAD` and the target. Commits that the
+// target gained after the fork are not the change's, so a branch behind the target, or a release
+// tag checked after the target moved on, compares only its own work.
+export const resolveTarget = Effect.fn('resolveTarget')(function* (
+  root: string,
+  { kind, reference }: TargetBranch,
+): Effect.fn.Return<
+  string,
+  TargetUnresolved | PlatformError.PlatformError,
+  ChildProcessSpawner.ChildProcessSpawner
+> {
+  const commit =
+    kind === 'remoteTracking'
+      ? yield* resolveTracking(root, reference)
+      : yield* resolveCommit(root, reference);
+
+  if (commit === undefined) {
+    return yield* new TargetUnresolved({ reason: `the ref \`${reference}\` does not resolve` });
+  }
+
+  const mergeBase = yield* runGit(root, ['merge-base', 'HEAD', commit]);
+
+  // `git merge-base` exits 1 only when the histories share no commit.
+  if (mergeBase.exitCode === 1) {
+    return yield* new TargetUnresolved({
+      reason: `\`HEAD\` shares no commit with \`${reference}\``,
+    });
+  }
+
+  if (mergeBase.exitCode !== 0) {
+    return yield* new TargetUnresolved({
+      reason: `Git cannot find the merge base of \`HEAD\` and \`${reference}\``,
+    });
+  }
+
+  return mergeBase.stdout.trim();
+});
 
 // `./` makes the path relative to the project folder, which may sit inside a larger repository.
 // `ls-tree` prints nothing for a path the tree lacks, and fails when Git cannot read the tree, so a
 // damaged target never passes for one without the file.
-const readFileAt = Effect.fn('readFileAt')(function* (
+export const readFileAt = Effect.fn('readFileAt')(function* (
   root: string,
   commit: string,
   path: string,
   reference: string,
-) {
+): Effect.fn.Return<
+  TargetFile,
+  PlatformError.PlatformError,
+  ChildProcessSpawner.ChildProcessSpawner
+> {
   const unreadable = {
     kind: 'unavailable',
     reason: `cannot read \`${path}\` from \`${reference}\``,
@@ -85,35 +130,3 @@ const readFileAt = Effect.fn('readFileAt')(function* (
 
   return { kind: 'text', text: shown.stdout } satisfies TargetFile;
 });
-
-const readResolved = Effect.fn('readResolved')(function* (
-  root: string,
-  target: TargetBranch,
-  path: string,
-) {
-  const commit = yield* resolveTarget(root, target);
-
-  if (commit === undefined) {
-    const reason = `the ref \`${target.reference}\` does not resolve`;
-
-    return { kind: 'unavailable', reason } satisfies TargetFile;
-  }
-
-  return yield* readFileAt(root, commit, path, target.reference);
-});
-
-// Reads a file of the project from the target branch. A target that does not resolve, or a `git`
-// that cannot run, makes the file unavailable, so the caller reports it instead of failing.
-export const readTargetFile = (
-  root: string,
-  target: TargetBranch,
-  path: string,
-): Effect.Effect<TargetFile, never, ChildProcessSpawner.ChildProcessSpawner> =>
-  readResolved(root, target, path).pipe(
-    Effect.catch((error) =>
-      Effect.succeed<TargetFile>({
-        kind: 'unavailable',
-        reason: `could not run \`git\`: ${error.message}`,
-      }),
-    ),
-  );

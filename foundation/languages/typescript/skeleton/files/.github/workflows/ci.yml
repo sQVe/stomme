@@ -3,7 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
+  # `labeled` and `unlabeled` rerun the check when the `stomme:deleted-tests` label changes.
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   contents: read

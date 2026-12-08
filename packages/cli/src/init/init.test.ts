@@ -76,7 +76,7 @@ it.effect.each(selections)(
           yield* initProject(root, { name: 'demo', layers: selected }, release);
 
           return {
-            problems: yield* checkProject(root, release, targetBranch(undefined, undefined)),
+            problems: yield* checkProject(root, release, targetBranch(undefined, undefined), false),
             files: yield* textsIn(root),
           };
         }),

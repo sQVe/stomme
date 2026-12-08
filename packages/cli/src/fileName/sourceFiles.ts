@@ -7,6 +7,14 @@ import { entryKind } from '../pathKind.ts';
 
 const typeScriptName = /^[^.]+\.(?:ts|tsx|mts|cts)$/u;
 
+const typeScriptFile = /\.(?:ts|tsx|mts|cts)$/u;
+
+const declarationFile = /\.d\.(?:ts|mts|cts)$/u;
+
+// A TypeScript source, so not a declaration file.
+export const isTypeScript = (path: string): boolean =>
+  typeScriptFile.test(path) && !declarationFile.test(path);
+
 // The part of a file name before its first dot.
 export const stemOf = (path: string): string => posix.basename(path).split('.')[0] ?? '';
 
@@ -27,7 +35,8 @@ const skippedFolders = new Set([
   'skeleton',
 ]);
 
-const isSkipped = (name: string): boolean => name.startsWith('.') || skippedFolders.has(name);
+export const isSkippedFolder = (name: string): boolean =>
+  name.startsWith('.') || skippedFolders.has(name);
 
 // A folder below the root that the user cannot read or search holds no source this check could
 // read, such as a database volume another user owns. A folder that another process removes during
@@ -72,7 +81,7 @@ export const readSourceFiles = Effect.fn('readSourceFiles')(function* (
         files.push(path);
       }
 
-      if (kind === 'directory' && !isSkipped(name)) {
+      if (kind === 'directory' && !isSkippedFolder(name)) {
         pending.push(path);
       }
     }

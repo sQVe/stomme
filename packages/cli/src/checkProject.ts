@@ -13,36 +13,64 @@ import { checkRequiredParts } from './requiredParts.ts';
 import { checkRoles } from './role.ts';
 import { checkPackageManifest, checkSynced } from './sync/check.ts';
 import type { Release } from './sync/foundation.ts';
-import { readTargetFile } from './targetBranch.ts';
+import { readFileAt, resolveTarget } from './targetBranch.ts';
 import type { TargetBranch } from './targetBranch.ts';
 import { applyViolations, growthProblems } from './violation.ts';
+import { checkWeakenedTests, unresolvedTargetProblems } from './weakenedTest/weakenedTest.ts';
 import { checkWorkflowPins } from './workflowPin.ts';
 
 const adrFolder = 'docs/adr';
 
-// Reads the target branch only when there are entries, so a project without recorded violations
-// needs no fetched target.
+// Reads the target's `stomme.toml` only when there are entries.
 const checkGrowth = Effect.fn('checkGrowth')(function* (
   root: string,
   violations: readonly Violation[],
-  target: TargetBranch,
+  commit: string,
+  reference: string,
 ) {
   if (violations.length === 0) {
     return [];
   }
 
-  const targetConfig = yield* readTargetFile(root, target, configFile);
+  const targetConfig = yield* readFileAt(root, commit, configFile, reference);
 
-  return growthProblems(violations, targetConfig, target.reference);
+  return growthProblems(violations, targetConfig, reference);
 });
 
+// Both checks against the target branch compare with one resolved commit, so a target that does
+// not resolve is one `weakened-test` problem, and a project with no history yet passes both.
+const checkTarget = Effect.fn('checkTarget')(
+  function* (
+    root: string,
+    target: TargetBranch,
+    violations: readonly Violation[],
+    deletionsApproved: boolean,
+  ) {
+    const { reference } = target;
+    const commit = yield* resolveTarget(root, target);
+    const weakened = yield* checkWeakenedTests(root, commit, reference, deletionsApproved);
+    const growth = yield* checkGrowth(root, violations, commit, reference);
+
+    return { weakened, growth };
+  },
+  (effect, root, target) =>
+    Effect.catchTag(effect, 'TargetUnresolved', (unresolved) =>
+      Effect.map(unresolvedTargetProblems(root, target.reference, unresolved), (weakened) => ({
+        weakened,
+        growth: [],
+      })),
+    ),
+);
+
 // Runs the check of every rule this package enforces, against the release that `stomme sync`
-// writes and the target branch the change merges into. A check that reads `stomme.toml` runs only
+// writes and the target branch the change merges into. `deletionsApproved` lets the change delete
+// test cases. A check that reads `stomme.toml` runs only
 // for a valid one, because a broken file names no roles and no layers to check.
 export const checkProject = Effect.fn('checkProject')(function* (
   root: string,
   release: Release,
   target: TargetBranch,
+  deletionsApproved: boolean,
 ): Effect.fn.Return<
   Problem[],
   PlatformError.PlatformError,
@@ -65,6 +93,13 @@ export const checkProject = Effect.fn('checkProject')(function* (
   const moduleRowProblems =
     config === undefined ? [] : yield* checkModuleRowPaths(root, config.modules);
 
+  const violations = config?.violations ?? [];
+
+  const { weakened, growth } =
+    config === undefined
+      ? { weakened: [], growth: [] }
+      : yield* checkTarget(root, target, violations, deletionsApproved);
+
   const problems = [
     ...installationProblems(installation),
     ...syncedProblems,
@@ -76,10 +111,8 @@ export const checkProject = Effect.fn('checkProject')(function* (
     ...workflowPinProblems,
     ...fileNameProblems,
     ...layerUseProblems,
+    ...weakened,
   ];
-
-  const violations = config?.violations ?? [];
-  const growth = yield* checkGrowth(root, violations, target);
 
   return [...applyViolations(problems, violations), ...growth];
 });

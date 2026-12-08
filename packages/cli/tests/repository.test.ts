@@ -13,17 +13,17 @@ import { readFoundation, readRelease } from '../src/sync/foundation.ts';
 import { renderOcrRules } from '../src/sync/ocrRules.ts';
 import { readProjectRules } from '../src/sync/projectRulesFile.ts';
 import { targetBranch } from '../src/targetBranch.ts';
+import { readDeletionApproval } from '../src/weakenedTest/approval.ts';
 import { repositoryRoot } from './repositoryRoot.ts';
 
+// Reads the target branch and the approval from the environment that `stomme check` reads, so a
+// labeled or stacked pull request gets the same result in this test as in `check:stomme`.
 it.effect('stomme passes its own check', () =>
   Effect.gen(function* () {
-    const ownCheck = readRelease.pipe(
-      Effect.flatMap((release) =>
-        checkProject(repositoryRoot, release, targetBranch(undefined, undefined)),
-      ),
-    );
-
-    const problems = yield* ownCheck;
+    const release = yield* readRelease;
+    const target = targetBranch(undefined, process.env['GITHUB_BASE_REF']);
+    const approved = yield* readDeletionApproval(process.env['GITHUB_EVENT_PATH']);
+    const problems = yield* checkProject(repositoryRoot, release, target, approved);
 
     expect(problems).toEqual([]);
   }).pipe(Effect.provide(NodeServices.layer)),

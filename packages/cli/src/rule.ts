@@ -82,7 +82,7 @@ export const rules = {
     owner: 'common',
     applies: '`stomme.toml` is valid',
     fields: [],
-    enforcement: { kind: 'notPorted' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/weakenedTest/weakenedTest.ts' },
   },
   'required-part': {
     summary:
