@@ -42,6 +42,61 @@ imports = ["alpha"]
 `,
 );
 
+const workspaceRoot = projectRoot(
+  `${configHeader}
+[modules.a]
+path = "lib/a"
+open = true
+
+[modules.b]
+path = "lib/b"
+open = true
+
+[modules.x]
+path = "packages/x/src"
+open = true
+
+[modules.y]
+path = "packages/y/src"
+open = true
+
+[modules.helpers]
+path = "packages/fixtures/lib/helpers"
+imports = ["store"]
+
+[modules.store]
+path = "packages/fixtures/lib/store"
+`,
+);
+
+for (const name of ['x', 'y', 'fixtures']) {
+  const packageRoot = join(workspaceRoot, 'packages', name);
+
+  mkdirSync(packageRoot, { recursive: true });
+  writeFileSync(join(packageRoot, 'package.json'), '{}\n');
+}
+
+const fixturePackageRoot = join(workspaceRoot, 'packages/fixtures/lib/helpers/fixtures/app');
+
+mkdirSync(fixturePackageRoot, { recursive: true });
+writeFileSync(join(fixturePackageRoot, 'package.json'), '{}\n');
+
+const nestedProjectRoot = join(workspaceRoot, 'fixtures/project');
+
+mkdirSync(nestedProjectRoot, { recursive: true });
+
+writeFileSync(
+  join(nestedProjectRoot, 'stomme.toml'),
+  `${configHeader}
+[modules.helpers]
+path = "lib/helpers"
+imports = ["store"]
+
+[modules.store]
+path = "lib/store"
+`,
+);
+
 const singleFileRoot = projectRoot(
   `${configHeader}
 [modules."check/config"]
@@ -160,6 +215,16 @@ const tauFile = (path: string) => join(tauRoot, path);
 ruleTester.run('module-boundaries', moduleBoundariesRule, {
   valid: [
     {
+      name: 'lets a fixture outside src import a private file',
+      code: "import { value } from '../../store/internal.ts';\n\nexport const fake = value;",
+      filename: join(workspaceRoot, 'packages/fixtures/lib/helpers/fixtures/fake.ts'),
+    },
+    {
+      name: 'lets a fixture containing a package outside src import a private file',
+      code: "import { value } from '../../../../store/internal.ts';\n\nexport const fake = value;",
+      filename: join(fixturePackageRoot, 'lib/fake.ts'),
+    },
+    {
       name: 'reports nothing without a stomme.toml',
       code: 'export const value = 1;',
       filename: join(noConfigRoot, 'src/example.ts'),
@@ -230,7 +295,7 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       filename: join(crossingRoot, 'src/alpha.ts'),
     },
     {
-      name: 'ignores a target outside the source root',
+      name: 'ignores a target above src that no module owns',
       code: "import { value } from '../outside.js';\n\nexport const result = value;",
       filename: join(crossingRoot, 'src/alpha.ts'),
     },
@@ -441,6 +506,30 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       code: "import { beta } from './beta.js';\n\nexport const value = beta;",
       filename: join(crossingRoot, 'src/alpha.ts'),
       errors: [{ messageId: 'notAllowed', data: { source: 'alpha', target: 'beta' } }],
+    },
+    {
+      name: 'reports a forbidden import between modules outside src',
+      code: "import { b } from '../b/b.ts';\n\nexport const a = b;",
+      filename: join(workspaceRoot, 'lib/a/a.ts'),
+      errors: [{ messageId: 'notAllowed', data: { source: 'a', target: 'b' } }],
+    },
+    {
+      name: 'reports a forbidden relative import between workspace packages',
+      code: "import { y } from '../../y/src/y.ts';\n\nexport const x = y;",
+      filename: join(workspaceRoot, 'packages/x/src/x.ts'),
+      errors: [{ messageId: 'notAllowed', data: { source: 'x', target: 'y' } }],
+    },
+    {
+      name: 'checks production imports outside src in a package named fixtures',
+      code: "import { value } from '../store/internal.ts';\n\nexport const helper = value;",
+      filename: join(workspaceRoot, 'packages/fixtures/lib/helpers/helpers.ts'),
+      errors: [{ messageId: 'private', data: { folder: 'store', file: 'internal' } }],
+    },
+    {
+      name: 'ignores fixture folders above the project config when classifying support files',
+      code: "import { value } from '../store/internal.ts';\n\nexport const helper = value;",
+      filename: join(nestedProjectRoot, 'lib/helpers/helpers.ts'),
+      errors: [{ messageId: 'private', data: { folder: 'store', file: 'internal' } }],
     },
     {
       name: 'reports a type import that crosses the table, naming the edge',
