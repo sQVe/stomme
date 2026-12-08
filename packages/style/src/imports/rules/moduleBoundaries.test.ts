@@ -257,7 +257,7 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       filename: join(crossingRoot, 'src/alpha.ts'),
     },
     {
-      name: 'ignores a target outside the source root',
+      name: 'ignores a target above src that no module owns',
       code: "import { value } from '../outside.js';\n\nexport const result = value;",
       filename: join(crossingRoot, 'src/alpha.ts'),
     },
