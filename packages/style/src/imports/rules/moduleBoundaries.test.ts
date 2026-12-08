@@ -42,6 +42,33 @@ imports = ["alpha"]
 `,
 );
 
+const workspaceRoot = projectRoot(
+  `${configHeader}
+[modules.a]
+path = "lib/a"
+open = true
+
+[modules.b]
+path = "lib/b"
+open = true
+
+[modules.x]
+path = "packages/x/src"
+open = true
+
+[modules.y]
+path = "packages/y/src"
+open = true
+`,
+);
+
+for (const name of ['x', 'y']) {
+  const packageRoot = join(workspaceRoot, 'packages', name);
+
+  mkdirSync(packageRoot, { recursive: true });
+  writeFileSync(join(packageRoot, 'package.json'), '{}\n');
+}
+
 const singleFileRoot = projectRoot(
   `${configHeader}
 [modules."check/config"]
@@ -441,6 +468,18 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       code: "import { beta } from './beta.js';\n\nexport const value = beta;",
       filename: join(crossingRoot, 'src/alpha.ts'),
       errors: [{ messageId: 'notAllowed', data: { source: 'alpha', target: 'beta' } }],
+    },
+    {
+      name: 'reports a forbidden import between modules outside src',
+      code: "import { b } from '../b/b.ts';\n\nexport const a = b;",
+      filename: join(workspaceRoot, 'lib/a/a.ts'),
+      errors: [{ messageId: 'notAllowed', data: { source: 'a', target: 'b' } }],
+    },
+    {
+      name: 'reports a forbidden relative import between workspace packages',
+      code: "import { y } from '../../y/src/y.ts';\n\nexport const x = y;",
+      filename: join(workspaceRoot, 'packages/x/src/x.ts'),
+      errors: [{ messageId: 'notAllowed', data: { source: 'x', target: 'y' } }],
     },
     {
       name: 'reports a type import that crosses the table, naming the edge',

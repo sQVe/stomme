@@ -208,12 +208,6 @@ export const moduleBoundariesRule: Rule = {
       };
     }
 
-    const sourceRoot = sourceRootOf(filename);
-
-    if (sourceRoot === undefined) {
-      return {};
-    }
-
     const { config } = result;
 
     if (config.modules.size === 0) {
@@ -223,8 +217,15 @@ export const moduleBoundariesRule: Rule = {
     const modules = locateModules(config);
     const ownPath = stripExtension(filename);
     const ownModule = moduleOf(modules, filename);
-    const support = isSupportFile(sourceRoot, filename);
-    const sourceName = ownModule?.row.name ?? ownPath.slice(sourceRoot.length + 1);
+    const sourceRoot = sourceRootOf(filename);
+
+    if (sourceRoot === undefined && ownModule === undefined) {
+      return {};
+    }
+
+    const relativeRoot = sourceRoot ?? config.root;
+    const support = isSupportFile(relativeRoot, filename);
+    const sourceName = ownModule?.row.name ?? ownPath.slice(relativeRoot.length + 1);
     const allowedTargets = permittedTargetsOf(config, ownModule, support);
 
     const checkPrivateFile = (node: ESTree.Node, target: LocatedModule, targetPath: string) => {
@@ -252,11 +253,6 @@ export const moduleBoundariesRule: Rule = {
     const checkTarget = (node: ESTree.Node, specifier: string) => {
       const resolvedPath = posix.normalize(posix.join(posix.dirname(filename), specifier));
       const targetPath = stripExtension(resolvedPath);
-
-      if (!targetPath.startsWith(`${sourceRoot}/`)) {
-        return;
-      }
-
       const target = moduleOf(modules, resolvedPath);
 
       if (!support && target !== undefined) {
@@ -298,7 +294,7 @@ export const moduleBoundariesRule: Rule = {
           context.report({
             node,
             messageId: 'unknownFile',
-            data: { file: filename.slice(sourceRoot.length + 1) },
+            data: { file: filename.slice(relativeRoot.length + 1) },
           });
         }
       },
