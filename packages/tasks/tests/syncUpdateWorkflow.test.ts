@@ -55,6 +55,15 @@ it.effect('declares an optional after-sync command for callers', () =>
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect('stops the sync when the after-sync command fails', () =>
+  Effect.gen(function* () {
+    const { jobs } = yield* readSyncWorkflow();
+    const afterSync = workflowStep(jobs.sync.steps, 'Run the after-sync command');
+
+    expect(afterSync, syncWorkflowPath).not.toHaveProperty('continue-on-error');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect('gates every sync step on the required checks and inputs', () =>
   Effect.gen(function* () {
     const { jobs } = yield* readSyncWorkflow();
