@@ -51,11 +51,16 @@ const sourceRootOf = (path: string): string | undefined => {
   return index === -1 ? undefined : segments.slice(0, index + 1).join('/');
 };
 
-const isSupportFile = (root: string, path: string, outsideSourceRoot: boolean): boolean => {
+const isSupportFile = (
+  projectRoot: string,
+  sourceRoot: string | undefined,
+  path: string,
+): boolean => {
   if (/\.test\.tsx?$/.test(path)) {
     return true;
   }
 
+  const root = sourceRoot ?? projectRoot;
   const directory = posix.dirname(path);
   const relativeDirectory = posix.relative(root, directory);
   const segments = relativeDirectory.split('/');
@@ -65,7 +70,7 @@ const isSupportFile = (root: string, path: string, outsideSourceRoot: boolean): 
       return false;
     }
 
-    if (!outsideSourceRoot) {
+    if (sourceRoot !== undefined) {
       return true;
     }
 
@@ -232,14 +237,13 @@ export const moduleBoundariesRule: Rule = {
     const ownPath = stripExtension(filename);
     const ownModule = moduleOf(modules, filename);
     const sourceRoot = sourceRootOf(filename);
-    const outsideSourceRoot = sourceRoot === undefined;
 
-    if (outsideSourceRoot && ownModule === undefined) {
+    if (sourceRoot === undefined && ownModule === undefined) {
       return {};
     }
 
     const relativeRoot = sourceRoot ?? config.root;
-    const support = isSupportFile(relativeRoot, filename, outsideSourceRoot);
+    const support = isSupportFile(config.root, sourceRoot, filename);
     const sourceName = ownModule?.row.name ?? ownPath.slice(relativeRoot.length + 1);
     const allowedTargets = permittedTargetsOf(config, ownModule, support);
 
