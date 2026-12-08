@@ -1,5 +1,57 @@
 # @sqve/stomme
 
+## 0.6.0
+
+### Minor Changes
+
+- [#179](https://github.com/sQVe/stomme/pull/179)
+  [`71c6f57`](https://github.com/sQVe/stomme/commit/71c6f5797aadb49e24f8d1a0a5ed65c1a591628f) Thanks
+  [@sQVe](https://github.com/sQVe)! - `stomme check` now enforces `typescript-file-case` and
+  `typescript-catch-all-name` again. A TypeScript file name must be camelCase, or PascalCase when
+  the file exports a class of that name. A test of such a class file, or of a `.tsx` component, may
+  be PascalCase too. With the `react` layer selected, `.tsx` files are left to that layer. A
+  TypeScript file or a folder that holds TypeScript files must not be named `shared`, `utils`,
+  `helpers`, `common` or `types`. The check no longer reads `skeleton`, `vendor` or `target`
+  folders.
+
+- [#183](https://github.com/sQVe/stomme/pull/183)
+  [`183e8f0`](https://github.com/sQVe/stomme/commit/183e8f04831b13850b8c9212cd721c99196621c0) Thanks
+  [@sQVe](https://github.com/sQVe)! - `adr-file-name` now requires a kebab-case slug, as the shared
+  file-name ADR states. A file such as `0024-New_Decision.md` fails the check.
+
+- [#179](https://github.com/sQVe/stomme/pull/179)
+  [`71c6f57`](https://github.com/sQVe/stomme/commit/71c6f5797aadb49e24f8d1a0a5ed65c1a591628f) Thanks
+  [@sQVe](https://github.com/sQVe)! - `stomme check` now enforces `layer-declared` again. A project
+  must list the layer of each framework it uses: `effect` or `react` for a dependency in the root
+  `package.json`, `pi` for a `pi` field in it, and `herdr` for a `mod.json` beside a `main.ts`.
+
+- [#183](https://github.com/sQVe/stomme/pull/183)
+  [`183e8f0`](https://github.com/sQVe/stomme/commit/183e8f04831b13850b8c9212cd721c99196621c0) Thanks
+  [@sQVe](https://github.com/sQVe)! - `adr-index-entry` now reports a list item in the ADR index's
+  Index section that holds text but no link, such as `- 0024: New decision`. A list item with nested
+  items may still name a topic.
+
+- [#179](https://github.com/sQVe/stomme/pull/179)
+  [`71c6f57`](https://github.com/sQVe/stomme/commit/71c6f5797aadb49e24f8d1a0a5ed65c1a591628f) Thanks
+  [@sQVe](https://github.com/sQVe)! - `stomme check` now enforces `violation-stale` and
+  `violation-growth` again. An entry in `[[violations]]` that matches no problem fails the check.
+  When the list has entries, the check reads `stomme.toml` from the target branch and fails each
+  entry that the target does not record. The new `check --base <ref>` names the target. Without it,
+  the check uses `refs/remotes/origin/$GITHUB_BASE_REF`, or `refs/remotes/origin/main`. CI must
+  fetch the target branch.
+
+### Patch Changes
+
+- [#180](https://github.com/sQVe/stomme/pull/180)
+  [`b622175`](https://github.com/sQVe/stomme/commit/b62217552e29d97716aeb929b0230527c5b44510) Thanks
+  [@sQVe](https://github.com/sQVe)! - `stomme check` now allows projects with `"private": true` in
+  their root `package.json` to omit `LICENSE`.
+
+- [#183](https://github.com/sQVe/stomme/pull/183)
+  [`183e8f0`](https://github.com/sQVe/stomme/commit/183e8f04831b13850b8c9212cd721c99196621c0) Thanks
+  [@sQVe](https://github.com/sQVe)! - `adr-retired-number` reads the four-digit number in a Retired
+  table cell, so a cell written as `ADR 0011` still blocks a new ADR from reusing `0011`.
+
 ## 0.5.1
 
 ### Patch Changes
