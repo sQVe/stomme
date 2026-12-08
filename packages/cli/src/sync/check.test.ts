@@ -11,7 +11,7 @@ import { fixtureRelease } from '../../tests/fixtureRelease.ts';
 import { pathsAndRules } from '../../tests/pathsAndRules.ts';
 import { writeProject } from '../../tests/writeProject.ts';
 import { parseConfig } from '../config/text.ts';
-import { checkPackagePins, checkSynced } from './check.ts';
+import { checkPackageManifest, checkSynced } from './check.ts';
 import type { Release } from './foundation.ts';
 import { syncProject } from './sync.ts';
 
@@ -409,7 +409,9 @@ const pinsChecked = Effect.fn('pinsChecked')(function* (
 
   yield* change(root);
 
-  return pathsAndRules(yield* checkPackagePins(root, fixtureRelease.packagePins));
+  const manifest = yield* checkPackageManifest(root, fixtureRelease.packagePins);
+
+  return pathsAndRules(manifest.problems);
 });
 
 const pinReported = [['package.json', 'package-pin']];
@@ -421,7 +423,7 @@ it.effect.each([
     text: '{"dependencies":{"@sqve/mutation":"0.2.0"}}',
   },
   { name: 'text that is not JSON', text: '{ not json' },
-])('checkPackagePins reports a package.json with $name', ({ text }) =>
+])('checkPackageManifest reports a package.json with $name', ({ text }) =>
   Effect.gen(function* () {
     const result = yield* pinsChecked({ 'package.json': text });
 
@@ -437,7 +439,7 @@ it.effect.each([
   },
   { name: 'a symbolic link where the file belongs', change: linkAway('package.json') },
   { name: 'a file that is not valid UTF-8', change: writeBytes('package.json', invalidUtf8) },
-])('checkPackagePins reports package.json for $name', ({ change }) =>
+])('checkPackageManifest reports package.json for $name', ({ change }) =>
   Effect.gen(function* () {
     const result = yield* pinsChecked({ 'package.json': pinnedManifest }, change);
 
@@ -445,7 +447,7 @@ it.effect.each([
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect('checkPackagePins accepts the pins of the release and a byte order mark', () =>
+it.effect('checkPackageManifest accepts the pins of the release and a byte order mark', () =>
   Effect.gen(function* () {
     const result = yield* pinsChecked({ 'package.json': `﻿${pinnedManifest}` });
 
@@ -453,7 +455,7 @@ it.effect('checkPackagePins accepts the pins of the release and a byte order mar
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect('checkPackagePins reports nothing for a project without a package.json', () =>
+it.effect('checkPackageManifest reports nothing for a project without a package.json', () =>
   Effect.gen(function* () {
     const result = yield* pinsChecked({ 'stomme.toml': configText });
 

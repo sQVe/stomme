@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { findPackagePinProblems, pinPackages } from './packagePins.ts';
+import { inspectPackageManifest, pinPackages } from './packagePins.ts';
 
 const pins = { '@sqve/stomme-style': '1.0.0', '@sqve/mutation': '0.2.0' };
 
@@ -48,7 +48,7 @@ it.each([
 });
 
 const problemCount = (manifest: unknown) =>
-  findPackagePinProblems(JSON.stringify(manifest), pins).length;
+  inspectPackageManifest(JSON.stringify(manifest), pins).problems.length;
 
 it.each([
   { name: 'another version', manifest: { dependencies: { '@sqve/mutation': '0.1.1' } } },
@@ -57,11 +57,11 @@ it.each([
     manifest: { devDependencies: { '@sqve/stomme-style': '^1.0.0' } },
   },
   { name: 'a version that is not a string', manifest: { dependencies: { '@sqve/mutation': 2 } } },
-])('findPackagePinProblems reports a stomme package with $name', ({ manifest }) => {
+])('inspectPackageManifest reports a stomme package with $name', ({ manifest }) => {
   expect(problemCount(manifest)).toBe(1);
 });
 
-it('findPackagePinProblems reports each unpinned package in each dependency field', () => {
+it('inspectPackageManifest reports each unpinned package in each dependency field', () => {
   const manifest = {
     dependencies: { '@sqve/mutation': '0.1.0', '@sqve/stomme-style': '0.9.0' },
     devDependencies: { '@sqve/mutation': '0.1.0', '@sqve/stomme-style': '1.0.0' },
@@ -75,8 +75,8 @@ it.each([
   { name: 'a JSON array', text: '[]' },
   { name: 'dependencies that are not an object', text: '{"dependencies":"x"}' },
   { name: 'devDependencies that are an array', text: '{"devDependencies":[]}' },
-])('findPackagePinProblems reports $name', ({ text }) => {
-  expect(findPackagePinProblems(text, pins)).toHaveLength(1);
+])('inspectPackageManifest reports $name', ({ text }) => {
+  expect(inspectPackageManifest(text, pins).problems).toHaveLength(1);
 });
 
 it.each([
@@ -93,12 +93,12 @@ it.each([
     name: 'names a stomme package outside the dependency fields',
     manifest: { peerDependencies: { '@sqve/mutation': '0.1.0' }, '@sqve/mutation': '0.1.0' },
   },
-])('findPackagePinProblems accepts a manifest that $name', ({ manifest }) => {
+])('inspectPackageManifest accepts a manifest that $name', ({ manifest }) => {
   expect(problemCount(manifest)).toBe(0);
 });
 
-it('findPackagePinProblems reports a non-string pin as a broken manifest', () => {
+it('inspectPackageManifest reports a non-string pin as a broken manifest', () => {
   const text = '{"dependencies":{"@sqve/stomme-style":1,"@sqve/mutation":"0.1.0"}}';
 
-  expect(findPackagePinProblems(text, pins)).toMatchObject([{ kind: 'broken' }]);
+  expect(inspectPackageManifest(text, pins).problems).toMatchObject([{ kind: 'broken' }]);
 });
