@@ -38,9 +38,7 @@ const packageRootOf = (directory: string): string | undefined => {
   return found;
 };
 
-const sourceRootOf = (path: string): string | undefined => {
-  const packageRoot = packageRootOf(posix.dirname(path));
-
+const sourceRootOf = (path: string, packageRoot: string | undefined): string | undefined => {
   if (packageRoot !== undefined) {
     return path.startsWith(`${packageRoot}/src/`) ? `${packageRoot}/src` : undefined;
   }
@@ -194,7 +192,8 @@ export const moduleBoundariesRule: Rule = {
   },
   create(context) {
     const filename = context.filename.replaceAll('\\', '/');
-    const result = findConfig(posix.dirname(filename));
+    const directory = posix.dirname(filename);
+    const result = findConfig(directory);
 
     if (result === undefined) {
       return {};
@@ -217,13 +216,17 @@ export const moduleBoundariesRule: Rule = {
     const modules = locateModules(config);
     const ownPath = stripExtension(filename);
     const ownModule = moduleOf(modules, filename);
-    const sourceRoot = sourceRootOf(filename);
+    const packageRoot = packageRootOf(directory);
+    const sourceRoot = sourceRootOf(filename, packageRoot);
 
     if (sourceRoot === undefined && ownModule === undefined) {
       return {};
     }
 
-    const relativeRoot = sourceRoot ?? config.root;
+    const fixtureRoot =
+      packageRoot?.startsWith(`${config.root}/`) === true ? packageRoot : config.root;
+
+    const relativeRoot = sourceRoot ?? fixtureRoot;
     const support = isSupportFile(relativeRoot, filename);
     const sourceName = ownModule?.row.name ?? ownPath.slice(relativeRoot.length + 1);
     const allowedTargets = permittedTargetsOf(config, ownModule, support);

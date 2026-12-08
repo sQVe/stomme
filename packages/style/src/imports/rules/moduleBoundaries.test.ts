@@ -59,10 +59,17 @@ open = true
 [modules.y]
 path = "packages/y/src"
 open = true
+
+[modules.helpers]
+path = "packages/fixtures/lib/helpers"
+imports = ["store"]
+
+[modules.store]
+path = "packages/fixtures/lib/store"
 `,
 );
 
-for (const name of ['x', 'y']) {
+for (const name of ['x', 'y', 'fixtures']) {
   const packageRoot = join(workspaceRoot, 'packages', name);
 
   mkdirSync(packageRoot, { recursive: true });
@@ -186,6 +193,11 @@ const tauFile = (path: string) => join(tauRoot, path);
 
 ruleTester.run('module-boundaries', moduleBoundariesRule, {
   valid: [
+    {
+      name: 'lets a fixture outside src import a private file',
+      code: "import { value } from '../../store/internal.ts';\n\nexport const fake = value;",
+      filename: join(workspaceRoot, 'packages/fixtures/lib/helpers/fixtures/fake.ts'),
+    },
     {
       name: 'reports nothing without a stomme.toml',
       code: 'export const value = 1;',
@@ -480,6 +492,12 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       code: "import { y } from '../../y/src/y.ts';\n\nexport const x = y;",
       filename: join(workspaceRoot, 'packages/x/src/x.ts'),
       errors: [{ messageId: 'notAllowed', data: { source: 'x', target: 'y' } }],
+    },
+    {
+      name: 'checks production imports outside src in a package named fixtures',
+      code: "import { value } from '../store/internal.ts';\n\nexport const helper = value;",
+      filename: join(workspaceRoot, 'packages/fixtures/lib/helpers/helpers.ts'),
+      errors: [{ messageId: 'private', data: { folder: 'store', file: 'internal' } }],
     },
     {
       name: 'reports a type import that crosses the table, naming the edge',
