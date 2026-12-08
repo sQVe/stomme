@@ -476,3 +476,42 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
+
+it.effect(
+  'refreshes the lockfile when a workspace package manifest changes',
+  () =>
+    Effect.gen(function* () {
+      const { jobs } = yield* readSyncWorkflow();
+      const script = stepScript(jobs.sync.steps, 'lockfile');
+      const fileSystem = yield* FileSystem.FileSystem;
+
+      const root = yield* writeProject({
+        'package.json': '{ "devDependencies": { "@sqve/stomme": "0.5.0" } }\n',
+        'packages/site/package.json': '{ "dependencies": { "react": "19.0.0" } }\n',
+        'pnpm-lock.yaml': "lockfileVersion: '9.0'\n",
+      });
+
+      yield* git(root, ['init', '--quiet']);
+      yield* git(root, ['add', '--all']);
+      yield* git(root, ['commit', '--quiet', '-m', 'Update package']);
+
+      yield* fileSystem.writeFileString(
+        join(root, 'packages/site/package.json'),
+        '{ "dependencies": { "react": "19.1.0" } }\n',
+      );
+
+      const output = join(root, 'output');
+      const process = yield* runScript(root, script, { GITHUB_OUTPUT: output });
+
+      const result = {
+        exitCode: process.exitCode,
+        output: yield* fileSystem.readFileString(output),
+      };
+
+      expect(result, `${syncWorkflowPath}: jobs.sync.steps.lockfile`).toEqual({
+        exitCode: 0,
+        output: 'kind=pnpm\n',
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
