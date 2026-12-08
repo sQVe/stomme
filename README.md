@@ -91,14 +91,14 @@ jobs:
       app-private-key: ${{ secrets.STOMME_APP_PRIVATE_KEY }}
 ```
 
-The workflow also takes an optional `after-sync` input: a shell command that runs after `stomme sync`
-and the guides refresh, before the lockfile refresh. The job commits the files it writes with the
-rest of the sync, so a project that renders files from the synced guides keeps them current on the
-Renovate branch. The command runs in Bash with `-eo pipefail`, like a `run` step with `shell: bash`, and a failure
-fails the sync. It runs in the sync job, which has Node 24 and a read-only token and no secrets, and
-it runs before any project dependencies are installed, so it may use only Node and the files in the
-repository. Git leaves out files it ignores, so the command must not write its output to an ignored
-path:
+The workflow also takes an optional `after-sync` input: a shell command that runs after `stomme
+sync` and the guides refresh, before the lockfile refresh. The job commits the files it writes with
+the rest of the sync, so a project that renders files from the synced guides keeps them current on
+the Renovate branch. The command runs in Bash with `-eo pipefail`, like a `run` step with `shell:
+bash`, and a failure fails the sync. It runs in the sync job, which has a read-only token and no
+secrets. It runs before any project dependencies are installed, so it can use only Node 24, the
+pinned `stomme` command, the runner's tools and the files in the repository. Git leaves out files it
+ignores, so the command must not write its output to an ignored path:
 
 ```yaml
 name: Sync stomme
