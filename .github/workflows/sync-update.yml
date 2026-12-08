@@ -209,7 +209,7 @@ jobs:
         id: lockfile
         if: steps.guard.outputs.run == 'true' && steps.check.outputs.run == 'true'
         run: |
-          if git diff --quiet HEAD -- ':(glob)**/package.json'; then
+          if [ -z "$(git status --porcelain --untracked-files=all -- ':(glob)**/package.json')" ]; then
             echo "kind=none" >> "$GITHUB_OUTPUT"
           elif [ -f pnpm-lock.yaml ] && [ -f bun.lock ]; then
             echo "found both pnpm-lock.yaml and bun.lock; keep one" >&2
