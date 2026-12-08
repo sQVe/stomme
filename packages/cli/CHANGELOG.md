@@ -1,5 +1,35 @@
 # @sqve/stomme
 
+## 0.7.0
+
+### Minor Changes
+
+- [#185](https://github.com/sQVe/stomme/pull/185)
+  [`2b9489c`](https://github.com/sQVe/stomme/commit/2b9489ce0f74563e69daa2ea4b38e3c519047748) Thanks
+  [@sQVe](https://github.com/sQVe)! - The reusable sync workflow takes an optional `after-sync`
+  input: a shell command it runs after `stomme sync` and commits the files it writes with the sync.
+  A project that renders files from the synced guides can refresh them on the Renovate branch, so CI
+  does not fail there.
+
+- [#181](https://github.com/sQVe/stomme/pull/181)
+  [`b0adee9`](https://github.com/sQVe/stomme/commit/b0adee9d38f76e9632ead486bbd3d0da3dfaacda) Thanks
+  [@sQVe](https://github.com/sQVe)! - `stomme check` now enforces `weakened-test` again. A change
+  may not add a test skip or a lint or type-check suppression, or delete a test case, against the
+  target branch. To delete a test case with the behavior it covered, label the pull request
+  `stomme:deleted-tests`. The check reads the label from `GITHUB_EVENT_PATH`, so a project's CI must
+  list the `labeled` and `unlabeled` pull request types. The TypeScript starter's `ci.yml` now does.
+
+  `weakened-test` and `violation-growth` compare with the merge base of `HEAD` and the target
+  branch. A branch behind the target, or a release tag checked after `main` moved on, no longer
+  reports the target's newer tests or entries.
+
+### Patch Changes
+
+- [#187](https://github.com/sQVe/stomme/pull/187)
+  [`8e061f4`](https://github.com/sQVe/stomme/commit/8e061f48a5539a79e035f26bcaf3d032f22e8ad0) Thanks
+  [@sQVe](https://github.com/sQVe)! - `stomme-imports/module-boundaries` checks configured modules
+  outside `src/` and relative imports between modules in different workspace packages.
+
 ## 0.6.0
 
 ### Minor Changes
