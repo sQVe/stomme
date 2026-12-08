@@ -38,7 +38,9 @@ const packageRootOf = (directory: string): string | undefined => {
   return found;
 };
 
-const sourceRootOf = (path: string, packageRoot: string | undefined): string | undefined => {
+const sourceRootOf = (path: string): string | undefined => {
+  const packageRoot = packageRootOf(posix.dirname(path));
+
   if (packageRoot !== undefined) {
     return path.startsWith(`${packageRoot}/src/`) ? `${packageRoot}/src` : undefined;
   }
@@ -49,14 +51,28 @@ const sourceRootOf = (path: string, packageRoot: string | undefined): string | u
   return index === -1 ? undefined : segments.slice(0, index + 1).join('/');
 };
 
-const isSupportFile = (sourceRoot: string, path: string): boolean => {
+const isSupportFile = (root: string, path: string, outsideSourceRoot: boolean): boolean => {
   if (/\.test\.tsx?$/.test(path)) {
     return true;
   }
 
-  const relative = path.slice(sourceRoot.length + 1);
+  const directory = posix.dirname(path);
+  const relativeDirectory = posix.relative(root, directory);
+  const segments = relativeDirectory.split('/');
 
-  return relative.split('/').slice(0, -1).includes('fixtures');
+  return segments.some((segment, index) => {
+    if (segment !== 'fixtures') {
+      return false;
+    }
+
+    if (!outsideSourceRoot) {
+      return true;
+    }
+
+    const packageFile = posix.join(root, ...segments.slice(0, index + 1), 'package.json');
+
+    return !existsSync(packageFile);
+  });
 };
 
 const locateModule = (config: ProjectConfig, row: ModuleRow): LocatedModule => {
@@ -192,8 +208,7 @@ export const moduleBoundariesRule: Rule = {
   },
   create(context) {
     const filename = context.filename.replaceAll('\\', '/');
-    const directory = posix.dirname(filename);
-    const result = findConfig(directory);
+    const result = findConfig(posix.dirname(filename));
 
     if (result === undefined) {
       return {};
@@ -216,18 +231,15 @@ export const moduleBoundariesRule: Rule = {
     const modules = locateModules(config);
     const ownPath = stripExtension(filename);
     const ownModule = moduleOf(modules, filename);
-    const packageRoot = packageRootOf(directory);
-    const sourceRoot = sourceRootOf(filename, packageRoot);
+    const sourceRoot = sourceRootOf(filename);
+    const outsideSourceRoot = sourceRoot === undefined;
 
-    if (sourceRoot === undefined && ownModule === undefined) {
+    if (outsideSourceRoot && ownModule === undefined) {
       return {};
     }
 
-    const fixtureRoot =
-      packageRoot?.startsWith(`${config.root}/`) === true ? packageRoot : config.root;
-
-    const relativeRoot = sourceRoot ?? fixtureRoot;
-    const support = isSupportFile(relativeRoot, filename);
+    const relativeRoot = sourceRoot ?? config.root;
+    const support = isSupportFile(relativeRoot, filename, outsideSourceRoot);
     const sourceName = ownModule?.row.name ?? ownPath.slice(relativeRoot.length + 1);
     const allowedTargets = permittedTargetsOf(config, ownModule, support);
 

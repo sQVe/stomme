@@ -76,6 +76,27 @@ for (const name of ['x', 'y', 'fixtures']) {
   writeFileSync(join(packageRoot, 'package.json'), '{}\n');
 }
 
+const fixturePackageRoot = join(workspaceRoot, 'packages/fixtures/lib/helpers/fixtures/app');
+
+mkdirSync(fixturePackageRoot, { recursive: true });
+writeFileSync(join(fixturePackageRoot, 'package.json'), '{}\n');
+
+const nestedProjectRoot = join(workspaceRoot, 'fixtures/project');
+
+mkdirSync(nestedProjectRoot, { recursive: true });
+
+writeFileSync(
+  join(nestedProjectRoot, 'stomme.toml'),
+  `${configHeader}
+[modules.helpers]
+path = "lib/helpers"
+imports = ["store"]
+
+[modules.store]
+path = "lib/store"
+`,
+);
+
 const singleFileRoot = projectRoot(
   `${configHeader}
 [modules."check/config"]
@@ -197,6 +218,11 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       name: 'lets a fixture outside src import a private file',
       code: "import { value } from '../../store/internal.ts';\n\nexport const fake = value;",
       filename: join(workspaceRoot, 'packages/fixtures/lib/helpers/fixtures/fake.ts'),
+    },
+    {
+      name: 'lets a fixture containing a package outside src import a private file',
+      code: "import { value } from '../../../../store/internal.ts';\n\nexport const fake = value;",
+      filename: join(fixturePackageRoot, 'lib/fake.ts'),
     },
     {
       name: 'reports nothing without a stomme.toml',
@@ -497,6 +523,12 @@ ruleTester.run('module-boundaries', moduleBoundariesRule, {
       name: 'checks production imports outside src in a package named fixtures',
       code: "import { value } from '../store/internal.ts';\n\nexport const helper = value;",
       filename: join(workspaceRoot, 'packages/fixtures/lib/helpers/helpers.ts'),
+      errors: [{ messageId: 'private', data: { folder: 'store', file: 'internal' } }],
+    },
+    {
+      name: 'ignores fixture folders above the project config when classifying support files',
+      code: "import { value } from '../store/internal.ts';\n\nexport const helper = value;",
+      filename: join(nestedProjectRoot, 'lib/helpers/helpers.ts'),
       errors: [{ messageId: 'private', data: { folder: 'store', file: 'internal' } }],
     },
     {
