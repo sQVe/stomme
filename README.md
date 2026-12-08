@@ -54,6 +54,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   sync:
@@ -80,6 +81,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   sync:
@@ -98,7 +100,8 @@ the Renovate branch. The command runs in Bash with `-eo pipefail`, like a `run` 
 bash`, and a failure fails the sync. It runs in the sync job, which has a read-only token and no
 secrets. It runs before any project dependencies are installed, so it can use only Node 24, the
 pinned `stomme` command, the runner's tools and the files in the repository. Git leaves out files it
-ignores, so the command must not write its output to an ignored path:
+ignores, so the command must not write its output to an ignored path. The input needs v0.6.0 or
+later:
 
 ```yaml
 name: Sync stomme
@@ -109,10 +112,11 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   sync:
-    uses: sQVe/stomme/.github/workflows/sync-update.yml@<commit> # v0.2.14
+    uses: sQVe/stomme/.github/workflows/sync-update.yml@<commit> # v0.6.0
     with:
       after-sync: node scripts/syncGlobalRules.ts
     secrets:
