@@ -44,12 +44,34 @@ it.effect('declares an optional guides directory for callers', () =>
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect('declares an optional after-sync command for callers', () =>
+  Effect.gen(function* () {
+    const workflow = yield* readSyncWorkflow();
+
+    expect(workflow.on.workflow_call.inputs?.['after-sync'], syncWorkflowPath).toEqual({
+      required: false,
+      type: 'string',
+    });
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('stops the sync when the after-sync command fails', () =>
+  Effect.gen(function* () {
+    const { jobs } = yield* readSyncWorkflow();
+    const afterSync = workflowStep(jobs.sync.steps, 'Run the after-sync command');
+
+    expect(jobs.sync, `${syncWorkflowPath}: jobs.sync`).not.toHaveProperty('continue-on-error');
+    expect(afterSync, syncWorkflowPath).not.toHaveProperty('continue-on-error');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect('gates every sync step on the required checks and inputs', () =>
   Effect.gen(function* () {
     const { jobs } = yield* readSyncWorkflow();
     const guarded = "steps.guard.outputs.run == 'true'";
     const checked = `${guarded} && steps.check.outputs.run == 'true'`;
     const guides = `${checked} && inputs['guides-directory'] != ''`;
+    const afterSync = `${checked} && inputs['after-sync'] != ''`;
     const pnpm = `${checked} && steps.lockfile.outputs.kind == 'pnpm'`;
     const bun = `${checked} && steps.lockfile.outputs.kind == 'bun'`;
     const changed = `${checked} && steps.commit.outputs.changed == 'true'`;
@@ -74,6 +96,7 @@ it.effect('gates every sync step on the required checks and inputs', () =>
       ['Check the guides directory', guides],
       ['Write the guides', guides],
       ['Check the written guides', guides],
+      ['Run the after-sync command', afterSync],
       ['lockfile', checked],
       ['pnpm/action-setup', pnpm],
       ['Refresh the pnpm lockfile', pnpm],

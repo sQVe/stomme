@@ -14,8 +14,9 @@ import {
   stepScript,
   syncWorkflowPath,
   updateBranch,
+  workflowStep,
 } from './syncUpdateWorkflow.ts';
-import { git, runScript } from './syncWorkflowProcess.ts';
+import { git, runScript, runWorkflowProcess } from './syncWorkflowProcess.ts';
 
 interface PinnedInstall {
   readonly exitCode: number;
@@ -372,6 +373,184 @@ it.effect.each(refusals)(
         npm: undefined,
         searchPath: '',
         created: ['.keep'],
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'commits the files the after-sync command writes',
+  () =>
+    Effect.gen(function* () {
+      const { jobs } = yield* readSyncWorkflow();
+      const afterSync = workflowStep(jobs.sync.steps, 'Run the after-sync command');
+      const commit = stepScript(jobs.sync.steps, 'commit');
+
+      const root = yield* writeProject({ 'src/index.ts': 'export const value = 0;\n' });
+      yield* git(root, ['init', '--quiet']);
+      yield* git(root, ['add', '--', 'src/index.ts']);
+      yield* git(root, ['commit', '--quiet', '-m', 'Update package']);
+      const expected = yield* git(root, ['rev-parse', 'HEAD']);
+
+      const ran = yield* runScript(root, afterSync.run ?? '', {
+        AFTER_SYNC: 'mkdir -p docs/rules && printf "rendered\\n" > docs/rules/rules.md',
+      });
+
+      const committed = yield* runScript(root, commit, {
+        EXPECTED_SHA: expected,
+        GITHUB_OUTPUT: join(root, 'output'),
+      });
+
+      const result = {
+        ran: ran.exitCode,
+        committed: committed.exitCode,
+        files: yield* git(root, ['show', '--name-only', '--format=', 'HEAD']),
+        text: (yield* runWorkflowProcess(root, 'git', ['show', 'HEAD:docs/rules/rules.md'])).stdout,
+      };
+
+      expect(afterSync.env, syncWorkflowPath).toEqual({
+        AFTER_SYNC: `\${{ inputs['after-sync'] }}`,
+      });
+
+      expect(result, `${syncWorkflowPath}: jobs.sync.steps`).toEqual({
+        ran: 0,
+        committed: 0,
+        files: 'docs/rules/rules.md',
+        text: 'rendered\n',
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'fails the sync when the after-sync command fails',
+  () =>
+    Effect.gen(function* () {
+      const { jobs } = yield* readSyncWorkflow();
+      const afterSync = stepScript(jobs.sync.steps, 'Run the after-sync command');
+      const root = yield* writeProject({ output: '' });
+
+      const ran = yield* runScript(root, afterSync, { AFTER_SYNC: 'exit 3' });
+      const piped = yield* runScript(root, afterSync, { AFTER_SYNC: 'false | true' });
+
+      expect([ran.exitCode, piped.exitCode], syncWorkflowPath).toEqual([3, 1]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'refreshes the lockfile when a staged change pins a package',
+  () =>
+    Effect.gen(function* () {
+      const { jobs } = yield* readSyncWorkflow();
+      const script = stepScript(jobs.sync.steps, 'lockfile');
+      const fileSystem = yield* FileSystem.FileSystem;
+
+      const root = yield* writeProject({
+        'package.json': '{ "devDependencies": { "@sqve/stomme": "0.5.0" } }\n',
+        'pnpm-lock.yaml': "lockfileVersion: '9.0'\n",
+      });
+
+      yield* git(root, ['init', '--quiet']);
+      yield* git(root, ['add', '--all']);
+      yield* git(root, ['commit', '--quiet', '-m', 'Update package']);
+
+      yield* fileSystem.writeFileString(
+        join(root, 'package.json'),
+        '{ "devDependencies": { "@sqve/stomme": "0.5.1" } }\n',
+      );
+
+      yield* git(root, ['add', '--', 'package.json']);
+      const output = join(root, 'output');
+      const process = yield* runScript(root, script, { GITHUB_OUTPUT: output });
+
+      const result = {
+        exitCode: process.exitCode,
+        output: yield* fileSystem.readFileString(output),
+      };
+
+      expect(result, `${syncWorkflowPath}: jobs.sync.steps.lockfile`).toEqual({
+        exitCode: 0,
+        output: 'kind=pnpm\n',
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'refreshes the lockfile when a new package manifest is untracked',
+  () =>
+    Effect.gen(function* () {
+      const { jobs } = yield* readSyncWorkflow();
+      const script = stepScript(jobs.sync.steps, 'lockfile');
+      const fileSystem = yield* FileSystem.FileSystem;
+
+      const root = yield* writeProject({
+        'package.json': '{ "devDependencies": { "@sqve/stomme": "0.5.0" } }\n',
+        'pnpm-lock.yaml': "lockfileVersion: '9.0'\n",
+      });
+
+      yield* git(root, ['init', '--quiet']);
+      yield* git(root, ['add', '--all']);
+      yield* git(root, ['commit', '--quiet', '-m', 'Update package']);
+
+      yield* fileSystem.makeDirectory(join(root, 'packages/docs'), { recursive: true });
+
+      yield* fileSystem.writeFileString(
+        join(root, 'packages/docs/package.json'),
+        '{ "dependencies": { "react": "19.0.0" } }\n',
+      );
+
+      const output = join(root, 'output');
+      const process = yield* runScript(root, script, { GITHUB_OUTPUT: output });
+
+      const result = {
+        exitCode: process.exitCode,
+        output: yield* fileSystem.readFileString(output),
+      };
+
+      expect(result, `${syncWorkflowPath}: jobs.sync.steps.lockfile`).toEqual({
+        exitCode: 0,
+        output: 'kind=pnpm\n',
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'refreshes the lockfile when a workspace package manifest changes',
+  () =>
+    Effect.gen(function* () {
+      const { jobs } = yield* readSyncWorkflow();
+      const script = stepScript(jobs.sync.steps, 'lockfile');
+      const fileSystem = yield* FileSystem.FileSystem;
+
+      const root = yield* writeProject({
+        'package.json': '{ "devDependencies": { "@sqve/stomme": "0.5.0" } }\n',
+        'packages/site/package.json': '{ "dependencies": { "react": "19.0.0" } }\n',
+        'pnpm-lock.yaml': "lockfileVersion: '9.0'\n",
+      });
+
+      yield* git(root, ['init', '--quiet']);
+      yield* git(root, ['add', '--all']);
+      yield* git(root, ['commit', '--quiet', '-m', 'Update package']);
+
+      yield* fileSystem.writeFileString(
+        join(root, 'packages/site/package.json'),
+        '{ "dependencies": { "react": "19.1.0" } }\n',
+      );
+
+      const output = join(root, 'output');
+      const process = yield* runScript(root, script, { GITHUB_OUTPUT: output });
+
+      const result = {
+        exitCode: process.exitCode,
+        output: yield* fileSystem.readFileString(output),
+      };
+
+      expect(result, `${syncWorkflowPath}: jobs.sync.steps.lockfile`).toEqual({
+        exitCode: 0,
+        output: 'kind=pnpm\n',
       });
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,

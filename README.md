@@ -54,6 +54,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   sync:
@@ -80,12 +81,44 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   sync:
     uses: sQVe/stomme/.github/workflows/sync-update.yml@<commit> # v0.2.14
     with:
       guides-directory: docs/guides
+    secrets:
+      app-id: ${{ secrets.STOMME_APP_ID }}
+      app-private-key: ${{ secrets.STOMME_APP_PRIVATE_KEY }}
+```
+
+The workflow also takes an optional `after-sync` input: a shell command that runs after `stomme
+sync` and the guides refresh, before the lockfile refresh. The job commits the files it writes with
+the rest of the sync, so a project that renders files from the synced guides keeps them current on
+the Renovate branch. The command runs in Bash with `-eo pipefail`, like a `run` step with `shell:
+bash`, and a failure fails the sync. It runs in the sync job, which has a read-only token and no
+secrets. It runs before any project dependencies are installed, so it can use only Node 24, the
+pinned `stomme` command, the runner's tools and the files in the repository. Git leaves out files it
+ignores, so the command must not write its output to an ignored path. The input needs v0.6.0 or
+later, so use the commit of tag `v0.6.0` or a later release in place of `<commit>`:
+
+```yaml
+name: Sync stomme
+
+on:
+  push:
+    branches: [renovate/stomme]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  sync:
+    uses: sQVe/stomme/.github/workflows/sync-update.yml@<commit> # v0.6.0
+    with:
+      after-sync: node scripts/syncGlobalRules.ts
     secrets:
       app-id: ${{ secrets.STOMME_APP_ID }}
       app-private-key: ${{ secrets.STOMME_APP_PRIVATE_KEY }}

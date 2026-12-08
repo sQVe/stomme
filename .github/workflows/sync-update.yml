@@ -6,6 +6,9 @@ on:
       guides-directory:
         required: false
         type: string
+      after-sync:
+        required: false
+        type: string
     secrets:
       app-id:
         required: true
@@ -197,11 +200,16 @@ jobs:
           printf '%s\n' "$ignored"
           echo "::error::Git ignores files inside the guides directory, so the sync cannot commit the guides: $GUIDES_DIRECTORY"
           exit 1
+      - name: Run the after-sync command
+        if: steps.guard.outputs.run == 'true' && steps.check.outputs.run == 'true' && inputs['after-sync'] != ''
+        env:
+          AFTER_SYNC: ${{ inputs['after-sync'] }}
+        run: bash --noprofile --norc -eo pipefail -c "$AFTER_SYNC"
       - name: Detect the lockfile
         id: lockfile
         if: steps.guard.outputs.run == 'true' && steps.check.outputs.run == 'true'
         run: |
-          if git diff --quiet -- package.json; then
+          if [ -z "$(git status --porcelain --untracked-files=all -- ':(glob)**/package.json')" ]; then
             echo "kind=none" >> "$GITHUB_OUTPUT"
           elif [ -f pnpm-lock.yaml ] && [ -f bun.lock ]; then
             echo "found both pnpm-lock.yaml and bun.lock; keep one" >&2
