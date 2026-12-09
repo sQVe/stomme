@@ -3,19 +3,18 @@
 ## Set up
 
 1. Use a Linux environment with Git, Bash, GNU core utilities, tar, and unzip. Install
-   [mise](https://mise.jdx.dev) 2026.12.5 or later and put it on `PATH`.
+   [mise](https://mise.jdx.dev) at or above the minimum in [mise.toml](../mise.toml) and
+   put it on `PATH`.
 2. Review [mise.toml](../mise.toml) and run these commands from the repository root:
 
    ```sh
-   mise trust mise.toml
-   sh scripts/install-check-tools.sh
-   mise exec -- pnpm install --frozen-lockfile
+   sh scripts/setup-checks.sh
    ```
 
    mise installs Node, pnpm, Bun, typos, Taplo, jq, prek, ShellCheck, and Go. It builds
    actionlint from the pinned commit with the pinned Go compiler. The installer uses the lockfile
    for the repository's tools. Bun runs the packed style tests, and jq runs in the workflow tests.
-   The T3 worktree setup runs these same commands.
+   The T3 worktree setup and CI use this same script.
 3. Run `mise exec -- prek install` if you want the Git hooks.
 
 The full suite is exercised on Linux x64. The lockfile also records Linux arm64 and macOS

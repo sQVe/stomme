@@ -31,10 +31,7 @@ jobs:
           install: false
           cache_save_post: true
       - name: Install check tools and workspace dependencies
-        run: |
-          mise trust mise.toml
-          sh scripts/install-check-tools.sh
-          mise exec -- pnpm install --frozen-lockfile
+        run: sh scripts/setup-checks.sh
       - run: mise exec -- pnpm run check:tools
       - run: mise exec -- pnpm run check:stomme
 
@@ -53,8 +50,5 @@ jobs:
           install: false
           cache_save_post: true
       - name: Install check tools and workspace dependencies
-        run: |
-          mise trust mise.toml
-          sh scripts/install-check-tools.sh
-          mise exec -- pnpm install --frozen-lockfile
+        run: sh scripts/setup-checks.sh
       - run: mise exec -- pnpm run check:packages

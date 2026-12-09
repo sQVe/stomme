@@ -3,7 +3,7 @@
   "scripts": [
     {
       "name": "Setup worktree",
-      "command": "mise trust mise.toml && sh scripts/install-check-tools.sh && mise exec -- pnpm install --frozen-lockfile",
+      "command": "sh scripts/setup-checks.sh",
       "icon": "configure",
       "runOnWorktreeCreate": true
     },
