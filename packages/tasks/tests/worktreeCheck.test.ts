@@ -43,6 +43,9 @@ it.effect('the T3 setup installs only tools selected by the repository config', 
   'config get --file mise.toml tools')
     printf '%s\\n' 'pnpm = "12.3.4"' '"aqua:koalaman/shellcheck" = "0.9.0"' ;;
   'install --locked pnpm@12.3.4 aqua:koalaman/shellcheck@0.9.0') exit 0 ;;
+  'which --tool pnpm@12.3.4 pnpm'|'which pnpm') printf '/pinned/pnpm\\n' ;;
+  'which --tool aqua:koalaman/shellcheck@0.9.0 shellcheck'|'which shellcheck')
+    printf '/pinned/shellcheck\\n' ;;
   'exec -- pnpm install --frozen-lockfile') printf 'workspace installed\\n' ;;
   *) exit 25 ;;
 esac`,
@@ -90,6 +93,35 @@ esac`,
       expect(result.exitCode).toBe(27);
       expect(pnpmRan).toBe(false);
     }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('the preflight refuses an active executable outside the lockfile', () =>
+  Effect.gen(function* () {
+    const mise = yield* fakeTool(
+      `case "$*" in
+  'config get --file mise.toml tools') printf '%s\\n' 'node = "24.23.0"' ;;
+  'install --locked --dry-run-code node@24.23.0') exit 0 ;;
+  'which --tool node@24.23.0 node') printf '/pinned/node\\n' ;;
+  'which node') printf '/override/node\\n' ;;
+  *) exit 25 ;;
+esac`,
+      'mise',
+    );
+
+    const toolPath = [dirname(mise), '/bin'].join(delimiter);
+
+    const result = yield* runProcess(
+      '/bin/sh',
+      ['scripts/install-check-tools.sh', '--dry-run-code'],
+      {
+        cwd: repositoryRoot,
+        env: { PATH: toolPath },
+      },
+    );
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain('Expected /pinned/node');
+  }).pipe(Effect.provide(NodeServices.layer)),
 );
 
 it.effect('the installer refuses to start mise install without any repository tool pins', () =>

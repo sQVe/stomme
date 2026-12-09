@@ -31,4 +31,21 @@ if [ "$#" -eq "${argument_count}" ]; then
   exit 1
 fi
 
-exec mise install --locked "$@"
+mise install --locked "$@"
+shift "${argument_count}"
+
+for request in "$@"; do
+  tool=${request%@*}
+  executable=${tool##*/}
+  pinned_path=$(mise which --tool "${request}" "${executable}")
+
+  if ! active_path=$(mise which "${executable}"); then
+    printf 'mise could not select %s. Check for a mise version override.\n' "${request}" >&2
+    exit 1
+  fi
+
+  if [ "${active_path}" != "${pinned_path}" ]; then
+    printf 'Expected %s for %s, but mise selected %s.\n' "${pinned_path}" "${executable}" "${active_path}" >&2
+    exit 1
+  fi
+done

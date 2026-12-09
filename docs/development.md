@@ -23,7 +23,7 @@ options. A minimal Linux environment needs a loader and libraries compatible wit
 tools.
 
 The checkout's mise configuration selects tools from `mise.toml`. Store personal tool pins in
-your usual global configuration.
+your usual global configuration. The installer checks that the active executables match the pins.
 
 When changing a tool pin, run
 `mise lock --platform linux-x64,linux-arm64,macos-x64,macos-arm64` and commit the tool
