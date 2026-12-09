@@ -33,7 +33,8 @@ that".
   Its name is the project's choice.
 - The table lists each module and the modules it may use. A new shared production file joins a listed
   module or the change adds a row.
-- Test support under `tests/` needs no module row. Production code must not import it.
+- Test support under a project or package's `tests/` folder beside `src/` needs no module row.
+- Production code must not import test support. This project rule is outside the module-table check.
 - An edge that keeps the table's directions is a table edit. An edge that reverses a listed direction
   needs a project ADR.
 - When the check reports a use, change the table or the module list instead of silencing the check.

@@ -202,7 +202,8 @@ export const rules = {
     },
   },
   'module-listed': {
-    summary: 'Every source file belongs to a module in the module table.',
+    summary:
+      'A source file under `src/` belongs to a module unless it is a `.test.ts` or `.test.tsx` file or is under `fixtures/`.',
     owner: 'common',
     applies: 'the project has a module table',
     fields: ['modules'],
@@ -318,7 +319,7 @@ export const rules = {
   },
   'one-file-folder': {
     summary:
-      'A module that owns one production source file is a flat file. Exclude files claimed by a row with a longer path.',
+      'A module that owns one production source file is a flat file. Exclude files claimed by a row with a longer path. A flat file still follows `entry-outside-folder`.',
     owner: 'typescript',
     applies: 'always',
     fields: [],
