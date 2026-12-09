@@ -19,10 +19,12 @@ mutation testing as advice.
 
 ### Toolchain
 
-- `packageManager` pins pnpm, and `pnpm-lock.yaml` is the only lockfile.
+- `pnpm-lock.yaml` records the workspace dependencies. `mise.toml` pins the contributor
+  tools, and `mise.lock` records their release artifacts. `packageManager` names the same pnpm
+  version for package manager resolution.
 - Each package lints, formats, typechecks, builds, and tests itself as
   [ADR 0007](./0007-toolchain.md) describes.
-- The root `mise.toml` pins actionlint.
+- mise builds actionlint from its pinned source revision with the pinned Go compiler.
 
 ### The full check
 
@@ -32,18 +34,22 @@ mutation testing as advice.
 - `stomme check` runs from the source in `packages/cli`, so the repository is checked by the code
   in the same commit.
 - A lint warning fails a package's check.
-- The check runs the actionlint that `mise which actionlint` resolves from the root `mise.toml`.
+- The tools check runs the typos, Taplo, and actionlint executables that `mise which` resolves
+  from the root `mise.toml`. It passes the resolved ShellCheck executable to actionlint.
 - The check changes no tracked files, but may rebuild ignored package output. Dependency
   installation stays separate so checks cannot silently change the lockfile.
 - prek runs the typos and Taplo checks before commits, without changing files.
 - CI keeps jobs named `Check` and `Test (Linux)` so branch rules can require them. `Check` runs
   `pnpm run check:tools` and `pnpm run check:stomme`, and `Test (Linux)` runs
-  `pnpm run check:packages`. Both install dependencies with the frozen lockfile.
+  `pnpm run check:packages`. Both jobs and the tagged release check use the same tool and
+  workspace lockfiles as local development.
 
 ### Dependencies
 
 - stomme never depends on a package with a GPL license. No tool checks licenses, so the author of
   a change checks the license of each dependency the change adds.
+- ShellCheck is a standalone contributor executable. mise installs it for actionlint's workflow
+  shell diagnostics.
 - Dependency review checks the dependencies a pull request adds or changes, including the pnpm
   lockfile. A scheduled pnpm audit checks every installed package, so advisories published after
   a merge also fail.

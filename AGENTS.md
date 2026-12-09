@@ -4,6 +4,7 @@ A shared foundation for project structure, coding rules, and documentation. Read
 [the development guide](docs/development.md) for local setup and verification.
 
 - Read [the ADR guide](docs/adr/README.md) before adding or changing an ADR.
+- In a fresh shell, use the [full check command](docs/development.md#check-your-work).
 - Before finishing a document, check its local links and verify the commands it gives against the
   repository.
 

@@ -2,34 +2,33 @@
 
 ## Set up
 
-1. Install the [typos](https://github.com/crate-ci/typos) and [Taplo](https://taplo.tamasfe.dev/)
-   command-line tools. CI installs their binaries with `taiki-e/install-action`.
-   Install [mise](https://mise.jdx.dev), then install `actionlint` from the root pin. The pin
-   builds `actionlint` from source at a fixed commit with the Go version pinned beside it. Run
-   these commands in the repository root:
+1. Use a Linux environment with Git, Bash, GNU core utilities, tar, and unzip. Install
+   [mise](https://mise.jdx.dev) at or above the minimum in [mise.toml](../mise.toml) and
+   put it on `PATH`.
+2. Review [mise.toml](../mise.toml) and run this command from the repository root:
 
    ```sh
-   mise trust
-   mise install go
-   mise install go:github.com/rhysd/actionlint/cmd/actionlint
-   "$(mise which actionlint)" --version
+   sh scripts/setup-checks.sh
    ```
 
-   `pnpm run check:tools` runs the binary `mise which actionlint` names, so `PATH` order does not
-   matter.
+   mise installs Node, pnpm, Bun, typos, Taplo, jq, prek, ShellCheck, and Go. It builds
+   actionlint from the pinned commit with the pinned Go compiler. The installer uses the lockfile
+   for the repository's tools. Bun runs the packed style tests, and jq runs in the workflow tests.
+   The T3 worktree setup and CI use this same script.
+3. Run `mise exec -- prek install` if you want the Git hooks.
 
-2. Install Node, pnpm, and Bun. Use the Node major and Bun version in
-   [CI](../.github/workflows/ci.yml), and the pnpm version in
-   [package.json](../package.json). The package's `engines` field sets the minimum Node and Bun
-   versions. Bun is needed for the packed package tests, even when developing with Node.
-   Install `jq` to run the workflow tests.
-3. Install JavaScript dependencies from the repository root:
+The full suite is exercised on Linux x64. The lockfile also records Linux arm64 and macOS
+artifacts. ShellCheck 0.9.0 needs Rosetta on Apple Silicon. Some workflow tests use GNU command
+options. A minimal Linux environment needs a loader and libraries compatible with the prebuilt
+tools.
 
-   ```sh
-   pnpm install --frozen-lockfile
-   ```
+The checkout's mise configuration selects tools from `mise.toml`. Store personal tool pins in
+your usual global configuration. The installer checks that the active executables match the pins.
 
-4. Install [prek](https://prek.j178.dev/) and run `prek install` to install the Git hooks.
+When changing a tool pin, run
+`mise lock --platform linux-x64,linux-arm64,macos-x64,macos-arm64` and commit the tool
+manifest and lockfile together. Keep the pnpm pin aligned with the workspace's
+`packageManager` fields.
 
 ## Workspace
 
@@ -51,16 +50,17 @@
 Run every check before you open a pull request:
 
 ```sh
-pnpm run check
+sh scripts/install-check-tools.sh --dry-run-code && mise exec -- pnpm run check
 ```
 
-The full check runs `pnpm run check:tools` for typos, Taplo formatting, and actionlint.
+The full check runs `pnpm run check:tools` for typos, Taplo formatting, and actionlint with
+ShellCheck. It resolves all four executables with `mise which`.
 It then runs `pnpm run check:packages` for type checking, linting, formatting, building, and
 testing in each package. The tests include packed package tests on Node and Bun. Last, it runs
 `pnpm run check:stomme`, which runs `stomme check` from `packages/cli` on the repository itself.
-Install dependencies with `pnpm install --frozen-lockfile` before running the check.
+Keep enough Git history to find the merge base with `origin/main`.
 
-Fix problems with these commands:
+Run these commands in a shell with mise activated, or prefix them with `mise exec --`:
 
 | Problem | Command |
 |---|---|
@@ -85,7 +85,8 @@ The pre-commit hook runs typos and checks TOML formatting.
   `workspace-cli`, so the job installs dependencies from the pull request's base commit and
   classifies the review result with the CLI from that commit.
 
-The `Check` and `Test (Linux)` jobs set up Node and pnpm, then run `pnpm install --frozen-lockfile`.
+The `Check` and `Test (Linux)` jobs and the tagged release check install the tools and
+workspace dependencies from the same lockfiles as local development.
 Renovate updates dependencies and actions every Monday, after a release is three days old. The six
 TypeScript style pins update together, including major updates, without automerge.
 `tests/pins.test.ts` in the style package checks the pins for tools that Vite Plus declares.

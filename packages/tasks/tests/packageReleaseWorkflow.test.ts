@@ -135,6 +135,7 @@ it.effect('the gate job checks the workflow pins against the commit from Pack', 
 it.effect('the publish job waits for the full check of the tagged repository', () =>
   Effect.gen(function* () {
     const workflow = yield* readText(repositoryRoot, workflowFile);
+    const tools = yield* readText(repositoryRoot, 'mise.toml');
     const [, publish] = workflow.split('\n  publish:\n');
 
     expect(publish).toContain('needs: [pack, gate, check]');
@@ -143,8 +144,9 @@ it.effect('the publish job waits for the full check of the tagged repository', (
     const [checkJob] = check?.split('\n  publish:\n') ?? [];
 
     expect(checkJob).toContain("if: github.ref_type == 'tag'");
-    expect(checkJob).toContain('run: pnpm run check\n');
-    expect(checkJob).toContain('bun-version: 1.4.2');
+    expect(checkJob).toContain('run: sh scripts/setup-checks.sh\n');
+    expect(checkJob).toContain('run: mise exec -- pnpm run check\n');
+    expect(tools).toMatch(/^bun = "\d+\.\d+\.\d+"$/mu);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
