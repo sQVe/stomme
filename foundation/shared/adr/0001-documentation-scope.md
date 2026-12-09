@@ -32,6 +32,8 @@ behavior.
   code.
 - The root README introduces the project and links to the rest. Topic details go in `docs/` and are
   linked from the documentation index.
+- A published package may keep its usage reference in its README, because the README ships with the
+  package and gives its users a direct entry point.
 - Shared decisions live in these shared ADRs. A project's `docs/adr/` holds only its own decisions,
   numbered on their own.
 
