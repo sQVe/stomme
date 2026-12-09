@@ -3,11 +3,11 @@ repos:
     hooks:
       - id: typos
         name: typos
-        entry: typos --force-exclude
+        entry: sh -ec 'typos=$(mise which typos) && exec "$typos" --force-exclude "$@"' sh
         language: system
         types: [text]
       - id: taplo
         name: taplo
-        entry: taplo fmt --check
+        entry: sh -ec 'taplo=$(mise which taplo) && exec "$taplo" fmt --check "$@"' sh
         language: system
         types: [toml]

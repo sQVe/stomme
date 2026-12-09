@@ -3,18 +3,18 @@
   "scripts": [
     {
       "name": "Setup worktree",
-      "command": "/home/sqve/scripts/worktree-setup.sh",
+      "command": "mise trust mise.toml && sh scripts/install-check-tools.sh && mise exec -- pnpm install --frozen-lockfile",
       "icon": "configure",
       "runOnWorktreeCreate": true
     },
     {
       "name": "Check",
-      "command": "pnpm run check",
+      "command": "sh scripts/install-check-tools.sh --dry-run-code && mise exec -- pnpm run check",
       "icon": "test"
     },
     {
       "name": "Format",
-      "command": "pnpm run format",
+      "command": "sh scripts/install-check-tools.sh --dry-run-code && mise exec -- pnpm run format",
       "icon": "lint"
     }
   ]
