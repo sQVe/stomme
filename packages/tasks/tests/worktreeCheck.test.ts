@@ -20,18 +20,17 @@ const packageScriptsSchema = Schema.fromJsonString(
   Schema.Struct({ scripts: Schema.Struct({ 'check:tools': Schema.String }) }),
 );
 
-const worktreeCommand = (label: string) =>
-  Effect.gen(function* () {
-    const configText = yield* readText(repositoryRoot, 't3.json');
-    const config = yield* Schema.decodeEffect(configSchema)(configText);
-    const script = config.scripts.find(({ name }) => name === label);
+const worktreeCommand = Effect.fn('worktreeCommand')(function* (label: string) {
+  const configText = yield* readText(repositoryRoot, 't3.json');
+  const config = yield* Schema.decodeEffect(configSchema)(configText);
+  const script = config.scripts.find(({ name }) => name === label);
 
-    if (script === undefined) {
-      throw new Error(`T3 has no ${label} command.`);
-    }
+  if (script === undefined) {
+    throw new Error(`T3 has no ${label} command.`);
+  }
 
-    return script.command;
-  });
+  return script.command;
+});
 
 it.effect('the T3 setup installs only tools selected by the repository config', () =>
   Effect.gen(function* () {
