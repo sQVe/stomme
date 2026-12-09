@@ -10,6 +10,7 @@ import { repositoryRoot } from '../src/repositoryRoot.ts';
 import { ruleTableFiles } from '../src/ruleTables.ts';
 
 const miseToolsSchema = Schema.Struct({ tools: Schema.Struct({ pnpm: Schema.String }) });
+
 const packageManagerSchema = Schema.fromJsonString(
   Schema.Struct({ packageManager: Schema.String }),
 );
