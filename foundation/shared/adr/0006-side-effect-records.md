@@ -29,10 +29,10 @@ allows.
 - A module names only the effects it uses, and its signature shows them.
 - Code that uses an effect does not build its production version.
 - Tests replace only the effects a module uses, with fakes and a fake clock.
-- A long-running effect is a network call, a child process, or a wait loop. Its owner sets its
-  cancellation signal.
-- Reading the environment is not an effect a module names. Parse environment values at the entry
-  point and pass the resulting values inward.
+- A long-running effect is a network call, a child process, or a wait loop. It accepts a
+  cancellation signal that its owner sets.
+- Reading the environment is an effect that a module names. The entry point provides the
+  environment-reading effect.
 
 ### Outside tools
 
