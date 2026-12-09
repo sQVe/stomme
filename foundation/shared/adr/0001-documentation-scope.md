@@ -32,6 +32,8 @@ behavior.
   code.
 - The root README introduces the project and links to the rest. Topic details go in `docs/` and are
   linked from the documentation index.
+- A published package may keep a usage reference for its public interface in its README, because
+  the README ships with the package and gives its users a direct entry point.
 - Shared decisions live in these shared ADRs. A project's `docs/adr/` holds only its own decisions,
   numbered on their own.
 
@@ -76,7 +78,8 @@ last commit. Numbers are never reused. Git keeps the history, and `git show
 
 ### Negative
 
-- Readers who want current behavior must read the code and tests.
+- Readers who want details beyond a published package's usage reference must read the code and tests.
+- A published package's usage reference can repeat behavior from code and tests, and drift from it.
 - A reader who wants a guided tour of a feature does not get one.
 - Every change to a decision must update its ADR in the same change, or the ADR drifts from the code.
 - The reasoning behind an earlier version of a decision lives only in Git history.

@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export interface ChildResult {
@@ -6,19 +6,36 @@ export interface ChildResult {
   error?: Error | undefined;
 }
 
-export type RunVitePlus = (commandArguments: string[], styleEnabled: boolean) => ChildResult;
+export type RunVitePlus = (
+  commandArguments: string[],
+  styleEnabled: boolean,
+  signal: AbortSignal,
+  environment: NodeJS.ProcessEnv,
+) => Promise<ChildResult>;
 
-export const runVitePlus: RunVitePlus = (commandArguments, styleEnabled) => {
+export const runVitePlus: RunVitePlus = (commandArguments, styleEnabled, signal, environment) => {
   // Vite Plus is a peer dependency, so this resolves the consumer's copy, never a second one.
   const executable = fileURLToPath(import.meta.resolve('vite-plus/bin'));
 
   // The current runtime runs the child, so Bun stays Bun and Node stays Node.
   const styleValue = styleEnabled ? '1' : '0';
 
-  return spawnSync(process.execPath, [executable, ...commandArguments], {
-    stdio: 'inherit',
-    // eslint-disable-next-line node/no-process-env -- Only the lint child enables house style.
-    env: { ...process.env, STOMME_STYLE: styleValue },
+  const childArguments = [executable, ...commandArguments];
+
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, childArguments, {
+      stdio: 'inherit',
+      env: { ...environment, STOMME_STYLE: styleValue },
+      signal,
+    });
+
+    child.once('error', (error) => {
+      resolve({ status: null, error });
+    });
+
+    child.once('close', (status) => {
+      resolve({ status });
+    });
   });
 };
 
@@ -33,7 +50,12 @@ const statusOf = (result: ChildResult): number => {
 const pathArguments = (paths: readonly string[]): string[] =>
   paths.length === 0 ? [] : ['--', ...paths];
 
-export const runStyle = (argumentsList: readonly string[], run: RunVitePlus): number => {
+export const runStyle = async (
+  argumentsList: readonly string[],
+  run: RunVitePlus,
+  signal: AbortSignal,
+  environment: NodeJS.ProcessEnv,
+): Promise<number> => {
   const fixing = argumentsList[0] === '--fix';
   const paths = fixing ? argumentsList.slice(1) : argumentsList;
   const lintArguments = ['lint', '--deny-warnings'];
@@ -42,9 +64,14 @@ export const runStyle = (argumentsList: readonly string[], run: RunVitePlus): nu
     lintArguments.push('--fix');
   }
 
-  const lintStatus = statusOf(run([...lintArguments, ...pathArguments(paths)], true));
+  const lintCommandArguments = [...lintArguments, ...pathArguments(paths)];
+  const lintResult = await run(lintCommandArguments, true, signal, environment);
+  const lintStatus = statusOf(lintResult);
   // Format even when a manual rename or helper move is still needed.
-  const formatStatus = fixing ? statusOf(run(['fmt', ...pathArguments(paths)], false)) : 0;
+  const formatArguments = ['fmt', ...pathArguments(paths)];
+  const formatResult = fixing ? await run(formatArguments, false, signal, environment) : undefined;
+
+  const formatStatus = formatResult === undefined ? 0 : statusOf(formatResult);
 
   return lintStatus || formatStatus;
 };
