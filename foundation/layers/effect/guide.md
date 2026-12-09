@@ -81,4 +81,4 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
   writes files uses the real platform layer and follows the file rules in
   [ADR 0007](../../shared/adr/0007-test-placement-and-fakes.md). A test fakes only the service
   operation the real boundary cannot produce, with `Effect.updateService`. Add the `vitest` preset
-  of `@sqve/stomme-style`, which treats `it.effect` as a test and bans its focused and skipped forms.
+  from `@sqve/stomme-style`. It treats `it.effect` as a test and bans focused and skipped forms.

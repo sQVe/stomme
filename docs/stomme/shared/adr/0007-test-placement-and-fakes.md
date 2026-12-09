@@ -48,9 +48,10 @@ table, and tests fake only an I/O boundary.
 
 ### Fixtures and support files
 
-- A fixture used by one folder module lives in that module's `fixtures/`. For a flat module, put the
-  fixture in a `fixtures/` folder beside the source file. A fixture used by two modules or by
-  `tests/` lives in `tests/`.
+- A fixture used by one folder module lives in that module's `fixtures/`. A flat module uses the
+  `fixtures/` folder beside its source file. Name its fixtures after their owner, such as
+  `fixtures/reportEmpty.json` beside `report.ts`. A fixture used by two modules or by `tests/`
+  lives in `tests/`.
 - Setup shared by two or more test files lives in one shared support module in `tests/`. Setup used
   by one test file stays in it. [ADR 0002](./0002-capability-modules.md) defines the import rule for
   this support code.

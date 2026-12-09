@@ -50,8 +50,7 @@ another workspace package by its name. A role's folder may have any name.
 
 ### Language
 
-TypeScript is the only supported language. Its coding guide and rules apply to TypeScript projects
-without a language setting in `stomme.toml`.
+TypeScript is the only supported language. `stomme.toml` has no `language` field.
 
 ### Layers
 
@@ -69,8 +68,8 @@ A framework layer adds rules for one framework. A project selects its layers as 
 - A layer that requires another layer does not add it. A missing required layer is an error, so the
   selection stays under the project's control.
 - Layer order never changes meaning.
-- A project that uses a framework without its layer fails `layer-declared`. Each layer names the
-  signal that detects its use, and use through any other signal is not detected.
+- When the CLI detects a framework whose layer is missing, `layer-declared` reports it. Only layers
+  with a detection signal take part in this check.
 
 An unknown or repeated layer, or a layer without a required layer, is a broken installation.
 Rejecting these choices keeps fallback behavior from hiding invalid shared rules.

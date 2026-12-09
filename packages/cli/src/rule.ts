@@ -125,10 +125,9 @@ export const rules = {
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/workflowPin.ts' },
   },
   'layer-declared': {
-    summary:
-      'A project lists the layer of each framework it uses, so removing a layer cannot switch its rules off.',
+    summary: 'A project lists the layer of each framework the CLI detects.',
     owner: 'common',
-    applies: 'the project uses a framework that has a layer',
+    applies: 'the CLI detects a framework that has a layer',
     fields: ['layers'],
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/layerUse.ts' },
   },
@@ -239,8 +238,7 @@ export const rules = {
     },
   },
   'composition-root-import': {
-    summary:
-      'The process entry point may import the composition root. Other modules do not import it.',
+    summary: 'Only the entry point that starts the app or command may import the composition root.',
     owner: 'typescript',
     applies: 'the project has a composition root',
     fields: [],

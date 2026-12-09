@@ -50,7 +50,7 @@ step on its own.
 
 ### Size
 
-- Review production files over 500 lines and test files over 1,000 lines. Review functions over
+- Review test files over 1,000 lines and other files over 500 lines. Review functions over
   60 lines or with more than four parameters.
 - Split by responsibility, not to meet a count. Do not split an exhaustive `switch` only to meet a
   limit.
