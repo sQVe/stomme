@@ -38,8 +38,8 @@ TypeScript does this. A selected layer may replace the default mechanism, as
 
 - Parse untrusted data once, where it enters, then check its meaning there. Pass trusted types
   inward, so code inside the boundary needs no defensive checks.
-- Give an identifier its own type with one constructor that validates it, so a value of the type is
-  always valid.
+- Validate every identifier at the boundary. Give it its own type only when a concrete signature
+  shows a real risk of mixing values up.
 
 ### Default mechanism
 
