@@ -1,5 +1,5 @@
 schema = 2
-version = "0.7.0"
+version = "0.7.1"
 agents = "0d37a47183691c7aa445d9438c2f9d46d3779083b31a5b4ab7adf1b6c15757fc"
 
 [files]

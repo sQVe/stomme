@@ -1,5 +1,15 @@
 # @sqve/stomme-style
 
+## 5.0.2
+
+### Patch Changes
+
+- [#191](https://github.com/sQVe/stomme/pull/191)
+  [`a9ab524`](https://github.com/sQVe/stomme/commit/a9ab5247ce68645846e3b99766ded075daa1419f) Thanks
+  [@sQVe](https://github.com/sQVe)! - Clarify identifier types, cancellation, environment effects,
+  and published package usage. Pass environment values into style configuration and let the style
+  runner cancel child processes.
+
 ## 5.0.1
 
 ### Patch Changes

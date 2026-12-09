@@ -1,5 +1,20 @@
 # @sqve/stomme
 
+## 0.7.1
+
+### Patch Changes
+
+- [#191](https://github.com/sQVe/stomme/pull/191)
+  [`a9ab524`](https://github.com/sQVe/stomme/commit/a9ab5247ce68645846e3b99766ded075daa1419f) Thanks
+  [@sQVe](https://github.com/sQVe)! - Clarify identifier types, cancellation, environment effects,
+  and published package usage. Pass environment values into style configuration and let the style
+  runner cancel child processes.
+
+- [#188](https://github.com/sQVe/stomme/pull/188)
+  [`a98cd10`](https://github.com/sQVe/stomme/commit/a98cd1049b18eab9f164fb999bd61b1a3e24332a) Thanks
+  [@sQVe](https://github.com/sQVe)! - Align the shared guides and rule table with the CLI, including
+  document exceptions, module ownership, test placement, and fixture handling.
+
 ## 0.7.0
 
 ### Minor Changes
