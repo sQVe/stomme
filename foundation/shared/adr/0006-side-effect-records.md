@@ -53,7 +53,7 @@ syntax, so an argument can change the command.
 
 ### Positive
 
-- A function signature shows which effects a module can reach.
+- A function signature shows which effects its mechanism represents as requirements.
 - Tests pass only the fakes a module uses, and record calls to assert after the action.
 - A project that uses a library with its own effect mechanism follows the same principles without a
   second style.
