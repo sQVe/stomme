@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url';
 
 import type { OxlintConfig } from 'vite-plus/lint';
 
-import { styleEnabled } from './styleEnabled.ts';
 import { testFiles } from './testFiles.ts';
 
 type Rules = NonNullable<OxlintConfig['rules']>;
@@ -398,7 +397,7 @@ const houseConfig = {
   overrides: [houseTestOverride],
 };
 
-export const lint: OxlintConfig = {
+export const createLintConfig = (houseStyleEnabled: boolean): OxlintConfig => ({
   plugins: ['typescript', 'unicorn', 'oxc', 'import', 'node', 'promise'],
   categories: {
     correctness: 'error',
@@ -408,12 +407,12 @@ export const lint: OxlintConfig = {
   options: {
     typeAware: true,
     // Directives for house rules look unused when only ordinary rules load.
-    ...(styleEnabled ? { reportUnusedDisableDirectives: 'error' } : {}),
+    ...(houseStyleEnabled ? { reportUnusedDisableDirectives: 'error' } : {}),
   },
   jsPlugins: [
     { name: 'stomme-imports', specifier: importsPlugin },
-    ...(styleEnabled ? houseConfig.jsPlugins : []),
+    ...(houseStyleEnabled ? houseConfig.jsPlugins : []),
   ],
-  rules: { ...(styleEnabled ? houseConfig.rules : {}), ...ordinaryRules },
-  overrides: [...(styleEnabled ? houseConfig.overrides : []), testOverride],
-};
+  rules: { ...(houseStyleEnabled ? houseConfig.rules : {}), ...ordinaryRules },
+  overrides: [...(houseStyleEnabled ? houseConfig.overrides : []), testOverride],
+});

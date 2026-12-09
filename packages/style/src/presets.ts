@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import type { OxlintConfig } from 'vite-plus/lint';
 
 import { effectTesters } from './effectTesters.ts';
-import { styleEnabled } from './styleEnabled.ts';
 import { testFiles } from './testFiles.ts';
 
 export const react: OxlintConfig = {
@@ -53,8 +52,8 @@ export const vitest: OxlintConfig = {
 // Effect UI names components, mounts, and schemas in PascalCase, and builds each from a call. A
 // view nests the chains of its builder `h`, and the kit chains that wrap an `h` element, as the tree
 // it renders.
-export const effectUi: OxlintConfig = {
-  rules: styleEnabled
+export const createEffectUiPreset = (houseStyleEnabled: boolean): OxlintConfig => ({
+  rules: houseStyleEnabled
     ? {
         'stomme-style/naming-convention': [
           'error',
@@ -63,4 +62,4 @@ export const effectUi: OxlintConfig = {
         'stomme-style/no-unnamed-arguments': ['error', { chainRoots: ['h'] }],
       }
     : {},
-};
+});
