@@ -202,7 +202,7 @@ export const rules = {
   },
   'module-listed': {
     summary:
-      'A source file under `src/` belongs to a module unless it is a `.test.ts` or `.test.tsx` file or is under `fixtures/`.',
+      'A file in the source root belongs to a module unless it is a `.test.ts` or `.test.tsx` file or is under `fixtures/`. The source root is `src/` beside the nearest `package.json`. Without a manifest, it is the nearest `src/` ancestor.',
     owner: 'common',
     applies: 'the project has a module table',
     fields: ['modules'],
@@ -238,7 +238,8 @@ export const rules = {
     },
   },
   'composition-root-import': {
-    summary: 'Only the entry point that starts the app or command may import the composition root.',
+    summary:
+      'When production wiring lives in a separate composition root, the entry point may load it. Other capability modules do not import it.',
     owner: 'typescript',
     applies: 'the project has a composition root',
     fields: [],
@@ -309,7 +310,7 @@ export const rules = {
   },
   'entry-outside-folder': {
     summary:
-      'A production file `x.ts` does not sit beside a folder `x/` that holds production files and no entry file `x/x.ts`.',
+      'A production file `x.ts` does not sit beside a folder `x/` with production files directly inside it and no entry file `x/x.ts`.',
     owner: 'typescript',
     applies: 'always',
     fields: [],
@@ -342,7 +343,7 @@ export const rules = {
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/fileName/fileName.ts' },
   },
   'fixture-import': {
-    summary: 'Production code does not load fixtures.',
+    summary: 'Production code does not load fixtures or import test support.',
     owner: 'typescript',
     applies: 'always',
     fields: [],
