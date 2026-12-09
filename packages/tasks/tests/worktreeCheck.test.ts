@@ -40,8 +40,9 @@ it.effect('the T3 setup installs only tools selected by the repository config', 
     const mise = yield* fakeTool(
       `case "$*" in
   'trust mise.toml') exit 0 ;;
-  'ls --project --current --no-header') printf '%s\\n' 'pnpm 12.3.4 (missing)' 'go 1.27.4' ;;
-  'install --locked pnpm go') exit 0 ;;
+  'config get --file mise.toml tools')
+    printf '%s\\n' 'pnpm = "12.3.4"' '"aqua:koalaman/shellcheck" = "0.9.0"' ;;
+  'install --locked pnpm@12.3.4 aqua:koalaman/shellcheck@0.9.0') exit 0 ;;
   'exec -- pnpm install --frozen-lockfile') printf 'workspace installed\\n' ;;
   *) exit 25 ;;
 esac`,
@@ -60,32 +61,56 @@ esac`,
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect('the T3 check fails before starting pnpm when mise tools are missing', () =>
-  Effect.gen(function* () {
-    const command = yield* worktreeCommand('Check');
-    const folder = yield* writeProject({});
+it.effect.each(['Check', 'Format'])(
+  'T3 %s fails before starting pnpm when tools are missing',
+  (label) =>
+    Effect.gen(function* () {
+      const command = yield* worktreeCommand(label);
+      const folder = yield* writeProject({});
 
+      const mise = yield* fakeTool(
+        `case "$*" in
+  'config get --file mise.toml tools') printf '%s\\n' 'pnpm = "12.3.4"' ;;
+  'install --locked --dry-run-code pnpm@12.3.4') exit 27 ;;
+  *) exit 25 ;;
+esac`,
+        'mise',
+      );
+
+      const pnpm = yield* fakeTool(': > "$RECORD_DIRECTORY/pnpm-ran"', 'pnpm');
+      const toolPath = [dirname(mise), dirname(pnpm), '/bin'].join(delimiter);
+
+      const result = yield* runProcess('/bin/sh', ['-c', command], {
+        cwd: repositoryRoot,
+        env: { PATH: toolPath, RECORD_DIRECTORY: folder },
+      });
+
+      const pnpmRan = yield* fileExists(folder, 'pnpm-ran');
+
+      expect(result.exitCode).toBe(27);
+      expect(pnpmRan).toBe(false);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('the installer refuses to start mise install without any repository tool pins', () =>
+  Effect.gen(function* () {
     const mise = yield* fakeTool(
       `case "$*" in
-  'ls --project --current --no-header') printf '%s\\n' 'pnpm 12.3.4 (missing)' ;;
-  'install --locked --dry-run-code pnpm') exit 27 ;;
+  'config get --file mise.toml tools') exit 0 ;;
   *) exit 25 ;;
 esac`,
       'mise',
     );
 
-    const pnpm = yield* fakeTool(': > "$RECORD_DIRECTORY/pnpm-ran"', 'pnpm');
-    const toolPath = [dirname(mise), dirname(pnpm), '/bin'].join(delimiter);
+    const toolPath = [dirname(mise), '/bin'].join(delimiter);
 
-    const result = yield* runProcess('/bin/sh', ['-c', command], {
+    const result = yield* runProcess('/bin/sh', ['scripts/install-check-tools.sh'], {
       cwd: repositoryRoot,
-      env: { PATH: toolPath, RECORD_DIRECTORY: folder },
+      env: { PATH: toolPath },
     });
 
-    const pnpmRan = yield* fileExists(folder, 'pnpm-ran');
-
-    expect(result.exitCode).toBe(27);
-    expect(pnpmRan).toBe(false);
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain('No tools found');
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 

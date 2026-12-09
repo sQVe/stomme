@@ -2,13 +2,26 @@
 
 set -eu
 
-tool_rows=$(NO_COLOR=1 mise ls --project --current --no-header)
+tool_rows=$(mise config get --file mise.toml tools)
 argument_count=$#
 
-while read -r tool _; do
-  if [ -n "${tool}" ]; then
-    set -- "$@" "${tool}"
-  fi
+while read -r tool assignment version; do
+  [ -n "${tool}" ] || continue
+
+  case "${assignment} ${version}" in
+    '= "'*'"') ;;
+    *)
+      echo "Expected a version string for ${tool} in mise.toml." >&2
+      exit 1
+      ;;
+  esac
+
+  tool=${tool#\"}
+  tool=${tool%\"}
+  version=${version#\"}
+  version=${version%\"}
+
+  set -- "$@" "${tool}@${version}"
 done <<EOF
 ${tool_rows}
 EOF

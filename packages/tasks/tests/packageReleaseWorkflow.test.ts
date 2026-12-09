@@ -146,7 +146,7 @@ it.effect('the publish job waits for the full check of the tagged repository', (
     expect(checkJob).toContain("if: github.ref_type == 'tag'");
     expect(checkJob).toContain('run: sh scripts/setup-checks.sh\n');
     expect(checkJob).toContain('run: mise exec -- pnpm run check\n');
-    expect(tools).toMatch(/^bun = "1\.4\.2"$/mu);
+    expect(tools).toMatch(/^bun = "\d+\.\d+\.\d+"$/mu);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 

@@ -5,7 +5,7 @@
 1. Use a Linux environment with Git, Bash, GNU core utilities, tar, and unzip. Install
    [mise](https://mise.jdx.dev) at or above the minimum in [mise.toml](../mise.toml) and
    put it on `PATH`.
-2. Review [mise.toml](../mise.toml) and run these commands from the repository root:
+2. Review [mise.toml](../mise.toml) and run this command from the repository root:
 
    ```sh
    sh scripts/setup-checks.sh
@@ -18,8 +18,12 @@
 3. Run `mise exec -- prek install` if you want the Git hooks.
 
 The full suite is exercised on Linux x64. The lockfile also records Linux arm64 and macOS
-artifacts. Some workflow tests use GNU command options. A minimal Linux environment needs a
-loader and libraries compatible with the prebuilt tools.
+artifacts. ShellCheck 0.9.0 needs Rosetta on Apple Silicon. Some workflow tests use GNU command
+options. A minimal Linux environment needs a loader and libraries compatible with the prebuilt
+tools.
+
+The checkout's mise configuration selects tools from `mise.toml`. Store personal tool pins in
+your usual global configuration.
 
 When changing a tool pin, run
 `mise lock --platform linux-x64,linux-arm64,macos-x64,macos-arm64` and commit the tool
