@@ -26,9 +26,9 @@ files named for their job, and no module has a catch-all file.
 
 ### Folders and entry files
 
-- A module is a flat file until it has two production source files. Then it becomes a folder whose
-  entry file is named after the folder. Count production files only; tests and fixtures do not
-  count.
+- A module is a flat file until it owns two production source files. Then it becomes a folder whose
+  entry file is named after the folder. Count only the module's own production files. A file claimed
+  by a row with a longer path counts toward that row's module.
 - The entry file for `report/` is `report/report.ts`. Source folders hold no `index` files.
 - Other modules use a closed folder module through its entry file and the public files its row
   lists in `stomme.toml`. An open module makes every file public, as

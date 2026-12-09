@@ -77,8 +77,8 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
   assert inside the Effect. Import `it` under its own name and call `it.effect` and `it.live` on it,
   because the `vitest` preset knows only those names as tests. Use `it.live` only when the test
   needs the real clock or the real `Console`, and `it.effect.prop` with schemas for a property test.
-  Provide the layers in each test with `Effect.provide`, never with `layer()`. A test that touches
-  files uses a scoped temporary directory and the real platform layer. A test fakes only the service
-  operation the real boundary cannot produce, with `Effect.updateService`. Add the `vitest` preset
-  of `@sqve/stomme-style`, which treats `it.effect` as a test and bans its focused and skipped
-  forms.
+  Provide the layers in each test with `Effect.provide`, never with `layer()`. A test that reads or
+  writes files uses the real platform layer. Tests can read immutable shipped data in place and
+  write files only in a scoped temporary directory. A test fakes only the service operation the
+  real boundary cannot produce, with `Effect.updateService`. Add the `vitest` preset of
+  `@sqve/stomme-style`, which treats `it.effect` as a test and bans its focused and skipped forms.

@@ -33,7 +33,7 @@ enforced. The Status column names what a partly enforced rule does not detect.
 | `module-row-path` | Every path in a module row exists. | common | `stomme.toml` is valid | `modules` | packages/cli/src/moduleRowPath.ts | packages/cli/tests/fixtures/rules/module-row-path | enforced |
 | `module-table-order` | Module registries and their lists are sorted and free of duplicates. | typescript | the project has a module table | none | none | none | project-local |
 | `module-private-file` | Other modules use a closed folder module through its entry or public files only. | common | the project has a module table | `modules` | packages/style/src/imports/rules/moduleBoundaries.ts | packages/style/src/imports/rules/moduleBoundaries.test.ts | plugin-owned |
-| `composition-root-import` | No module imports the composition root. | typescript | the project has a composition root | none | none | none | project-local |
+| `composition-root-import` | The process entry point may import the composition root. Other modules do not import it. | typescript | the project has a composition root | none | none | none | project-local |
 | `extension-isolation` | An extension does not import another extension. | typescript | the project has extensions | none | none | none | project-local |
 | `extension-direction` | A shared module does not import an extension. | typescript | the project has extensions | none | none | none | project-local |
 | `literal-import` | A dynamic import names a literal path, not a computed one. | typescript | the project has a module table | `modules` | packages/style/src/imports/rules/moduleBoundaries.ts | packages/style/src/imports/rules/moduleBoundaries.test.ts | plugin-owned |
@@ -43,7 +43,7 @@ enforced. The Status column names what a partly enforced rule does not detect.
 | `no-index-file` | Source folders hold no index files. | typescript | always | none | packages/cli/src/fileName/fileName.ts | packages/cli/tests/fixtures/rules/no-index-file | enforced |
 | `folder-noun-repeat` | A production file inside a folder does not start with the folder's name followed by a capital letter, except the entry file. | typescript | always | none | packages/cli/src/fileName/fileName.ts | packages/cli/tests/fixtures/rules/folder-noun-repeat | enforced |
 | `entry-outside-folder` | A production file `x.ts` does not sit beside a folder `x/` that holds production files and no entry file `x/x.ts`. | typescript | always | none | packages/cli/src/fileName/fileName.ts | packages/cli/tests/fixtures/rules/entry-outside-folder | enforced |
-| `one-file-folder` | A module with one production source file is a flat file, not a folder. | typescript | always | none | none | none | project-local |
+| `one-file-folder` | A module that owns one production source file is a flat file. Exclude files claimed by a row with a longer path. | typescript | always | none | none | none | project-local |
 | `folder-module-entry` | A folder module has an entry file named after its folder. | typescript | `stomme.toml` is valid | `modules` | packages/cli/src/moduleRowPath.ts | packages/cli/tests/fixtures/rules/folder-module-entry | partial; not enforced: a folder module without a row, and an open row |
 | `test-file-name` | A source test file is named after a module beside it. | typescript | always | none | packages/cli/src/fileName/fileName.ts | packages/cli/tests/fixtures/rules/test-file-name | enforced |
 | `fixture-import` | Production code does not load fixtures. | typescript | always | none | none | none | project-local |
@@ -69,7 +69,7 @@ enforced. The Status column names what a partly enforced rule does not detect.
 | `effect-ui-test` | Component tests use Effect UI's `Story`, `Scene`, or `Play`. | layer `effect-ui` | a package that imports an `effect/ui` module | none | none | none | guidance only |
 | `react-jsx-extension` | Only a file that contains JSX uses `.tsx`. | layer `react` | always | none | none | none | guidance only |
 | `react-component-file` | A file that mainly exports one component is named after it in PascalCase. | layer `react` | always | none | not ported | packages/cli/tests/fixtures/rules/react-component-file | not enforced |
-| `react-test-placement` | A `.tsx` unit test sits beside its owner as `<owner>.test.tsx`. | layer `react` | always | none | not ported | packages/cli/tests/fixtures/rules/react-test-placement | not enforced |
+| `react-test-placement` | A `.tsx` unit test sits beside its owner as `<owner>.test.tsx` or `<owner><Behavior>.test.tsx`. | layer `react` | always | none | not ported | packages/cli/tests/fixtures/rules/react-test-placement | not enforced |
 | `pi-discovered-path` | `package.json` declares every path Pi discovers, and renaming code keeps those paths. | layer `pi` | always | none | none | none | guidance only |
 | `pi-registered-name` | Renaming code keeps every name registered with Pi. | layer `pi` | always | none | none | none | guidance only |
 | `herdr-mod-bundle` | Each mod builds into one `main.js` bundle; imports of Herdr's own modules stay imports. | layer `herdr` | always | none | none | none | guidance only |

@@ -238,7 +238,8 @@ export const rules = {
     },
   },
   'composition-root-import': {
-    summary: 'No module imports the composition root.',
+    summary:
+      'The process entry point may import the composition root. Other modules do not import it.',
     owner: 'typescript',
     applies: 'the project has a composition root',
     fields: [],
@@ -316,7 +317,8 @@ export const rules = {
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/fileName/fileName.ts' },
   },
   'one-file-folder': {
-    summary: 'A module with one production source file is a flat file, not a folder.',
+    summary:
+      'A module that owns one production source file is a flat file. Exclude files claimed by a row with a longer path.',
     owner: 'typescript',
     applies: 'always',
     fields: [],
@@ -509,7 +511,8 @@ export const rules = {
     enforcement: { kind: 'notPorted' },
   },
   'react-test-placement': {
-    summary: 'A `.tsx` unit test sits beside its owner as `<owner>.test.tsx`.',
+    summary:
+      'A `.tsx` unit test sits beside its owner as `<owner>.test.tsx` or `<owner><Behavior>.test.tsx`.',
     owner: { layer: 'react' },
     applies: 'always',
     fields: [],
