@@ -146,6 +146,37 @@ esac`,
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect('the tool check points to repository setup when a pin is missing', () =>
+  Effect.gen(function* () {
+    const folder = yield* writeProject({});
+    const typos = yield* fakeTool(': > "$RECORD_DIRECTORY/typos-ran"', 'typos');
+
+    const mise = yield* fakeTool(
+      `case "$*" in
+  'which typos') printf '%s\\n' "$PINNED_TYPOS" ;;
+  'which taplo'|'which actionlint') printf '/pinned/tool\\n' ;;
+  'which shellcheck') exit 23 ;;
+  *) exit 25 ;;
+esac`,
+      'mise',
+    );
+
+    const toolPath = [dirname(mise), '/bin'].join(delimiter);
+
+    const result = yield* runProcess('/bin/sh', ['scripts/check-tools.sh'], {
+      cwd: repositoryRoot,
+      env: { PATH: toolPath, PINNED_TYPOS: typos, RECORD_DIRECTORY: folder },
+    });
+
+    const typosRan = yield* fileExists(folder, 'typos-ran');
+
+    expect(result.exitCode).toBe(23);
+    expect(result.output).toContain('Could not resolve shellcheck with mise.');
+    expect(result.output).toContain('sh scripts/setup-checks.sh');
+    expect(typosRan).toBe(false);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect('the tool check uses the mise binaries when PATH contains other versions', () =>
   Effect.gen(function* () {
     const manifest = yield* readText(repositoryRoot, 'package.json');
