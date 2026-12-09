@@ -62,7 +62,7 @@ const rulesThatRuleOut = {
   '`stomme.toml` exists': ['no-stomme'],
   '`stomme.toml` is valid': ['no-stomme', 'broken-installation'],
   '`stomme.toml` is valid and has entries': ['no-stomme', 'broken-installation'],
-  'the project uses a framework that has a layer': ['no-stomme', 'broken-installation'],
+  'the CLI detects a framework that has a layer': ['no-stomme', 'broken-installation'],
   '`stomme.toml` is valid and `AGENTS.md` exists': ['no-stomme', 'broken-installation'],
   '`docs/adr/README.md` exists': [],
   'the root `package.json` exists': [],

@@ -125,10 +125,9 @@ export const rules = {
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/workflowPin.ts' },
   },
   'layer-declared': {
-    summary:
-      'A project lists the layer of each framework it uses, so removing a layer cannot switch its rules off.',
+    summary: 'A project lists the layer of each framework the CLI detects.',
     owner: 'common',
-    applies: 'the project uses a framework that has a layer',
+    applies: 'the CLI detects a framework that has a layer',
     fields: ['layers'],
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/layerUse.ts' },
   },
@@ -202,7 +201,8 @@ export const rules = {
     },
   },
   'module-listed': {
-    summary: 'Every source file belongs to a module in the module table.',
+    summary:
+      'A file in the source root belongs to a module unless it is a `.test.ts` or `.test.tsx` file or is under `fixtures/`. The source root is `src/` beside the nearest `package.json`. Without a manifest, it is the nearest `src/` ancestor.',
     owner: 'common',
     applies: 'the project has a module table',
     fields: ['modules'],
@@ -238,7 +238,8 @@ export const rules = {
     },
   },
   'composition-root-import': {
-    summary: 'No module imports the composition root.',
+    summary:
+      'When production wiring lives in a separate composition root, the entry point may load it. Other capability modules do not import it.',
     owner: 'typescript',
     applies: 'the project has a composition root',
     fields: [],
@@ -309,14 +310,15 @@ export const rules = {
   },
   'entry-outside-folder': {
     summary:
-      'A production file `x.ts` does not sit beside a folder `x/` that holds production files and no entry file `x/x.ts`.',
+      'A production file `x.ts` does not sit beside a folder `x/` with production files directly inside it and no entry file `x/x.ts`.',
     owner: 'typescript',
     applies: 'always',
     fields: [],
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/fileName/fileName.ts' },
   },
   'one-file-folder': {
-    summary: 'A module with one production source file is a flat file, not a folder.',
+    summary:
+      'A module that owns one production source file is a flat file. Exclude files claimed by a row with a longer path. A flat file still follows `entry-outside-folder`.',
     owner: 'typescript',
     applies: 'always',
     fields: [],
@@ -341,7 +343,7 @@ export const rules = {
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/fileName/fileName.ts' },
   },
   'fixture-import': {
-    summary: 'Production code does not load fixtures.',
+    summary: 'Production code does not load fixtures or import test support.',
     owner: 'typescript',
     applies: 'always',
     fields: [],
@@ -509,7 +511,8 @@ export const rules = {
     enforcement: { kind: 'notPorted' },
   },
   'react-test-placement': {
-    summary: 'A `.tsx` unit test sits beside its owner as `<owner>.test.tsx`.',
+    summary:
+      'A `.tsx` unit test sits beside its owner as `<owner>.test.tsx` or `<owner><Behavior>.test.tsx`.',
     owner: { layer: 'react' },
     applies: 'always',
     fields: [],

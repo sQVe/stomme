@@ -45,9 +45,8 @@ Conflicts count in both directions, even if only one layer declares the conflict
 required layers are errors; stomme never adds them silently. This keeps the project's selection
 under its owner's control.
 
-A conflicting pair or an unknown layer is a broken installation, not an absent one. Rejecting
-these choices prevents fallback behavior from hiding invalid shared rules. Layer order never
-changes meaning.
+The CLI rejects unknown layers, repeated layers, and selections that omit required layers. The
+shipped layers declare no conflicts. Layer order never changes meaning.
 
 ## Consequences
 

@@ -25,9 +25,11 @@ behavior.
   follow the decision.
 - Code and tests state behavior.
 - `docs/` holds only what no feature owns: the documentation index, the development guide, the
-  coding guide, and the ADRs. A project lists any other document it needs in a bounded field in
-  `stomme.toml`, such as a QA guide for agents or a record of local changes to vendored code. Such a
-  document names checks, settings, or changes and their reasons, and it explains no feature.
+  coding guide, and the ADRs. List other documents in `extra_docs` under `[exceptions]` in
+  `stomme.toml`. Use project-relative paths to existing files under `docs/` and outside
+  `docs/stomme/`, with no `..` path segments. These documents name checks, settings, or changes and
+  their reasons. Examples include a QA guide for agents or a record of local changes to vendored
+  code.
 - The root README introduces the project and links to the rest. Topic details go in `docs/` and are
   linked from the documentation index.
 - Shared decisions live in these shared ADRs. A project's `docs/adr/` holds only its own decisions,

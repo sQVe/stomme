@@ -55,10 +55,10 @@ that requires `effect` may replace this rule, because a UI component can own a s
 
 A test runs an `Effect` with `it.effect` from `@effect/vitest`, which gives each test its own scope,
 a test clock, and schema-based property tests. Each test provides its own layers, so no service
-state carries from one test to the next. Code that touches files runs against a scoped temporary
-directory and the real platform layer. A test fakes one service operation only for an outcome the
-real boundary cannot produce. The shared `vitest` preset treats `it.effect` as a test and bans its
-focused and skipped forms.
+state carries from one test to the next. File tests use the real platform layer and follow the file
+rules in [ADR 0007](./0007-test-placement-and-fakes.md). A test fakes one service operation only for
+an outcome the real boundary cannot produce. The shared `vitest` preset treats `it.effect` as a test
+and bans its focused and skipped forms.
 
 ### Diagnostics
 
