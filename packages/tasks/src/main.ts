@@ -1,5 +1,5 @@
 import { NodeRuntime, NodeServices } from '@effect/platform-node';
-import { Console, Effect } from 'effect';
+import { ConfigProvider, Console, Effect, Layer } from 'effect';
 
 import { repositoryRoot } from './repositoryRoot.ts';
 import { runTask } from './task.ts';
@@ -15,4 +15,7 @@ const main = Effect.gen(function* () {
   });
 });
 
-NodeRuntime.runMain(main.pipe(Effect.scoped, Effect.provide(NodeServices.layer)));
+const environment = ConfigProvider.fromEnv({ preserveEmptyStrings: true });
+const services = Layer.merge(NodeServices.layer, ConfigProvider.layer(environment));
+
+NodeRuntime.runMain(main.pipe(Effect.scoped, Effect.provide(services)));
