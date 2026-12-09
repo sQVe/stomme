@@ -1,5 +1,14 @@
 # @sqve/stomme-style
 
+## 5.0.1
+
+### Patch Changes
+
+- [#187](https://github.com/sQVe/stomme/pull/187)
+  [`8e061f4`](https://github.com/sQVe/stomme/commit/8e061f48a5539a79e035f26bcaf3d032f22e8ad0) Thanks
+  [@sQVe](https://github.com/sQVe)! - `stomme-imports/module-boundaries` checks configured modules
+  outside `src/` and relative imports between modules in different workspace packages.
+
 ## 5.0.0
 
 ### Major Changes
