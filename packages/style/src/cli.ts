@@ -23,7 +23,9 @@ try {
     environment,
   );
 } catch (error) {
-  if (!controller.signal.aborted) {
+  const isAbortError = error instanceof Error && error.name === 'AbortError';
+
+  if (!controller.signal.aborted || !isAbortError) {
     throw error;
   }
 
