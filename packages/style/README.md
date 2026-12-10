@@ -60,8 +60,8 @@ House rules load only when `STOMME_STYLE=1`, which the `stomme-style` command se
 plain `vp lint` show ordinary rules only.
 
 - Style checks cover names, abbreviations, helper order, type placement, condition size, inline
-  ternaries or call chains passed as arguments, comments citing tickets or reviews, disable
-  comments without a reason, and blank lines between statements.
+  ternaries or call chains passed as arguments, comments citing tickets or reviews, disable comments
+  without a reason, and blank lines between statements.
 - Rules ported from [anti-slop](https://github.com/dmmulroy/anti-slop) reject object parameters,
   accumulator copies in `reduce`, `Reflect.apply`, `Reflect.get`, type aliases that hide `unknown`,
   and widen-then-assert casts.
@@ -89,8 +89,8 @@ export default defineConfig({
   `.pipe` on a PascalCase value. It also allows inline call chains that start at the view builder
   `h` or pass an `h` element to the first call.
 - `vitest`: enables Oxlint's native Vitest rules and `vitest/prefer-import-in-mock`. It treats
-  `it.effect` and `it.live` from `@effect/vitest` as test blocks and bans their `.only` and
-  `.skip` forms.
+  `it.effect` and `it.live` from `@effect/vitest` as test blocks and bans their `.only` and `.skip`
+  forms.
 
 There is no Bun test preset. Oxlint's test rules do not recognize imports from `bun:test`.
 

@@ -1,8 +1,7 @@
 # stomme
 
-The stomme CLI, published as `@sqve/stomme`. It checks a project against shared stomme rules,
-writes the shared guides into `docs/stomme/`, and creates new projects. It runs on Node 24 and Bun
-1.4.
+The stomme CLI, published as `@sqve/stomme`. It checks a project against shared stomme rules, writes
+the shared guides into `docs/stomme/`, and creates new projects. It runs on Node 24 and Bun 1.4.
 
 The package ships the guides, starter files, and package pins for its release. Consumers need no
 checkout of the stomme repository.
@@ -36,14 +35,14 @@ Extend the shared Renovate preset in `renovate.json`:
 
 ## Commands
 
-| Command | Purpose |
-| --- | --- |
-| `stomme check [--base <ref>]` | Check the project in the current directory. `--base` names the target branch. |
-| `stomme signals [--json]` | List structure signals for review. Signals never fail the command. |
-| `stomme sync` | Write `docs/stomme/`, the OCR rule files, and the managed `AGENTS.md` block. |
-| `stomme guides <dir>` | Write every guide to `<dir>`, with no project needed. |
-| `stomme init --name <name> [--layers <layers>]` | Create a project in the current empty directory. |
-| `stomme ocr-coverage <result-file>` | Classify an Open Code Review JSON result. |
+| Command                                         | Purpose                                                                       |
+| ----------------------------------------------- | ----------------------------------------------------------------------------- |
+| `stomme check [--base <ref>]`                   | Check the project in the current directory. `--base` names the target branch. |
+| `stomme signals [--json]`                       | List structure signals for review. Signals never fail the command.            |
+| `stomme sync`                                   | Write `docs/stomme/`, the OCR rule files, and the managed `AGENTS.md` block.  |
+| `stomme guides <dir>`                           | Write every guide to `<dir>`, with no project needed.                         |
+| `stomme init --name <name> [--layers <layers>]` | Create a project in the current empty directory.                              |
+| `stomme ocr-coverage <result-file>`             | Classify an Open Code Review JSON result.                                     |
 
 Valid `--layers` values are a comma-separated list from `effect`, `effect-ui`, `herdr`, `pi`, and
 `react`.
@@ -78,10 +77,10 @@ Store its App ID in `STOMME_APP_ID` and its private key in `STOMME_APP_PRIVATE_K
 
 Optional workflow inputs:
 
-| Input | Purpose |
-| --- | --- |
-| `guides-directory` | Run `stomme guides <dir>` after `stomme sync` and commit the folder. |
-| `after-sync` | Run a Bash command after sync and guides refresh, before lockfile refresh. |
+| Input              | Purpose                                                                    |
+| ------------------ | -------------------------------------------------------------------------- |
+| `guides-directory` | Run `stomme guides <dir>` after `stomme sync` and commit the folder.       |
+| `after-sync`       | Run a Bash command after sync and guides refresh, before lockfile refresh. |
 
 - `guides-directory` must stay inside the repository, outside `.git` and `docs/stomme`, and outside
   any nested Git repository. Git must not ignore the folder or any file written into it, or the job
@@ -119,11 +118,11 @@ and `pull-requests: write`.
   complete review. Re-run the job on the current head, or remove the label, to request another full
   review.
 - Findings stay advisory. The workflow drops `low` findings and posts all remaining findings as
-  inline comments. A finding without a line, or a rejected inline post, lands in the summary
-  comment with its reason.
-- Require the `review / OCR review` check in branch protection so pull requests merge only after
-  OCR covers every selected file. The check fails without `MORPH_API_KEY` and on fork pull
-  requests, which receive no secrets and are not supported.
+  inline comments. A finding without a line, or a rejected inline post, lands in the summary comment
+  with its reason.
+- Require the `review / OCR review` check in branch protection so pull requests merge only after OCR
+  covers every selected file. The check fails without `MORPH_API_KEY` and on fork pull requests,
+  which receive no secrets and are not supported.
 
 See [ADR 0017](../../docs/adr/0017-open-code-review.md) for review rules and coverage checks.
 
