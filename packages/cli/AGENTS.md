@@ -5,7 +5,7 @@ The TypeScript CLI, published as `@sqve/stomme`. Only the release workflow publi
 
 - Run `pnpm --filter @sqve/stomme run check` before finishing changes. It runs typechecking, the
   style check through `stomme-style`, the format check, the build, and all tests.
-- Fix style with `pnpm --filter @sqve/stomme style:fix`; it lints with the house rules, then
+- Fix style with `pnpm --filter @sqve/stomme run style:fix`; it lints with the house rules, then
   formats.
 - Follow [the Effect guide](../../foundation/layers/effect/guide.md) for errors, services, and
   tests, and [ADR 0018](../../docs/adr/0018-effect-in-stomme-code.md) for stomme's own Effect
@@ -25,10 +25,6 @@ The TypeScript CLI, published as `@sqve/stomme`. Only the release workflow publi
   `src/sync/foundation.ts`.
 - `src/main.ts` is the entry point. Only it runs an Effect, provides the Node layers, and writes to
   the terminal.
-- Name values in camelCase and types in PascalCase. Never SCREAMING_CASE, not even for module
-  constants.
-- Comment only what the code cannot say, such as a constraint or a workaround. Do not cite tickets,
-  ADRs, or reviews, and do not describe the code's history.
 
 ## Tests
 
