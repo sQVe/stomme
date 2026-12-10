@@ -1,5 +1,17 @@
 # @sqve/stomme-style
 
+## 5.0.3
+
+### Patch Changes
+
+- [#195](https://github.com/sQVe/stomme/pull/195)
+  [`3ba60f2`](https://github.com/sQVe/stomme/commit/3ba60f2eb733801b8eaddcbb6f603ab1ca06bed5) Thanks
+  [@sQVe](https://github.com/sQVe)! - `stomme check` now enforces `module-table-order`. Consumers
+  may need to sort module rows and their `imports` and `public` lists in `stomme.toml` when they
+  upgrade. The audits found order violations in fyr (G2) and secondbench (G11).
+
+  The CLI and the imports plugin share a module table reader that preserves numeric row names.
+
 ## 5.0.2
 
 ### Patch Changes
