@@ -31,6 +31,8 @@ type shows its typed failures and required services. A function whose body is a
 generator is defined with `Effect.fn`, including when the generator is followed by pipe steps.
 Each call gets a named span and stack frame. Domain calculations stay plain functions, so most
 rules are tested without Effect. Only an entry point or an individual test runs an `Effect`.
+When a browser entry point starts its own fiber, it owns that fiber's lifetime and reports
+unhandled failures.
 Test support leaves execution to the individual test, so its setup runs in that test's scope.
 
 The `effect` package ships docs for agents, and the guide points to them. Where they differ from
