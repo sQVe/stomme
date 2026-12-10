@@ -43,8 +43,8 @@ review as a required coverage check whose findings stay advisory.
 
 - OCR reviews a pull request once from its merge base. A complete review adds the `ocr-reviewed`
   label, and later pushes pass the required check without calling the model again.
-- Re-run the job on the current head, or remove the `ocr-reviewed` label, to request another full
-  review. A partial or failed review leaves the label unchanged.
+- Re-run the job on the current head, or remove the `ocr-reviewed` label to request a review on the
+  next push. A partial or failed review leaves the label unchanged.
 - Reviews queue per pull request so a push during a review sees the label once the review finishes.
 
 ### Targeted reviews
@@ -62,9 +62,9 @@ targeted reviews.
 - Each rule file embeds the general guide, TypeScript guide, and selected layer guides in full.
   Embedding the text prevents the model from skipping separate guide reads and keeps diffs readable
   in Markdown rather than escaped JSON.
-- Because OCR falls back to built-in rules if a rule file is missing, `stomme check` verifies every
-  synced rule file and the workflow fails before reviewing if any referenced file is missing or not
-  a regular file.
+- OCR falls back to built-in rules if a rule file is missing. To prevent silent fallback,
+  `stomme check` validates every synced rule file locally, and the workflow fails before reviewing
+  if any referenced file is missing or not a regular file.
 - The rule file uses one language entry with inline role clauses rather than one entry per role.
   OCR sends each distinct rule text as its own prompt block, so per-role entries would repeat the
   shared guides across roles.
@@ -82,9 +82,9 @@ targeted reviews.
 - `name` must be unique lowercase kebab-case and never `typescript`. Each entry writes
   `docs/stomme/ocr-rules/<name>.md` with the project text followed by the shared guides and role
   clauses.
-- A `rule` value without spaces ending in `.md`, `.markdown`, or `.txt` resolves as a regular file
-  inside `.opencodereview/` (outside `docs/stomme/`, never a symlink). Any other value is literal
-  rule text.
+- A `rule` value without spaces ending in `.md`, `.markdown`, or `.txt` resolves relative to
+  `.opencodereview/` inside the project (outside `docs/stomme/`, never a symlink). Any other value
+  is literal rule text.
 - `stomme sync` places project entries before the TypeScript entry because OCR applies only the
   first matching rule. Every entry sets `merge_system_rule: true` to keep OCR's built-in rules.
 - Because OCR's default path filter skips tests, `stomme sync` adds test file patterns to `include`
@@ -98,9 +98,9 @@ The exact model ID and endpoint URL live in the workflow.
 
 ### The check
 
-- The required check passes only when `stomme ocr-coverage` reports every selected file as reviewed
-  (completed or reused in the session). Failed or waived files fail the check; excluded files leave
-  no gap.
+- When OCR runs, the required check passes only when `stomme ocr-coverage` reports every selected
+  file as reviewed (completed or reused in the session). Failed or waived files fail the check;
+  excluded files leave no gap. Pushes after `ocr-reviewed` skip OCR and pass without a new review.
 - A budget-only partial review resumes once with no token budget, covering only unreviewed files.
   Provider failures retry up to three total attempts with the same provider and model. Setup or
   classification errors fail at once without retrying.
@@ -119,7 +119,8 @@ The exact model ID and endpoint URL live in the workflow.
 - Every project reviews pull requests against the same synced guides with no copied rule files.
 - Reviewing once per pull request and dropping `low` findings keeps reviews focused and prevents
   fix-push loops.
-- Findings never block merges, while the required check prevents merging unreviewed code.
+- Findings never block merges, while the required check prevents merging an incomplete review when
+  OCR runs.
 - Project-specific rules combine cleanly with shared rules in one file.
 
 ### Negative

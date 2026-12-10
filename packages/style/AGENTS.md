@@ -8,8 +8,7 @@ Zero-config Oxlint house style for TypeScript projects, published as `@sqve/stom
 - Fix style with `pnpm --filter @sqve/stomme-style run style:fix`; it lints with the house rules,
   then formats.
 - A change to `src/` needs a changeset. Create it with `pnpm changeset` from the repository root.
-- Read [docs/adr](../../docs/adr/README.md) before adding or changing an ADR, and follow its
-  decisions. Do not write documents that explain how a rule works.
+- Do not write documents that explain how a rule works.
 - Every rule in the package is on for every consumer. Do not add a rule that a consumer would need
   to turn off, and do not add options for turning rules off. Area-specific rules go in a preset.
 - Put each plugin rule in its own file under `src/rules/`, with its `RuleTester` test beside it.

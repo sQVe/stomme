@@ -21,8 +21,10 @@ schema = 1
 full_check = ["pnpm", "run", "check"]
 ```
 
-Add optional `layers` (from `effect`, `effect-ui`, `herdr`, `pi`, and `react`), `[roles]`, and
-`[modules]` tables as needed. Run `pnpm exec stomme sync` to write `docs/stomme/`, the OCR rule
+Add optional `layers` (listed under [Commands](#commands)), `[roles]`, and `[modules]` tables as
+needed. Make sure `AGENTS.md` and `docs/adr/README.md` exist first (run `pnpm exec stomme check` to
+list any other required files), because `stomme sync` only updates an existing `AGENTS.md` and
+checks its managed links. Then run `pnpm exec stomme sync` to write `docs/stomme/`, the OCR rule
 files, and the managed `AGENTS.md` block.
 
 Extend the shared Renovate preset in `renovate.json`:
@@ -87,7 +89,7 @@ Optional workflow inputs:
   fails.
 - `after-sync` runs in Bash with `-eo pipefail`, a read-only token, and no secrets. It runs before
   project dependencies install, so it can use only Node 24, the pinned `stomme` CLI, runner tools,
-  and repository files. Git skips ignored files, so write outputs to tracked paths.
+  and repository files. Git skips ignored files, so write outputs to paths Git does not ignore.
 
 ## Review pull requests with OCR
 
@@ -115,14 +117,15 @@ Set the `MORPH_API_KEY` repository secret to the Morph token. The caller grants 
 and `pull-requests: write`.
 
 - OCR reviews a pull request once from its merge base and adds the `ocr-reviewed` label after a
-  complete review. Re-run the job on the current head, or remove the label, to request another full
-  review.
+  complete review. Re-run the job on the current head, or remove the label to request a review on
+  the next push.
 - Findings stay advisory. The workflow drops `low` findings and posts all remaining findings as
   inline comments. A finding without a line, or a rejected inline post, lands in the summary comment
   with its reason.
-- Require the `review / OCR review` check in branch protection so pull requests merge only after OCR
-  covers every selected file. The check fails without `MORPH_API_KEY` and on fork pull requests,
-  which receive no secrets and are not supported.
+- Require the `review / OCR review` check in branch protection so pull requests cannot merge with an
+  incomplete review when OCR runs. Pushes after `ocr-reviewed` pass without running OCR again. The
+  check fails without `MORPH_API_KEY` and on fork pull requests, which receive no secrets and are
+  not supported.
 
 See [ADR 0017](../../docs/adr/0017-open-code-review.md) for review rules and coverage checks.
 

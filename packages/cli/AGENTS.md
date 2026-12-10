@@ -9,8 +9,7 @@ The TypeScript CLI, published as `@sqve/stomme`. Only the release workflow publi
   formats.
 - Follow [the Effect guide](../../foundation/layers/effect/guide.md) for errors, services, and
   tests, and [ADR 0018](../../docs/adr/0018-effect-in-stomme-code.md) for stomme's own Effect
-  choices. Follow the other decisions in [docs/adr](../../docs/adr/README.md), and record new
-  decisions there.
+  choices.
 - `src/rule.ts` is the rule registry. It lists every shared rule with its owner, its checker, and
   its status. After you change it, run `pnpm task rules` to write the rules table.
 - A rule that this package enforces has a `pass` and a `fail` project in

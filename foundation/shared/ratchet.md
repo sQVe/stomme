@@ -28,9 +28,9 @@ starting with a standard test call (`it`, `test`, `xit`, `xtest`, or `.skip`/`.o
 an `@effect/vitest` call (`it.effect`, `it.live`, `it.scoped`, `it.scopedLive`, or `.skip`/`.only`
 variants). Computed names such as `'case ' + suffix` are ignored.
 
-A base test case counts as deleted when no current case in the same file shares its name, unless a
-matching case name was added elsewhere in the diff (one added case exempts one deleted case).
-Moving a test to another file passes, while renaming a test counts as a deletion.
+A base test case counts as deleted when no current case in the same file shares its name. One added
+case with the same name elsewhere in the diff exempts one deleted case. Moving a test to another
+file passes, while renaming a test counts as a deletion.
 
 ## Approving a deleted case
 
