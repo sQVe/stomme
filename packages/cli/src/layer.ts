@@ -26,21 +26,23 @@ export const layerDetections: Readonly<Record<LayerName, LayerDetection | undefi
   react: { kind: 'dependency', name: 'react' },
 };
 
-// A layer that names its components in PascalCase owns the names of `.tsx` files.
-const namesComponentsInPascalCase: Readonly<Record<LayerName, boolean>> = {
-  effect: false,
-  'effect-ui': false,
-  herdr: false,
-  pi: false,
-  react: true,
+// A layer that names its components in PascalCase lists the extensions of those component files.
+const pascalComponentExtensions: Readonly<Record<LayerName, readonly string[]>> = {
+  effect: [],
+  'effect-ui': ['.ts'],
+  herdr: [],
+  pi: [],
+  react: ['.tsx'],
 };
 
 const layerNames = new Set<string>(layers);
 
 export const isLayerName = (name: string): name is LayerName => layerNames.has(name);
 
-export const ownsComponentFileNames = (selected: readonly string[]): boolean =>
-  selected.some((layer) => isLayerName(layer) && namesComponentsInPascalCase[layer]);
+export const componentExtensions = (selected: readonly string[]): ReadonlySet<string> =>
+  new Set(
+    selected.flatMap((layer) => (isLayerName(layer) ? pascalComponentExtensions[layer] : [])),
+  );
 
 const missingRequiredProblems = (selected: ReadonlySet<LayerName>) =>
   [...selected].flatMap((layer) =>
