@@ -182,19 +182,23 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
 ## Where Effect applies
 
 - `effect-pure-code`: Keep domain calculations as plain functions that return plain values and run
-  without an Effect runtime. A synchronous decoder at a boundary may use `Schema` and return a plain
-  value.
+  without an Effect runtime.
 - `effect-signature`: Write out the full type of an exported function that returns an `Effect`.
   Define a function whose body is a generator with `Effect.fn("name")`, named after the function,
   and give the generator an `Effect.fn.Return<Value, Error, Services>` return type. When a step
   passed to `Effect.fn` changes the success or error type, such as `Effect.catchTag` that removes an
   error, annotate the exported constant with the function type instead. Annotate any other function
-  with `Effect.Effect<Value, Error, Services>`. Use `Effect.gen` only inline, never as the whole
-  body of a function.
-- `effect-run-edge`: Run an `Effect` only in an entry point or a test. Other code returns it. A
-  process entry runs it with `runMain` from the platform package, such as `NodeRuntime.runMain`. A
-  framework that calls Effect code runs it through a `ManagedRuntime` that the framework's adapter
-  creates and disposes.
+  with `Effect.Effect<Value, Error, Services>`. A generator followed by a pipe still counts as the
+  whole body. Pass the pipe steps after the generator argument to `Effect.fn`. Each step receives
+  the previous result and the original function arguments. If a step can accept extra arguments
+  and only needs the result, wrap it as `(effect) => step(effect)`. Use `Effect.gen` only inline.
+- `effect-run-edge`: Run an `Effect` only in an entry point or an individual test. Other code
+  returns it. A process entry runs it with `runMain` from the platform package, such as
+  `NodeRuntime.runMain`. A browser entry point may run it with `Effect.runFork`. The entry point
+  owns the returned fiber's lifetime and reports unhandled failures. A framework that calls
+  Effect code runs it through a `ManagedRuntime` that the framework's adapter creates and disposes.
+  A module-level `Effect.runSync` in test support runs during import. Return setup Effects from
+  test support and run them inside the test.
 
 ## Errors
 
@@ -204,7 +208,10 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
   error, unless a caller branches on the wrapped condition.
 - `effect-defect`: Throw a bug where it happens, or use `Effect.die`. A bug never goes in the error
   channel.
-- `effect-schema-boundary`: Parse untrusted data once with Effect Schema, where it enters.
+- `effect-schema-boundary`: Parse untrusted data once, where it enters. Use Effect Schema by
+  default. A synchronous Schema decoder may return a plain value. A binary frame boundary may
+  use a decoder that checks the frame. Report an invalid frame as a `Schema.TaggedError` in the
+  error channel.
 
 ## Services
 
@@ -214,7 +221,9 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
   and `Console` for program output. Code outside a layer imports no I/O module, such as `node:fs`,
   and reads neither the time nor the environment from a global, such as `Date.now` or `process.env`.
   Define a project service as a `Context.Service` class whose identifier names its package and path,
-  such as `"myapp/db/Database"`, with its implementation in `static readonly layer`.
+  such as `"myapp/db/Database"`. Keep the implementation in `static readonly layer` by default.
+  When a service class declares a port that a separate adapter module implements, that module may
+  define and export the live layer.
 - `effect-provide-entry`: The entry point provides the layers, once. A layer that requires `effect`
   may replace this rule in the `ui` and `app` roles.
 
@@ -224,8 +233,9 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
   assert inside the Effect. Import `it` under its own name and call `it.effect` and `it.live` on it,
   because the `vitest` preset knows only those names as tests. Use `it.live` only when the test
   needs the real clock or the real `Console`, and `it.effect.prop` with schemas for a property test.
-  Provide the layers in each test with `Effect.provide`, never with `layer()`. A test that reads or
-  writes files uses the real platform layer and follows the file rules in
+  In each test, provide its layers with `Effect.provide` or build them in the test's scope with
+  `Layer.build`. Use the resulting context within that test. Never use `layer()`. A test that
+  reads or writes files uses the real platform layer and follows the file rules in
   [ADR 0007](../shared/adr/0007-test-placement-and-fakes.md). A test fakes only the service
   operation the real boundary cannot produce, with `Effect.updateService`. Add the `vitest` preset
   from `@sqve/stomme-style`. It treats `it.effect` as a test and bans focused and skipped forms.

@@ -28,9 +28,12 @@ package that imports `effect` or an `effect/*` module. The `effect` layer's guid
 
 A function that does I/O, or that fails in a way its caller handles, returns an `Effect`. Its full
 type shows its typed failures and required services. A function whose body is a
-generator is defined with `Effect.fn`, so each call gets a named span and stack frame. Domain
-calculations stay plain functions, so most rules are tested without Effect. Only an entry point and
-tests run an `Effect`.
+generator is defined with `Effect.fn`, including when the generator is followed by pipe steps.
+Each call gets a named span and stack frame. Domain calculations stay plain functions, so most
+rules are tested without Effect. Only an entry point or an individual test runs an `Effect`.
+When a browser entry point starts its own fiber, it owns that fiber's lifetime and reports
+unhandled failures.
+Test support leaves execution to the individual test, so its setup runs in that test's scope.
 
 The `effect` package ships docs for agents, and the guide points to them. Where they differ from
 the guide, the guide wins.
@@ -42,23 +45,25 @@ error can be encoded where it crosses a boundary, such as an HTTP API or an RPC,
 Effect's own docs use. A failed platform operation stays the platform's error, because its message
 already names the operation and the path. Wrap it only when a caller branches on the wrapped
 condition.
-A bug is a defect, outside the error channel, so a caller never handles a bug as an outcome. Effect
-Schema parses untrusted data once, where it enters.
+A bug is a defect, outside the error channel, so a caller never handles a bug as an outcome.
+Parse untrusted data once, where it enters. Effect Schema is the default. A checked binary decoder
+may own frame parsing. The boundary reports an invalid frame as a tagged error in the error channel.
 
 ### Services
 
 A service is yielded where code uses it, so the services type lists a function's required services.
+An adapter module may export a port's live layer so the port can stay independent of the adapter.
 The entry point provides the layers once. In the `ui` and `app` roles, a layer
 that requires `effect` may replace this rule, because a UI component can own a service's lifetime.
 
 ### Tests
 
 A test runs an `Effect` with `it.effect` from `@effect/vitest`, which gives each test its own scope,
-a test clock, and schema-based property tests. Each test provides its own layers, so no service
-state carries from one test to the next. File tests use the real platform layer and follow the file
-rules in [ADR 0007](./0007-test-placement-and-fakes.md). A test fakes one service operation only for
-an outcome the real boundary cannot produce. The shared `vitest` preset treats `it.effect` as a test
-and bans its focused and skipped forms.
+a test clock, and schema-based property tests. Each test provides or builds its own layers within
+its scope, so no service state carries from one test to the next. File tests use the real platform
+layer and follow the file rules in [ADR 0007](./0007-test-placement-and-fakes.md). A test fakes one
+service operation only for an outcome the real boundary cannot produce. The shared `vitest` preset
+treats `it.effect` as a test and bans its focused and skipped forms.
 
 ### Diagnostics
 

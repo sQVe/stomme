@@ -403,7 +403,7 @@ export const rules = {
     enforcement: { kind: 'guidanceOnly' },
   },
   'effect-run-edge': {
-    summary: 'Only an entry point or a test runs an `Effect`.',
+    summary: 'Only an entry point or an individual test runs an `Effect`.',
     owner: { layer: 'effect' },
     applies: 'a package that imports `effect` or an `effect/*` module',
     fields: [],
@@ -424,7 +424,8 @@ export const rules = {
     enforcement: { kind: 'guidanceOnly' },
   },
   'effect-schema-boundary': {
-    summary: 'Untrusted data is parsed once with Effect Schema where it enters.',
+    summary:
+      'Untrusted data is parsed once at entry with Effect Schema or a checked binary frame decoder with a tagged error.',
     owner: { layer: 'effect' },
     applies: 'a package that imports `effect` or an `effect/*` module',
     fields: [],
@@ -447,7 +448,7 @@ export const rules = {
   },
   'effect-test-run': {
     summary:
-      'A test that runs an `Effect` uses `it.effect` from `@effect/vitest` and provides its layers itself.',
+      'A test that runs an `Effect` uses `it.effect` from `@effect/vitest` and provides or builds its own layers.',
     owner: { layer: 'effect' },
     applies: 'a package that imports `effect` or an `effect/*` module',
     fields: [],
