@@ -4,11 +4,12 @@ import { Effect } from 'effect';
 import type { FileSystem, PlatformError } from 'effect';
 
 import { configFile } from './config/config.ts';
-import { normalizeFolder, sourceExtensions } from './moduleTable.ts';
+import { sourceExtensions } from './moduleTable.ts';
 import type { ModuleRow } from './moduleTable.ts';
 import { pathKind } from './pathKind.ts';
 import type { PathKind } from './pathKind.ts';
 import type { Problem } from './problem.ts';
+import { normalizePath } from './projectPath.ts';
 
 interface ExpectedPath {
   path: string;
@@ -30,7 +31,7 @@ const pathsOf = (row: ModuleRow): ExpectedPath[] => {
 
   return [
     folder,
-    ...row.public.map((path) => ({ path: normalizeFolder(path), kind: 'file' as const })),
+    ...row.public.map((path) => ({ path: normalizePath(path), kind: 'file' as const })),
   ];
 };
 

@@ -92,6 +92,16 @@ it.effect.each([
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect('checkModuleRowPaths keeps the violation key for a public path to the project root', () =>
+  Effect.gen(function* () {
+    const problems = yield* check({ 'src/report/report.ts': '' }, [
+      { kind: 'closed', name: 'report', path: 'src/report', public: ['./'], imports: [] },
+    ]);
+
+    expect(found(problems)).toEqual([['stomme.toml', 'module-row-path', 'report:']]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect(
   'checkModuleRowPaths reports a closed folder row without its entry file as folder-module-entry',
   () =>

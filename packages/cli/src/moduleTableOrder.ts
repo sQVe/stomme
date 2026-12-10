@@ -1,6 +1,7 @@
 import { configFile } from './config/config.ts';
 import type { ModuleRow } from './moduleTable.ts';
 import type { Problem } from './problem.ts';
+import { normalizePath } from './projectPath.ts';
 
 const listProblem = (
   name: string,
@@ -15,7 +16,9 @@ const listProblem = (
     key: `${name}:${field}`,
   } as const;
 
-  if (new Set(values).size !== values.length) {
+  const identities = field === 'public' ? values.map(normalizePath) : values;
+
+  if (new Set(identities).size !== values.length) {
     return { ...problem, message: `${prefix} contains duplicates. List each entry once.` };
   }
 

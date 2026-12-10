@@ -153,6 +153,14 @@ it('parseConfig reports multiple invalid fields in one module', () => {
   expect(found?.join('\n')).toContain('`modules.alpha.open`');
 });
 
+it('parseConfig reports module errors alongside errors in the project schema', () => {
+  const found = reasons(`${minimalConfigText}layers = "react"\n[modules.alpha]\npath = 1\n`);
+
+  expect(found).toHaveLength(2);
+  expect(found?.join('\n')).toContain('`layers`');
+  expect(found?.join('\n')).toContain('`modules.alpha.path`');
+});
+
 it.each([
   { name: 'layers that are not a list', text: 'layers = "react"', field: '`layers`' },
   { name: 'a layer that is not a string', text: 'layers = [1]', field: '`layers[0]`' },

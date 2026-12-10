@@ -93,13 +93,15 @@ export const parseConfig = (text: string): ParsedConfig => {
   }
 
   const decoded = decodeConfigFile(toml.table);
+  const modules = parseModules(toml.table.modules, toml.moduleNames);
 
   if (decoded.kind === 'mismatch') {
-    return { kind: 'broken', reasons: decoded.reasons };
+    const reasons = modules.ok ? decoded.reasons : [...decoded.reasons, ...modules.reasons];
+
+    return { kind: 'broken', reasons };
   }
 
   const { layers: listedLayers = [], roles = {}, violations = [] } = decoded.file;
-  const modules = parseModules(decoded.file.modules, toml.moduleNames);
   const extraDocs = decoded.file.exceptions?.extra_docs ?? [];
   const extraDocProblems = extraDocs.map((path) => extraDocProblem(path));
 

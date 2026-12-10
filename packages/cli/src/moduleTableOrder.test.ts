@@ -53,3 +53,19 @@ it('reports a repeated public path at its module row', () => {
     { rule: 'module-table-order', path: 'stomme.toml', key: 'config:public' },
   ]);
 });
+
+it('reports public paths that name the same file with different spellings', () => {
+  const problems = checkModuleTableOrder([
+    {
+      kind: 'closed',
+      name: 'config',
+      path: 'src/config',
+      public: ['./src/config/models.ts', 'src/config/models.ts'],
+      imports: [],
+    },
+  ]);
+
+  expect(problems).toMatchObject([
+    { rule: 'module-table-order', path: 'stomme.toml', key: 'config:public' },
+  ]);
+});
