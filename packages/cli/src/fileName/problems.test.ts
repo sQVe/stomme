@@ -258,7 +258,7 @@ describe('fileCaseProblems', () => {
   it('reports a PascalCase test whose only .tsx file beside it is a fixture', () => {
     const files = ['tests/Card.fixture.tsx', 'tests/Card.test.ts'];
 
-    expect(found(fileCaseProblems(files, noClasses, tsxComponents))).toEqual([
+    expect(found(fileCaseProblems(files, noClasses, tsxComponents, tsxComponents))).toEqual([
       ['tests/Card.test.ts', 'typescript-file-case', 'Card.test.ts'],
     ]);
   });

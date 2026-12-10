@@ -1,5 +1,4 @@
-import { isLayerName } from '../layer.ts';
-import type { LayerName } from '../layer.ts';
+import { layerLabel } from '../layer.ts';
 import { longestBacktickRun } from '../longestBacktickRun.ts';
 
 export interface BlockSelection {
@@ -65,16 +64,6 @@ const codeSpan = (command: readonly string[]): string => {
 
   return `${fence}${text}${fence}`;
 };
-
-const layerLabels: Readonly<Record<LayerName, string>> = {
-  effect: 'Effect',
-  'effect-ui': 'Effect UI',
-  herdr: 'Herdr',
-  pi: 'Pi',
-  react: 'React',
-};
-
-const layerLabel = (layer: string): string => (isLayerName(layer) ? layerLabels[layer] : layer);
 
 export const renderBlock = ({ layers, fullCheck }: BlockSelection): string => {
   const lines = [

@@ -169,19 +169,13 @@ const pascalCase = /^[A-Z][\dA-Za-z]*$/u;
 
 const isPascalCase = (path: string): boolean => pascalCase.test(stemOf(path));
 
-// The files whose text `fileCaseProblems` needs: a PascalCase file passes only when it exports a
-// class of its own name, or when a selected layer names components with its extension in
-// PascalCase.
-// When a selected layer names `.tsx` components in PascalCase, `.tsx` files follow that layer's
-// rule.
-const followsJsxLayer = (path: string, extensions: ReadonlySet<string>): boolean =>
-  extensions.has('.tsx') && path.endsWith('.tsx');
-
+// Files skipped by a layer's own case rule are excluded from `typescript-file-case`, while
+// PascalCase component files from a selected layer pass without exporting a matching class.
 const isComponentFile = (path: string, extensions: ReadonlySet<string>): boolean =>
   extensions.has(posix.extname(path)) && canOwnTest(path);
 
-const isCaseChecked = (path: string, extensions: ReadonlySet<string>): boolean =>
-  isTypeScript(path) && !followsJsxLayer(path, extensions);
+const isCaseChecked = (path: string, skipped: ReadonlySet<string>): boolean =>
+  isTypeScript(path) && !skipped.has(posix.extname(path));
 
 const needsClassExport = (path: string, extensions: ReadonlySet<string>): boolean =>
   isPascalCase(path) && !isTest(path) && !isComponentFile(path, extensions);
@@ -189,8 +183,9 @@ const needsClassExport = (path: string, extensions: ReadonlySet<string>): boolea
 export const classCandidates = (
   files: readonly string[],
   extensions: ReadonlySet<string>,
+  skipped: ReadonlySet<string> = new Set(),
 ): string[] =>
-  files.filter((path) => isCaseChecked(path, extensions) && needsClassExport(path, extensions));
+  files.filter((path) => isCaseChecked(path, skipped) && needsClassExport(path, extensions));
 
 // The stem is PascalCase, so it holds no character a pattern would read as syntax.
 export const exportsOwnClass = (path: string, text: string): boolean =>
@@ -216,8 +211,9 @@ export const fileCaseProblems = (
   files: readonly string[],
   classFiles: ReadonlySet<string>,
   extensions: ReadonlySet<string>,
+  skipped: ReadonlySet<string> = new Set(),
 ): Problem[] => {
-  const checked = files.filter((path) => isCaseChecked(path, extensions));
+  const checked = files.filter((path) => isCaseChecked(path, skipped));
 
   // A test of a PascalCase class or layer component may share its owner's PascalCase name.
   const components = files.filter((path) => isComponentFile(path, extensions));

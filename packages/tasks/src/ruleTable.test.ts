@@ -54,8 +54,8 @@ it.each<{ name: string; enforcement: RuleMetadata['enforcement']; expected: stri
     ],
   },
   {
-    name: 'an unenforced rule',
-    enforcement: { kind: 'unenforced' },
+    name: 'a rule awaiting a checker',
+    enforcement: { kind: 'checkerPending' },
     expected: ['none', 'packages/cli/tests/fixtures/rules/role-name', 'not enforced |'],
   },
   {

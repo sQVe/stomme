@@ -6,7 +6,7 @@ export type RuleOwner = 'common' | 'typescript' | { readonly layer: LayerName };
 // `unenforced` names what a partly enforced rule does not detect.
 export type Enforcement =
   | { readonly kind: 'enforced'; readonly checker: string; readonly unenforced?: string }
-  | { readonly kind: 'unenforced' }
+  | { readonly kind: 'checkerPending' }
   | { readonly kind: 'pluginOwned'; readonly checker: string; readonly tests: string }
   | { readonly kind: 'guidanceOnly' }
   | { readonly kind: 'projectLocal' };
@@ -509,7 +509,7 @@ export const rules = {
     owner: { layer: 'react' },
     applies: 'always',
     fields: [],
-    enforcement: { kind: 'unenforced' },
+    enforcement: { kind: 'checkerPending' },
   },
   'react-test-placement': {
     summary:
@@ -517,7 +517,7 @@ export const rules = {
     owner: { layer: 'react' },
     applies: 'always',
     fields: [],
-    enforcement: { kind: 'unenforced' },
+    enforcement: { kind: 'checkerPending' },
   },
   'pi-discovered-path': {
     summary:

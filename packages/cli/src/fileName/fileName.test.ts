@@ -68,6 +68,22 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect(
+  'checkFileNames accepts PascalCase components from both react and effect-ui when combined',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({
+        'src/List.tsx': 'export const List = () => null;\n',
+        'src/NoteEditor.ts': 'export const NoteEditor = {};\n',
+        'src/bad_name.ts': 'export {};\n',
+      });
+
+      const paths = yield* caseProblemPaths(root, ['react', 'effect', 'effect-ui']);
+
+      expect(paths).toEqual(['src/bad_name.ts']);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect('checkFileNames reports a PascalCase file it cannot read as one with no class', () =>
   Effect.gen(function* () {
     const root = yield* writeProject({ 'src/Report.ts': 'export class Report {}\n' });

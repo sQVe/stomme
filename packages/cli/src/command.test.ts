@@ -855,11 +855,10 @@ it.effect('runCommand usage lists every supported layer for init', () =>
   Effect.gen(function* () {
     const result = yield* runCommand([], repositoryRoot);
     const text = result.lines.join('\n');
+    const match = /Valid layers: ([^.]+)\./u.exec(text);
+    const listed = match?.[1]?.replace(', and ', ', ').split(', ') ?? [];
 
     expect(result.exitCode).toBe(1);
-
-    for (const layer of layers) {
-      expect(text).toContain(layer);
-    }
+    expect(listed).toEqual([...layers]);
   }).pipe(Effect.provide(services)),
 );

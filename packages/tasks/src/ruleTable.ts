@@ -25,7 +25,7 @@ const enforcementCells = (id: Rule, enforcement: Enforcement): readonly string[]
     return [enforcement.checker, ruleFixtures(id), statusOf(enforcement.unenforced)];
   }
 
-  if (enforcement.kind === 'unenforced') {
+  if (enforcement.kind === 'checkerPending') {
     return ['none', ruleFixtures(id), 'not enforced'];
   }
 
