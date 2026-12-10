@@ -4,7 +4,7 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem, Schema } from 'effect';
 
-import { readToml } from '../../cli/src/config/text.ts';
+import { readStommeToml } from '../../cli/src/stommeToml.ts';
 import { checkPackageVersions, readManifests } from '../src/release/packageVersions.ts';
 import { repositoryRoot } from '../src/repositoryRoot.ts';
 import { ruleTableFiles } from '../src/ruleTables.ts';
@@ -38,10 +38,10 @@ it.effect('every workspace manifest agrees with the mise pnpm pin', () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const miseText = yield* fileSystem.readFileString(join(repositoryRoot, 'mise.toml'));
-    const mise = readToml(miseText);
+    const mise = readStommeToml(miseText);
 
     if (mise.kind === 'broken') {
-      throw new Error(mise.reasons.join('\n'));
+      throw new Error(mise.reason);
     }
 
     const { tools } = yield* Schema.decodeUnknownEffect(miseToolsSchema)(mise.table);

@@ -33,6 +33,10 @@ it('parseConfig reads a file with only the required fields as a config with noth
   expect(validConfig(minimalConfigText)).toEqual(minimalConfig);
 });
 
+it('parseConfig accepts a UTF-8 byte order mark before the first field', () => {
+  expect(parseConfig(`\uFEFF${minimalConfigText}`).kind).toBe('valid');
+});
+
 it('parseConfig preserves the full-check command and each argument', () => {
   const parsed = parseConfig(
     'schema = 1\nfull_check = ["pnpm", "test", "", "src/*.ts", "two words"]\n',
@@ -79,14 +83,15 @@ open = true
     violations: [{ path: 'src', rule: 'role-path', key: 'cli:src' }],
     extraDocs: ['docs/vision.md'],
     modules: [
+      { kind: 'file', name: 'errors', path: 'src/errors.ts', imports: [] },
       {
         kind: 'closed',
         name: 'config',
         path: 'src/config',
-        public: ['src/config/models.ts'],
+        public: [{ path: 'src/config/models.ts', written: 'src/config//models.ts' }],
+        imports: ['errors'],
       },
-      { kind: 'open', name: 'core', path: 'src/core' },
-      { kind: 'file', name: 'errors', path: 'src/errors.ts' },
+      { kind: 'open', name: 'core', path: 'src/core', imports: [] },
     ],
   });
 });
@@ -120,6 +125,40 @@ it('parseConfig reports a TOML syntax error with its line', () => {
 
   expect(parsed).toMatchObject({ kind: 'broken', line: 4 });
   expect(reasons(`${minimalConfigText}layers = [\n`)).toHaveLength(1);
+});
+
+it('parseConfig reports independent module errors together', () => {
+  const found = reasons(`${minimalConfigText}
+[modules.alpha]
+path = "/alpha.ts"
+imports = ["missing-alpha"]
+
+[modules.beta]
+path = "../beta.ts"
+imports = ["missing-beta"]
+`);
+
+  expect(found).toHaveLength(4);
+  expect(found?.join('\n')).toContain('`/alpha.ts`');
+  expect(found?.join('\n')).toContain('`missing-alpha`');
+  expect(found?.join('\n')).toContain('`../beta.ts`');
+  expect(found?.join('\n')).toContain('`missing-beta`');
+});
+
+it('parseConfig reports multiple invalid fields in one module', () => {
+  const found = reasons(`${minimalConfigText}[modules.alpha]\npath = 1\nopen = "yes"\n`);
+
+  expect(found).toHaveLength(2);
+  expect(found?.join('\n')).toContain('`modules.alpha.path`');
+  expect(found?.join('\n')).toContain('`modules.alpha.open`');
+});
+
+it('parseConfig reports module errors alongside errors in the project schema', () => {
+  const found = reasons(`${minimalConfigText}layers = "react"\n[modules.alpha]\npath = 1\n`);
+
+  expect(found).toHaveLength(2);
+  expect(found?.join('\n')).toContain('`layers`');
+  expect(found?.join('\n')).toContain('`modules.alpha.path`');
 });
 
 it.each([

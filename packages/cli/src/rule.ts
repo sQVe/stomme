@@ -220,11 +220,12 @@ export const rules = {
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/moduleRowPath.ts' },
   },
   'module-table-order': {
-    summary: 'Module registries and their lists are sorted and free of duplicates.',
+    summary:
+      'Module rows and their lists are sorted as written and contain no duplicates. Compare public paths after normalization for duplicates.',
     owner: 'typescript',
     applies: 'the project has a module table',
-    fields: [],
-    enforcement: { kind: 'projectLocal' },
+    fields: ['modules'],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/moduleTableOrder.ts' },
   },
   'module-private-file': {
     summary: 'Other modules use a closed folder module through its entry or public files only.',

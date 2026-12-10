@@ -29,6 +29,7 @@ const failPaths = {
   'role-name': 'stomme.toml',
   'role-path': 'stomme.toml',
   'module-row-path': 'stomme.toml',
+  'module-table-order': 'stomme.toml',
   'folder-module-entry': 'stomme.toml',
   'required-part': 'LICENSE',
   'synced-files': 'docs/stomme/shared/coding.md',
@@ -61,6 +62,7 @@ const rulesThatRuleOut = {
   always: [],
   '`stomme.toml` exists': ['no-stomme'],
   '`stomme.toml` is valid': ['no-stomme', 'broken-installation'],
+  'the project has a module table': ['no-stomme', 'broken-installation'],
   '`stomme.toml` is valid and has entries': ['no-stomme', 'broken-installation'],
   'the CLI detects a framework that has a layer': ['no-stomme', 'broken-installation'],
   '`stomme.toml` is valid and `AGENTS.md` exists': ['no-stomme', 'broken-installation'],
@@ -79,6 +81,12 @@ const hasRecordedViolations = (root: string) =>
   Effect.map(
     readInstallation(root),
     (installation) => installation.kind === 'valid' && installation.config.violations.length > 0,
+  );
+
+const hasModuleTable = (root: string) =>
+  Effect.map(
+    readInstallation(root),
+    (installation) => installation.kind === 'valid' && installation.config.modules.length > 0,
   );
 
 const usesUnlistedFramework = (root: string) =>
@@ -102,6 +110,7 @@ const meetsCondition: Partial<
   >
 > = {
   'violation-growth': hasRecordedViolations,
+  'module-table-order': hasModuleTable,
   'layer-declared': usesUnlistedFramework,
   'weakened-test': hasTargetBranch,
 };

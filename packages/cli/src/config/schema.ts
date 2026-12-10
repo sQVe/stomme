@@ -14,17 +14,6 @@ const fileSystemPath = Schema.String.check(
 
 const rolesSchema = tomlTable.pipe(Schema.decodeTo(Schema.Record(Schema.String, fileSystemPath)));
 
-const moduleRowSchema = Schema.Struct({
-  path: fileSystemPath,
-  public: Schema.optionalKey(Schema.Array(fileSystemPath)),
-  imports: Schema.optionalKey(Schema.Array(Schema.String)),
-  open: Schema.optionalKey(Schema.Boolean),
-});
-
-const modulesSchema = tomlTable.pipe(
-  Schema.decodeTo(Schema.Record(Schema.String, moduleRowSchema)),
-);
-
 export const violationSchema = Schema.Struct({
   path: Schema.String,
   rule: Schema.String,
@@ -56,7 +45,7 @@ const configSchema = Schema.Struct({
   roles: Schema.optionalKey(rolesSchema),
   violations: Schema.optionalKey(Schema.Array(violationSchema)),
   exceptions: Schema.optionalKey(exceptionsSchema),
-  modules: Schema.optionalKey(modulesSchema),
+  modules: Schema.optionalKey(Schema.Unknown),
 });
 
 export type ConfigFile = typeof configSchema.Type;

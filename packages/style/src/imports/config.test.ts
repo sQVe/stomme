@@ -258,7 +258,7 @@ it('reads a public path with a trailing slash as the file', () => {
   const result = parseConfig(text, '/project');
 
   expect(result.ok && result.config.modules.get('config')).toMatchObject({
-    public: ['src/config/models.ts'],
+    public: [{ path: 'src/config/models.ts', written: 'src/config/models.ts/' }],
   });
 });
 
@@ -286,7 +286,7 @@ it('reads file, closed, and open rows', () => {
     kind: 'closed',
     name: 'config',
     path: 'src/config',
-    public: ['src/config/models.ts'],
+    public: [{ path: 'src/config/models.ts', written: 'src/config//models.ts' }],
     imports: ['errors'],
   });
 

@@ -1,0 +1,12 @@
+schema = 1
+full_check = ["pnpm", "run", "check"]
+
+[modules.config]
+path = "src/config.ts"
+imports = ["core", "errors"]
+
+[modules.core]
+path = "src/core.ts"
+
+[modules.errors]
+path = "src/errors.ts"

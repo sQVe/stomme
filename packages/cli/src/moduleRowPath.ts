@@ -4,8 +4,8 @@ import { Effect } from 'effect';
 import type { FileSystem, PlatformError } from 'effect';
 
 import { configFile } from './config/config.ts';
-import { sourceExtensions } from './config/text.ts';
-import type { ModuleRow } from './config/text.ts';
+import { sourceExtensions } from './moduleTable.ts';
+import type { ModuleRow } from './moduleTable.ts';
 import { pathKind } from './pathKind.ts';
 import type { PathKind } from './pathKind.ts';
 import type { Problem } from './problem.ts';
@@ -28,7 +28,7 @@ const pathsOf = (row: ModuleRow): ExpectedPath[] => {
     return [folder];
   }
 
-  return [folder, ...row.public.map((path) => ({ path, kind: 'file' as const }))];
+  return [folder, ...row.public.map(({ path }) => ({ path, kind: 'file' as const }))];
 };
 
 const problemOf = (row: ModuleRow, { path, kind }: ExpectedPath): Problem => {

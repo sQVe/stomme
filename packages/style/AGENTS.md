@@ -8,6 +8,8 @@ Zero-config Oxlint house style for TypeScript projects, published as `@sqve/stom
 - Fix style with `pnpm --filter @sqve/stomme-style run style:fix`; it lints with the house rules,
   then formats.
 - A change to `src/` needs a changeset. Create it with `pnpm changeset` from the repository root.
+- The CLI builds `src/moduleTable.ts` and `src/stommeToml.ts` through source links. A change to
+  either file needs a changeset for both packages.
 - Do not write documents that explain how a rule works.
 - Every rule in the package is on for every consumer. Do not add a rule that a consumer would need
   to turn off, and do not add options for turning rules off. Area-specific rules go in a preset.

@@ -24,8 +24,10 @@ stomme-style pins `vite-plus`, `@stylistic/eslint-plugin`, `@oxlint/plugins`, `o
 - `@stylistic/eslint-plugin` is an exact dependency. The config passes its absolute path to Oxlint,
   resolved from the package, so pnpm and Bun consumers need not install it.
 - `@oxlint/plugins` is an exact dependency because the plugin's declaration files import its types.
-- `smol-toml` is an exact dependency of the `stomme-imports` plugin, which ships in the package.
-  The config passes the plugin's absolute path to Oxlint, so consumers need not install it.
+- `toml-eslint-parser` is an exact dependency of the CLI and the `stomme-imports` plugin. Both
+  packages ship the same module table reader. It keeps module names in source order, including
+  numeric names. The config passes the plugin's absolute path to Oxlint, so consumers need not
+  install it separately.
 - Vite Plus ships its own type-aware linter, so stomme-style pins none.
 - `oxlint` and `vitest` are exact development dependencies. Vite Plus depends on exact versions of
   both. Rule tests must use the same Oxlint and Vitest versions as consumers.
