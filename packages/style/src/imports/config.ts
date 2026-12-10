@@ -93,13 +93,14 @@ export const parseConfig = (text: string, root: string): ConfigResult => {
     return refuse(schemaRefusal);
   }
 
-  const modules = parseModules(table.modules, moduleNames);
+  const names = moduleNames.toSorted();
+  const modules = parseModules(table.modules, names);
 
   if (!modules.ok) {
-    return modules;
+    return refuse(modules.reasons[0]);
   }
 
-  const entries = [...modules.modules].toSorted(([first], [second]) => (first < second ? -1 : 1));
+  const entries = [...modules.modules];
   const orderedModules = new Map(entries.map(([name, row]) => [name, normalizePublicPaths(row)]));
 
   return { ok: true, config: { root, modules: orderedModules, roles: readRoles(table.roles) } };

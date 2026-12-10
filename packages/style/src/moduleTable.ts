@@ -19,9 +19,17 @@ interface RowFields {
   open: boolean;
 }
 
-type RowResult = { ok: true; row: ModuleRow } | { ok: false; reason: string };
+interface InvalidFields {
+  ok: false;
+  reasons: readonly string[];
+}
 
-type ModulesResult = { ok: true; modules: Map<string, ModuleRow> } | { ok: false; reason: string };
+type FieldsResult = { ok: true; fields: RowFields } | InvalidFields;
+type RowResult = { ok: true; row: ModuleRow } | InvalidFields;
+
+type ModulesResult =
+  | { ok: true; modules: Map<string, ModuleRow> }
+  | { ok: false; reasons: readonly [string, ...string[]] };
 
 const rowFields = new Set(['path', 'public', 'imports', 'open']);
 
@@ -44,6 +52,10 @@ export const hasParentPart = (path: string): boolean => path.split('/').includes
 export const isProjectRoot = (path: string): boolean => normalizeFolder(path) === '.';
 
 const pathProblem = (name: string, path: string): string | undefined => {
+  if (path.includes('\0')) {
+    return `has a module \`${name}\` with a path that contains a NUL byte`;
+  }
+
   if (isAbsolute(path)) {
     return `has a module \`${name}\` path \`${path}\` that is absolute; use a path relative to the project root`;
   }
@@ -55,158 +67,157 @@ const pathProblem = (name: string, path: string): string | undefined => {
   return undefined;
 };
 
-const rowFieldProblem = (
-  name: string,
-  value: Readonly<Record<string, unknown>>,
-): string | undefined => {
-  for (const key of Object.keys(value).toSorted()) {
-    if (!rowFields.has(key)) {
-      return `has a module \`${name}\` with \`${key}\` at \`modules.${name}.${key}\`; read only \`path\`, \`public\`, \`open\`, and \`imports\``;
-    }
-  }
+const rowFieldProblems = (name: string, value: Readonly<Record<string, unknown>>): string[] => {
+  const keys = Object.keys(value).toSorted();
+  const unknownFields = keys.filter((key) => !rowFields.has(key));
 
-  return undefined;
+  return unknownFields.map(
+    (key) =>
+      `has a module \`${name}\` with \`${key}\` at \`modules.${name}.${key}\`. Read only \`path\`, \`public\`, \`open\`, and \`imports\`.`,
+  );
 };
 
-const rowPathProblem = (
-  name: string,
-  rowPath: string,
-  publicFiles: readonly string[],
-): string | undefined => {
-  if (isProjectRoot(rowPath)) {
-    return `has a module \`${name}\` whose path \`${rowPath}\` is the project root; use a file or folder inside the project`;
+const rowPathProblems = ({ name, path, publicFiles }: RowFields): string[] => {
+  const paths = [path, ...publicFiles];
+  const refusals = paths.map((modulePath) => pathProblem(name, modulePath));
+  const problems = refusals.filter((problem) => problem !== undefined);
+
+  if (isProjectRoot(path)) {
+    problems.unshift(
+      `has a module \`${name}\` whose path \`${path}\` is the project root. Use a file or folder inside the project.`,
+    );
   }
 
-  for (const path of [rowPath, ...publicFiles]) {
-    if (path.includes('\0')) {
-      return `has a module \`${name}\` with a path that contains a NUL byte`;
-    }
-
-    const problem = pathProblem(name, path);
-
-    if (problem !== undefined) {
-      return problem;
-    }
-  }
-
-  return undefined;
+  return problems;
 };
 
-const rowImportProblem = (
-  name: string,
-  imports: readonly string[],
+const rowImportProblems = (
+  { name, imports }: RowFields,
   moduleNames: ReadonlySet<string>,
-): string | undefined => {
-  for (const target of imports) {
-    if (!moduleNames.has(target)) {
-      return `has a module \`${name}\` that imports \`${target}\`, which has no \`[modules.${target}]\` row`;
-    }
-  }
+): string[] => {
+  const unknownImports = imports.filter((target) => !moduleNames.has(target));
 
-  return undefined;
+  return unknownImports.map(
+    (target) =>
+      `has a module \`${name}\` that imports \`${target}\`, which has no \`[modules.${target}]\` row`,
+  );
 };
 
-const fileRowOf = ({ name, path, publicFiles, imports, open }: RowFields): RowResult => {
-  if (publicFiles.length > 0) {
-    return {
-      ok: false,
-      reason: `has a module \`${name}\` for the file \`${path}\` with \`public\`; only a folder row lists public files`,
-    };
+const rowOf = ({ name, path, publicFiles, imports, open }: RowFields): ModuleRow => {
+  const normalizedPath = normalizeFolder(path);
+
+  if (sourceFile.test(normalizedPath)) {
+    return { kind: 'file', name, path: normalizedPath, imports };
   }
 
   if (open) {
-    return {
-      ok: false,
-      reason: `has a module \`${name}\` for the file \`${path}\` with \`open\`; only a folder row can be open`,
-    };
+    return { kind: 'open', name, path: normalizedPath, imports };
   }
 
-  return { ok: true, row: { kind: 'file', name, path, imports } };
+  return { kind: 'closed', name, path: normalizedPath, public: publicFiles, imports };
 };
 
-const rowOf = (fields: RowFields): RowResult => {
-  const { name, path, publicFiles, imports, open } = fields;
+const rowShapeProblems = (
+  row: ModuleRow,
+  { name, path, publicFiles, open }: RowFields,
+): string[] => {
+  const problems: string[] = [];
+  const hasPublic = publicFiles.length > 0;
 
-  if (sourceFile.test(path)) {
-    return fileRowOf(fields);
+  if (row.kind === 'file' && hasPublic) {
+    problems.push(
+      `has a module \`${name}\` for the file \`${path}\` with \`public\`. Only a folder row lists public files.`,
+    );
   }
 
-  if (!open) {
-    return { ok: true, row: { kind: 'closed', name, path, public: publicFiles, imports } };
+  if (row.kind === 'file' && open) {
+    problems.push(
+      `has a module \`${name}\` for the file \`${path}\` with \`open\`. Only a folder row can be open.`,
+    );
   }
 
-  if (publicFiles.length > 0) {
-    return {
-      ok: false,
-      reason: `has a module \`${name}\` with both \`open\` and \`public\`; an open row makes every file public`,
-    };
+  if (row.kind === 'open' && hasPublic) {
+    problems.push(
+      `has a module \`${name}\` with both \`open\` and \`public\`. An open row makes every file public.`,
+    );
   }
 
-  return { ok: true, row: { kind: 'open', name, path, imports } };
+  return problems;
+};
+
+const parseList = (name: string, field: 'public' | 'imports', rawValue: unknown) => {
+  const values = rawValue ?? [];
+
+  if (!isStringList(values)) {
+    const reason = `has a module \`${name}\` with \`${field}\` that is not a list of strings at \`modules.${name}.${field}\``;
+
+    return { ok: false, reason } as const;
+  }
+
+  return { ok: true, values } as const;
+};
+
+const parseFields = (name: string, value: unknown): FieldsResult => {
+  if (!isTable(value)) {
+    return { ok: false, reasons: [`has a module \`${name}\` that is not a table`] };
+  }
+
+  const path = value.path;
+  const publicList = parseList(name, 'public', value.public);
+  const importList = parseList(name, 'imports', value.imports);
+  const open = value.open ?? false;
+
+  const invalidPath = typeof path !== 'string';
+  const invalidOpen = typeof open !== 'boolean';
+  const invalidList = !publicList.ok || !importList.ok;
+  const reasons = rowFieldProblems(name, value);
+
+  if (invalidPath) {
+    reasons.push(`has a module \`${name}\` without a string \`path\` at \`modules.${name}.path\``);
+  }
+
+  if (!publicList.ok) {
+    reasons.push(publicList.reason);
+  }
+
+  if (!importList.ok) {
+    reasons.push(importList.reason);
+  }
+
+  if (invalidOpen) {
+    reasons.push(
+      `has a module \`${name}\` with \`open\` that is not a boolean at \`modules.${name}.open\``,
+    );
+  }
+
+  const invalidFields = invalidPath || invalidList || invalidOpen;
+
+  if (invalidFields || reasons.length > 0) {
+    return { ok: false, reasons };
+  }
+
+  const fields = { name, path, publicFiles: publicList.values, imports: importList.values, open };
+
+  return { ok: true, fields };
 };
 
 const parseRow = (name: string, value: unknown, moduleNames: ReadonlySet<string>): RowResult => {
-  if (!isTable(value)) {
-    return { ok: false, reason: `has a module \`${name}\` that is not a table` };
+  const parsed = parseFields(name, value);
+
+  if (!parsed.ok) {
+    return parsed;
   }
 
-  const fieldProblem = rowFieldProblem(name, value);
+  const { fields } = parsed;
+  const row = rowOf(fields);
 
-  if (fieldProblem !== undefined) {
-    return { ok: false, reason: fieldProblem };
-  }
+  const reasons = [
+    ...rowShapeProblems(row, fields),
+    ...rowPathProblems(fields),
+    ...rowImportProblems(fields, moduleNames),
+  ];
 
-  const rawPath = value.path;
-
-  if (typeof rawPath !== 'string') {
-    return {
-      ok: false,
-      reason: `has a module \`${name}\` without a string \`path\` at \`modules.${name}.path\``,
-    };
-  }
-
-  const publicFiles = value.public ?? [];
-
-  if (!isStringList(publicFiles)) {
-    return {
-      ok: false,
-      reason: `has a module \`${name}\` with \`public\` that is not a list of strings at \`modules.${name}.public\``,
-    };
-  }
-
-  const imports = value.imports ?? [];
-
-  if (!isStringList(imports)) {
-    return {
-      ok: false,
-      reason: `has a module \`${name}\` with \`imports\` that is not a list of strings at \`modules.${name}.imports\``,
-    };
-  }
-
-  const open = value.open ?? false;
-
-  if (typeof open !== 'boolean') {
-    return {
-      ok: false,
-      reason: `has a module \`${name}\` with \`open\` that is not a boolean at \`modules.${name}.open\``,
-    };
-  }
-
-  const pathRefusal = rowPathProblem(name, rawPath, publicFiles);
-
-  if (pathRefusal !== undefined) {
-    return { ok: false, reason: pathRefusal };
-  }
-
-  const importProblem = rowImportProblem(name, imports, moduleNames);
-
-  if (importProblem !== undefined) {
-    return { ok: false, reason: importProblem };
-  }
-
-  const path = normalizeFolder(rawPath);
-
-  return rowOf({ name, path, publicFiles, imports, open });
+  return reasons.length === 0 ? { ok: true, row } : { ok: false, reasons };
 };
 
 export const parseModules = (value: unknown, names: readonly string[]): ModulesResult => {
@@ -215,21 +226,24 @@ export const parseModules = (value: unknown, names: readonly string[]): ModulesR
   }
 
   if (!isTable(value)) {
-    return { ok: false, reason: 'has `modules` that is not a table' };
+    return { ok: false, reasons: ['has `modules` that is not a table'] };
   }
 
   const moduleNames = new Set(names);
   const modules = new Map<string, ModuleRow>();
+  const reasons: string[] = [];
 
   for (const name of names) {
     const result = parseRow(name, value[name], moduleNames);
 
-    if (!result.ok) {
-      return result;
+    if (result.ok) {
+      modules.set(name, result.row);
+    } else {
+      reasons.push(...result.reasons);
     }
-
-    modules.set(name, result.row);
   }
 
-  return { ok: true, modules };
+  const [first, ...rest] = reasons;
+
+  return first === undefined ? { ok: true, modules } : { ok: false, reasons: [first, ...rest] };
 };

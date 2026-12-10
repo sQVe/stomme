@@ -106,11 +106,14 @@ export const parseConfig = (text: string): ParsedConfig => {
   const reasons = [
     ...layerSetProblems(listedLayers),
     ...violationProblems(violations),
-    ...(modules.ok ? [] : [modules.reason]),
     ...extraDocProblems.filter((problem) => problem !== undefined),
   ];
 
-  if (!modules.ok || reasons.length > 0) {
+  if (!modules.ok) {
+    return { kind: 'broken', reasons: [...reasons, ...modules.reasons] };
+  }
+
+  if (reasons.length > 0) {
     return { kind: 'broken', reasons };
   }
 

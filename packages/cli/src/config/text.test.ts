@@ -127,6 +127,32 @@ it('parseConfig reports a TOML syntax error with its line', () => {
   expect(reasons(`${minimalConfigText}layers = [\n`)).toHaveLength(1);
 });
 
+it('parseConfig reports independent module errors together', () => {
+  const found = reasons(`${minimalConfigText}
+[modules.alpha]
+path = "/alpha.ts"
+imports = ["missing-alpha"]
+
+[modules.beta]
+path = "../beta.ts"
+imports = ["missing-beta"]
+`);
+
+  expect(found).toHaveLength(4);
+  expect(found?.join('\n')).toContain('`/alpha.ts`');
+  expect(found?.join('\n')).toContain('`missing-alpha`');
+  expect(found?.join('\n')).toContain('`../beta.ts`');
+  expect(found?.join('\n')).toContain('`missing-beta`');
+});
+
+it('parseConfig reports multiple invalid fields in one module', () => {
+  const found = reasons(`${minimalConfigText}[modules.alpha]\npath = 1\nopen = "yes"\n`);
+
+  expect(found).toHaveLength(2);
+  expect(found?.join('\n')).toContain('`modules.alpha.path`');
+  expect(found?.join('\n')).toContain('`modules.alpha.open`');
+});
+
 it.each([
   { name: 'layers that are not a list', text: 'layers = "react"', field: '`layers`' },
   { name: 'a layer that is not a string', text: 'layers = [1]', field: '`layers[0]`' },
