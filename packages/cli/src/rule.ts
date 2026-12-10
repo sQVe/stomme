@@ -424,7 +424,8 @@ export const rules = {
     enforcement: { kind: 'guidanceOnly' },
   },
   'effect-schema-boundary': {
-    summary: 'Untrusted data is parsed once with Effect Schema where it enters.',
+    summary:
+      'Untrusted data is parsed once at entry with Effect Schema or a checked binary frame decoder with a tagged error.',
     owner: { layer: 'effect' },
     applies: 'a package that imports `effect` or an `effect/*` module',
     fields: [],
