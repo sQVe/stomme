@@ -448,7 +448,7 @@ export const rules = {
   },
   'effect-test-run': {
     summary:
-      'A test that runs an `Effect` uses `it.effect` from `@effect/vitest` and provides its layers itself.',
+      'A test that runs an `Effect` uses `it.effect` from `@effect/vitest` and provides or builds its own layers.',
     owner: { layer: 'effect' },
     applies: 'a package that imports `effect` or an `effect/*` module',
     fields: [],
