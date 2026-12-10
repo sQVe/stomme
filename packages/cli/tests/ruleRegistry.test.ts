@@ -15,7 +15,7 @@ import { repositoryRoot } from './repositoryRoot.ts';
 const guideRuleId = /^- `(?<id>[^`]+)`:/gmu;
 
 const hasFixturePair = (enforcement: Enforcement) =>
-  enforcement.kind === 'enforced' || enforcement.kind === 'notPorted';
+  enforcement.kind === 'enforced' || enforcement.kind === 'unenforced';
 
 const sourcePaths = (enforcement: Enforcement) => {
   if (enforcement.kind === 'enforced') {

@@ -2,14 +2,20 @@ import { expect, it } from 'vitest';
 
 import { findBlock, renderBlock, replaceBlock } from './agentsBlock.ts';
 
-const block = '<!-- stomme:start -->\n# Shared rules\n<!-- stomme:end -->\n';
+const block = '<!-- stomme:start -->\n## Shared rules\n<!-- stomme:end -->\n';
 
 it('renderBlock links the guide of every selected layer', () => {
-  const text = renderBlock({ layers: ['pi', 'react'], fullCheck: ['pnpm', 'run', 'check'] });
+  const text = renderBlock({
+    layers: ['effect-ui', 'pi', 'react'],
+    fullCheck: ['pnpm', 'run', 'check'],
+  });
 
-  expect(text).toContain('(docs/stomme/layers/pi/guide.md)');
-  expect(text).toContain('(docs/stomme/layers/react/guide.md)');
+  expect(text).toContain('## Shared rules\n');
+  expect(text).toContain('[the Effect UI guide](docs/stomme/layers/effect-ui/guide.md)');
+  expect(text).toContain('[the Pi guide](docs/stomme/layers/pi/guide.md)');
+  expect(text).toContain('[the React guide](docs/stomme/layers/react/guide.md)');
   expect(text).toContain('(docs/stomme/languages/typescript/guide.md)');
+  expect(text.match(/docs\/adr\/README\.md/gu)).toHaveLength(1);
   expect(text.startsWith('<!-- stomme:start -->\n')).toBe(true);
   expect(text.endsWith('<!-- stomme:end -->\n')).toBe(true);
 });

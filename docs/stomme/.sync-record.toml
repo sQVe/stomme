@@ -1,6 +1,6 @@
 schema = 2
 version = "0.7.1"
-agents = "0d37a47183691c7aa445d9438c2f9d46d3779083b31a5b4ab7adf1b6c15757fc"
+agents = "dbc3fa8a4efb9c7478e23255f1b60fa689c30b05633d406fc93a8a5041676901"
 
 [files]
 "languages/typescript/guide.md" = "d0a3e4d1d39831494aa18775dff9450f6a1c1281be0e22a309c4735750105af5"
@@ -24,4 +24,4 @@ agents = "0d37a47183691c7aa445d9438c2f9d46d3779083b31a5b4ab7adf1b6c15757fc"
 "shared/adr/TEMPLATE.md" = "7a7cfaaff820de36b149faa94638b0374102c5bf3c7fbb10932619418c825cf5"
 "shared/coding.md" = "557d07cca8537edc23da42912b94e41253d64f65395854769dd1caffc59b4faa"
 "shared/ratchet.md" = "cb70573c48dd7d94cc034c0162e1056313dfdd1a585be96f5532fc56e8afc7fd"
-"shared/rules.md" = "d05e070a370038fa89b3d6c48a5fc16786a3b00820062a6c7f314f8d2c51f8b3"
+"shared/rules.md" = "a354866e5e0b71e9629fa81f8aeaa251f7379539ad88680faa8c975eda66b73f"
