@@ -4,10 +4,10 @@ agents = "0d37a47183691c7aa445d9438c2f9d46d3779083b31a5b4ab7adf1b6c15757fc"
 
 [files]
 "languages/typescript/guide.md" = "d0a3e4d1d39831494aa18775dff9450f6a1c1281be0e22a309c4735750105af5"
-"layers/effect/guide.md" = "194fe3c92c55d92f1cc0fcb785309f1c72e1f7a75e1fbb8e8523fff941ba7ba5"
+"layers/effect/guide.md" = "e0ee028d5611d5692fe62ec1380ca065c8b1272d880e1c38956fba612dc07262"
 "ocr-rules.json" = "ee9ae9c19473888dd547a4a9ae011b67d80575db2394a60c6e12be8655ea7fa5"
-"ocr-rules/packages.md" = "3511a211df8fb5721b83845afa6273b9083453afafbc503faf62821db47a6242"
-"ocr-rules/typescript.md" = "68f951847000beda9b18da5b7cfbad5f065b49dc76bee6b6bdca6d6cef570fb0"
+"ocr-rules/packages.md" = "2c9af2471c494f4879723497c24a009f4366291ee9a512cb3fdfb155f63a19a2"
+"ocr-rules/typescript.md" = "8cced5896914a0c6c454c50d7a1ac4fec6f6a4444e06e6763161c5d786d3339c"
 "shared/adr/0001-documentation-scope.md" = "f922342fc4f138c42269b5fb68dcf4e122e4f0acab4ee4de0e5e69bb10c72885"
 "shared/adr/0002-capability-modules.md" = "323569607b447a091ed9479ec5831eb8b92ff46a42512cc4472bb3647e2bb946"
 "shared/adr/0003-owner-folders-and-file-names.md" = "757bbfbceaa2093a9380b750bb0bcb8e10e9c482222ceea054f90b6f170aaf28"

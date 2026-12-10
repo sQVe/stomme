@@ -43,9 +43,8 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
   error, annotate the exported constant with the function type instead. Annotate any other function
   with `Effect.Effect<Value, Error, Services>`. A generator followed by a pipe still counts as the
   whole body. Pass the pipe steps after the generator argument to `Effect.fn`. Each step receives
-  the previous result and the original function arguments. When moving a pipe step that can use
-  extra arguments, wrap it as `(effect) => step(effect)` to preserve its behavior. Use
-  `Effect.gen` only inline.
+  the previous result and the original function arguments. If a step can accept extra arguments
+  and only needs the result, wrap it as `(effect) => step(effect)`. Use `Effect.gen` only inline.
 - `effect-run-edge`: Run an `Effect` only in an entry point or an individual test. Other code
   returns it. A process entry runs it with `runMain` from the platform package, such as
   `NodeRuntime.runMain`. A browser entry point may run it with `Effect.runFork`. The entry point
