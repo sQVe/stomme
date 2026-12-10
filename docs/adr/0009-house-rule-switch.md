@@ -44,8 +44,10 @@ config loads them always, so editors show a wrong import while the code is writt
 
 ### Always load house rules
 
-Rejected because editors would show style diagnostics on every keystroke.
+Enable house rules in the default `lint` export with no environment switch. Rejected because
+editors would show style diagnostics on every keystroke.
 
 ### House rules as a preset
 
-Rejected because a consumer could leave it out, which breaks zero configuration.
+Export house rules as a separate preset that consumers add to `extends`. Rejected because a
+consumer could leave it out, which breaks zero configuration.

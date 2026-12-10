@@ -9,9 +9,9 @@ stomme-style exists to make agent-written TypeScript consistent across projects.
 one project turns off no longer gives that guarantee. Some rules only make sense for one area,
 such as React hooks or Vitest tests.
 
-Both source projects keep function size, file size, and parameter count advisory. With
-`--deny-warnings`, a warning rule fails the check like an error. Oxlint's native test rules
-recognize Vitest and Jest imports and test globals, but not imports from `bun:test`.
+stomme keeps function size, file size, and parameter count advisory. With `--deny-warnings`, a
+warning rule fails the check like an error. Oxlint's native test rules recognize Vitest and Jest
+imports and test globals, but not imports from `bun:test`.
 
 ## Decision
 
@@ -52,4 +52,5 @@ Let consumers turn rules off. Rejected because each project would drift into its
 
 ### Size rules as warnings
 
-Rejected because under `--deny-warnings` a warning is not advisory.
+Turn on size rules at the warning level instead of omitting them. Rejected because under
+`--deny-warnings` a warning is not advisory.

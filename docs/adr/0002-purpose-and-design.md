@@ -24,35 +24,31 @@ role names, and starter files. Projects select framework layers as defined in
 [ADR 0005](./0005-languages-and-layers.md).
 
 Projects own their capability names, module import tables, and project decisions. `stomme.toml`
-holds the pinned version, language, layers, role paths, module table, and bounded exceptions.
-`docs/stomme/` holds synced shared text that projects never edit. Its layout mirrors the source
-tree under `foundation/`, with `shared/`, `languages/<language>/`, and `layers/<name>/`, so relative
-links keep working. The owned set also holds generated files, built from the selection and the
-project's optional `.opencodereview/rule.json`: `docs/stomme/ocr-rules.json` and one Markdown rule
-text per entry in `docs/stomme/ocr-rules/`. They are not part of the tree that mirrors
-`foundation/`. Link validation covers the other Markdown files, because a rule text quotes each
-guide under its own repository path.
-[ADR 0017](./0017-open-code-review.md) records the review and the rule file's format.
-`docs/stomme/.sync-record.toml` records the pinned version and a content hash for each synced path,
-and `sync` writes it last. `sync` replaces a synced file through a staging file beside it, named
-with the reserved prefix `.stomme-staging.`, so a write never changes another name for the same
-content and a crash leaves no half-written synced file. A later run removes files with that prefix
-from the folders it writes to, after its checks pass and before it writes, and never removes a path
-the record names or a name outside that grammar. A run takes no lock. Two runs of one release write
-the same bytes, so the result is the same whichever finishes last. A run whose staging file another
-run removed fails, and running it again succeeds. Two runs of different releases can leave files
-from both releases. A retry with the release that wrote the record last refuses because it sees
-files from the other release as edits. A run of the other release repairs the set. After that,
-either release can sync.
-`AGENTS.md` holds one managed block between `<!-- stomme:start -->` and
-`<!-- stomme:end -->` markers, and the record holds a hash of that block. Text outside the markers
-belongs to the project. `docs/adr/` holds only project ADRs, with independent numbering.
+holds the schema version, `full_check`, layers, role paths, module table, and bounded exceptions.
 
-`stomme.toml` is a regular file. `check` and `sync` refuse a symbolic link or any other kind of
-entry as a broken installation, and the release gate refuses it before it writes. None of them
-follows the link. The gate rewrites the version pin, and a followed link would let it write
-outside the project. The checks assume the checkout does not change while they run. The
-`stomme-imports` plugin still follows links, because `check` already fails such a project.
+`docs/stomme/` holds synced shared text that projects never edit. Its layout mirrors `foundation/`
+(`shared/`, `languages/typescript/`, and `layers/<name>/`) so relative links keep working. The
+owned set also holds generated OCR files built from the selection and optional
+`.opencodereview/rule.json`: `docs/stomme/ocr-rules.json` and one Markdown file per entry in
+`docs/stomme/ocr-rules/`. Link validation covers the mirrored Markdown files, because rule texts
+quote each guide under its repository path. [ADR 0017](./0017-open-code-review.md) records the
+review and rule file format.
+
+`docs/stomme/.sync-record.toml` records the release version and a content hash for each synced
+path, and `sync` writes it last. `sync` writes each file through a staging file beside it with the
+reserved `.stomme-staging.` prefix, so a crash leaves no half-written file. A later run removes
+untracked `.stomme-staging.` files from folders it writes to after checks pass. `sync` takes no
+lock. Two runs of one release write identical bytes, and a run whose staging file another run
+removed fails cleanly so a retry succeeds.
+
+`AGENTS.md` holds one managed block between `<!-- stomme:start -->` and `<!-- stomme:end -->`
+markers, and the record hashes that block. Text outside the markers belongs to the project.
+`docs/adr/` holds only project ADRs, numbered on their own.
+
+`stomme.toml` must be a regular file. `check` and `sync` refuse a symbolic link or any other file
+type as a broken installation, and neither follows the link. Checks assume the checkout stays
+unchanged while they run. The `stomme-imports` plugin still follows links because `check` already
+fails that project.
 
 The TypeScript style package lives in `packages/style` and publishes as
 `@sqve/stomme-style` with its own version. It holds the `stomme-imports` plugin, because no
@@ -61,18 +57,17 @@ its version.
 
 ### Distribution and enforcement
 
-The CLI provides `init`, `sync`, `guides`, and `check`. The `stomme-imports` plugin in
-`@sqve/stomme-style` supplies the import rule. The CLI and the plugin read the same project configuration. A consumer
-loads coding guides from the project's synced text and uses its bundled guides only when
-stomme is absent. [ADR 0013](./0013-consumer-guides.md)
-defines the bundle and its record.
+The CLI provides `init`, `sync`, `guides`, `check`, `signals`, and `ocr-coverage`. The
+`stomme-imports` plugin in `@sqve/stomme-style` supplies the import rules. The CLI and the plugin
+read the same project configuration. A consumer loads coding guides from the project's synced text
+and uses its bundled guides only when stomme is absent ([ADR 0013](./0013-consumer-guides.md)).
 
-`sync` writes only the owned set for the project's version, language, and layers, which includes
-the generated OCR rule file and rule texts. It also writes the managed `AGENTS.md` block and leaves
-the text outside its markers alone. It sets every stomme npm package the project already declares
-in `package.json` to the version recorded for the release, and never adds a package. It validates
-every relative link in that set's Markdown files before writing, refuses a file whose bytes match
-neither the record nor the new content, and writes the record last.
+`sync` writes the owned set for the installed release and selected layers, including the generated
+OCR files. It updates the managed `AGENTS.md` block and leaves text outside the markers alone. It
+sets every stomme npm package the project already declares in `package.json` to the release's
+pinned version, and never adds a package. Before writing, `sync` checks every relative link in
+mirrored Markdown files and refuses any file whose bytes match neither the record nor the new
+content. It writes the record last.
 
 Checks reject changed synced text, missing required files, invalid ADR indexes, broken layout or
 imports, and dependency version drift. Existing projects may record violations by path and rule,
@@ -84,10 +79,10 @@ failing fixture. A local check is removed only after stomme passes its fixtures;
 remain explicitly identified as such.
 
 Renovate updates the `@sqve/stomme` package and the sync and OCR workflow references in one update.
-It leaves the other stomme npm packages alone. The package pin is a bare version, such as `0.3.0`.
-The workflow references are commits, and their trailing comments keep the `v` tag prefix. The sync
-workflow then writes synced files and package pins, and runs CI on the final commit. Sync must be
-idempotent and stop on a push conflict.
+It leaves the other stomme npm packages alone. The package pin is a bare exact version, and the
+workflow references are commits with trailing `# v<version>` comments. The sync workflow then
+writes synced files and package pins, and runs CI on the final commit. Sync must be idempotent and
+stop on a push conflict.
 
 stomme follows its own rules. Project adoption and enforcement are separate work from the initial
 repository setup.

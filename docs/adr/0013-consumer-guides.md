@@ -6,17 +6,16 @@
 
 ## Context
 
-An agent that works in many projects needs stomme's coding guides even when the project has no
-`stomme.toml`. ADR 0002 says a consumer uses its bundled guides only when stomme is absent, not
-broken, but it does not say how a consumer obtains the guides, or how a bundle states which release
-it came from. Only `stomme sync` writes the guides today, and it refuses without a project.
+An agent working across projects needs stomme's coding guides even when a repository has no
+`stomme.toml`. ADR 0002 says a consumer uses bundled guides only when stomme is absent, not broken.
+Before this decision, only `stomme sync` wrote guides and it refused without a project, so
+consumers had no way to fetch a pinned guide bundle.
 
 A guide is not a standalone file. The general guide links into `shared/adr/`, and every layer guide
-links to `shared/rules.md`. A copy of the guides alone leaves those links broken. A consumer must
-also not edit synced text, because a check compares it with the release.
+links to `shared/rules.md`. Copying guides alone breaks those links. A consumer must also leave
+synced text untouched, because `stomme check` compares it with the release.
 
-The ownership record is internal today. It holds the stomme version and a hash per synced path, but
-it has no format version, and its keys are relative to the project root.
+A bundle also needs a versioned ownership record whose keys stay relative to the bundle root.
 
 ## Decision
 
@@ -43,24 +42,23 @@ a project's language and layer selection. The links inside the text then resolve
 
 ### Record
 
-`.sync-record.toml` is public API, and a consumer may read it. It holds `schema`, the record
-format's version, whose current value is `2`; `version`, the stomme release; an optional `agents`
-hash for the managed block; and `[files]`, a SHA-256 for each bundled file. A file's key is its path
-from the synced root, so a project and a bundle use one shape. A consumer record holds only the
-files it bundles, so it may omit `agents`. The 0.3 CLI refuses schema `1` records. Stomme 0.2 wrote
-these records. Delete the record and the files it lists, then run the command again.
+`.sync-record.toml` is public API, and a consumer may read it. It holds four fields: `schema`
+(currently `2`), `version` (the stomme release), optional `agents` (hash of the managed block), and
+`[files]` (a SHA-256 hash per bundled file). Each file key is relative to the synced root, so a
+project and a bundle share one shape. A consumer bundle may omit `agents`. The CLI refuses schema
+`1` records; delete the old record and the files it lists, then run the command again.
 
 ### Fallback
 
 Only a missing `stomme.toml` permits the bundle. A project with a broken configuration, unreadable
-synced guides, a record that does not match its files, or a dangling link is broken, and a consumer
-reports the error instead of falling back. A consumer compares a bundle with its own record, not
-with the project's version, because a project may pin another release.
+synced guides, a mismatched record, or a dangling link is broken. A consumer reports the error
+instead of falling back. A consumer compares a bundle against its own record, not the project's
+version, because a project may pin a different release.
 
 ### Version
 
-The bundle declares the version of the binary that wrote it, and it ships with that binary's
-release. One number names the binary and the guides it embeds.
+The bundle records the version of the CLI package that wrote it. One version names both the CLI and
+the guides it ships.
 
 ## Consequences
 

@@ -4,7 +4,7 @@ Record lasting decisions and the reasons behind them, not how a feature works.
 
 ## Before writing
 
-Follow [ADR 0001](./0001-documentation-scope.md) for documentation scope. Before opening the
+Follow [shared ADR 0001](../stomme/shared/adr/0001-documentation-scope.md) for documentation scope. Before opening the
 [template](./TEMPLATE.md), answer:
 
 - What choice are we making, and what lasting reason stands behind it?
@@ -28,10 +28,6 @@ table. Numbers are never reused. To read a retired ADR, run `git show <commit>:d
 the commit in its row.
 
 ## Index
-
-### Documentation
-
-- [0001: Documentation scope](./0001-documentation-scope.md)
 
 ### Purpose
 
@@ -66,5 +62,6 @@ the commit in its row.
 
 | ADR | Title | Replaced by | Last commit |
 | --- | ----- | ----------- | ----------- |
+| 0001 | Documentation scope | [Shared ADR 0001](../stomme/shared/adr/0001-documentation-scope.md) | `a9ab5247` |
 | 0004 | A Rust coding guide adapts Tau's coding rules | None | `e327995` |
 | 0006 | Check the shared Rust lint policy as a floor | None | `e327995` |

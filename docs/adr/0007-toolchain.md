@@ -26,9 +26,11 @@ lockfile, and `packageManager` pins the pnpm version. Vite Plus provides lint, f
 Each package lints itself with the full style preset through the `stomme-style` command, run
 from the style package's source.
 
-`tsc` typechecks the source and builds JavaScript with declarations, one file per module. Each
-package has one `check` script that runs typechecking, the style check, the format check, the
-build, and the tests. A published package also tests its packed tarball under Node and Bun.
+`tsc` builds JavaScript with declarations, one file per module, for each published package.
+`packages/style` typechecks with `tsc`, while Effect packages typecheck with `effect-tsgo`
+([ADR 0018](./0018-effect-in-stomme-code.md)). Each package has a `check` script that runs
+typechecking, the style check, the format check, and tests. Published packages also build and test
+their packed tarballs under Node and Bun. `packages/tasks` is private and has no build step.
 
 ## Consequences
 
@@ -47,8 +49,8 @@ build, and the tests. A published package also tests its packed tarball under No
 
 ### Bun as runtime, package manager, and test runner
 
-Rejected because Bun loads TypeScript inside `node_modules`, hiding the Node failure that shipping
-built JavaScript exists to avoid.
+Use Bun instead of Node and pnpm across the workspace. Rejected because Bun loads TypeScript inside
+`node_modules`, hiding the Node failure that shipping built JavaScript exists to avoid.
 
 ### Vite Plus for the build
 

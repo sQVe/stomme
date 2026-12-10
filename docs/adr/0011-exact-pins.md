@@ -54,8 +54,10 @@ the full check.
 
 ### Version ranges
 
-Rejected because an alpha API change would reach consumers without a stomme-style release.
+Use semver ranges such as `^` for the style toolchain dependencies. Rejected because an alpha API
+change would reach consumers without a stomme-style release.
 
 ### Consumers install Stylistic
 
+Declare `@stylistic/eslint-plugin` as a peer dependency and require consumers to install it.
 Rejected because it breaks zero configuration.
