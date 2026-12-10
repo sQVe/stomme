@@ -403,7 +403,7 @@ export const rules = {
     enforcement: { kind: 'guidanceOnly' },
   },
   'effect-run-edge': {
-    summary: 'Only an entry point or a test runs an `Effect`.',
+    summary: 'Only an entry point or an individual test runs an `Effect`.',
     owner: { layer: 'effect' },
     applies: 'a package that imports `effect` or an `effect/*` module',
     fields: [],

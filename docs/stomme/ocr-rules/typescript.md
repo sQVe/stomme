@@ -182,8 +182,7 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
 ## Where Effect applies
 
 - `effect-pure-code`: Keep domain calculations as plain functions that return plain values and run
-  without an Effect runtime. A synchronous decoder at a boundary may use `Schema` and return a plain
-  value.
+  without an Effect runtime.
 - `effect-signature`: Write out the full type of an exported function that returns an `Effect`.
   Define a function whose body is a generator with `Effect.fn("name")`, named after the function,
   and give the generator an `Effect.fn.Return<Value, Error, Services>` return type. When a step
@@ -192,9 +191,9 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
   with `Effect.Effect<Value, Error, Services>`. A generator followed by a pipe still counts as the
   whole body. Pass the pipe steps after the generator argument to `Effect.fn`. Use `Effect.gen`
   only inline.
-- `effect-run-edge`: Run an `Effect` only in an entry point or a test. Other code returns it. A
-  process entry runs it with `runMain` from the platform package, such as `NodeRuntime.runMain`. A
-  browser entry point may run it with `Effect.runFork` after providing its layers. A framework
+- `effect-run-edge`: Run an `Effect` only in an entry point or an individual test. Other code
+  returns it. A process entry runs it with `runMain` from the platform package, such as
+  `NodeRuntime.runMain`. A browser entry point may run it with `Effect.runFork`. A framework
   that calls Effect code runs it through a `ManagedRuntime` that the framework's adapter creates
   and disposes. A module-level `Effect.runSync` in test support runs during import. Return setup
   Effects from test support and run them inside the test.
@@ -208,8 +207,9 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
 - `effect-defect`: Throw a bug where it happens, or use `Effect.die`. A bug never goes in the error
   channel.
 - `effect-schema-boundary`: Parse untrusted data once, where it enters. Use Effect Schema by
-  default. A binary frame boundary may use a decoder that checks the frame and reports invalid
-  input as a `Schema.TaggedError` in the error channel.
+  default. A synchronous Schema decoder may return a plain value. A binary frame boundary may
+  use a decoder that checks the frame. Report an invalid frame as a `Schema.TaggedError` in the
+  error channel.
 
 ## Services
 
@@ -219,8 +219,9 @@ fake whole services with `layerTest`, which `effect-test-run` replaces.
   and `Console` for program output. Code outside a layer imports no I/O module, such as `node:fs`,
   and reads neither the time nor the environment from a global, such as `Date.now` or `process.env`.
   Define a project service as a `Context.Service` class whose identifier names its package and path,
-  such as `"myapp/db/Database"`. Keep the implementation in `static readonly layer` when it
-  belongs to the service module. An adapter module may define and export its port's live layer.
+  such as `"myapp/db/Database"`. Keep the implementation in `static readonly layer` by default.
+  When a service class declares a port that a separate adapter module implements, that module may
+  define and export the live layer.
 - `effect-provide-entry`: The entry point provides the layers, once. A layer that requires `effect`
   may replace this rule in the `ui` and `app` roles.
 

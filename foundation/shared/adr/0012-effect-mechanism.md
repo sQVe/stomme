@@ -31,6 +31,7 @@ type shows its typed failures and required services. A function whose body is a
 generator is defined with `Effect.fn`, including when the generator is followed by pipe steps.
 Each call gets a named span and stack frame. Domain calculations stay plain functions, so most
 rules are tested without Effect. Only an entry point or an individual test runs an `Effect`.
+Test support leaves execution to the individual test, so its setup runs in that test's scope.
 
 The `effect` package ships docs for agents, and the guide points to them. Where they differ from
 the guide, the guide wins.
@@ -44,7 +45,7 @@ already names the operation and the path. Wrap it only when a caller branches on
 condition.
 A bug is a defect, outside the error channel, so a caller never handles a bug as an outcome.
 Parse untrusted data once, where it enters. Effect Schema is the default. A checked binary decoder
-may own frame parsing and report invalid input as a tagged error.
+may own frame parsing. The boundary reports an invalid frame as a tagged error in the error channel.
 
 ### Services
 
@@ -57,11 +58,10 @@ that requires `effect` may replace this rule, because a UI component can own a s
 
 A test runs an `Effect` with `it.effect` from `@effect/vitest`, which gives each test its own scope,
 a test clock, and schema-based property tests. Each test provides or builds its own layers within
-its scope, so no service state carries from one test to the next. Test support leaves execution to
-the test so its setup runs in the same scope. File tests use the real platform layer and follow
-the file rules in [ADR 0007](./0007-test-placement-and-fakes.md). A test fakes one service operation
-only for an outcome the real boundary cannot produce. The shared `vitest` preset treats
-`it.effect` as a test and bans its focused and skipped forms.
+its scope, so no service state carries from one test to the next. File tests use the real platform
+layer and follow the file rules in [ADR 0007](./0007-test-placement-and-fakes.md). A test fakes one
+service operation only for an outcome the real boundary cannot produce. The shared `vitest` preset
+treats `it.effect` as a test and bans its focused and skipped forms.
 
 ### Diagnostics
 
