@@ -38,14 +38,20 @@ review as a required coverage check whose findings stay advisory.
   find the merge base. Public repositories drop checkout credentials after cloning; private
   repositories keep them for later fetches.
 - Fork pull requests receive no secrets and are not supported.
+- The workflow trusts anyone who can push to the repository, because a branch pusher can edit the
+  caller workflow in the change. It uses trusted tooling for classification so a dependency update
+  cannot execute code with the model token.
 
 ### Review once
 
-- OCR reviews a pull request once from its merge base. A complete review adds the `ocr-reviewed`
-  label, and later pushes pass the required check without calling the model again.
+- OCR reviews a pull request once from its merge base. A complete review that posts its summary
+  adds the `ocr-reviewed` label, and later pushes pass the required check without calling the model
+  again.
 - Re-run the job on the current head, or remove the `ocr-reviewed` label to request a review on the
   next push. A partial or failed review leaves the label unchanged.
 - Reviews queue per pull request so a push during a review sees the label once the review finishes.
+  GitHub keeps only one pending run in the group; re-run the job for the latest head if an older
+  re-run displaces it.
 
 ### Targeted reviews
 
@@ -82,13 +88,13 @@ targeted reviews.
 - `name` must be unique lowercase kebab-case and never `typescript`. Each entry writes
   `docs/stomme/ocr-rules/<name>.md` with the project text followed by the shared guides and role
   clauses.
-- A `rule` value without spaces ending in `.md`, `.markdown`, or `.txt` resolves relative to
-  `.opencodereview/` inside the project (outside `docs/stomme/`, never a symlink). Any other value
-  is literal rule text.
+- A `rule` value with no space or line break ending in `.md`, `.markdown`, or `.txt` resolves
+  relative to `.opencodereview/` inside the project (outside `docs/stomme/`, never a symlink). Any
+  other value is literal rule text.
 - `stomme sync` places project entries before the TypeScript entry because OCR applies only the
   first matching rule. Every entry sets `merge_system_rule: true` to keep OCR's built-in rules.
-- Because OCR's default path filter skips tests, `stomme sync` adds test file patterns to `include`
-  and passes `exclude` through unchanged so projects can exclude intentional rule-breaking fixtures.
+- OCR's default path filter skips tests, so `stomme sync` adds test file patterns to `include`.
+  `exclude` passes through unchanged so projects can exclude intentional rule-breaking fixtures.
 - Framework rules belong in layer guides, not a second rule system.
 
 ### The model
@@ -132,6 +138,8 @@ The exact model ID and endpoint URL live in the workflow.
   `ocr-reviewed`.
 - Findings rely on a model and do not replace human review; real defects labeled `low` appear only
   in the uploaded artifact.
+- A model that stops early while OCR records the file as completed passes the check, because the
+  check trusts OCR's coverage record.
 - The workflow depends on OCR's internal posting helper API.
 - In stomme itself, CLI classification changes take effect once merged to the base branch.
 - Lexical role path prefixes can match two clauses for nested roles or miss a symlinked role root.

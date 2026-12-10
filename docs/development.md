@@ -61,8 +61,8 @@ The full check runs three stages:
    all four executables with `mise which`.
 2. `pnpm run check:packages`: runs typechecking, linting, formatting, building, and tests in each
    package, including packed package tests on Node and Bun.
-3. `pnpm run check:stomme`: runs `stomme check` from `packages/cli` on this repository. Keep enough
-   Git history to find the merge base with `origin/main`.
+3. `pnpm run check:stomme`: runs the CLI in `packages/cli` (`stomme check`) on the repository root.
+   Keep enough Git history to find the merge base with `origin/main`.
 
 Run these commands in a shell with mise activated, or prefix them with `mise exec --`:
 

@@ -29,8 +29,9 @@ from the style package's source.
 `tsc` builds JavaScript with declarations, one file per module, for each published package.
 `packages/style` typechecks with `tsc`, while Effect packages typecheck with `effect-tsgo`
 ([ADR 0018](./0018-effect-in-stomme-code.md)). Each package has a `check` script that runs
-typechecking, the style check, the format check, and tests. Published packages also build and test
-their packed tarballs under Node and Bun. `packages/tasks` is private and has no build step.
+typechecking, the style check, the format check, and tests. `packages/style` also builds and tests
+its packed tarball under Node and Bun. `packages/cli` builds and tests its source under Node, while
+the release gate tests the packed CLI. `packages/tasks` is private and has no build step.
 
 ## Consequences
 

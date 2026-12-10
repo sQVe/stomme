@@ -23,10 +23,10 @@ declaration files, hidden folders, and `node_modules`, `vendor`, `target`, `dist
 
 ## How a test case is identified
 
-The check identifies each test case by its file path and quoted first-argument name on a line
-starting with a standard test call (`it`, `test`, `xit`, `xtest`, or `.skip`/`.only` variants) or
-an `@effect/vitest` call (`it.effect`, `it.live`, `it.scoped`, `it.scopedLive`, or `.skip`/`.only`
-variants). Computed names such as `'case ' + suffix` are ignored.
+The check identifies each test case by its file path and quoted first-argument name. It matches
+lines starting with standard test calls (`it`, `test`, `xit`, `xtest`, and `.skip`/`.only`
+variants) or `@effect/vitest` calls (`it.effect`, `it.live`, `it.scoped`, `it.scopedLive`, and
+`.skip`/`.only` variants). Computed names such as `'case ' + suffix` are ignored.
 
 A base test case counts as deleted when no current case in the same file shares its name. One added
 case with the same name elsewhere in the diff exempts one deleted case. Moving a test to another
@@ -71,7 +71,8 @@ Catch these cases in review:
 
 - `it.todo` and `test.todo`.
 - Conditional skips such as `it.skipIf(...)` or `it.runIf(...)`.
-- Multi-line computed names where the operator starts on the next line.
+- Multi-line computed names where the operator starts on the next line (the check reads the
+  first-line string as the case name, such as `case ` for `it('case '` followed by `+ suffix`).
 - Block-comment `/* @ts-ignore */`.
 - Config-level suppressions such as Oxlint overrides, Vitest `exclude`, or CLI test flags.
 - Multi-line test declarations whose name is not on the first line (such as multi-line `it.each`).

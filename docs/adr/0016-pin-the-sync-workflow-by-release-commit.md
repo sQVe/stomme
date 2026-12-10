@@ -59,8 +59,9 @@ A project pins only a release commit whose `# v<version>` comment matches its in
 `@sqve/stomme` version. A project never pins a `main` commit, because `main` skips the release gate
 and would run a workflow against a mismatched CLI version.
 
-`stomme check` enforces this with rule `workflow-pin` and rejects any other reference to a reusable
-stomme workflow. The check reads no configuration, so it runs even when `stomme.toml` is invalid.
+`stomme check` checks this format with rule `workflow-pin`, verifying the 40-hex commit SHA syntax
+and matching `# v<version>` comment without resolving the Git tag. The check reads no
+configuration, so it runs even when `stomme.toml` is invalid.
 
 ### The release gate
 

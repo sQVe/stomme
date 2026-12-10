@@ -47,7 +47,7 @@ Extend the shared Renovate preset in `renovate.json`:
 | `stomme ocr-coverage <result-file>`             | Classify an Open Code Review JSON result.                                     |
 
 Valid `--layers` values are a comma-separated list from `effect`, `effect-ui`, `herdr`, `pi`, and
-`react`.
+`react` (`effect-ui` requires `effect`).
 
 ## Sync updates in CI
 

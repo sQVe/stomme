@@ -175,7 +175,7 @@ const isComponentFile = (path: string, extensions: ReadonlySet<string>): boolean
   extensions.has(posix.extname(path)) && canOwnTest(path);
 
 const isCaseChecked = (path: string, skipped: ReadonlySet<string>): boolean =>
-  isTypeScript(path) && !skipped.has(posix.extname(path));
+  isTypeScript(path) && ![...skipped].some((extension) => path.endsWith(extension));
 
 const needsClassExport = (path: string, extensions: ReadonlySet<string>): boolean =>
   isPascalCase(path) && !isTest(path) && !isComponentFile(path, extensions);

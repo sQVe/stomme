@@ -43,8 +43,8 @@ wins (for example, `effect-test-run` forbids `layer()` and whole-service `layerT
     result and original arguments; wrap steps that accept extra arguments as
     `(effect) => step(effect)`.
   - Use `Effect.gen` only inline.
-- `effect-run-edge`: Run an `Effect` only in an entry point or an individual test. All other code
-  returns an `Effect`.
+- `effect-run-edge`: Run an `Effect` only in an entry point or an individual test. Other
+  Effect-producing code returns the `Effect` instead of running it.
   - Run a process entry with the platform's `runMain` (such as `NodeRuntime.runMain`).
   - Browser entry points may use `Effect.runFork`, owning the fiber's lifetime and reporting
     unhandled failures.

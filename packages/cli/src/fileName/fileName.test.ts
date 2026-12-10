@@ -74,6 +74,8 @@ it.effect(
     Effect.gen(function* () {
       const root = yield* writeProject({
         'src/List.tsx': 'export const List = () => null;\n',
+        'src/List.test.ts': 'export {};\n',
+        'src/bad_name.tsx': 'export {};\n',
         'src/NoteEditor.ts': 'export const NoteEditor = {};\n',
         'src/bad_name.ts': 'export {};\n',
       });

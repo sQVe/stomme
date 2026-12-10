@@ -31,10 +31,10 @@ Effect UI ships in the `effect` package, under `effect/ui`. Its docs ship there 
 ## Services
 
 - `effect-ui-provide`: Replaces `effect-provide-entry` in the `ui` and `app` roles. A component
-  provides its domain layers in its own file with `Component.provide`, and exports itself without
-  them as `<Name>NoDeps` for tests. Entry modules provide platform layers and layers for routes
-  that render no component once, as `effect-provide-entry` requires. CLI entries and non-HTML
-  servers keep `effect-provide-entry`.
+  provides its domain layers in its own file with `Component.provide`. A component with domain
+  layers also exports itself without them as `<Name>NoDeps` for tests. Entry modules provide
+  platform layers and layers for routes that render no component once, as `effect-provide-entry`
+  requires. CLI entries and non-HTML servers keep `effect-provide-entry`.
 
 ## Tests
 

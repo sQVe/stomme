@@ -65,9 +65,9 @@ plain `vp lint` show ordinary rules only.
 - Rules ported from [anti-slop](https://github.com/dmmulroy/anti-slop) reject object parameters,
   accumulator copies in `reduce`, `Reflect.apply`, `Reflect.get`, type aliases that hide `unknown`,
   and widen-then-assert casts.
-- Outside tests, every type assertion needs a `SAFETY:` comment, or a one-line disable comment for
-  `typescript/no-unsafe-type-assertion` with a reason after `--` on the line where the assertion
-  starts.
+- Outside tests, every type assertion (except `as const`) needs a `SAFETY:` comment, or a one-line
+  disable comment for `typescript/no-unsafe-type-assertion` with a reason after `--` on the line
+  where the assertion starts.
 
 ### Presets
 
