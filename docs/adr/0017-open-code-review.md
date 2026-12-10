@@ -9,305 +9,186 @@
 
 ## Context
 
-A reviewer checks each pull request against the project's coding guides, and the review covers what
-the reviewer remembers to read. A review bot applies the same rules to every push, but each project
-that sets one up keeps its own copy of those rules, and the copies drift from the guides.
+Manual reviewers check a pull request against the rules they remember. A review bot checks the same
+rules consistently, but separate copies of those rules drift away from the coding guides.
 
-Open Code Review (OCR) reviews a change and reads its rules from a rule file. A rule file holds path
-globs with rule text, and OCR applies the first entry that matches a file. A run reads one rule
-file.
-
-stomme already generates a project's coding guides from one foundation, and the project names its
-language and layers in `stomme.toml`. The review rules follow the same selection.
+Open Code Review (OCR) reviews a diff using one rule file of path globs and rule text, applying the
+first matching entry per file. stomme already generates a project's coding guides from one
+foundation based on the layers and roles in `stomme.toml`, so the review rules follow the same
+selection.
 
 ## Decision
 
-stomme owns OCR's settings, generates OCR's rule file from the guides, and runs the review as a
-required check whose findings are advice.
+stomme owns OCR's workflow settings, generates OCR's rule file from the synced guides, and runs the
+review as a required coverage check whose findings stay advisory.
 
 ### The workflow
 
-- One reusable workflow in stomme reviews the pull request, and a project calls it by release
-  commit with a version comment, as
-  [ADR 0016 (Pin the sync workflow by release commit)](./0016-pin-the-sync-workflow-by-release-commit.md)
-  says. The project holds one reference and no copy.
-- The workflow runs the review itself. It installs the pinned OCR CLI, writes the provider
-  settings with `ocr config set`, and runs
-  `ocr review --from <base> --to <head> --rule docs/stomme/ocr-rules.json --format json`. It posts
-  with the pinned helper's `runPostReviewComments`.
-- Renovate bumps that pin in its `stomme` group, with the `@sqve/stomme` package, so the review
-  settings move with the rules they enforce.
-- A project classifies the review with the `@sqve/stomme` version that its `package.json` pins.
-  The workflow installs that package alone, as
-  [ADR 0020](./0020-npm-distribution.md) says. Renovate moves the package with the release commit
-  the workflow calls, so the classification matches the workflow. No step in a project's job runs
-  code from the change or from its dependencies; OCR reads the change only as data.
-- stomme's own callers set `workspace-cli`. The job checks out the pull request's base commit in a
-  separate folder. It installs from that commit's lockfile with install scripts disabled and
-  classifies the review with that commit's CLI.
-- A `pull_request` run reads the rule file from the merge commit checkout. The checkout keeps its
-  full history so the workflow can find the merge base. For a public repository, the checkout
-  discards its credentials after the clone. Private repositories need credentials for the later
-  Git fetches.
-- A fork pull request gets no secrets, so it cannot run the review. Fork pull requests are not
-  supported.
-- The workflow trusts whoever can push to the repository, because a branch pusher can edit the
-  caller workflow in the change. It uses trusted tooling for classification so a dependency
-  update cannot run its code with the model token.
+- Projects call stomme's reusable OCR workflow pinned by release commit with a `# v<version>`
+  comment ([ADR 0016](./0016-pin-the-sync-workflow-by-release-commit.md)). Renovate updates the pin
+  together with `@sqve/stomme`.
+- The workflow installs the pinned OCR CLI, configures the provider, reviews the diff with
+  `docs/stomme/ocr-rules.json`, and posts comments through OCR's posting helper.
+- For consumer projects, the workflow installs only the exact `@sqve/stomme` version declared in
+  `package.json` outside the checkout ([ADR 0020](./0020-npm-distribution.md)). No step executes
+  code from the pull request or its dependencies.
+- stomme's own callers set `workspace-cli`, checking out the pull request's base commit to classify
+  reviews with that commit's CLI.
+- Pull request runs read the rule file from the merge commit checkout with full history so Git can
+  find the merge base. Public repositories drop checkout credentials after cloning; private
+  repositories keep them for later fetches.
+- Fork pull requests receive no secrets and are not supported.
 
 ### Review once
 
-- OCR reviews the whole pull request from its merge base. A complete review that posts its
-  summary adds the `ocr-reviewed` label. Later pushes read the live label and pass the required
-  check without installing tools or calling the model.
-- Re-run the job for the current head to request another full review. A re-run for an older head
-  tells the reader to use the current run. Removing the label requests a review on the next push.
-  A partial or failed review leaves the label as it was.
-- Reviews queue per pull request so a push during a review can read the label after the review
-  finishes. GitHub keeps only one pending run in the group. Re-run the job for the latest head if
-  an older re-run displaces it.
+- OCR reviews a pull request once from its merge base. A complete review adds the `ocr-reviewed`
+  label, and later pushes pass the required check without calling the model again.
+- Re-run the job on the current head, or remove the `ocr-reviewed` label, to request another full
+  review. A partial or failed review leaves the label unchanged.
+- Reviews queue per pull request so a push during a review sees the label once the review finishes.
 
 ### Targeted reviews
 
-A manual request names one commit or range in an open pull request. The workflow uses the default
-branch's rule file and posts a separate advisory summary with the reviewed SHAs. The required check
-and the completion label still describe the full review. Pushes do not trigger targeted reviews,
-so fixing a targeted finding cannot start another review on its own.
+A manual dispatch reviews one commit or commit range in an open pull request. It uses the default
+branch's rule file and posts a separate advisory summary naming the reviewed SHAs. The required
+check and `ocr-reviewed` label still describe only the full review, and pushes never trigger
+targeted reviews.
 
 ### The rule file
 
-- The workflow passes `docs/stomme/ocr-rules.json` as OCR's `rule` input. It is the project's
-  only rule file, so OCR never chooses between two. `stomme sync` writes it for consumers and for
-  this repository.
-- Each entry's rule text is a Markdown file in `docs/stomme/ocr-rules/`: `typescript.md` for the
-  language entry and `<name>.md` for a project entry. The entry's `rule` names that file relative
-  to the rule file's folder, such as `ocr-rules/typescript.md`, because OCR resolves a file-valued rule
-  from there. OCR loads the file into the request, so the model receives the whole text, while a
-  prose pointer to a guide depends on a read that the model may skip. A guide change then reads as
-  Markdown lines in a pull request, where an escaped JSON string hides it.
-- The rule text holds the general guide, the language guide, and the selected layer guides in
-  full.
-- OCR does not stop on a missing rule text: it warns and reviews with its built-in rules. So
-  `stomme check` reports a missing, edited, or extra rule text like any synced file, the workflow
-  fails before the review when the rule file names a file that is not a regular file.
-- The rule file holds one entry per language, not one entry per role. OCR groups files across
-  roles, and each distinct rule text is sent as its own block, so per-role entries repeat the
-  shared guides. In a five-role benchmark, `stomme sync` produced 14,546 rule bytes with one entry
-  and clauses. Five single-role renders with the full guide text totaled 68,578 bytes.
-- Each declared role adds one clause, in the closed role order `core`, `ui`, `kit`, `app`, `cli`:
-  `If the file path starts with <root>/, apply: <role text>`. `<root>` is the role path without
-  empty parts or `.`, with exactly one trailing slash. The slash keeps `src/ui/` from matching
-  `src/uikit`. OCR puts `<file path="...">` above each diff, so the model sees the path the clause
-  names. An undeclared role gets no clause. A role path that normalizes to nothing gets no clause,
-  because `stomme check` owns role path validity.
-- Role text has one owner. The blocks marked with an inline `<!-- role:<role> -->` comment in
-  shared ADR 0004 and in the role-scoped layer rules are extracted when the rule file renders.
-  A layer contributes role text only when the project selects it.
-- A role-scoped layer rule leaves the global guide text and is read once in its role's clause only
-  when every file the rule governs is under that role's root. A rule that restricts other roles
-  stays in the global guide text once.
-- The review text keeps a rule that `stomme check` covers only in part, and the rules table marks
-  each such rule partial with the part it cannot check. A rule the check enforces exactly, such as
-  the role folder names, stays out of the clause text.
-- A project entry keeps its composition: its own text first, then the same guide text with the
-  clauses.
-- The rule text for this repository measures 19,737 bytes, counted with
-  `cat docs/stomme/ocr-rules/*.md | wc -c`.
+- `stomme sync` generates `docs/stomme/ocr-rules.json` and one Markdown rule file per entry under
+  `docs/stomme/ocr-rules/`: `typescript.md` for the language entry and `<name>.md` for each project
+  entry.
+- Each rule file embeds the general guide, TypeScript guide, and selected layer guides in full.
+  Embedding the text prevents the model from skipping separate guide reads and keeps diffs readable
+  in Markdown rather than escaped JSON.
+- Because OCR falls back to built-in rules if a rule file is missing, `stomme check` verifies every
+  synced rule file and the workflow fails before reviewing if any referenced file is missing or not
+  a regular file.
+- The rule file uses one language entry with inline role clauses rather than one entry per role.
+  OCR sends each distinct rule text as its own prompt block, so per-role entries would repeat the
+  shared guides across roles.
+- Each declared role adds one clause in closed order (`core`, `ui`, `kit`, `app`, `cli`):
+  `If the file path starts with <root>/, apply: <role text>`. Each `<root>` ends with `/` so
+  `src/ui/` does not match `src/uikit`.
+- Role clauses come from one source: blocks marked with inline `<!-- role:<role> -->` comments in
+  shared ADR 0004 and selected layer guides. A rule that applies only inside one role moves into
+  that role's clause; rules constraining other roles stay in the global guide text.
 
 ### Project rules
 
-A project may extend the rules in an optional `.opencodereview/rule.json`. It takes a subset of
-OCR's format: `rules` entries with `name`, `path`, and `rule`, plus `include` and `exclude`. Other
-keys, `merge_system_rule` included, are refused. A rule has no `language` key, because TypeScript
-is the only language.
-
-- `name` names the entry's rule text, `docs/stomme/ocr-rules/<name>.md`, so the file reads as what
-  it covers and keeps its name when entries move. It is required: lowercase letters and digits,
-  with single hyphens between words, unique in the file, and never `typescript`, which names the
-  language entry.
-- A `rule` names a file when OCR would read it as one: no space or line break, ending in `.md`,
-  `.markdown`, or `.txt` in any case. Any other `rule` is the project text itself. The file
-  resolves from `.opencodereview/`, as OCR resolves a file-valued rule, and its text becomes the
-  project text. Use forward slashes and keep the source outside `docs/stomme/` so sync cannot
-  read its own output. Sync refuses files that are missing, outside the project, reached through
-  a symbolic link, or are not regular files. The workflow's rule file check and the fingerprint
-  digest use the same test.
-
-- stomme sets `merge_system_rule: true` on every entry, so OCR keeps its built-in rule. Every entry
-  takes the same value, so a project cannot set it.
-- OCR uses the first matching rule and never combines rule files. A separate project file would
-  hide one of the two, so `sync` merges the project's entries into the synced file: the project's
-  entries first, each with its guide text, then the TypeScript entry.
-- Every project entry gets the project's guides, layer guides included, because every layer is a
-  TypeScript layer.
-- OCR's default path filter skips test files, and the guides apply to tests too. So the synced
-  `include` lists the project's own patterns, then the test paths that filter drops: `.test`,
-  `.spec`, and `__tests__` files for every TypeScript and JavaScript extension. An `include` match
-  only admits a file past that filter, so the list narrows nothing. It does not list the whole
-  language glob, which would also admit build output, generated files, and test data that the
-  guides do not govern.
-- `exclude` passes through unchanged. OCR checks it before `include`, so a project can drop a test
-  path, such as fixtures that break the rules on purpose. That exclude is the project's own
-  exception to the guides.
-- Rules for a library or framework are layer guide text. A layer already holds those rules for its
-  language, and a second rule system would state them twice.
+- Projects may extend review rules in `.opencodereview/rule.json` using `rules` (`name`, `path`,
+  `rule`), `include`, and `exclude`. Unknown keys, including `merge_system_rule`, are rejected.
+- `name` must be unique lowercase kebab-case and never `typescript`. Each entry writes
+  `docs/stomme/ocr-rules/<name>.md` with the project text followed by the shared guides and role
+  clauses.
+- A `rule` value without spaces ending in `.md`, `.markdown`, or `.txt` resolves as a regular file
+  inside `.opencodereview/` (outside `docs/stomme/`, never a symlink). Any other value is literal
+  rule text.
+- `stomme sync` places project entries before the TypeScript entry because OCR applies only the
+  first matching rule. Every entry sets `merge_system_rule: true` to keep OCR's built-in rules.
+- Because OCR's default path filter skips tests, `stomme sync` adds test file patterns to `include`
+  and passes `exclude` through unchanged so projects can exclude intentional rule-breaking fixtures.
+- Framework rules belong in layer guides, not a second rule system.
 
 ### The model
 
-The review uses DeepSeek V4.1 Flash through Morph's OpenAI-compatible endpoint, because our
-unlimited DeepSeek usage runs through Morph. The exact model ID and URL live in the workflow, and
-the token comes from the `MORPH_API_KEY` repository secret.
+The workflow uses DeepSeek V4.1 Flash through Morph's OpenAI-compatible endpoint (`MORPH_API_KEY`).
+The exact model ID and endpoint URL live in the workflow.
 
 ### The check
 
-- The OCR job is a required check that runs on every pull request push. When it runs OCR, it
-  passes only if OCR reviewed every file it selected. Findings never change the result.
-- `stomme ocr-coverage` decides which files the review left unreviewed from the coverage record in
-  OCR's JSON result, not from OCR's warnings. OCR exits 0 on a partial review that ran out of
-  budget and nonzero on any other failure, so the workflow reads the exit code only to tell those
-  two apart. A warning names its whole review group, not the files it left unreviewed.
-- A selected file counts as reviewed when the record lists it as completed, or as reused from an
-  earlier run of the same session. A failed or waived file counts as unreviewed. A file that the
-  rules exclude was never selected, so it leaves no gap.
-- A budget-only partial review resumes once. A provider failure is retried with the same provider
-  and model, up to three attempts in total, because a provider error is a failure of the review
-  service and says nothing about the change. A provider failure on the budget resume is retried the
-  same way. OCR exits 0 for the budget partial and nonzero for every other failure, so the workflow
-  resumes a budget partial only when OCR exits 0, the coverage command reports a partial review,
-  and the result holds a session. The resume reviews only the unreviewed files. It uses the same
-  range, rule file, provider, and model as the first run, and it passes no token budget, so the
-  resumed run does not stop at the same budget again. The check fails when files stay unreviewed
-  after the resume, because a pass would let a change merge with code that no one read.
-- A provider failure that survives the retries fails the check with an error that names the provider
-  as the cause and lists the files it left unreviewed, so a reader can tell an outage from a problem
-  with the change.
-- Only a result that `stomme ocr-coverage` classifies is retried, and only when every unreviewed file
-  failed on the provider. A result the command rejects, a run failure, or another classification is
-  reported at once: it needs a fix to the setup, so the workflow does not resume it. A failed run
-  may keep the files it already recorded as reviewed.
-- The workflow classifies a resumed result whenever it holds usable JSON, even when the resume
-  exits nonzero, and then fails the check with its reason. A missing or unusable resumed result is
-  a failed run: the check fails with that attempt's reason, the coverage stays the last usable one,
-  and that result is not posted.
-- When the job runs OCR, it requires the last classification to report every selected file as
-  reviewed. A partial result fails and names the unreviewed files. A failed run reports its error.
-- One posting step posts the result of every run that has one: the resumed result when a resume
-  produced a usable one, because it also holds the comments of the first run for the files it
-  reused, and the first result otherwise. A resume uses the same merge base. A run whose first
-  attempt exits nonzero and whose resume leaves no usable result posts no summary comment.
-- The summary comment and the job summary show the coverage of the posted result. The pull
-  request comment includes a hidden verdict with the result's classification and head.
-  Unposted resume coverage goes to the job summary under `### Unposted resume`.
-
-- Findings stay advisory, as with the size and mutation signals in
-  [ADR 0009 (Advisory mutation testing and size as a review signal)](../stomme/shared/adr/0009-advisory-review-signals.md).
-- The post drops every `low` finding before the posting helper reads the result, and posts every
-  other finding as an inline comment on its line. The helper can only route a finding by severity,
-  not drop it, so the post step hands it a filtered copy of the result. A finding with no severity
-  stays. When the filter leaves nothing, the summary says no medium-or-higher findings remain,
-  because OCR's own message counts the dropped ones. The job summary, not the pull request, names how
-  many were dropped, and the uploaded result keeps them.
-- Lows are dropped rather than routed to the summary, because an agent fixes every finding it can
-  see, and each fix push then commissions new lows on the lines it added. Koja pull requests #197,
-  #198, #203, #205, and #208 ran 7 to 12 reviews each with lows in the summary, while the first full
-  review carried the real findings. Pull request #91 ran 13 reviewed heads in 90 minutes and opened
-  83 threads, and 103 of the 176 findings across pull requests #83 to #93 were low.
-- A finding with no line, and an inline post that GitHub rejects, still land in the summary comment
-  with the reason.
-- Tau needs no review-bot entry, because OCR reviews every push without a request.
+- The required check passes only when `stomme ocr-coverage` reports every selected file as reviewed
+  (completed or reused in the session). Failed or waived files fail the check; excluded files leave
+  no gap.
+- A budget-only partial review resumes once with no token budget, covering only unreviewed files.
+  Provider failures retry up to three total attempts with the same provider and model. Setup or
+  classification errors fail at once without retrying.
+- Findings stay advisory, matching
+  [shared ADR 0009](../stomme/shared/adr/0009-advisory-review-signals.md).
+- Before posting, the workflow drops `low` findings and posts all remaining findings as inline
+  comments. Unanchored findings and rejected inline posts land in the summary comment with their
+  reason. The job summary records the dropped count, and the uploaded artifact keeps all findings.
+- Dropping `low` findings prevents review-fix loops where agents fix minor comments and trigger
+  fresh low-severity comments on every push.
 
 ## Consequences
 
 ### Positive
 
-- Every project reviews each push against the same guides, with no rule copy to maintain.
-- A later push reviews only the lines it adds, so a force push or a rebase reviews the new lines
-  instead of the whole pull request.
-- A finding never blocks a merge, so the review stays a signal and not a step to clear.
-- A project's own rule text joins the shared rules in one file, so OCR applies both.
+- Every project reviews pull requests against the same synced guides with no copied rule files.
+- Reviewing once per pull request and dropping `low` findings keeps reviews focused and prevents
+  fix-push loops.
+- Findings never block merges, while the required check prevents merging unreviewed code.
+- Project-specific rules combine cleanly with shared rules in one file.
 
 ### Negative
 
-- After a project edits its OCR rules, `check` fails while the synced rule file is stale, until
-  `stomme sync` runs.
-- Each repository sets the secret and the required check by hand.
-- An OCR or provider outage fails the check, so merges wait until the review runs.
-- A review that leaves files unreviewed fails the check. A re-run on the current head can retry it.
-- OCR skips changes pushed after a complete review unless someone requests another review.
-- Threads left by the first review may need manual resolution after a fix push.
-- The workflow uses the pinned action's internal posting helper API.
-- In stomme's own review, a change to the CLI takes effect in classification once it reaches the
-  pull request's base branch.
-
-- A model that stops early while OCR records the file as completed passes the check, because the
-  check trusts OCR's coverage record.
-- Findings depend on a model, so the review does not replace a person's review.
-- A real defect that the model labels low never reaches the pull request. Only the uploaded result
-  keeps it.
-- A file under two role roots matches two clauses, and a role root that is a symlink matches no
-  clause for the real Git path, because the clause is a lexical prefix of the configured path.
-  `stomme check` accepts both shapes today.
+- Editing `.opencodereview/rule.json` fails `stomme check` until `stomme sync` runs.
+- Each repository sets `MORPH_API_KEY` and branch protection by hand.
+- An OCR or provider outage blocks merges until the review succeeds.
+- Pushes after a complete review are skipped unless someone re-runs the job or removes
+  `ocr-reviewed`.
+- Findings rely on a model and do not replace human review; real defects labeled `low` appear only
+  in the uploaded artifact.
+- The workflow depends on OCR's internal posting helper API.
+- In stomme itself, CLI classification changes take effect once merged to the base branch.
+- Lexical role path prefixes can match two clauses for nested roles or miss a symlinked role root.
 
 ## Alternatives considered
 
 ### A copy of the workflow and rules in each project
 
-Each project keeps its own OCR workflow and rule file. Rejected because the copies drift from the
-guides, and each fix must be repeated in every project.
+Each project keeps its own OCR workflow and rule file. Rejected because copies drift from the
+guides and every fix must be repeated across projects.
 
 ### One rule entry per role
 
-Give each role its own entry, each with the role's clause. Rejected because OCR sends each distinct
-rule text as its own block, so every entry repeats the shared guides: the benchmark above
-measured 68,578 rule bytes with per-role entries against 14,546 with one entry and clauses. Revisit
-this choice when OCR can share one base rule across entries, when it stops sending each distinct
-rule text as its own block, or when the closed role list in ADR 0004 grows.
+Give each role its own rule entry. Rejected because OCR sends each distinct rule text as a separate
+block, repeating the full guides for every role. Revisit if OCR shares base rules across entries or
+the closed role list grows.
 
 ### A stomme rule file next to a project rule file
 
-Sync one shared rule file and let the project keep its own beside it. Rejected because OCR uses the
-first matching rule and never combines rule files, so one of the two files would be hidden.
+Sync one shared rule file beside a separate project rule file. Rejected because OCR applies only
+one rule file and uses the first matching rule.
 
 ### Rule text that points to the guides
 
-Name the guides' paths in the rule and let the model read them. Rejected because a model may skip
-the read, and the review then runs without the rules.
+List guide file paths in the rule and ask the model to read them. Rejected because the model can
+skip file reads and review without the guides.
 
-### Compose the rules in CI with the stomme binary
+### Compose the rules in CI with the stomme CLI
 
-Build the rule file in the workflow with the `stomme` binary instead of syncing it. Rejected
-because stomme's own pull requests would review with the rules of the last release, not the ones in
-the change.
+Generate the rule file inside the workflow instead of syncing it. Rejected because stomme's own
+pull requests would review against the previous release's rules rather than the change's rules.
 
 ### Pass a partial review with a list of unreviewed files
 
-Let the check pass and list the unreviewed files in the comment. Rejected because the list is
-advice, and the check then passes on code that no one reviewed.
+Pass the check and list unreviewed files in the summary. Rejected because unreviewed code could
+merge silently.
 
 ### Pass above a reviewed share
 
-Let the check pass when OCR reviewed most of the selected files. Rejected because any threshold
-lets an unread file through, and it counts a large file the same as a small one.
+Pass the check once most selected files are reviewed. Rejected because any threshold allows unread
+code through and treats large files the same as small ones.
 
 ### Read the result with a script in the workflow
 
-Classify the result with `jq` in the workflow instead of the binary. Rejected because the
-classification then has no tests against real result files, and a change in OCR's format breaks
-the check only at run time.
+Classify coverage with `jq` in YAML instead of the CLI. Rejected because shell parsing lacks tests
+against real result payloads and breaks only at runtime.
 
 ### Review each push with a scope
 
-Review only changed lines since the last complete review. Rejected because each fix push can
-commission another review. Koja #205 ran 12 reviews in two hours.
+Review only changed lines on every push after the first review. Rejected because every fix push
+commissions another review and drives repeated low-value churn loops.
 
 ### Route low findings to the summary comment
 
-Post findings below a severity floor in the summary instead of as threads. Rejected because an agent
-fixes the summary's findings too, so the loop of fix pushes and new low findings continued without
-threads.
+Post `low` findings in the summary instead of inline threads. Rejected because agents fix summary
+findings too, continuing the same fix-push loop.
 
 ### Ask the model for medium and above in the rule text
 
-Tell the model in the generated rules to report only medium and higher findings. Rejected because
-the model sets the severity, and the instruction invites it to label a low finding medium. The
-filter is exact.
+Instruct the model to omit `low` findings in the prompt. Rejected because the model controls
+severity labels and tends to upgrade low findings to medium; filtering in the workflow is exact.
