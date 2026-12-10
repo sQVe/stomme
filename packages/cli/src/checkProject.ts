@@ -8,6 +8,7 @@ import type { Violation } from './config/text.ts';
 import { checkFileNames, readSourceFiles } from './fileName/fileName.ts';
 import { checkLayerUse } from './layerUse.ts';
 import { checkModuleRowPaths } from './moduleRowPath.ts';
+import type { ModuleRow } from './moduleTable.ts';
 import { checkModuleTableOrder } from './moduleTableOrder.ts';
 import type { Problem } from './problem.ts';
 import { checkRequiredParts } from './requiredParts.ts';
@@ -63,6 +64,15 @@ const checkTarget = Effect.fn('checkTarget')(
     ),
 );
 
+const checkModules = Effect.fn('checkModules')(function* (
+  root: string,
+  modules: readonly ModuleRow[],
+) {
+  const paths = yield* checkModuleRowPaths(root, modules);
+
+  return [...paths, ...checkModuleTableOrder(modules)];
+});
+
 // Runs the check of every rule this package enforces, against the release that `stomme sync`
 // writes and the target branch the change merges into. `deletionsApproved` lets the change delete
 // test cases. A check that reads `stomme.toml` runs only
@@ -91,9 +101,7 @@ export const checkProject = Effect.fn('checkProject')(function* (
   const layerUseProblems =
     config === undefined ? [] : yield* checkLayerUse(root, files, config.layers);
 
-  const moduleRowProblems =
-    config === undefined ? [] : yield* checkModuleRowPaths(root, config.modules);
-  const moduleOrderProblems = checkModuleTableOrder(config?.modules ?? []);
+  const moduleRowProblems = config === undefined ? [] : yield* checkModules(root, config.modules);
 
   const violations = config?.violations ?? [];
 
@@ -110,7 +118,6 @@ export const checkProject = Effect.fn('checkProject')(function* (
     ...adrProblems,
     ...roleProblems,
     ...moduleRowProblems,
-    ...moduleOrderProblems,
     ...workflowPinProblems,
     ...fileNameProblems,
     ...layerUseProblems,

@@ -110,6 +110,24 @@ path = "src/three.ts"
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect('checkProject sorts a public list by its written paths', () =>
+  Effect.gen(function* () {
+    const problems = yield* check({
+      ...completeProject,
+      'stomme.toml': `${minimalConfigText}
+[modules.config]
+path = "src/config"
+public = ["./src/config/z.ts", "src/config/a.ts"]
+`,
+      'src/config/config.ts': '',
+      'src/config/a.ts': '',
+      'src/config/z.ts': '',
+    });
+
+    expect(problems).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect('checkProject still requires other parts for a private project', () =>
   Effect.gen(function* () {
     const {

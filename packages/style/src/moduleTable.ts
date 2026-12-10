@@ -132,9 +132,7 @@ const rowOf = (fields: RowFields): RowResult => {
   }
 
   if (!open) {
-    const normalizedPublic = publicFiles.map((file) => normalizeFolder(file));
-
-    return { ok: true, row: { kind: 'closed', name, path, public: normalizedPublic, imports } };
+    return { ok: true, row: { kind: 'closed', name, path, public: publicFiles, imports } };
   }
 
   if (publicFiles.length > 0) {

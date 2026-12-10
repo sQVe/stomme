@@ -8,6 +8,7 @@ const listProblem = (
   values: readonly string[],
 ): Problem | undefined => {
   const prefix = `has a module \`${name}\` whose \`${field}\` list`;
+
   const problem = {
     rule: 'module-table-order',
     path: configFile,
