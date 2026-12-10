@@ -6,9 +6,9 @@
 2. Run `mise trust mise.toml` after you open `mise.toml` and check the tools it pins. The command
    marks the file as trusted, so mise reads it.
 3. Run `mise install`. It installs the Node and pnpm that `mise.toml` pins.
-4. For each layer in the `layers` list of `stomme.toml`, follow the steps in `docs/<layer>.md` when
-   that file exists. A layer can need tools that `mise install` does not install on every system,
-   and `pnpm install` can fail without them.
+4. For each layer in `layers` in `stomme.toml`, complete any machine prerequisites in
+   `docs/<layer>.md` when that file exists. Some layers require tools that `mise install` does not
+   install on every platform, and `pnpm install` can fail without them.
 5. Run `pnpm install`. It installs the `stomme` CLI with the other packages that `package.json`
    pins.
 6. On the first run, commit the `pnpm-lock.yaml` that `pnpm install` writes. The CI workflow runs

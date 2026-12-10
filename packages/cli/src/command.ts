@@ -13,6 +13,7 @@ import { initProject } from './init/init.ts';
 import { initRefusalMessage, initRefusalPath } from './init/refusal.ts';
 import type { InitRefusal, InitRefusalDetail } from './init/refusal.ts';
 import { parseInitArguments } from './init/request.ts';
+import { layers } from './layer.ts';
 import {
   coverageExitCode,
   coverageFragment,
@@ -48,6 +49,8 @@ type Command = (
   FileSystem.FileSystem | DirectoryEntries | ChildProcessSpawner.ChildProcessSpawner
 >;
 
+const layerList = `${layers.slice(0, -1).join(', ')}, and ${layers.at(-1)}`;
+
 const usage = [
   'Usage: stomme <check [--base <ref>]|signals [--json]|sync|guides <dir>|init --name <name> [--layers <layers>]|ocr-coverage <result-file>>',
   '',
@@ -63,8 +66,7 @@ const usage = [
   'stomme guides <dir>               Write every guide to a folder, with no project needed.',
   'stomme init --name <name> [--layers <layers>]',
   '                                  Create a project in the current directory, which must be',
-  '                                  empty. The layers are a comma-separated list of herdr, pi',
-  '                                  and react.',
+  `                                  empty. Valid layers: ${layerList}.`,
   'stomme ocr-coverage <result-file> Classify an Open Code Review result. Exits 0 when every',
   '                                  selected file was reviewed, 2 for a partial review, and 1',
   '                                  for a failed run or an unusable file.',
