@@ -148,6 +148,9 @@ importers:
       smol-toml:
         specifier: 1.9.1
         version: 1.9.1
+      toml-eslint-parser:
+        specifier: 1.0.3
+        version: 1.0.3
     devDependencies:
       '@effect/tsgo':
         specifier: 0.74.1
@@ -179,9 +182,9 @@ importers:
       '@stylistic/eslint-plugin':
         specifier: 5.10.0
         version: 5.10.0(eslint@10.15.0)
-      smol-toml:
-        specifier: 1.9.1
-        version: 1.9.1
+      toml-eslint-parser:
+        specifier: 1.0.3
+        version: 1.0.3
     devDependencies:
       '@types/node':
         specifier: 24.13.3
@@ -189,6 +192,9 @@ importers:
       oxlint:
         specifier: 1.94.0
         version: 1.94.0(oxlint-tsgolint@7.0.2009)(vite-plus@1.8.0(@types/node@24.13.3)(@vitest/ui@5.1.1)(oxlint-tsgolint@7.0.2009)(typescript@7.0.2)(yaml@2.9.1))
+      smol-toml:
+        specifier: 1.9.1
+        version: 1.9.1
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1910,6 +1916,10 @@ packages:
     resolution: {integrity: sha512-LgO3D9yZJjApUiuUfl9iFAwrtaX4+lok3wJIqttGoKCHlWUqHqbQpnxCf82L8FjgKsh4iGo78hqJwgL8F6To2A==}
     engines: {node: '>=14.0.0'}
 
+  toml-eslint-parser@1.0.3:
+    resolution: {integrity: sha512-A5F0cM6+mDleacLIEUkmfpkBbnHJFV1d2rprHU2MXNk7mlxHq2zGojA+SRvQD1RoMo9gqjZPWEaKG4v1BQ48lw==}
+    engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+
   totalist@3.0.1:
     resolution: {integrity: sha512-sf4i37nQ2LBx4m3wB74y+ubopq6W/dIzXg0FDGjsYnZHVa1Da8FH853wlL2gtUhg+xJXjfk3kUZS3BRoQeoQBQ==}
     engines: {node: '>=6'}
@@ -3512,6 +3522,10 @@ snapshots:
   tinypool@2.2.0: {}
 
   tinyrainbow@3.2.0: {}
+
+  toml-eslint-parser@1.0.3:
+    dependencies:
+      eslint-visitor-keys: 5.0.1
 
   totalist@3.0.1: {}
 

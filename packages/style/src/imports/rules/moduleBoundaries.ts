@@ -3,8 +3,9 @@ import { posix } from 'node:path';
 
 import type { ESTree, Rule } from '@oxlint/plugins';
 
+import type { ModuleRow } from '../../moduleTable.ts';
 import { constantString } from '../../syntax/constantString.ts';
-import type { ModuleRow, ProjectConfig } from '../config.ts';
+import type { ProjectConfig } from '../config.ts';
 import { findConfig } from '../config.ts';
 
 interface LocatedModule {

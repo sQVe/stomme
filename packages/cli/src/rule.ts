@@ -223,8 +223,8 @@ export const rules = {
     summary: 'Module registries and their lists are sorted and free of duplicates.',
     owner: 'typescript',
     applies: 'the project has a module table',
-    fields: [],
-    enforcement: { kind: 'projectLocal' },
+    fields: ['modules'],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/moduleTableOrder.ts' },
   },
   'module-private-file': {
     summary: 'Other modules use a closed folder module through its entry or public files only.',

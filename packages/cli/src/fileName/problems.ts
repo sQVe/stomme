@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
 
-import { sourceExtensions } from '../config/text.ts';
+import { sourceExtensions } from '../moduleTable.ts';
 import type { Problem } from '../problem.ts';
 import { isInTestsFolder, isProduction, isTypeScript, stemOf } from './sourceFiles.ts';
 

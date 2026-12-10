@@ -33,6 +33,10 @@ it('parseConfig reads a file with only the required fields as a config with noth
   expect(validConfig(minimalConfigText)).toEqual(minimalConfig);
 });
 
+it('parseConfig accepts a UTF-8 byte order mark before the first field', () => {
+  expect(parseConfig(`\uFEFF${minimalConfigText}`).kind).toBe('valid');
+});
+
 it('parseConfig preserves the full-check command and each argument', () => {
   const parsed = parseConfig(
     'schema = 1\nfull_check = ["pnpm", "test", "", "src/*.ts", "two words"]\n',
@@ -79,14 +83,15 @@ open = true
     violations: [{ path: 'src', rule: 'role-path', key: 'cli:src' }],
     extraDocs: ['docs/vision.md'],
     modules: [
+      { kind: 'file', name: 'errors', path: 'src/errors.ts', imports: [] },
       {
         kind: 'closed',
         name: 'config',
         path: 'src/config',
         public: ['src/config/models.ts'],
+        imports: ['errors'],
       },
-      { kind: 'open', name: 'core', path: 'src/core' },
-      { kind: 'file', name: 'errors', path: 'src/errors.ts' },
+      { kind: 'open', name: 'core', path: 'src/core', imports: [] },
     ],
   });
 });

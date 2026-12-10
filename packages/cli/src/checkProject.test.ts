@@ -70,6 +70,46 @@ it.effect('checkProject reports nothing for a complete project', () =>
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect('checkProject reports a module row that sorts before its predecessor', () =>
+  Effect.gen(function* () {
+    const problems = yield* checkedProblems({
+      ...completeProject,
+      'stomme.toml': `${minimalConfigText}
+[modules.errors]
+path = "src/errors.ts"
+
+[modules.config]
+path = "src/config.ts"
+`,
+      'src/errors.ts': '',
+      'src/config.ts': '',
+    });
+
+    expect(problems).toMatchObject([
+      { rule: 'module-table-order', path: 'stomme.toml', key: 'config:row' },
+    ]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('checkProject accepts numeric module names in lexicographic source order', () =>
+  Effect.gen(function* () {
+    const problems = yield* check({
+      ...completeProject,
+      'stomme.toml': `${minimalConfigText}
+[modules.12]
+path = "src/twelve.ts"
+
+[modules.3]
+path = "src/three.ts"
+`,
+      'src/twelve.ts': '',
+      'src/three.ts': '',
+    });
+
+    expect(problems).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect('checkProject still requires other parts for a private project', () =>
   Effect.gen(function* () {
     const {

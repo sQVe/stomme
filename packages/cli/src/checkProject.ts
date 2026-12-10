@@ -8,6 +8,7 @@ import type { Violation } from './config/text.ts';
 import { checkFileNames, readSourceFiles } from './fileName/fileName.ts';
 import { checkLayerUse } from './layerUse.ts';
 import { checkModuleRowPaths } from './moduleRowPath.ts';
+import { checkModuleTableOrder } from './moduleTableOrder.ts';
 import type { Problem } from './problem.ts';
 import { checkRequiredParts } from './requiredParts.ts';
 import { checkRoles } from './role.ts';
@@ -92,6 +93,7 @@ export const checkProject = Effect.fn('checkProject')(function* (
 
   const moduleRowProblems =
     config === undefined ? [] : yield* checkModuleRowPaths(root, config.modules);
+  const moduleOrderProblems = checkModuleTableOrder(config?.modules ?? []);
 
   const violations = config?.violations ?? [];
 
@@ -108,6 +110,7 @@ export const checkProject = Effect.fn('checkProject')(function* (
     ...adrProblems,
     ...roleProblems,
     ...moduleRowProblems,
+    ...moduleOrderProblems,
     ...workflowPinProblems,
     ...fileNameProblems,
     ...layerUseProblems,
