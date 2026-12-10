@@ -39,8 +39,8 @@ Add scripts to `package.json`:
 ```json
 {
   "scripts": {
-    "lint": "stomme-style",
-    "lint:fix": "stomme-style --fix",
+    "style:check": "stomme-style",
+    "style:fix": "stomme-style --fix",
     "format": "vp fmt",
     "format:check": "vp fmt --check"
   }
@@ -48,23 +48,26 @@ Add scripts to `package.json`:
 ```
 
 `stomme-style [--fix] [paths...]` runs `vp lint --deny-warnings` with the house rules on. Warnings
-fail the check. With `--fix` as the first argument, it fixes what it can, then runs `vp fmt` on the
-same paths, even when some lint errors remain. Paths default to the whole project.
+fail the check. With `--fix` as the first argument, it fixes what it can and then runs `vp fmt` on
+the same paths, even when lint errors remain. Paths default to the whole project.
 
-The command runs Vite Plus with the runtime that started it. Under Bun, run it with
-`bun run --bun lint` so Vite Plus also runs on Bun.
+The command runs Vite Plus with the runtime that started it. Under Bun, run
+`bun run --bun style:check` so Vite Plus also runs on Bun.
 
 ### House rules
 
-House rules check style: names, abbreviations, helper order, type placement, condition size,
-ternaries and call chains passed as arguments, comments that cite tickets or reviews, disable
-comments without a reason, and blank lines between statements. Rules ported from
-[anti-slop](https://github.com/dmmulroy/anti-slop) reject object parameters, accumulator copies in
-`reduce`, `Reflect.apply` and `Reflect.get`, type aliases that hide `unknown`, and widen-then-assert
-casts. Outside tests, a type assertion needs a `SAFETY:` comment, or a one-line disable comment for
-`typescript/no-unsafe-type-assertion` with a reason after `--` that covers the line where the
-assertion starts. They load only when `STOMME_STYLE=1`, which the `stomme-style` command sets.
-Editors and plain `vp lint` show the ordinary rules only.
+House rules load only when `STOMME_STYLE=1`, which the `stomme-style` command sets. Editors and
+plain `vp lint` show ordinary rules only.
+
+- Style checks cover names, abbreviations, helper order, type placement, condition size, inline
+  ternaries or call chains passed as arguments, comments citing tickets or reviews, disable comments
+  without a reason, and blank lines between statements.
+- Rules ported from [anti-slop](https://github.com/dmmulroy/anti-slop) reject object parameters,
+  accumulator copies in `reduce`, `Reflect.apply`, `Reflect.get`, type aliases that hide `unknown`,
+  and widen-then-assert casts.
+- Outside tests, every type assertion (except `as const`) needs a `SAFETY:` comment, or a one-line
+  disable comment for `typescript/no-unsafe-type-assertion` with a reason after `--` on the line
+  where the assertion starts.
 
 ### Presets
 
@@ -80,15 +83,14 @@ export default defineConfig({
 });
 ```
 
-- `react`: `react/rules-of-hooks` and `react/exhaustive-deps`, plus the React plugin's correctness
-  rules.
-- `effectUi`: lets a `const` made by a call on an `effect` or `effect/*` import, or by `.pipe` on a
-  PascalCase value, use a PascalCase name, as Effect UI components, mounts, and schemas do. It also
-  lets a call chain that starts at the view builder `h`, or whose first call takes an `h` element,
-  stay inline as an argument.
-- `vitest`: Oxlint's native Vitest rules for test files, plus `vitest/prefer-import-in-mock`. It
-  treats `it.effect` and `it.live` from `@effect/vitest` as test blocks and bans their `.only` and
-  `.skip` forms.
+- `react`: enables `react/rules-of-hooks`, `react/exhaustive-deps`, and the React plugin's
+  correctness rules.
+- `effectUi`: allows PascalCase `const` names created from `effect` or `effect/*` imports, or from
+  `.pipe` on a PascalCase value. It also allows inline call chains that start at the view builder
+  `h` or pass an `h` element to the first call.
+- `vitest`: enables Oxlint's native Vitest rules and `vitest/prefer-import-in-mock`. It treats
+  `it.effect` and `it.live` from `@effect/vitest` as test blocks and bans their `.only` and `.skip`
+  forms.
 
 There is no Bun test preset. Oxlint's test rules do not recognize imports from `bun:test`.
 
@@ -172,15 +174,11 @@ Decisions and their reasons are in [docs/adr](../../docs/adr/README.md).
 
 ## Release
 
-Releases use [Changesets](https://github.com/changesets/changesets).
-
-1. From the repository root, add a changeset with `pnpm changeset` for each user-facing change. A
-   pull request that changes `packages/style/src/` fails CI without one.
-2. When changesets reach `main`, the release workflow opens or updates a release pull request. It
-   bumps the version and updates `CHANGELOG.md`.
-3. Merging the release pull request runs the full check and publishes to npm through npm trusted
-   publishing, with provenance. The workflow also creates the git tag and the GitHub release. No npm
-   token is needed.
+`@sqve/stomme-style` releases together with `@sqve/stomme` on the gated release train
+([ADR 0012](../../docs/adr/0012-release-train.md)). Add a changeset with `pnpm changeset` from the
+repository root for every user-facing change under `packages/style/src/`. Merging the version pull
+request updates versions and changelogs without publishing; pushing the `v<version>` tag triggers
+publishing. See [Releases](../../docs/development.md#releases) for the full release steps.
 
 ## License
 

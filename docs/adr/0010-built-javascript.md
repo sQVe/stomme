@@ -31,4 +31,5 @@ run the published form under Node and Bun.
 
 ### Publish TypeScript source
 
-Rejected because Node consumers cannot load it.
+Ship raw `.ts` files in the npm package without a build step. Rejected because Node consumers
+cannot load TypeScript from `node_modules`.

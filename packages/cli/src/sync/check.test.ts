@@ -331,7 +331,7 @@ it.effect.each([
     name: 'an edited managed block',
     change: (root: string) =>
       Effect.flatMap(readText(root, 'AGENTS.md'), (text) =>
-        writeText(root, 'AGENTS.md', text.replace('# Shared rules', '# Rules')),
+        writeText(root, 'AGENTS.md', text.replace('## Shared rules', '## Rules')),
       ),
   },
   {
@@ -392,7 +392,7 @@ it.effect('checkSynced compares the managed block when the record is missing', (
         const text = yield* readText(root, 'AGENTS.md');
 
         yield* removeFolder(root, recordPath);
-        yield* writeText(root, 'AGENTS.md', text.replace('# Shared rules', '# Rules'));
+        yield* writeText(root, 'AGENTS.md', text.replace('## Shared rules', '## Rules'));
       }),
     );
 

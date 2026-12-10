@@ -5,8 +5,8 @@ published. Run a task from the repository root with `pnpm task <task>`.
 
 - Run `pnpm --filter @sqve/stomme-tasks run check` before finishing changes. It runs typechecking,
   the style check through `stomme-style`, the format check, and all tests.
-- Fix style with `pnpm --filter @sqve/stomme-tasks style:fix`; it lints with the house rules, then
-  formats.
+- Fix style with `pnpm --filter @sqve/stomme-tasks run style:fix`; it lints with the house rules,
+  then formats.
 - Follow [the Effect guide](../../foundation/layers/effect/guide.md) and
   [ADR 0018](../../docs/adr/0018-effect-in-stomme-code.md) for Effect, and the code and test rules
   in [the CLI guide](../cli/AGENTS.md). A task imports CLI code from `../cli/src` by its relative

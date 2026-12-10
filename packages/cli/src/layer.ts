@@ -26,21 +26,50 @@ export const layerDetections: Readonly<Record<LayerName, LayerDetection | undefi
   react: { kind: 'dependency', name: 'react' },
 };
 
-// A layer that names its components in PascalCase owns the names of `.tsx` files.
-const namesComponentsInPascalCase: Readonly<Record<LayerName, boolean>> = {
-  effect: false,
-  'effect-ui': false,
-  herdr: false,
-  pi: false,
-  react: true,
+// A layer that names its components in PascalCase lists the extensions of those component files.
+const pascalComponentExtensions: Readonly<Record<LayerName, readonly string[]>> = {
+  effect: [],
+  'effect-ui': ['.ts'],
+  herdr: [],
+  pi: [],
+  react: ['.tsx'],
+};
+
+// A layer that owns its own file-case rule for an extension skips `typescript-file-case` on it.
+const layerOwnedCaseExtensions: Readonly<Record<LayerName, readonly string[]>> = {
+  effect: [],
+  'effect-ui': [],
+  herdr: [],
+  pi: [],
+  react: ['.tsx'],
+};
+
+const layerLabels: Readonly<Record<LayerName, string>> = {
+  effect: 'Effect',
+  'effect-ui': 'Effect UI',
+  herdr: 'Herdr',
+  pi: 'Pi',
+  react: 'React',
 };
 
 const layerNames = new Set<string>(layers);
 
 export const isLayerName = (name: string): name is LayerName => layerNames.has(name);
 
-export const ownsComponentFileNames = (selected: readonly string[]): boolean =>
-  selected.some((layer) => isLayerName(layer) && namesComponentsInPascalCase[layer]);
+export const layerLabel = (layer: string): string =>
+  isLayerName(layer) ? layerLabels[layer] : layer;
+
+const selectedExtensions = (
+  selected: readonly string[],
+  byLayer: Readonly<Record<LayerName, readonly string[]>>,
+): ReadonlySet<string> =>
+  new Set(selected.flatMap((layer) => (isLayerName(layer) ? byLayer[layer] : [])));
+
+export const componentExtensions = (selected: readonly string[]): ReadonlySet<string> =>
+  selectedExtensions(selected, pascalComponentExtensions);
+
+export const skippedCaseExtensions = (selected: readonly string[]): ReadonlySet<string> =>
+  selectedExtensions(selected, layerOwnedCaseExtensions);
 
 const missingRequiredProblems = (selected: ReadonlySet<LayerName>) =>
   [...selected].flatMap((layer) =>

@@ -9,14 +9,13 @@
 
 ## Context
 
-Every project that uses stomme is a TypeScript project with a package manager and a lockfile. The
-0.2.x CLI is a binary that a project installs with mise. That project then names its stomme
-version in two places: the mise pin, and the `version` in `stomme.toml`. Renovate has to move
-both, next to the npm packages it already moves, and the two can drift apart in one pull request.
+Every project that uses stomme is a TypeScript project with a package manager and a lockfile.
+Before this decision, projects installed the CLI as a standalone binary through mise and pinned its
+version in both `mise.toml` and `stomme.toml`, which could drift apart during updates.
 
-The CLI needs more than its code. It writes the shared guides, creates projects from the starter
-files, and checks a project's stomme packages against the versions of its release. The binary
-embedded those files at build time. A package can hold them as files.
+The CLI needs more than its code. It writes shared guides, creates projects from starter files, and
+checks a project's stomme packages against its release pins. A package can ship those files beside
+its built JavaScript.
 
 ## Decision
 

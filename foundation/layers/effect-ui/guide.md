@@ -4,10 +4,10 @@ Apply these rules with the [Effect guide](../effect/guide.md) to every package t
 `effect/ui` module. They add to that guide and never loosen it, except where a rule names the
 Effect rule it replaces. Each rule starts with its ID in the [rules table](../../shared/rules.md).
 
-Add the `effectUi` preset of `@sqve/stomme-style` to the lint config, so Effect UI's PascalCase
-components, mounts, and schemas pass the naming rule. The view builder is `h`, so a view's `h`
-chains, and kit chains whose first call takes an `h` element, may stay inline as arguments, as the
-[coding guide](../../shared/coding.md) allows.
+Add the `effectUi` preset of `@sqve/stomme-style` to the lint config so Effect UI's PascalCase
+components, mounts, and schemas pass naming checks. The view builder is `h`. Chains starting at `h`,
+or kit chains whose first call takes an `h` element, may stay inline as arguments per the
+[coding guide](../../shared/coding.md).
 
 Effect UI ships in the `effect` package, under `effect/ui`. Its docs ship there too, in
 `node_modules/effect/ai-docs/src/90_ui/`. Read them at the `effect` version the project pins.
@@ -30,12 +30,11 @@ Effect UI ships in the `effect` package, under `effect/ui`. Its docs ship there 
 
 ## Services
 
-- `effect-ui-provide`: This replaces `effect-provide-entry` in the `ui` and `app` roles. A
-  component provides the domain layers it needs in its own file, with `Component.provide`. A
-  component with domain layers also exports itself without them as `<Name>NoDeps`, for tests. An
-  entry module provides only platform layers, and the layers of any route that renders no
-  component, once, as `effect-provide-entry` says. Command line entries and servers that render no
-  pages keep `effect-provide-entry`.
+- `effect-ui-provide`: Replaces `effect-provide-entry` in the `ui` and `app` roles. A component
+  provides its domain layers in its own file with `Component.provide`. A component with domain
+  layers also exports itself without them as `<Name>NoDeps` for tests. Entry modules provide
+  platform layers and layers for routes that render no component once, as `effect-provide-entry`
+  requires. CLI entries and non-HTML servers keep `effect-provide-entry`.
 
 ## Tests
 

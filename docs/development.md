@@ -17,10 +17,9 @@
    The T3 worktree setup and CI use this same script.
 3. Run `mise exec -- prek install` if you want the Git hooks.
 
-The full suite is exercised on Linux x64. The lockfile also records Linux arm64 and macOS
-artifacts. ShellCheck 0.9.0 needs Rosetta on Apple Silicon. Some workflow tests use GNU command
-options. A minimal Linux environment needs a loader and libraries compatible with the prebuilt
-tools.
+The full suite runs on Linux x64. The lockfile also records Linux arm64 and macOS artifacts.
+ShellCheck 0.9.0 needs Rosetta on Apple Silicon, and some workflow tests use GNU command options.
+A minimal Linux environment needs a loader and libraries compatible with the prebuilt tools.
 
 The checkout's mise configuration selects tools from `mise.toml`. Store personal tool pins in
 your usual global configuration. The installer checks that the active executables match the pins.
@@ -53,12 +52,17 @@ Run every check before you open a pull request:
 sh scripts/install-check-tools.sh --dry-run-code && mise exec -- pnpm run check
 ```
 
-The full check runs `pnpm run check:tools` for typos, Taplo formatting, and actionlint with
-ShellCheck. It resolves all four executables with `mise which`.
-It then runs `pnpm run check:packages` for type checking, linting, formatting, building, and
-testing in each package. The tests include packed package tests on Node and Bun. Last, it runs
-`pnpm run check:stomme`, which runs `stomme check` from `packages/cli` on the repository itself.
-Keep enough Git history to find the merge base with `origin/main`.
+`--dry-run-code` checks that every pinned tool in `mise.toml` is installed without installing
+anything, and fails when a pin is missing.
+
+The full check runs three stages:
+
+1. `pnpm run check:tools`: runs typos, Taplo formatting, and actionlint with ShellCheck, resolving
+   all four executables with `mise which`.
+2. `pnpm run check:packages`: runs typechecking, linting, formatting, building, and tests in each
+   package, including packed package tests on Node and Bun.
+3. `pnpm run check:stomme`: runs the CLI in `packages/cli` (`stomme check`) on the repository root.
+   Keep enough Git history to find the merge base with `origin/main`.
 
 Run these commands in a shell with mise activated, or prefix them with `mise exec --`:
 
@@ -76,20 +80,21 @@ The pre-commit hook runs typos and checks TOML formatting.
 
 ## CI
 
-[CI](../.github/workflows/ci.yml) runs on pull requests and pushes to `main`.
+[CI](../.github/workflows/ci.yml) runs on pull requests and pushes to `main`. Both jobs install the
+pinned tools and workspace dependencies with `sh scripts/setup-checks.sh`, using the same lockfiles
+as local development.
 
 - `Check` runs `pnpm run check:tools` and `pnpm run check:stomme` on Linux.
-- `Test (Linux)` sets up Bun and runs `pnpm run check:packages` on Linux.
+- `Test (Linux)` runs `pnpm run check:packages` on Linux (including packed tests on Node and Bun).
 - `review / OCR review` runs the [reusable OCR workflow](../.github/workflows/ocr-review.yml).
-  The workflow reads the checked-in [OCR rules](./stomme/ocr-rules.json). stomme's callers set
+  It reads the checked-in [OCR rules](./stomme/ocr-rules.json). stomme's callers set
   `workspace-cli`, so the job installs dependencies from the pull request's base commit and
-  classifies the review result with the CLI from that commit.
+  classifies the result with that commit's CLI.
 
-The `Check` and `Test (Linux)` jobs and the tagged release check install the tools and
-workspace dependencies from the same lockfiles as local development.
-Renovate updates dependencies and actions every Monday, after a release is three days old. The six
-TypeScript style pins update together, including major updates, without automerge.
-`tests/pins.test.ts` in the style package checks the pins for tools that Vite Plus declares.
+The tagged release check also uses the same tool and workspace lockfiles. Renovate updates
+dependencies and actions every Monday after a release is three days old. The five TypeScript style
+pins update together, including major updates, without automerge. `tests/pins.test.ts` in the style
+package checks the pins that Vite Plus declares.
 
 The dependency audit workflow runs `pnpm audit --audit-level high` weekly. Dependency review
 checks the dependencies each pull request adds or changes, including `pnpm-lock.yaml`.
@@ -148,9 +153,9 @@ The [Package release workflow](../.github/workflows/package-release.yml) then ru
 - `Publish` waits for the gate and the repository check to pass. It publishes the tarballs whose
   versions npm lacks, the CLI last, then creates the GitHub Release.
 
-A release that failed partway is run again from the same tag. It skips each version that npm has.
-On a pull request, the workflow runs `Pack` and `Gate` for every public package and publishes
-nothing.
+Re-run a release that failed partway from the same tag. The workflow skips each version that npm
+already has. On a pull request, the workflow runs `Pack` and `Gate` for every public package and
+publishes nothing.
 
 Do not create a tag, publish a release, or publish a package from your local checkout without
 approval.

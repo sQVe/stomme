@@ -1,6 +1,6 @@
 schema = 2
 version = "1.2.3"
-agents = "722cf0ac1629fdbfc39cebb2031e2224a038061f7713f8878ff19b250b6d9c60"
+agents = "d242c7aaea506a00ba885b70eb586f91293cde82899a774be97c7e2edb1832c0"
 
 [files]
 "languages/typescript/guide.md" = "5323b9db9d9b8f78c14e9d1e634f59f3c7255c20dd0043e2603d96d384b029cd"

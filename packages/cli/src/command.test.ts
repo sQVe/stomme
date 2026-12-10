@@ -11,6 +11,7 @@ import { repositoryRoot } from '../tests/repositoryRoot.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import { formatProblem, runCommand } from './command.ts';
 import { directoryEntriesLayer } from './init/directoryEntries.ts';
+import { layers } from './layer.ts';
 import { readRelease } from './sync/foundation.ts';
 
 const services = Layer.merge(NodeServices.layer, directoryEntriesLayer);
@@ -847,5 +848,18 @@ it.effect('runCommand check reports a deleted test case when the event file is m
       ...markerLines,
       'stomme: src/a.test.ts: deletes the test case `gone` declared on line 1 where the change forked from `refs/remotes/origin/main`; keep the case, or label the pull request `stomme:deleted-tests` when its behavior is gone [weakened-test]',
     ]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand usage lists every supported layer for init', () =>
+  Effect.gen(function* () {
+    const result = yield* runCommand([], repositoryRoot);
+    const text = result.lines.join('\n');
+    const match = /comma-separated list from ([^\n]+)/u.exec(text);
+    const listed = match?.[1]?.replace(', and ', ', ').split(', ') ?? [];
+
+    expect(result.exitCode).toBe(1);
+    expect(listed).toEqual([...layers]);
+    expect(text).toContain('`effect-ui` requires `effect`');
   }).pipe(Effect.provide(services)),
 );

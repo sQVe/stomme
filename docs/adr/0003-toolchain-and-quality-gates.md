@@ -60,7 +60,6 @@ mutation testing as advice.
 
 - Mutation testing is advice. A surviving mutant does not fail CI, because tests cannot catch an
   equivalent mutant.
-- stomme will mutate its TypeScript code with `@sqve/mutation`. No CI job runs it yet.
 
 ## Consequences
 

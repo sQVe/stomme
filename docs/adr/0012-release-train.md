@@ -22,9 +22,6 @@ A `v<version>` tag releases stomme, where the version is the version of the CLI 
 workflow packs the packages, tests the packed files, publishes those files to npm, and creates
 the GitHub Release.
 
-The 0.2.x releases distributed a binary through GitHub Releases. Projects can keep using those
-binaries.
-
 ### Versions
 
 - Changesets sets the version of every package. A push to `main` opens or updates the version
@@ -110,10 +107,12 @@ the published files would then differ from the files the gate tested.
 
 ### Publish without a gate
 
-Rejected because a breaking change would reach adopted projects as a published version, and the
-project's own full check would fail only after it updated.
+Publish packed packages straight to npm without testing a generated project first. Rejected because
+a breaking change would reach adopted projects as a published version, and a project's full check
+would fail only after updating.
 
 ### Replace a published version
 
-Rejected because npm and GitHub Releases treat a version as immutable; consumers that already
-fetched it would keep different bytes.
+Overwrite an already-published version after a broken release. Rejected because npm and GitHub
+Releases treat versions as immutable, so consumers that already fetched it would keep different
+bytes.

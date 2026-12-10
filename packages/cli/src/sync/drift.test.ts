@@ -121,7 +121,7 @@ it('findSyncedFileProblems reports each file that is neither owned nor recorded,
 const block = renderBlock({ layers: ['pi'], fullCheck: ['pnpm', 'run', 'check'] });
 const blockRecord: SyncRecord = { version: '1.2.3', agents: contentHash(block), files: {} };
 const agentsText = `# Project\n\n${block}\nOwn text.\n`;
-const edited = block.replace('# Shared rules', '# Rules');
+const edited = block.replace('## Shared rules', '## Rules');
 const otherLayers = renderBlock({ layers: [], fullCheck: ['pnpm', 'run', 'check'] });
 const otherFullCheck = renderBlock({ layers: ['pi'], fullCheck: ['pnpm', 'check'] });
 

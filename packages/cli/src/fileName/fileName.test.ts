@@ -42,6 +42,50 @@ it.effect('checkFileNames leaves .tsx files to the react layer when it is select
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect(
+  'checkFileNames accepts PascalCase .ts components and their tests when effect-ui is selected',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({
+        'src/NoteEditor.ts': 'export const NoteEditor = {};\n',
+        'src/NoteEditor.test.ts': 'export {};\n',
+        'src/NoteEditorSave.test.ts': 'export {};\n',
+        'src/bad_name.ts': 'export {};\n',
+      });
+
+      const withEffectUi = yield* caseProblemPaths(root, ['effect', 'effect-ui']);
+      const withoutEffectUi = yield* caseProblemPaths(root, ['effect']);
+
+      expect({ withEffectUi, withoutEffectUi }).toEqual({
+        withEffectUi: ['src/bad_name.ts'],
+        withoutEffectUi: [
+          'src/NoteEditor.test.ts',
+          'src/NoteEditor.ts',
+          'src/NoteEditorSave.test.ts',
+          'src/bad_name.ts',
+        ],
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  'checkFileNames accepts PascalCase components from both react and effect-ui when combined',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({
+        'src/List.tsx': 'export const List = () => null;\n',
+        'src/List.test.ts': 'export {};\n',
+        'src/bad_name.tsx': 'export {};\n',
+        'src/NoteEditor.ts': 'export const NoteEditor = {};\n',
+        'src/bad_name.ts': 'export {};\n',
+      });
+
+      const paths = yield* caseProblemPaths(root, ['react', 'effect', 'effect-ui']);
+
+      expect(paths).toEqual(['src/bad_name.ts']);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect('checkFileNames reports a PascalCase file it cannot read as one with no class', () =>
   Effect.gen(function* () {
     const root = yield* writeProject({ 'src/Report.ts': 'export class Report {}\n' });

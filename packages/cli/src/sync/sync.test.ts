@@ -194,7 +194,7 @@ it.effect('syncProject refuses an edited managed block and changes nothing', () 
 
         const agents = yield* readText(setup.root, 'AGENTS.md');
 
-        yield* writeText(setup.root, 'AGENTS.md', agents.replace('# Shared rules', '# Rules'));
+        yield* writeText(setup.root, 'AGENTS.md', agents.replace('## Shared rules', '## Rules'));
         yield* writeText(setup.foundation, 'shared/rules.md', '# Rules\n\nNew.\n');
         yield* writeText(setup.root, 'docs/stomme/shared/.stomme-staging.41.0.rules.md', 'half');
       }),
@@ -223,7 +223,7 @@ it.effect('syncProject replaces a managed block that has no record, as on the fi
       Effect.andThen(sync(setup), () => readText(setup.root, 'AGENTS.md')),
     );
 
-    expect(agents).toMatch(/^a\n<!-- stomme:start -->\n# Shared rules\n/u);
+    expect(agents).toMatch(/^a\n<!-- stomme:start -->\n## Shared rules\n/u);
     expect(agents).toMatch(/<!-- stomme:end -->\nb\n$/u);
   }).pipe(Effect.provide(NodeServices.layer)),
 );

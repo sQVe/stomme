@@ -1,8 +1,8 @@
 # Rules
 
 stomme generates this file from its rule registry. Paths are relative to the stomme repository
-root. `not ported` marks a rule whose checker has no TypeScript implementation yet, so it is not
-enforced. The Status column names what a partly enforced rule does not detect.
+root. `not enforced` marks a rule without an enforced checker. The Status column names what a
+partly enforced rule does not detect.
 
 | ID | Rule | Owner | Applies | `stomme.toml` fields | Checker | Fixtures | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -68,8 +68,8 @@ enforced. The Status column names what a partly enforced rule does not detect.
 | `effect-ui-provide` | In the `ui` and `app` roles, a component provides its domain layers in its own file. | layer `effect-ui` | a package that imports an `effect/ui` module | none | none | none | guidance only |
 | `effect-ui-test` | Component tests use Effect UI's `Story`, `Scene`, or `Play`. | layer `effect-ui` | a package that imports an `effect/ui` module | none | none | none | guidance only |
 | `react-jsx-extension` | Only a file that contains JSX uses `.tsx`. | layer `react` | always | none | none | none | guidance only |
-| `react-component-file` | A file that mainly exports one component is named after it in PascalCase. | layer `react` | always | none | not ported | packages/cli/tests/fixtures/rules/react-component-file | not enforced |
-| `react-test-placement` | A `.tsx` unit test sits beside its owner as `<owner>.test.tsx` or `<owner><Behavior>.test.tsx`. | layer `react` | always | none | not ported | packages/cli/tests/fixtures/rules/react-test-placement | not enforced |
+| `react-component-file` | A file that mainly exports one component is named after it in PascalCase. | layer `react` | always | none | none | packages/cli/tests/fixtures/rules/react-component-file | not enforced |
+| `react-test-placement` | A `.tsx` unit test sits beside its owner as `<owner>.test.tsx` or `<owner><Behavior>.test.tsx`. | layer `react` | always | none | none | packages/cli/tests/fixtures/rules/react-test-placement | not enforced |
 | `pi-discovered-path` | `package.json` declares every path Pi discovers, and renaming code keeps those paths. | layer `pi` | always | none | none | none | guidance only |
 | `pi-registered-name` | Renaming code keeps every name registered with Pi. | layer `pi` | always | none | none | none | guidance only |
 | `herdr-mod-bundle` | Each mod builds into one `main.js` bundle; imports of Herdr's own modules stay imports. | layer `herdr` | always | none | none | none | guidance only |
