@@ -1,5 +1,30 @@
 # @sqve/stomme
 
+## 0.8.0
+
+### Minor Changes
+
+- [#195](https://github.com/sQVe/stomme/pull/195)
+  [`3ba60f2`](https://github.com/sQVe/stomme/commit/3ba60f2eb733801b8eaddcbb6f603ab1ca06bed5) Thanks
+  [@sQVe](https://github.com/sQVe)! - `stomme check` now enforces `module-table-order`. Consumers
+  may need to sort module rows and their `imports` and `public` lists in `stomme.toml` when they
+  upgrade. The audits found order violations in fyr (G2) and secondbench (G11).
+
+  The CLI and the imports plugin share a module table reader that preserves numeric row names.
+
+### Patch Changes
+
+- [#194](https://github.com/sQVe/stomme/pull/194)
+  [`9bd3b91`](https://github.com/sQVe/stomme/commit/9bd3b91623d9a4399f432a505a70d33748c6b9e4) Thanks
+  [@sQVe](https://github.com/sQVe)! - Allow PascalCase `.ts` component files under `effect-ui`,
+  include all layers in `stomme init` usage, replace `not ported` rule text, polish the managed
+  `AGENTS.md` block, and tighten shared guides and ADRs.
+
+- [#192](https://github.com/sQVe/stomme/pull/192)
+  [`9570e26`](https://github.com/sQVe/stomme/commit/9570e2679a62af632133ab831c72d0d90014252a) Thanks
+  [@sQVe](https://github.com/sQVe)! - Clarify the Effect rules for adapter layers, binary frame
+  decoding, browser entry points, piped generators, scoped test layers, and test setup.
+
 ## 0.7.1
 
 ### Patch Changes
