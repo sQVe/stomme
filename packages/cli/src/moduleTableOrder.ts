@@ -1,12 +1,12 @@
 import { configFile } from './config/config.ts';
 import type { ModuleRow } from './moduleTable.ts';
 import type { Problem } from './problem.ts';
-import { normalizePath } from './projectPath.ts';
 
 const listProblem = (
   name: string,
   field: 'imports' | 'public',
   values: readonly string[],
+  identities = values,
 ): Problem | undefined => {
   const prefix = `has a module \`${name}\` whose \`${field}\` list`;
 
@@ -15,8 +15,6 @@ const listProblem = (
     path: configFile,
     key: `${name}:${field}`,
   } as const;
-
-  const identities = field === 'public' ? values.map(normalizePath) : values;
 
   if (new Set(identities).size !== values.length) {
     return { ...problem, message: `${prefix} contains duplicates. List each entry once.` };
@@ -28,9 +26,9 @@ const listProblem = (
     return previous !== undefined && value < previous;
   });
 
-  return unsorted
-    ? { ...problem, message: `${prefix} is unsorted. Sort entries by name.` }
-    : undefined;
+  const correction = field === 'public' ? 'Sort paths as written.' : 'Sort entries by name.';
+
+  return unsorted ? { ...problem, message: `${prefix} is unsorted. ${correction}` } : undefined;
 };
 
 export const checkModuleTableOrder = (rows: readonly ModuleRow[]): Problem[] => {
@@ -53,7 +51,9 @@ export const checkModuleTableOrder = (rows: readonly ModuleRow[]): Problem[] => 
 
     const importsProblem = listProblem(name, 'imports', imports);
     const publicFiles = row.kind === 'closed' ? row.public : [];
-    const publicProblem = listProblem(name, 'public', publicFiles);
+    const writtenPaths = publicFiles.map(({ written }) => written);
+    const normalizedPaths = publicFiles.map(({ path }) => path);
+    const publicProblem = listProblem(name, 'public', writtenPaths, normalizedPaths);
 
     if (importsProblem !== undefined) {
       problems.push(importsProblem);

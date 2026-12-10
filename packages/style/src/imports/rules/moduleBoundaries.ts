@@ -3,6 +3,7 @@ import { posix } from 'node:path';
 
 import type { ESTree, Rule } from '@oxlint/plugins';
 
+import { sourceExtensions, sourceFileExtension } from '../../moduleTable.ts';
 import type { ModuleRow } from '../../moduleTable.ts';
 import { constantString } from '../../syntax/constantString.ts';
 import type { ProjectConfig } from '../config.ts';
@@ -15,8 +16,7 @@ interface LocatedModule {
   publicPaths: ReadonlySet<string>;
 }
 
-const stripExtension = (path: string): string =>
-  path.replace(/\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/, '');
+const stripExtension = (path: string): string => path.replace(sourceFileExtension, '');
 
 const packageRoots = new Map<string, string | undefined>();
 
@@ -89,15 +89,13 @@ const locateModule = (config: ProjectConfig, row: ModuleRow): LocatedModule => {
   }
 
   const entry = posix.join(location, posix.basename(location));
-  const publicFiles = row.public.map((file) => stripExtension(posix.join(config.root, file)));
+  const publicFiles = row.public.map(({ path }) => stripExtension(posix.join(config.root, path)));
 
   return { row, location, publicPaths: new Set([location, entry, ...publicFiles]) };
 };
 
 const locateModules = (config: ProjectConfig): LocatedModule[] =>
   [...config.modules.values()].map((row) => locateModule(config, row));
-
-const sourceExtensions = ['cjs', 'cts', 'js', 'jsx', 'mjs', 'mts', 'ts', 'tsx'];
 
 const hasSourceFile = (stem: string): boolean =>
   sourceExtensions.some((extension) => existsSync(`${stem}.${extension}`));

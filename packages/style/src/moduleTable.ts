@@ -1,5 +1,10 @@
 import { isAbsolute, posix } from 'node:path';
 
+interface PublicPath {
+  readonly path: string;
+  readonly written: string;
+}
+
 export type ModuleRow =
   | { kind: 'file'; name: string; path: string; imports: readonly string[] }
   | { kind: 'open'; name: string; path: string; imports: readonly string[] }
@@ -7,7 +12,7 @@ export type ModuleRow =
       kind: 'closed';
       name: string;
       path: string;
-      public: readonly string[];
+      public: readonly PublicPath[];
       imports: readonly string[];
     };
 
@@ -35,7 +40,7 @@ const rowFields = new Set(['path', 'public', 'imports', 'open']);
 
 export const sourceExtensions = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'];
 
-const sourceFile = new RegExp(`\\.(?:${sourceExtensions.join('|')})$`, 'u');
+export const sourceFileExtension = new RegExp(`\\.(?:${sourceExtensions.join('|')})$`, 'u');
 
 const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null;
 
@@ -103,10 +108,17 @@ const rowImportProblems = (
   );
 };
 
+const publicPathOf = (written: string): PublicPath => {
+  const normalizedPath = normalizeFolder(written);
+  const path = normalizedPath === '.' ? '' : normalizedPath;
+
+  return { path, written };
+};
+
 const rowOf = ({ name, path, publicFiles, imports, open }: RowFields): ModuleRow => {
   const normalizedPath = normalizeFolder(path);
 
-  if (sourceFile.test(normalizedPath)) {
+  if (sourceFileExtension.test(normalizedPath)) {
     return { kind: 'file', name, path: normalizedPath, imports };
   }
 
@@ -114,7 +126,9 @@ const rowOf = ({ name, path, publicFiles, imports, open }: RowFields): ModuleRow
     return { kind: 'open', name, path: normalizedPath, imports };
   }
 
-  return { kind: 'closed', name, path: normalizedPath, public: publicFiles, imports };
+  const publicPaths = publicFiles.map(publicPathOf);
+
+  return { kind: 'closed', name, path: normalizedPath, public: publicPaths, imports };
 };
 
 const rowShapeProblems = (

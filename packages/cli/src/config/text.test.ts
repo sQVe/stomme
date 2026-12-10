@@ -88,7 +88,7 @@ open = true
         kind: 'closed',
         name: 'config',
         path: 'src/config',
-        public: ['src/config//models.ts'],
+        public: [{ path: 'src/config/models.ts', written: 'src/config//models.ts' }],
         imports: ['errors'],
       },
       { kind: 'open', name: 'core', path: 'src/core', imports: [] },

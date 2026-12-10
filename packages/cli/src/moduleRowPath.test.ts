@@ -2,7 +2,9 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 
+import { minimalConfigText } from '../tests/completeProject.ts';
 import { writeProject } from '../tests/writeProject.ts';
+import { parseConfig } from './config/text.ts';
 import { checkModuleRowPaths } from './moduleRowPath.ts';
 import type { ModuleRow } from './moduleTable.ts';
 import type { Problem } from './problem.ts';
@@ -30,7 +32,7 @@ it.effect('checkModuleRowPaths accepts file, closed, and open rows whose paths e
           kind: 'closed',
           name: 'config',
           path: 'src/config',
-          public: ['src/config/models.ts'],
+          public: [{ path: 'src/config/models.ts', written: 'src/config/models.ts' }],
           imports: [],
         },
         { kind: 'closed', name: 'view', path: 'src/view', public: [], imports: [] },
@@ -70,7 +72,7 @@ it.effect.each([
       kind: 'closed',
       name: 'report',
       path: 'src/report',
-      public: ['src/report/gone.ts'],
+      public: [{ path: 'src/report/gone.ts', written: 'src/report/gone.ts' }],
       imports: [],
     },
     key: 'report:src/report/gone.ts',
@@ -94,9 +96,19 @@ it.effect.each([
 
 it.effect('checkModuleRowPaths keeps the violation key for a public path to the project root', () =>
   Effect.gen(function* () {
-    const problems = yield* check({ 'src/report/report.ts': '' }, [
-      { kind: 'closed', name: 'report', path: 'src/report', public: ['./'], imports: [] },
-    ]);
+    const parsed = parseConfig(`${minimalConfigText}
+[modules.report]
+path = "src/report"
+public = ["./"]
+`);
+
+    expect(parsed.kind).toBe('valid');
+
+    if (parsed.kind !== 'valid') {
+      return;
+    }
+
+    const problems = yield* check({ 'src/report/report.ts': '' }, parsed.config.modules);
 
     expect(found(problems)).toEqual([['stomme.toml', 'module-row-path', 'report:']]);
   }).pipe(Effect.provide(NodeServices.layer)),
@@ -111,7 +123,7 @@ it.effect(
           kind: 'closed',
           name: 'config',
           path: 'src/config',
-          public: ['src/config/models.ts'],
+          public: [{ path: 'src/config/models.ts', written: 'src/config/models.ts' }],
           imports: [],
         },
       ]);

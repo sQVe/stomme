@@ -71,14 +71,6 @@ const schemaProblem = (table: Readonly<Record<string, unknown>>): string | undef
   return undefined;
 };
 
-const normalizePublicPaths = (row: ModuleRow): ModuleRow => {
-  if (row.kind !== 'closed') {
-    return row;
-  }
-
-  return { ...row, public: row.public.map(normalizeFolder) };
-};
-
 export const parseConfig = (text: string, root: string): ConfigResult => {
   const document = readStommeToml(text);
 
@@ -100,10 +92,7 @@ export const parseConfig = (text: string, root: string): ConfigResult => {
     return refuse(modules.reasons[0]);
   }
 
-  const entries = [...modules.modules];
-  const orderedModules = new Map(entries.map(([name, row]) => [name, normalizePublicPaths(row)]));
-
-  return { ok: true, config: { root, modules: orderedModules, roles: readRoles(table.roles) } };
+  return { ok: true, config: { root, modules: modules.modules, roles: readRoles(table.roles) } };
 };
 
 const fileByDirectory = new Map<string, string | null>();

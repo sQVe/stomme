@@ -28,7 +28,10 @@ it('reports an unsorted public list at its module row', () => {
       kind: 'closed',
       name: 'config',
       path: 'src/config',
-      public: ['src/config/z.ts', 'src/config/a.ts'],
+      public: [
+        { path: 'src/config/z.ts', written: 'src/config/z.ts' },
+        { path: 'src/config/a.ts', written: 'src/config/a.ts' },
+      ],
       imports: [],
     },
   ]);
@@ -44,7 +47,10 @@ it('reports a repeated public path at its module row', () => {
       kind: 'closed',
       name: 'config',
       path: 'src/config',
-      public: ['src/config/a.ts', 'src/config/a.ts'],
+      public: [
+        { path: 'src/config/a.ts', written: 'src/config/a.ts' },
+        { path: 'src/config/a.ts', written: 'src/config/a.ts' },
+      ],
       imports: [],
     },
   ]);
@@ -60,7 +66,10 @@ it('reports public paths that name the same file with different spellings', () =
       kind: 'closed',
       name: 'config',
       path: 'src/config',
-      public: ['./src/config/models.ts', 'src/config/models.ts'],
+      public: [
+        { path: 'src/config/models.ts', written: './src/config/models.ts' },
+        { path: 'src/config/models.ts', written: 'src/config/models.ts' },
+      ],
       imports: [],
     },
   ]);

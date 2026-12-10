@@ -9,7 +9,6 @@ import type { ModuleRow } from './moduleTable.ts';
 import { pathKind } from './pathKind.ts';
 import type { PathKind } from './pathKind.ts';
 import type { Problem } from './problem.ts';
-import { normalizePath } from './projectPath.ts';
 
 interface ExpectedPath {
   path: string;
@@ -29,10 +28,7 @@ const pathsOf = (row: ModuleRow): ExpectedPath[] => {
     return [folder];
   }
 
-  return [
-    folder,
-    ...row.public.map((path) => ({ path: normalizePath(path), kind: 'file' as const })),
-  ];
+  return [folder, ...row.public.map(({ path }) => ({ path, kind: 'file' as const }))];
 };
 
 const problemOf = (row: ModuleRow, { path, kind }: ExpectedPath): Problem => {
