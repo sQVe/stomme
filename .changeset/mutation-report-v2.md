@@ -2,8 +2,8 @@
 "@sqve/stomme": minor
 ---
 
-Pin `@sqve/mutation` to 0.3.0. Changed and audit runs write report version 2. Use a version 2
-reader and regenerate version 1 reports.
+Pin `@sqve/mutation` to 0.3.0. Regenerate reports in version 2 and set the report action's
+`command` to `npx --yes @sqve/mutation@0.3.0`.
 
-Changed runs exit 0 when mutants survive. Update CI that expects exit 2, and ignore `.stryker/`
-in Git when using the default incremental cache.
+Survivors exit 0 in changed mode. Update CI that expects exit 2 and remove `|| true` to surface errors.
+Ignore `.stryker/` and review the [new Stryker defaults](https://github.com/sQVe/mutation/blob/v0.3.0/CHANGELOG.md#030).
