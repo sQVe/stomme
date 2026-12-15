@@ -74,6 +74,53 @@ it.effect('runs the pinned package unless the caller asks for the workspace CLI'
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect('exposes provider settings as reusable workflow inputs with the current defaults', () =>
+  Effect.gen(function* () {
+    const workflow = yield* loadWorkflow();
+    const job = yield* loadReview();
+
+    expect(callInput(workflow, 'llm-url')).toEqual({
+      type: 'string',
+      default: 'https://api.morphllm.com/v1',
+    });
+
+    expect(callInput(workflow, 'llm-model')).toEqual({
+      type: 'string',
+      default: 'morph-dsv41flash-1017',
+    });
+
+    expect(callInput(workflow, 'llm-extra-body')).toEqual({
+      type: 'string',
+      default: '{"thinking": {"type": "disabled"}}',
+    });
+
+    expect(job.env?.OCR_LLM_URL).toBe(`\${{ inputs.llm-url }}`);
+    expect(job.env?.OCR_LLM_MODEL).toBe(`\${{ inputs.llm-model }}`);
+    expect(job.env?.OCR_EXTRA_BODY).toBe(`\${{ inputs.llm-extra-body }}`);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('leaves the provider extra body unset when a caller passes an empty value', () =>
+  Effect.gen(function* () {
+    const root = yield* writeProject({});
+    const script = yield* shellScript('Configure OCR');
+
+    yield* writeExecutable(join(root, 'bin/ocr'), '#!/bin/sh\nprintf "%s\\n" "$*" >> commands\n');
+
+    const result = yield* runShell(root, script, {
+      OCR_EXTRA_BODY: '',
+      OCR_LLM_MODEL: 'gpt-6.2-sol',
+      OCR_LLM_URL: 'https://api.openai.com/v1',
+      OCR_NO_UPDATE: '1',
+    });
+
+    const commands = yield* readOutput(root, 'commands');
+
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(commands).not.toContain('llm.extra_body');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect.each([
   { path: '.github/workflows/ocr.yml', name: 'review', workspace: true },
   { path: '.github/workflows/ocr-targeted.yml', name: 'targeted', workspace: true },
@@ -337,9 +384,11 @@ it.effect('installs the pinned OCR and configures the selected provider settings
 it.effect('skips drafts on the full-review route and checks for a model token', () =>
   Effect.gen(function* () {
     const job = yield* loadReview();
+    const tokenCheck = workflowStep(job, 'Check the model token');
 
     expect(job.if).toBe(`\${{ ${reviewGuard} }}`);
-    expect(workflowStep(job, 'Check the model token').run).toContain('if [ -z "$MODEL_TOKEN" ]');
+    expect(tokenCheck.run).toContain('if [ -z "$MODEL_TOKEN" ]');
+    expect(tokenCheck.run).toContain('OCR model-token secret is not set');
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 

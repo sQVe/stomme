@@ -97,10 +97,13 @@ targeted reviews.
   `exclude` passes through unchanged so projects can exclude intentional rule-breaking fixtures.
 - Framework rules belong in layer guides, not a second rule system.
 
-### The model
+### Provider configuration
 
-The workflow uses DeepSeek V4.1 Flash through Morph's OpenAI-compatible endpoint (`MORPH_API_KEY`).
-The exact model ID and endpoint URL live in the workflow.
+The reusable workflow keeps the Morph endpoint, model, and request body as defaults so existing
+callers continue to work. Callers may set `llm-url`, `llm-model`, and `llm-extra-body` to use
+another OpenAI-compatible provider. An empty `llm-extra-body` removes provider-specific request
+fields. The required `model-token` secret supplies the token at request time without storing it in
+the OCR configuration.
 
 ### The check
 
@@ -128,11 +131,13 @@ The exact model ID and endpoint URL live in the workflow.
 - Findings never block merges, while the required check prevents merging an incomplete review when
   OCR runs.
 - Project-specific rules combine cleanly with shared rules in one file.
+- Callers can select an OpenAI-compatible provider without maintaining a copy of the reusable workflow.
 
 ### Negative
 
 - Editing `.opencodereview/rule.json` fails `stomme check` until `stomme sync` runs.
-- Each repository sets `MORPH_API_KEY` and branch protection by hand.
+- Each repository sets its `model-token` secret and branch protection by hand, and manages provider
+  billing separately.
 - An OCR or provider outage blocks merges until the review succeeds.
 - Pushes after a complete review are skipped unless someone re-runs the job or removes
   `ocr-reviewed`.

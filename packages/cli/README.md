@@ -94,7 +94,7 @@ Optional workflow inputs:
 ## Review pull requests with OCR
 
 Add `.github/workflows/ocr.yml` to run Open Code Review on pull requests (`stomme init` writes this
-file with the release commit):
+file with the release commit and the Morph defaults):
 
 ```yaml
 name: OCR
@@ -113,8 +113,27 @@ jobs:
       model-token: ${{ secrets.MORPH_API_KEY }}
 ```
 
-Set the `MORPH_API_KEY` repository secret to the Morph token. The caller grants `contents: write`
-and `pull-requests: write`.
+The reusable workflow accepts optional `llm-url`, `llm-model`, and `llm-extra-body` inputs. These
+default to the Morph endpoint, model, and request body shown above. The `model-token` secret is
+always required. The caller grants `contents: write` and `pull-requests: write`.
+
+To use OpenAI, set the OpenAI-compatible endpoint, model, and API-key secret in the caller:
+
+```yaml
+jobs:
+  review:
+    uses: sQVe/stomme/.github/workflows/ocr-review.yml@<commit> # v<version>
+    with:
+      llm-url: https://api.openai.com/v1
+      llm-model: gpt-6.2-sol
+      llm-extra-body: ''
+    secrets:
+      model-token: ${{ secrets.OPENAI_API_KEY }}
+```
+
+An empty `llm-extra-body` removes the provider-specific request body. OpenAI API usage and billing
+are managed separately from the review workflow. For CI, use an OpenAI project service-account key
+stored as the `OPENAI_API_KEY` GitHub Actions secret.
 
 - OCR reviews a pull request once from its merge base and adds the `ocr-reviewed` label after a
   complete review. Re-run the job on the current head, or remove the label to request a review on
@@ -124,8 +143,8 @@ and `pull-requests: write`.
   with its reason.
 - Require the `review / OCR review` check in branch protection so pull requests cannot merge with an
   incomplete review when OCR runs. Pushes after `ocr-reviewed` pass without running OCR again. The
-  check fails without `MORPH_API_KEY` and on fork pull requests, which receive no secrets and are
-  not supported.
+  check fails without the `model-token` secret and on fork pull requests, which receive no secrets
+  and are not supported.
 
 See [ADR 0017](../../docs/adr/0017-open-code-review.md) for review rules and coverage checks.
 
