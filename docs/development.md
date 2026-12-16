@@ -3,46 +3,46 @@
 ## Set up
 
 1. Use a Linux environment with Git, Bash, GNU core utilities, tar, and unzip. Install
-   [mise](https://mise.jdx.dev) at or above the minimum in [mise.toml](../mise.toml) and
-   put it on `PATH`.
-2. Review [mise.toml](../mise.toml) and run this command from the repository root:
+   [mise](https://mise.jdx.dev) at or above the minimum in [mise.toml](../mise.toml) and put it on
+   `PATH`.
+2. Review [mise.toml](../mise.toml), then run this command from the repository root:
 
    ```sh
    sh scripts/setup-checks.sh
    ```
 
-   mise installs Node, pnpm, Bun, typos, Taplo, jq, prek, ShellCheck, and Go. It builds
-   actionlint from the pinned commit with the pinned Go compiler. The installer uses the lockfile
-   for the repository's tools. Bun runs the packed style tests, and jq runs in the workflow tests.
-   The T3 worktree setup and CI use this same script.
+   mise installs Node, pnpm, Bun, typos, Taplo, jq, prek, ShellCheck, and Go from the tool
+   lockfile. It builds actionlint from the pinned commit with the pinned Go compiler. Bun runs the
+   packed style tests, and jq runs in the workflow tests. The T3 worktree setup and CI use this
+   same script.
 3. Run `mise exec -- prek install` if you want the Git hooks.
 
-The full suite runs on Linux x64. The lockfile also records Linux arm64 and macOS artifacts.
-ShellCheck 0.9.0 needs Rosetta on Apple Silicon, and some workflow tests use GNU command options.
-A minimal Linux environment needs a loader and libraries compatible with the prebuilt tools.
+### Platforms and tool pins
 
-The checkout's mise configuration selects tools from `mise.toml`. Store personal tool pins in
-your usual global configuration. The installer checks that the active executables match the pins.
-
-When changing a tool pin, run
-`mise lock --platform linux-x64,linux-arm64,macos-x64,macos-arm64` and commit the tool
-manifest and lockfile together. Keep the pnpm pin aligned with the workspace's
-`packageManager` fields.
+- The full suite runs on Linux x64. The lockfile also records Linux arm64 and macOS artifacts.
+- ShellCheck 0.9.0 needs Rosetta on Apple Silicon, and some workflow tests use GNU command options.
+- A minimal Linux environment needs a loader and libraries compatible with the prebuilt tools.
+- The checkout's mise configuration selects tools from `mise.toml`. Store personal tool pins in
+  your usual global configuration. The installer checks that the active executables match the pins.
+- When you change a tool pin, run
+  `mise lock --platform linux-x64,linux-arm64,macos-x64,macos-arm64`. Commit `mise.toml` and
+  `mise.lock` together.
+- Keep the pnpm pin aligned with the workspace's `packageManager` fields.
 
 ## Workspace
 
 - `packages/style` is the `@sqve/stomme-style` package in the pnpm workspace. It holds the
   `stomme-imports` plugin in `src/imports/`, which reads the module table in `stomme.toml`.
 - `packages/cli` is the `stomme` CLI, published as `@sqve/stomme`. Its build copies `foundation/`
-  and `packages.toml` into `dist/`, so the package holds them.
-- `packages/cli/tests/fixtures` holds the CLI fixtures, including the module table fixtures used by
-  the imports plugin.
+  and `packages.toml` into `dist/`, so the package ships them.
+- `packages/cli/tests/fixtures` holds the CLI fixtures, including the module table fixtures for the
+  imports plugin.
 - `packages/tasks` holds the repository tasks. It is private and never published. Run a task with
-  `pnpm task <task>`, and run `pnpm task` alone to list the tasks.
+  `pnpm task <task>`, or run `pnpm task` alone to list all tasks.
 - `foundation/` holds the shared guides, ADRs, manifests, and starter files. The
   [rules table](../foundation/shared/rules.md) is generated from the rule registry in
-  `packages/cli/src/rule.ts`. After you change the registry, run `pnpm task rules`. It writes
-  the table, its synced copy in `docs/stomme/`, and the hash of the copy in the sync record.
+  `packages/cli/src/rule.ts`. After you change the registry, run `pnpm task rules`. It writes the
+  table, its synced copy in `docs/stomme/`, and the hash of the copy in the sync record.
 
 ## Check your work
 
@@ -53,16 +53,23 @@ sh scripts/install-check-tools.sh --dry-run-code && mise exec -- pnpm run check
 ```
 
 `--dry-run-code` checks that every pinned tool in `mise.toml` is installed without installing
-anything, and fails when a pin is missing.
+anything. It fails when a pin is missing.
 
-The full check runs three stages:
+### Full check stages
 
-1. `pnpm run check:tools`: runs typos, Taplo formatting, and actionlint with ShellCheck, resolving
-   all four executables with `mise which`.
+`pnpm run check` runs three stages in order:
+
+1. `pnpm run check:tools`: runs typos, Taplo formatting, and actionlint with ShellCheck. It
+   resolves all four executables with `mise which`.
 2. `pnpm run check:packages`: runs typechecking, linting, formatting, building, and tests in each
    package, including packed package tests on Node and Bun.
 3. `pnpm run check:stomme`: runs the CLI in `packages/cli` (`stomme check`) on the repository root.
    Keep enough Git history to find the merge base with `origin/main`.
+
+Run `pnpm task ocr-smoke` to check OCR file admission and rule precedence directly against the
+pinned OCR CLI.
+
+### Fix common failures
 
 Run these commands in a shell with mise activated, or prefix them with `mise exec --`:
 
@@ -80,108 +87,125 @@ The pre-commit hook runs typos and checks TOML formatting.
 
 ## CI
 
-[CI](../.github/workflows/ci.yml) runs on pull requests and pushes to `main`. Both jobs install the
-pinned tools and workspace dependencies with `sh scripts/setup-checks.sh`, using the same lockfiles
-as local development.
+### Pull request and main checks
+
+[CI](../.github/workflows/ci.yml) runs on pull requests and pushes to `main`. Both jobs in `ci.yml`
+install the pinned tools and workspace dependencies with `sh scripts/setup-checks.sh`, using the
+same lockfiles as local development.
 
 - `Check` runs `pnpm run check:tools` and `pnpm run check:stomme` on Linux.
-- `Test (Linux)` runs `pnpm run check:packages` on Linux (including packed tests on Node and Bun).
-- `review / OCR review` runs the [reusable OCR workflow](../.github/workflows/ocr-review.yml).
-  It reads the checked-in [OCR rules](./stomme/ocr-rules.json). stomme's callers set
-  `workspace-cli`, so the job installs dependencies from the pull request's base commit and
-  classifies the result with that commit's CLI.
+- `Test (Linux)` runs `pnpm run check:packages` on Linux, including packed tests on Node and Bun.
+- `review / OCR review` runs the [reusable OCR workflow](../.github/workflows/ocr-review.yml). It
+  reads the checked-in [OCR rules](./stomme/ocr-rules.json). stomme's callers set `workspace-cli`,
+  so the job installs dependencies from the pull request's base commit and classifies the result
+  with that commit's CLI.
 
-The tagged release check also uses the same tool and workspace lockfiles. Renovate updates
-dependencies and actions every Monday after a release is three days old. The five TypeScript style
-pins update together, including major updates, without automerge. `tests/pins.test.ts` in the style
-package checks the pins that Vite Plus declares.
+### Dependency updates and audits
 
-The dependency audit workflow runs `pnpm audit --audit-level high` weekly. Dependency review
-checks the dependencies each pull request adds or changes, including `pnpm-lock.yaml`.
+- The tagged release check uses the same tool and workspace lockfiles.
+- Renovate updates dependencies and actions every Monday after a release is three days old. The
+  five TypeScript style pins update together, including major updates, without automerge.
+  `tests/pins.test.ts` in the style package checks the pins that Vite Plus declares.
+- The dependency audit workflow runs `pnpm audit --audit-level high` weekly.
+- Dependency review checks the dependencies each pull request adds or changes, including
+  `pnpm-lock.yaml`.
 
 ### Review part of a pull request
 
 Run the `Targeted OCR` workflow on the default branch. Pass a pull request number and either one
-full commit SHA or an ancestor range in the form `FROM..TO`.
+full commit SHA or an ancestor range in the form `FROM..TO`:
 
 ```sh
 gh workflow run ocr-targeted.yml -f "pull-request=$number" -f "commits=$from..$to"
 ```
 
-Set `number`, `from`, and `to` to the pull request number and commit SHAs before running the
-command. For a single commit, set `commits` to its SHA. OCR compares that commit with its first
-parent. For a merge commit, that comparison can include changes imported from the base branch.
-An explicit range must start at or after the target's unique merge base. The end must be a
-commit in the current PR. The comment links to the Actions run and lists the reviewed SHAs.
+Set `number`, `from`, and `to` to the pull request number and commit SHAs before you run the
+command.
+
+- For a single commit, set `commits` to its SHA. OCR compares that commit with its first parent.
+  For a merge commit, that comparison can include changes imported from the base branch.
+- An explicit range must start at or after the target's unique merge base. The end must be a commit
+  in the current PR.
+- The comment links to the Actions run and lists the reviewed SHAs.
 
 ## Releases
 
 [ADR 0012](./adr/0012-release-train.md) decides the release path. A package reaches npm only
 through the Package release workflow.
 
-### Changesets
+Do not create a tag, publish a release, or publish a package from your local checkout without
+approval.
 
-Add a Changeset from the repository root with `pnpm changeset`.
-Select `@sqve/stomme` for every release, because the release tag names the CLI version. Also
-select `@sqve/stomme-style` if the release includes a new version of that package. Choose the
-version bump for each selected package and describe the changes. Commit the generated file with
-the code. The Changeset workflow checks changes under
-`packages/style/src` with `pnpm changeset:check`.
+### Add a changeset
 
-The [Version packages workflow](../.github/workflows/version-packages.yml) uses Changesets on
+1. Run `pnpm changeset` from the repository root.
+2. Select `@sqve/stomme` for every release, because the release tag names the CLI version. Also
+   select `@sqve/stomme-style` if the release includes a new version of that package.
+3. Choose the version bump for each selected package and describe the changes.
+4. Commit the generated file with the code.
+
+The Changeset workflow checks changes under `packages/style/src` with `pnpm changeset:check`.
+
+The [Version packages workflow](../.github/workflows/version-packages.yml) runs Changesets on
 `main`. It opens a version pull request with `pnpm changeset:version`. Merging that pull request
-changes versions and changelogs, and publishes nothing.
+updates versions and changelogs, and publishes nothing.
 
 ### Release a version
 
-1. In the version pull request, update the pin in `packages.toml` to match the new style version
-   it sets. The CLI ships these pins and writes them into projects.
+1. In the version pull request, update the pin in `packages.toml` to match the new style version it
+   sets. The version pull request fails its checks until this pin matches. The CLI ships these pins
+   and writes them into projects.
 2. Merge the version pull request.
-3. Push the tag `v<version>` on the merged commit, where the version is the one in
+3. Push the tag `v<version>` on the merged commit, where `<version>` is the version in
    `packages/cli/package.json`.
 
 The [Package release workflow](../.github/workflows/package-release.yml) then runs four jobs:
 
-- `Pack` packs the CLI and the other public packages whose versions npm lacks. It marks the
+- `Pack`: packs the CLI and the other public packages whose versions npm lacks. It marks the
   tarballs to publish and writes the tag's commit into the CLI package as `release.json`.
-- `Gate` runs `release-pin` to install the packed CLI outside the checkout and run its `stomme
-  init` in an empty folder. Then `release-gate` installs the project's pinned dependencies, using
-  a tarball when its package name and version match. It syncs the project and runs its full check.
-  Last, it lints a module table fixture with the installed style's `lint` config and requires the
-  `stomme-imports/module-boundaries` message for the fixture's forbidden import.
-- `Check tagged commit` runs `pnpm run check` on the tagged commit.
-- `Publish` waits for the gate and the repository check to pass. It publishes the tarballs whose
-  versions npm lacks, the CLI last, then creates the GitHub Release.
+- `Gate`: runs `release-pin` to install the packed CLI outside the checkout and run its
+  `stomme init` in an empty folder. Next, `release-gate` installs the project's pinned
+  dependencies, using a tarball when its package name and version match. It syncs the project and
+  runs its full check. Last, it lints a module table fixture with the installed style's `lint`
+  config and requires the `stomme-imports/module-boundaries` message for the fixture's forbidden
+  import.
+- `Check tagged commit`: runs `pnpm run check` on the tagged commit.
+- `Publish`: waits for `Gate` and `Check tagged commit` to pass. It publishes the tarballs whose
+  versions npm lacks, with the CLI last, then creates the GitHub Release.
 
-Re-run a release that failed partway from the same tag. The workflow skips each version that npm
+If a release fails partway, re-run it from the same tag. The workflow skips each version that npm
 already has. On a pull request, the workflow runs `Pack` and `Gate` for every public package and
 publishes nothing.
 
-Do not create a tag, publish a release, or publish a package from your local checkout without
-approval.
-
 ### Publish a new package for the first time
 
-npm trusted publishing works only for a package that exists on npm. The repository owner therefore
-publishes the first version of each package that is new to npm by hand, once, from the tarball the
-gate tested.
+npm trusted publishing works only for a package that already exists on npm. The repository owner
+therefore publishes the first version of each new package by hand, once, from the tarball the gate
+tested.
 
 1. Push the release tag. `Publish` publishes the tarballs in order and fails on the first package
-   that is new to npm. Go on only when `Pack`, `Gate` and `Check tagged commit` passed and
+   that is new to npm. Continue only when `Pack`, `Gate`, and `Check tagged commit` passed and
    `Publish` failed only because a package is new to npm. When any other job or package failed,
    publish nothing by hand: npm never replaces a published version.
-2. Download the tarballs of that run with
-   `gh run download <run> --repo sQVe/stomme --name tarballs --dir <folder>`.
+2. Download the tarballs of that run:
+
+   ```sh
+   gh run download <run> --repo sQVe/stomme --name tarballs --dir <folder>
+   ```
+
 3. For each new package, find its tarball in the `file` field of its entry in
-   `<folder>/packages.json`, and publish it with `npm publish <folder>/<file> --access public`.
-   When the CLI is new too, publish it last, as the workflow does.
+   `<folder>/packages.json`. Publish it with `npm publish <folder>/<file> --access public`. When
+   the CLI is new too, publish it last, as the workflow does.
 4. On npmjs.com, add a trusted publisher to each new package for the repository `sQVe/stomme`, the
-   workflow `package-release.yml` and the environment `release`.
+   workflow `package-release.yml`, and the environment `release`.
 5. Run the failed jobs of the run again. `Publish` skips each version that npm has and creates the
    GitHub Release.
-6. When a new package replaces an old name, deprecate the old name after the GitHub Release
-   exists, with a pointer to the new name:
-   `npm deprecate <old name> 'Renamed to <new name>.'`.
+6. When a new package replaces an old name, deprecate the old name after the GitHub Release exists,
+   with a pointer to the new name:
+
+   ```sh
+   npm deprecate <old name> 'Renamed to <new name>.'
+   ```
 
 ### Run the gate locally
 
@@ -198,5 +222,5 @@ pnpm task release-pin --tarballs "$tarballs" --commit "$commit" "$project"
 pnpm task release-gate --tarballs "$tarballs" "$project"
 ```
 
-With `--tag`, `release-pack` asks npm and packs the CLI and the other packages whose versions
-npm lacks.
+With `--tag`, `release-pack` asks npm and packs the CLI and the other packages whose versions npm
+lacks.
