@@ -14,7 +14,7 @@ export interface StarterSource {
   readonly merges: Readonly<Record<string, string>>;
 }
 
-export interface PlannedFile {
+interface PlannedFile {
   readonly path: string;
   readonly text: string;
 }

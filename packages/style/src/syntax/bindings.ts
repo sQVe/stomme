@@ -18,7 +18,7 @@ export const isUnusedMarker = (definition: Definition, variable: Variable): bool
 };
 
 // Imports keep the exporter's name, and type-only declarations are checked by their own visitors.
-export const isOwnValueBinding = (definition: Definition): boolean =>
+const isOwnValueBinding = (definition: Definition): boolean =>
   definition.type !== 'ImportBinding' && !definition.node.type.startsWith('TS');
 
 // Each binding declared in the file, once, after the whole program has been visited.

@@ -4,13 +4,13 @@ import { innerSource, nodeSource, parseMarkdown, plainText, sectionContent } fro
 import type { MarkdownDocument } from '../markdown.ts';
 import { adrNumber } from './file.ts';
 
-export interface IndexEntry {
+interface IndexEntry {
   readonly file: string;
   readonly label: string;
   readonly line: number | undefined;
 }
 
-export interface StrayLink {
+interface StrayLink {
   readonly source: string;
   readonly line: number | undefined;
 }

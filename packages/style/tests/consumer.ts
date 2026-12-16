@@ -10,7 +10,7 @@ export interface Runtime {
   install: string[];
 }
 
-export interface CommandResult {
+interface CommandResult {
   status: number | null;
   stdout: string;
   stderr: string;
@@ -38,7 +38,7 @@ export const nodeRuntime: Runtime = {
 
 export const bunRuntime: Runtime = { name: 'Bun', executable: 'bun', install: ['bun', 'install'] };
 
-export const run = (
+const run = (
   command: string,
   argumentsList: string[],
   cwd: string,
@@ -103,7 +103,7 @@ const succeed = async (command: string, argumentsList: string[], cwd: string) =>
 };
 
 // The style switch must come from the runner alone, never from the test's own environment.
-export const agentEnvironment = (agentName: string): NodeJS.ProcessEnv => {
+const agentEnvironment = (agentName: string): NodeJS.ProcessEnv => {
   const { STOMME_STYLE: _styleSwitch, ...environment } = process.env;
 
   // Oxlint prints one line per diagnostic only when it detects an agent; otherwise the format
@@ -211,7 +211,7 @@ const consumerFiles = (tarball: string) => ({
   }),
 });
 
-export const installPackage = async (
+const installPackage = async (
   runtime: Runtime,
   directory: string,
   files: Record<string, string>,
