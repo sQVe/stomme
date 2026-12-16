@@ -65,8 +65,8 @@ reviews.
   `docs/stomme/ocr-rules/`: `typescript.md` for the language entry and `<name>.md` for each project
   entry.
 - Each rule file embeds the general guide, TypeScript guide, and selected layer guides in full.
-  Embedding the text prevents the model from skipping separate guide reads. Storing rules in
-  Markdown keeps diffs readable instead of escaped JSON.
+  Embedding the text prevents the model from skipping separate guide reads. Markdown
+  files also keep diffs readable, unlike escaped JSON.
 - OCR falls back to built-in rules if a rule file is missing. To prevent silent fallback,
   `stomme check` checks every synced rule file locally. The workflow also fails before reviewing if
   any referenced file is missing or not a regular file.

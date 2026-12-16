@@ -25,8 +25,9 @@ To adopt stomme in an existing project:
    full_check = ["pnpm", "run", "check"]
    ```
 
-   Add optional `layers` (listed under [Commands](#commands)), `[roles]`, and `[modules]` tables
-   as needed.
+   Add optional `layers` (listed under [Commands](#commands)), `[roles]`, and `[modules]` tables as
+   needed.
+
 3. Add any missing required project files: `docs/README.md`, `docs/development.md`,
    `docs/adr/README.md`, `docs/adr/TEMPLATE.md`, `AGENTS.md`, `renovate.json`, and `LICENSE`
    (required unless `package.json` sets `"private": true`). `AGENTS.md` and `docs/adr/README.md`
@@ -42,20 +43,21 @@ To adopt stomme in an existing project:
 
 5. Run `pnpm exec stomme sync`. It writes `docs/stomme/`, the OCR rule files, and the managed
    `AGENTS.md` block. It also sets the version of each stomme npm package that `package.json`
-   already declares to the release's pinned version, without adding new packages.
+   already declares to the release's pinned version, without adding new packages. Run `pnpm install`
+   when it changes a version.
 6. Make `stomme check` part of the project's full check command (the command in `full_check`), then
    run `pnpm exec stomme check` to check the setup.
 
 ## Commands
 
-| Command | Purpose |
-| --- | --- |
-| `stomme check [--base <ref>]` | Check the project in the current directory. `--base` names the target branch. |
-| `stomme signals [--json]` | List structure signals for review. Signals never fail the command. |
-| `stomme sync` | Write `docs/stomme/`, OCR rule files, the managed `AGENTS.md` block, and declared stomme package pins. |
-| `stomme guides <dir>` | Write every guide to `<dir>`, with no project needed. |
-| `stomme init --name <name> [--layers <layers>]` | Create a project in the current empty directory. |
-| `stomme ocr-coverage <result-file>` | Classify an Open Code Review JSON result. |
+| Command                                         | Purpose                                                                                                |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `stomme check [--base <ref>]`                   | Check the project in the current directory. `--base` names the target branch.                          |
+| `stomme signals [--json]`                       | List structure signals for review. Signals never fail the command.                                     |
+| `stomme sync`                                   | Write `docs/stomme/`, OCR rule files, the managed `AGENTS.md` block, and declared stomme package pins. |
+| `stomme guides <dir>`                           | Write every guide to `<dir>`, with no project needed.                                                  |
+| `stomme init --name <name> [--layers <layers>]` | Create a project in the current empty directory.                                                       |
+| `stomme ocr-coverage <result-file>`             | Classify an Open Code Review JSON result.                                                              |
 
 Valid `--layers` values are a comma-separated list from `effect`, `effect-ui`, `herdr`, `pi`, and
 `react` (`effect-ui` requires `effect`).
@@ -91,10 +93,10 @@ Store its App ID in `STOMME_APP_ID` and its private key in `STOMME_APP_PRIVATE_K
 
 Optional workflow inputs:
 
-| Input | Purpose |
-| --- | --- |
-| `guides-directory` | Run `stomme guides <dir>` after `stomme sync` and commit the folder. |
-| `after-sync` | Run a Bash command after sync and guides refresh, before lockfile refresh. |
+| Input              | Purpose                                                                    |
+| ------------------ | -------------------------------------------------------------------------- |
+| `guides-directory` | Run `stomme guides <dir>` after `stomme sync` and commit the folder.       |
+| `after-sync`       | Run a Bash command after sync and guides refresh, before lockfile refresh. |
 
 - `guides-directory` must stay inside the repository, outside `.git` and `docs/stomme`, and outside
   any nested Git repository. Git must not ignore the folder or any file written into it, or the job
@@ -136,18 +138,18 @@ error. Timeouts and setup errors do not trigger fallback.
 The reusable workflow defaults to OpenAI primary with Anthropic Claude fallback. Callers can
 override these inputs:
 
-| Input | Default | Notes |
-| --- | --- | --- |
-| `llm-url` | `https://api.openai.com/v1` | Primary API URL. |
-| `llm-model` | `gpt-6.2-sol` | Primary model. |
-| `llm-protocol` | `openai-responses` | Required for `gpt-6.2-sol` tool calls. |
-| `llm-auth-header` | Empty | Applied only when `llm-protocol` is `anthropic`. OpenAI protocols always use Bearer auth. |
-| `llm-extra-body` | Empty | Leaves `llm.extra_body` unset when empty. |
-| `fallback-llm-url` | `https://api.anthropic.com` | Fallback API URL. |
-| `fallback-llm-model` | `claude-sonnet-5-5` | Fallback model. |
-| `fallback-llm-protocol` | `anthropic` | Fallback protocol. |
-| `fallback-llm-auth-header` | `x-api-key` | Applied only when `fallback-llm-protocol` is `anthropic`. |
-| `fallback-llm-extra-body` | Empty | Leaves fallback `llm.extra_body` unset when empty. |
+| Input                      | Default                     | Notes                                                                                     |
+| -------------------------- | --------------------------- | ----------------------------------------------------------------------------------------- |
+| `llm-url`                  | `https://api.openai.com/v1` | Primary API URL.                                                                          |
+| `llm-model`                | `gpt-6.2-sol`               | Primary model.                                                                            |
+| `llm-protocol`             | `openai-responses`          | Required for `gpt-6.2-sol` tool calls.                                                    |
+| `llm-auth-header`          | Empty                       | Applied only when `llm-protocol` is `anthropic`. OpenAI protocols always use Bearer auth. |
+| `llm-extra-body`           | Empty                       | Leaves `llm.extra_body` unset when empty.                                                 |
+| `fallback-llm-url`         | `https://api.anthropic.com` | Fallback API URL.                                                                         |
+| `fallback-llm-model`       | `claude-sonnet-5-5`         | Fallback model.                                                                           |
+| `fallback-llm-protocol`    | `anthropic`                 | Fallback protocol.                                                                        |
+| `fallback-llm-auth-header` | `x-api-key`                 | Applied only when `fallback-llm-protocol` is `anthropic`.                                 |
+| `fallback-llm-extra-body`  | Empty                       | Clears the primary value when empty.                                                      |
 
 Review behavior:
 
