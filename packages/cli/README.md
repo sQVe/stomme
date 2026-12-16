@@ -113,11 +113,17 @@ jobs:
       model-token: ${{ secrets.MORPH_API_KEY }}
 ```
 
-The reusable workflow accepts optional `llm-url`, `llm-model`, and `llm-extra-body` inputs. These
-default to the Morph endpoint, model, and request body shown above. The `model-token` secret is
-always required. The caller grants `contents: write` and `pull-requests: write`.
+The reusable workflow accepts optional provider inputs:
 
-To use OpenAI, set the OpenAI-compatible endpoint, model, and API-key secret in the caller:
+- `llm-url` (default `https://api.morphllm.com/v1`)
+- `llm-model` (default `morph-dsv41flash-1017`)
+- `llm-protocol` (default `openai`)
+- `llm-extra-body` (default `{"thinking": {"type": "disabled"}}`)
+
+Any omitted input keeps its Morph default. The `model-token` secret is always required. The caller
+grants `contents: write` and `pull-requests: write`.
+
+To use OpenAI, set the endpoint, model, protocol, extra body, and API-key secret in the caller:
 
 ```yaml
 jobs:
@@ -135,9 +141,10 @@ jobs:
       model-token: ${{ secrets.OPENAI_API_KEY }}
 ```
 
-An empty `llm-extra-body` removes the provider-specific request body. OpenAI API usage and billing
-are managed separately from the review workflow. For CI, use an OpenAI project service-account key
-stored as the `OPENAI_API_KEY` GitHub Actions secret.
+`llm-protocol: openai-responses` selects the OpenAI Responses API (required for `gpt-6.2-sol` tool
+calls), and an empty `llm-extra-body` removes the Morph-specific request body. OpenAI API usage and
+billing are managed separately from the review workflow. For CI, use an OpenAI project
+service-account key stored as the `OPENAI_API_KEY` GitHub Actions secret.
 
 - OCR reviews a pull request once from its merge base and adds the `ocr-reviewed` label after a
   complete review. Re-run the job on the current head, or remove the label to request a review on
