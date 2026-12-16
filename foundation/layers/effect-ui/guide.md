@@ -4,10 +4,11 @@ Apply these rules with the [Effect guide](../effect/guide.md) to every package t
 `effect/ui` module. They add to that guide and never loosen it, except where a rule names the
 Effect rule it replaces. Each rule starts with its ID in the [rules table](../../shared/rules.md).
 
-Add the `effectUi` preset of `@sqve/stomme-style` to the lint config so Effect UI's PascalCase
-components, mounts, and schemas pass naming checks. The view builder is `h`. Chains starting at `h`,
-or kit chains whose first call takes an `h` element, may stay inline as arguments per the
-[coding guide](../../shared/coding.md).
+`stomme init` adds the `effectUi` preset of `@sqve/stomme-style` to `vite.config.ts` when the
+`effect-ui` layer is selected. Projects whose lint config lacks it must add the preset so Effect
+UI's PascalCase components, mounts, and schemas pass naming checks and view chains stay inline. The
+view builder is `h`. Chains starting at `h`, or kit chains whose first call takes an `h` element,
+may stay inline as arguments per the [coding guide](../../shared/coding.md).
 
 Effect UI ships in the `effect` package, under `effect/ui`. Its docs ship there too, in
 `node_modules/effect/ai-docs/src/90_ui/`. Read them at the `effect` version the project pins.

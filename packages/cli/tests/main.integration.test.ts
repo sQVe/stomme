@@ -1,18 +1,122 @@
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem } from 'effect';
 
 import { completeProject } from './completeProject.ts';
-import { readText } from './fileTree.ts';
+import { readText, writeText } from './fileTree.ts';
 import { repositoryRoot } from './repositoryRoot.ts';
 import { runNode } from './runNode.ts';
 import { spawnedTestTimeout } from './spawnedTestTimeout.ts';
 import { writeProject } from './writeProject.ts';
 
 const entryPoint = fileURLToPath(new URL('../src/main.ts', import.meta.url));
+const styleModulePath = join(repositoryRoot, 'packages/style/src/style.ts');
+const styleModuleUrl = pathToFileURL(styleModulePath).href;
+const cliModules = join(repositoryRoot, 'packages/cli/node_modules');
+const vitePlusBin = join(cliModules, 'vite-plus/dist/bin.js');
+
+const noteEditorPath = 'src/NoteEditor.ts';
+
+const noteEditorSource = [
+  "import { Schema } from 'effect';",
+  "import { UiSchema } from 'effect/ui';",
+  "import { Html } from 'effect/ui/html';",
+  '',
+  'const NoteEditorMessage = UiSchema.TaggedEnum({',
+  '  ClickedDiscard: {},',
+  '});',
+  '',
+  'const Model = Schema.Struct({',
+  '  title: Schema.String,',
+  '});',
+  '',
+  'export const NoteEditor = Html.component({',
+  "  name: 'NoteEditor',",
+  '  props: Schema.Struct({}),',
+  '  model: Model,',
+  '  message: NoteEditorMessage,',
+  '}).make({',
+  "  init: () => ({ title: '' }),",
+  '  update: {',
+  "    ClickedDiscard: (state) => state.evolve({ title: '' }),",
+  '  },',
+  '  view: (h, model) =>',
+  '    h.section.children(',
+  '      h.p.children(model.title),',
+  "      h.button.on('click', NoteEditorMessage.ClickedDiscard()).children('Discard'),",
+  '    ),',
+  '});',
+  '',
+].join('\n');
+
+// Wires workspace packages into a generated project so Vite Plus loads its real `vite.config.ts`
+// without running `pnpm install` or needing `packages/style/dist` to exist first.
+const wireWorkspaceStyle = Effect.fn('wireWorkspaceStyle')(function* (root: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+
+  yield* writeText(
+    root,
+    'node_modules/@sqve/stomme-style/package.json',
+    '{"name":"@sqve/stomme-style","type":"module","exports":{".":{"types":"./index.d.ts","default":"./index.mjs"}}}\n',
+  );
+
+  yield* writeText(
+    root,
+    'node_modules/@sqve/stomme-style/index.d.ts',
+    `export * from ${JSON.stringify(styleModulePath)};\n`,
+  );
+
+  yield* writeText(
+    root,
+    'node_modules/@sqve/stomme-style/index.mjs',
+    `export * from ${JSON.stringify(styleModuleUrl)};\n`,
+  );
+
+  for (const name of ['vite-plus', 'effect', '@types']) {
+    yield* fileSystem.symlink(join(cliModules, name), join(root, 'node_modules', name));
+  }
+});
+
+// On GitHub Actions the linter also prints a run summary when it finds nothing.
+const summaryPattern = /^(?:Found \d+ warnings? and \d+ errors?\.|Finished in .*)$/u;
+
+const diagnosticLines = (output: string) =>
+  output.split('\n').filter((line) => line.trim() !== '' && !summaryPattern.test(line));
+
+const lintGeneratedProject = Effect.fn('lintGeneratedProject')(function* (layersFlag: string) {
+  const commit = '0123456789abcdef0123456789abcdef01234567';
+  const root = yield* writeProject({});
+  const initArguments = ['init', '--name', 'demo', '--layers', layersFlag];
+
+  const initRun = yield* runNode(entryPoint, initArguments, root, {
+    STOMME_RELEASE_COMMIT: commit,
+  });
+
+  yield* wireWorkspaceStyle(root);
+  yield* writeText(root, noteEditorPath, noteEditorSource);
+
+  // Bound the spawned linter's threads so it does not starve parallel Vitest workers in this suite.
+  const lintArguments = [
+    'lint',
+    '--threads=1',
+    '--deny-warnings',
+    '--',
+    'vite.config.ts',
+    noteEditorPath,
+  ];
+
+  const lintRun = yield* runNode(vitePlusBin, lintArguments, root, {
+    AI_AGENT: 'init-test',
+    CI: '1',
+    GOMAXPROCS: '1',
+    STOMME_STYLE: '1',
+  });
+
+  return { init: initRun, lint: lintRun };
+});
 
 it.effect(
   'stomme sync starts without the Redis peer',
@@ -136,6 +240,37 @@ it.effect(
       });
 
       expect(entries).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'stomme init includes the effectUi lint preset only when the effect-ui layer is selected',
+  () =>
+    Effect.gen(function* () {
+      const effectUi = yield* lintGeneratedProject('effect,effect-ui');
+      const effectOnly = yield* lintGeneratedProject('effect');
+      const effectOnlyDiagnostics = diagnosticLines(effectOnly.lint.stdout);
+
+      const hasNoteEditorRule = (rule: string) =>
+        effectOnlyDiagnostics.some(
+          (line) => line.startsWith(`${noteEditorPath}:`) && line.includes(rule),
+        );
+
+      expect(effectUi.init).toEqual({ exitCode: 0, stderr: '', stdout: '' });
+      expect(effectUi.lint.exitCode).toBe(0);
+      expect(diagnosticLines(effectUi.lint.stdout)).toEqual([]);
+      expect(effectUi.lint.stderr).toBe('');
+
+      expect(effectOnly.init).toEqual({ exitCode: 0, stderr: '', stdout: '' });
+      expect(effectOnly.lint.exitCode).toBe(1);
+
+      expect(effectOnlyDiagnostics.every((line) => line.startsWith(`${noteEditorPath}:`))).toBe(
+        true,
+      );
+
+      expect(hasNoteEditorRule('stomme-style(naming-convention)')).toBe(true);
+      expect(hasNoteEditorRule('stomme-style(no-unnamed-arguments)')).toBe(true);
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );

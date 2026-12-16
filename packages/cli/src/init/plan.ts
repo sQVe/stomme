@@ -1,5 +1,6 @@
 import { configFile } from '../config/config.ts';
 import { schemaVersion } from '../config/schema.ts';
+import { layerLintPresets } from '../layer.ts';
 import { mergeFragments } from './mergeFragments.ts';
 import type { Fragment } from './mergeFragments.ts';
 import { refused } from './refusal.ts';
@@ -31,6 +32,22 @@ type Placeholders = Readonly<Record<string, string>>;
 
 const configOwner = 'init';
 const fullCheck = ['pnpm', 'run', 'check'];
+const baseStyleImports = ['format', 'lint', 'react', 'vitest'];
+const baseLintPresets = ['lint', 'react', 'vitest'];
+
+const initPlaceholders = (request: InitRequest, release: PinnedRelease): Placeholders => {
+  const added = layerLintPresets(request.layers);
+  const styleImports = [...new Set([...baseStyleImports, ...added])].toSorted();
+  const lintPresets = [...new Set([...baseLintPresets, ...added])];
+
+  return {
+    name: request.name,
+    version: release.version,
+    commit: release.commit,
+    styleImports: styleImports.join(', '),
+    lintPresets: lintPresets.join(', '),
+  };
+};
 
 const tomlList = (items: readonly string[]) =>
   `[${items.map((item) => JSON.stringify(item)).join(', ')}]`;
@@ -111,7 +128,7 @@ export const planInit = (
   sources: readonly StarterSource[],
   release: PinnedRelease,
 ): InitPlan => {
-  const placeholders = { name: request.name, version: release.version, commit: release.commit };
+  const placeholders = initPlaceholders(request, release);
   const resolved = sources.map((source) => substituteSource(source, placeholders));
   const owned = ownWholeFiles(request, resolved);
 

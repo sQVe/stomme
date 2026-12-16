@@ -61,6 +61,22 @@ it('planInit replaces the name, the version and the commit in every path and tex
   expect(JSON.parse(files['demo.json'] ?? 'null')).toEqual({ demo: '1.2.3' });
 });
 
+it('planInit includes the effectUi preset placeholders only when effect-ui is selected', () => {
+  const config = [source('typescript', { 'vite.config.ts': '{{styleImports}} | {{lintPresets}}' })];
+
+  expect(filesOf([], config)['vite.config.ts']).toBe(
+    'format, lint, react, vitest | lint, react, vitest',
+  );
+
+  expect(filesOf(['effect'], config)['vite.config.ts']).toBe(
+    'format, lint, react, vitest | lint, react, vitest',
+  );
+
+  expect(filesOf(['effect', 'effect-ui'], config)['vite.config.ts']).toBe(
+    'effectUi, format, lint, react, vitest | lint, react, vitest, effectUi',
+  );
+});
+
 it('planInit merges the fragments that several sources give one target', () => {
   const files = filesOf(
     [],

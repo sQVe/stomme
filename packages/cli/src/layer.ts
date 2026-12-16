@@ -43,6 +43,15 @@ const layerLabels: Readonly<Record<LayerName, string>> = {
   react: 'React',
 };
 
+// Presets from `@sqve/stomme-style` that a layer adds to the starter lint config.
+const addedLintPresets: Readonly<Record<LayerName, readonly string[]>> = {
+  effect: [],
+  'effect-ui': ['effectUi'],
+  herdr: [],
+  pi: [],
+  react: [],
+};
+
 const layerNames = new Set<string>(layers);
 
 export const isLayerName = (name: string): name is LayerName => layerNames.has(name);
@@ -54,6 +63,9 @@ export const componentExtensions = (selected: readonly string[]): ReadonlySet<st
   new Set(
     selected.flatMap((layer) => (isLayerName(layer) ? pascalComponentExtensions[layer] : [])),
   );
+
+export const layerLintPresets = (selected: readonly string[]): string[] =>
+  selected.toSorted().flatMap((layer) => (isLayerName(layer) ? addedLintPresets[layer] : []));
 
 const missingRequiredProblems = (selected: ReadonlySet<LayerName>) =>
   [...selected].flatMap((layer) =>
