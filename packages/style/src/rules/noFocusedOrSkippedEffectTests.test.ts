@@ -1,6 +1,7 @@
 import { ruleTester } from '../../tests/ruleTester.ts';
 import { noFocusedOrSkippedEffectTestsRule } from './noFocusedOrSkippedEffectTests.ts';
 
+const layerImport = "import { it, layer } from '@effect/vitest';\n";
 const effectImport = "import { effect, it, live } from '@effect/vitest';\n";
 
 ruleTester.run('no-focused-or-skipped-effect-tests', noFocusedOrSkippedEffectTestsRule, {
@@ -16,6 +17,10 @@ ruleTester.run('no-focused-or-skipped-effect-tests', noFocusedOrSkippedEffectTes
     `${effectImport}export const read = (it: { effect: { only: boolean } }) => it.effect.only;`,
     `${effectImport}export const read = (effect: { only: boolean }) => effect.only;`,
     "import { it } from 'vitest';\nit.effect.only('runs', () => Effect.void);",
+    `${layerImport}layer(services, { buildPerTest: true })('store', (it) => { it.effect('runs', () => Effect.void); });`,
+    `${layerImport}describe('store', (it) => { it.effect.only('runs', () => Effect.void); });`,
+    `${layerImport}layer(services)('store', (it) => { read((it) => it.effect.only); });`,
+    "import { layer } from './layer.ts';\nlayer(services)('store', (it) => { it.effect.only('runs', () => Effect.void); });",
     'export const options = { only: true, skip: false };\nexport const value = options.only;',
   ],
   invalid: [
@@ -58,6 +63,30 @@ ruleTester.run('no-focused-or-skipped-effect-tests', noFocusedOrSkippedEffectTes
     {
       code: "import * as Vitest from '@effect/vitest';\nVitest.live.skip('runs', () => Effect.void);",
       errors: [{ messageId: 'skipped' }],
+    },
+    {
+      code: `${layerImport}layer(services, { buildPerTest: true })('store', (it) => { it.effect.only('runs', () => Effect.void); });`,
+      errors: [{ messageId: 'focused' }],
+    },
+    {
+      code: `${layerImport}layer(services)((test) => { test.live.skip('runs', () => Effect.void); });`,
+      errors: [{ messageId: 'skipped' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', function (it) { it.effect.skip('runs', () => Effect.void); });`,
+      errors: [{ messageId: 'skipped' }],
+    },
+    {
+      code: `${layerImport}it.layer(services)('store', (it) => { it.effect.only('runs', () => Effect.void); });`,
+      errors: [{ messageId: 'focused' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { it.layer(other)('nested', (it) => { it.effect.only('runs', () => Effect.void); }); });`,
+      errors: [{ messageId: 'focused' }],
+    },
+    {
+      code: "import * as Vitest from '@effect/vitest';\nVitest.layer(services)('store', (it) => { it.effect.only('runs', () => Effect.void); });",
+      errors: [{ messageId: 'focused' }],
     },
   ],
 });

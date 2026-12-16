@@ -48,17 +48,55 @@ const effectImportName = (sourceCode: SourceCode, identifier: Identifier): strin
 const importsAs = (sourceCode: SourceCode, node: ESTree.Node, name: string): node is Identifier =>
   node.type === 'Identifier' && effectImportName(sourceCode, node) === name;
 
-// `it`, or `Vitest.it` on the namespace.
+// What `build` is in `build(services)('name', (it) => ...)`, for the `it` of that callback.
+const blockBuilder = (
+  sourceCode: SourceCode,
+  identifier: Identifier,
+): ESTree.Expression | undefined => {
+  const definition = resolveVariable(sourceCode, identifier)?.defs[0];
+  const callback = definition?.type === 'Parameter' ? definition.node : undefined;
+
+  if (callback?.type !== 'ArrowFunctionExpression' && callback?.type !== 'FunctionExpression') {
+    return undefined;
+  }
+
+  const isFirstParameter = callback.params[0] === definition?.name;
+  const call = callback.parent;
+
+  if (!isFirstParameter || call.type !== 'CallExpression') {
+    return undefined;
+  }
+
+  return call.callee.type === 'CallExpression' ? call.callee.callee : undefined;
+};
+
+// `it`, `Vitest.it` on the namespace, or the `it` that a `layer` block passes to its callback. The
+// block comes from `layer`, `Vitest.layer`, or the `layer` of another test root.
 const isTestRoot = (sourceCode: SourceCode, node: ESTree.Node): boolean => {
+  if (node.type === 'MemberExpression') {
+    return staticPropertyName(node) === 'it' && importsAs(sourceCode, node.object, namespaceImport);
+  }
+
+  if (node.type !== 'Identifier') {
+    return false;
+  }
+
   if (importsAs(sourceCode, node, 'it')) {
     return true;
   }
 
-  return (
-    node.type === 'MemberExpression' &&
-    staticPropertyName(node) === 'it' &&
-    importsAs(sourceCode, node.object, namespaceImport)
-  );
+  const builder = blockBuilder(sourceCode, node);
+
+  if (builder?.type !== 'MemberExpression') {
+    return builder !== undefined && importsAs(sourceCode, builder, 'layer');
+  }
+
+  const { object } = builder;
+
+  const onEffectImport =
+    importsAs(sourceCode, object, namespaceImport) || isTestRoot(sourceCode, object);
+
+  return staticPropertyName(builder) === 'layer' && onEffectImport;
 };
 
 // `it.effect` and `it.live`, the directly imported `effect` and `live`, or either on the namespace.
