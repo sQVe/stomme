@@ -106,6 +106,23 @@ describe('weakenedTestProblems', () => {
     ]);
   });
 
+  it('reports a deleted property test whose runner comes from a local helper', () => {
+    const helper = "import { prop } from './testSupport.ts';\n";
+    const files = [file({ baseText: `${helper}prop('holds', [], f);\n`, currentText: helper })];
+
+    expect(weakenedTestProblems(files, reference, false)).toMatchObject([
+      { rule: 'weakened-test', path: 'src/a.test.ts' },
+    ]);
+  });
+
+  it('accepts a removed prop call in a file with no tests', () => {
+    const files = [
+      file({ base: 'src/ui.ts', current: 'src/ui.ts', baseText: "prop('title', value);\n" }),
+    ];
+
+    expect(weakenedTestProblems(files, reference, false)).toEqual([]);
+  });
+
   it('reports a case whose file was deleted', () => {
     const files = [file({ baseText: "it('gone', f);\n", currentText: undefined })];
 

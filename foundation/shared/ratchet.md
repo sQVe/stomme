@@ -35,7 +35,8 @@ line ends at `(`, it reads the quoted name from the next line. Computed names su
 `'case ' + suffix` are ignored.
 
 Ordinary code can also call a function named `prop`. The check counts `prop` without `it` or `test`,
-and forms such as `effect.prop`, only in a file that names `@effect/vitest`.
+and forms such as `effect.prop`, only in a `.test` or `.spec` file or a file that names
+`@effect/vitest`.
 
 A base test case counts as deleted when no current case in the same file shares its name. One added
 case with the same name elsewhere in the diff exempts one deleted case. Moving a test to another

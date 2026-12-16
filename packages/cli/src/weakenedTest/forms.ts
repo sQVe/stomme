@@ -28,10 +28,8 @@ const propertyCalls = (owner: string) => [
   `${owner}.only.prop(`,
 ];
 
-const effectPackage = '@effect/vitest';
-
-// Ordinary code uses these names too, so they start a case only in a file that names the package.
-const effectPackageCaseStarts = [
+// Ordinary code uses these names too, so they start a case only where `holdsTests` is true.
+const barePropertyCaseStarts = [
   'prop(',
   'prop.skip(',
   'prop.only(',
@@ -69,8 +67,9 @@ const suppressions = [
   '// @ts-nocheck',
 ];
 
-// Stryker reads a directive with at most one space after the comment opener.
-const strykerDisable = /^\/[/*]\s?Stryker disable(?=\s|$)/u;
+// Stryker reads a directive with at most one whitespace character after the comment opener. That can
+// be a newline, so a directive also starts an unindented line.
+const strykerDisable = /^(?:\s*\/[/*]\s?)?Stryker disable(?=\s|$)/u;
 
 const caseStarts = [
   'it(',
@@ -99,7 +98,8 @@ export const addedMarker = (line: string): Marker | undefined => {
   }
 
   const suppression =
-    suppressions.find((marker) => trimmed.startsWith(marker)) ?? strykerDisable.exec(trimmed)?.[0];
+    suppressions.find((marker) => trimmed.startsWith(marker)) ??
+    strykerDisable.exec(line)?.[0].trimStart();
 
   return suppression === undefined ? undefined : { kind: 'suppression', marker: suppression };
 };
@@ -165,13 +165,16 @@ const caseName = (trimmed: string, nextLine: string | undefined): string | undef
   return quotedArgument(argument);
 };
 
-export const caseDeclarations = (text: string): CaseDeclaration[] => {
+const testFile = /\.(?:test|spec)\.[cm]?tsx?$/u;
+
+const holdsTests = (text: string, path: string): boolean =>
+  testFile.test(path) || text.includes('@effect/vitest');
+
+export const caseDeclarations = (text: string, path: string): CaseDeclaration[] => {
   const declarations: CaseDeclaration[] = [];
   const lines = text.split('\n');
 
-  const starts = text.includes(effectPackage)
-    ? [...caseStarts, ...effectPackageCaseStarts]
-    : caseStarts;
+  const starts = holdsTests(text, path) ? [...caseStarts, ...barePropertyCaseStarts] : caseStarts;
 
   for (const [index, line] of lines.entries()) {
     const trimmed = line.trim();

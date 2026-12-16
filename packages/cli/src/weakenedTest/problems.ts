@@ -66,10 +66,10 @@ const compareCases = (files: readonly ComparedFile[]) => {
   const deleted: DeletedCase[] = [];
   const added = new Map<string, number>();
 
-  for (const { base, baseText, currentText } of files) {
-    const current = countNames(caseDeclarations(currentText ?? ''));
+  for (const { base, current: currentPath, baseText, currentText } of files) {
+    const current = countNames(caseDeclarations(currentText ?? '', currentPath));
 
-    for (const declaration of caseDeclarations(baseText ?? '')) {
+    for (const declaration of caseDeclarations(baseText ?? '', base)) {
       if (!takeName(current, declaration.name)) {
         deleted.push({ ...declaration, path: base });
       }

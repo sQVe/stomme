@@ -80,6 +80,20 @@ describe('addedMarker', () => {
   });
 });
 
+it('finds a Stryker directive that starts the line after its comment opener', () => {
+  expect(addedMarker('Stryker disable all */')).toEqual({
+    kind: 'suppression',
+    marker: 'Stryker disable',
+  });
+});
+
+it('finds the tagged template form of a todo', () => {
+  expect(addedMarker("it.todo.each`a | b`('adds');")).toEqual({
+    kind: 'skip',
+    marker: 'it.todo.each`',
+  });
+});
+
 it('finds the tagged template form of a skip', () => {
   expect(addedMarker("test.skip.each`a | b`('adds', f);")).toEqual({
     kind: 'skip',
@@ -97,11 +111,11 @@ describe('caseDeclarations', () => {
     "it.effect.only('case', () => Effect.void);",
     "it('case' /* note */, () => {});",
   ])('names the case in %s', (line) => {
-    expect(caseDeclarations(line)).toEqual([{ name: 'case', line: 1 }]);
+    expect(caseDeclarations(line, 'src/a.test.ts')).toEqual([{ name: 'case', line: 1 }]);
   });
 
   it('names a case whose arguments continue on the next line', () => {
-    expect(caseDeclarations("it('first'\nit('second')")).toEqual([
+    expect(caseDeclarations("it('first'\nit('second')", 'src/a.test.ts')).toEqual([
       { name: 'first', line: 1 },
       { name: 'second', line: 2 },
     ]);
@@ -120,7 +134,7 @@ describe('caseDeclarations', () => {
       "xtest('xt', () => {});",
     ].join('\n');
 
-    expect(caseDeclarations(text)).toEqual([
+    expect(caseDeclarations(text, 'src/a.test.ts')).toEqual([
       { name: 'runs', line: 1 },
       { name: 'adds "one"', line: 3 },
       { name: 'skipped', line: 4 },
@@ -141,11 +155,11 @@ describe('caseDeclarations', () => {
     "const x = it('later');",
     "it('case ' + suffix, () => {});",
     "it.todo('later');",
-    "prop('title', value);",
-    "effect.prop('title', value);",
+    'prop(name, [], () => {});',
+    "const x = prop('later', [], () => {});",
     "it.prop([arbitrary])('curried', () => {});",
   ])('finds no case in %s', (line) => {
-    expect(caseDeclarations(line)).toEqual([]);
+    expect(caseDeclarations(line, 'src/a.test.ts')).toEqual([]);
   });
 
   it.each([
@@ -175,7 +189,7 @@ describe('caseDeclarations', () => {
       expected: 'wrapped case',
     },
   ])('names a case with a $name at the call line', ({ text, expected }) => {
-    expect(caseDeclarations(text)).toEqual([{ name: expected, line: 1 }]);
+    expect(caseDeclarations(text, 'src/a.test.ts')).toEqual([{ name: expected, line: 1 }]);
   });
 
   it('names a wrapped case followed by another case on a later line', () => {
@@ -188,7 +202,7 @@ describe('caseDeclarations', () => {
       "it('second case', () => {});",
     ].join('\n');
 
-    expect(caseDeclarations(text)).toEqual([
+    expect(caseDeclarations(text, 'src/a.test.ts')).toEqual([
       { name: 'first wrapped case', line: 1 },
       { name: 'second case', line: 6 },
     ]);
@@ -216,11 +230,13 @@ describe('caseDeclarations', () => {
     },
     { name: 'a call line at end of file', text: 'it.effect(' },
   ])('ignores $name', ({ text }) => {
-    expect(caseDeclarations(text)).toEqual([]);
+    expect(caseDeclarations(text, 'src/a.test.ts')).toEqual([]);
   });
 
   it('still finds a case on the line after an incomplete call', () => {
-    expect(caseDeclarations("it(\nit('second', () => {});")).toEqual([{ name: 'second', line: 2 }]);
+    expect(caseDeclarations("it(\nit('second', () => {});", 'src/a.test.ts')).toEqual([
+      { name: 'second', line: 2 },
+    ]);
   });
 
   it.each([
@@ -255,7 +271,7 @@ describe('caseDeclarations', () => {
     "it.scopedLive.skip.prop('case', [Schema.String], () => Effect.void);",
     "it.scopedLive.only.prop('case', [Schema.String], () => Effect.void);",
   ])('names the property test case in %s', (line) => {
-    expect(caseDeclarations(line)).toEqual([{ name: 'case', line: 1 }]);
+    expect(caseDeclarations(line, 'src/a.test.ts')).toEqual([{ name: 'case', line: 1 }]);
   });
 
   it.each([
@@ -264,20 +280,14 @@ describe('caseDeclarations', () => {
     "prop.only('case', [Schema.String], () => {});",
     "effect.prop('case', [Schema.String], () => Effect.void);",
     "live.prop('case', [Schema.String], () => Effect.void);",
-  ])('names the case in %s when the file imports @effect/vitest', (line) => {
-    const text = `import { effect, live, prop } from '@effect/vitest';\n${line}`;
+  ])('names the case in %s only in a test file or beside @effect/vitest', (line) => {
+    const declared = [{ name: 'case', line: 1 }];
 
-    expect(caseDeclarations(text)).toEqual([{ name: 'case', line: 2 }]);
+    expect(caseDeclarations(line, 'src/a.test.ts')).toEqual(declared);
+    expect(caseDeclarations(line, 'src/a.spec.tsx')).toEqual(declared);
+    expect(caseDeclarations(`${line} // @effect/vitest`, 'tests/laws.ts')).toEqual(declared);
+    expect(caseDeclarations(line, 'src/ui.ts')).toEqual([]);
   });
-
-  it.each(['prop(name, [], () => {});', "const x = prop('later', [], () => {});"])(
-    'finds no case in %s when the file imports @effect/vitest',
-    (line) => {
-      const text = `import { prop } from '@effect/vitest';\n${line}`;
-
-      expect(caseDeclarations(text)).toEqual([]);
-    },
-  );
 
   it('names a wrapped property test case at the call line', () => {
     const text = [
@@ -288,6 +298,8 @@ describe('caseDeclarations', () => {
       ');',
     ].join('\n');
 
-    expect(caseDeclarations(text)).toEqual([{ name: 'wrapped property case', line: 1 }]);
+    expect(caseDeclarations(text, 'src/a.test.ts')).toEqual([
+      { name: 'wrapped property case', line: 1 },
+    ]);
   });
 });
