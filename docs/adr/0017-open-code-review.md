@@ -99,12 +99,12 @@ targeted reviews.
 
 ### Provider configuration
 
-The reusable workflow keeps the Morph endpoint, model, protocol, and request body as defaults so
-existing callers continue to work. Callers may set `llm-url`, `llm-model`, `llm-protocol`, and
-`llm-extra-body` to use another OpenAI-compatible provider (for example `openai-responses` for
-OpenAI models that require the Responses API for function calling). An empty `llm-extra-body`
-removes provider-specific request fields. The required `model-token` secret supplies the token at
-request time without storing it in the OCR configuration.
+The reusable workflow defaults to OpenAI (`https://api.openai.com/v1`, `gpt-6.2-sol`,
+`openai-responses`, and an empty `llm-extra-body`) with `OPENAI_API_KEY` passed as the required
+`model-token` secret. Callers may override `llm-url`, `llm-model`, `llm-protocol`, and
+`llm-extra-body` to select another model or OpenAI-compatible provider. An empty `llm-extra-body`
+leaves `llm.extra_body` unset. The `model-token` secret supplies the token at request time without
+storing it in the OCR configuration.
 
 ### The check
 

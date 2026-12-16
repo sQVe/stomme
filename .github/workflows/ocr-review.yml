@@ -12,16 +12,16 @@ on:
         default: false
       llm-url:
         type: string
-        default: https://api.morphllm.com/v1
+        default: https://api.openai.com/v1
       llm-model:
         type: string
-        default: morph-dsv41flash-1017
+        default: gpt-6.2-sol
       llm-protocol:
         type: string
-        default: openai
+        default: openai-responses
       llm-extra-body:
         type: string
-        default: '{"thinking": {"type": "disabled"}}'
+        default: ''
     secrets:
       model-token:
         required: true

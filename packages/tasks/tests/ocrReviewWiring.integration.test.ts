@@ -74,29 +74,29 @@ it.effect('runs the pinned package unless the caller asks for the workspace CLI'
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect('exposes provider settings as reusable workflow inputs with the current defaults', () =>
+it.effect('exposes provider settings as reusable workflow inputs with OpenAI defaults', () =>
   Effect.gen(function* () {
     const workflow = yield* loadWorkflow();
     const job = yield* loadReview();
 
     expect(callInput(workflow, 'llm-url')).toEqual({
       type: 'string',
-      default: 'https://api.morphllm.com/v1',
+      default: 'https://api.openai.com/v1',
     });
 
     expect(callInput(workflow, 'llm-model')).toEqual({
       type: 'string',
-      default: 'morph-dsv41flash-1017',
+      default: 'gpt-6.2-sol',
     });
 
     expect(callInput(workflow, 'llm-protocol')).toEqual({
       type: 'string',
-      default: 'openai',
+      default: 'openai-responses',
     });
 
     expect(callInput(workflow, 'llm-extra-body')).toEqual({
       type: 'string',
-      default: '{"thinking": {"type": "disabled"}}',
+      default: '',
     });
 
     expect(job.env?.OCR_LLM_URL).toBe(`\${{ inputs.llm-url }}`);
@@ -145,10 +145,10 @@ it.effect(
       yield* writeExecutable(join(root, 'bin/ocr'), '#!/bin/sh\nprintf "%s\\n" "$*" >> commands\n');
 
       const result = yield* runShell(root, script, {
-        OCR_EXTRA_BODY: '{"thinking": {"type": "disabled"}}',
-        OCR_LLM_MODEL: 'morph-dsv41flash-1017',
+        OCR_EXTRA_BODY: '{"reasoning": {"effort": "low"}}',
+        OCR_LLM_MODEL: 'custom-model',
         OCR_LLM_PROTOCOL: 'openai',
-        OCR_LLM_URL: 'https://api.morphllm.com/v1',
+        OCR_LLM_URL: 'https://api.example.test/v1',
         OCR_NO_UPDATE: '1',
       });
 
@@ -156,10 +156,10 @@ it.effect(
       const commands = (output ?? '').trim().split('\n');
 
       expect(result.exitCode, result.stderr).toBe(0);
-      expect(commands).toContain('config set llm.url https://api.morphllm.com/v1');
-      expect(commands).toContain('config set llm.model morph-dsv41flash-1017');
+      expect(commands).toContain('config set llm.url https://api.example.test/v1');
+      expect(commands).toContain('config set llm.model custom-model');
       expect(commands).toContain('config set llm.protocol openai');
-      expect(commands).toContain('config set llm.extra_body {"thinking": {"type": "disabled"}}');
+      expect(commands).toContain('config set llm.extra_body {"reasoning": {"effort": "low"}}');
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
@@ -176,7 +176,10 @@ it.effect.each([
   Effect.gen(function* () {
     const caller = yield* loadWorkflow(path);
 
-    expect(workflowJob(caller, name).with?.['workspace-cli']).toBe(workspace);
+    const job = workflowJob(caller, name);
+
+    expect(job.with?.['workspace-cli']).toBe(workspace);
+    expect(job.secrets?.['model-token']).toBe(`\${{ secrets.OPENAI_API_KEY }}`);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 

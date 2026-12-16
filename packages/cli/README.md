@@ -94,7 +94,7 @@ Optional workflow inputs:
 ## Review pull requests with OCR
 
 Add `.github/workflows/ocr.yml` to run Open Code Review on pull requests (`stomme init` writes this
-file with the release commit and the Morph defaults):
+file pinned to the release commit):
 
 ```yaml
 name: OCR
@@ -110,41 +110,19 @@ jobs:
       pull-requests: write
     uses: sQVe/stomme/.github/workflows/ocr-review.yml@<commit> # v<version>
     secrets:
-      model-token: ${{ secrets.MORPH_API_KEY }}
-```
-
-The reusable workflow accepts optional provider inputs:
-
-- `llm-url` (default `https://api.morphllm.com/v1`)
-- `llm-model` (default `morph-dsv41flash-1017`)
-- `llm-protocol` (default `openai`)
-- `llm-extra-body` (default `{"thinking": {"type": "disabled"}}`)
-
-Any omitted input keeps its Morph default. The `model-token` secret is always required. The caller
-grants `contents: write` and `pull-requests: write`.
-
-To use OpenAI, set the endpoint, model, protocol, extra body, and API-key secret in the caller:
-
-```yaml
-jobs:
-  review:
-    permissions:
-      contents: write
-      pull-requests: write
-    uses: sQVe/stomme/.github/workflows/ocr-review.yml@<commit> # v<version>
-    with:
-      llm-url: https://api.openai.com/v1
-      llm-model: gpt-6.2-sol
-      llm-protocol: openai-responses
-      llm-extra-body: ''
-    secrets:
       model-token: ${{ secrets.OPENAI_API_KEY }}
 ```
 
-`llm-protocol: openai-responses` selects the OpenAI Responses API (required for `gpt-6.2-sol` tool
-calls), and an empty `llm-extra-body` removes the Morph-specific request body. OpenAI API usage and
-billing are managed separately from the review workflow. For CI, use an OpenAI project
-service-account key stored as the `OPENAI_API_KEY` GitHub Actions secret.
+Set the `OPENAI_API_KEY` repository secret to an OpenAI project service-account API key (OpenAI API
+usage and billing are managed separately from ChatGPT subscriptions). The caller grants
+`contents: write` and `pull-requests: write`.
+
+The reusable workflow defaults to OpenAI and accepts optional override inputs:
+
+- `llm-url` (default `https://api.openai.com/v1`)
+- `llm-model` (default `gpt-6.2-sol`)
+- `llm-protocol` (default `openai-responses`, required for `gpt-6.2-sol` tool calls)
+- `llm-extra-body` (default empty, leaving `llm.extra_body` unset)
 
 - OCR reviews a pull request once from its merge base and adds the `ocr-reviewed` label after a
   complete review. Re-run the job on the current head, or remove the label to request a review on
