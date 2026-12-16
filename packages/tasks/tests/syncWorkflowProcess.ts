@@ -65,4 +65,4 @@ export const runScript = (
   script: string,
   environment: Environment,
 ): Effect.Effect<ProcessResult, PlatformError.PlatformError, ChildProcessSpawner | Scope.Scope> =>
-  runWorkflowProcess(directory, 'bash', ['-e', '-c', script], environment);
+  runWorkflowProcess(directory, 'bash', ['--noprofile', '--norc', '-e', '-c', script], environment);

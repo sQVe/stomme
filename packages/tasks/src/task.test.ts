@@ -45,6 +45,39 @@ it.effect('runTask rules writes the rules table, exits 0, and prints nothing', (
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect('runTask package-pins writes local package versions into packages.toml', () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+
+    const root = yield* writeProject({
+      'packages.toml': '"@sqve/stomme-style" = "5.0.3"\n"@sqve/mutation" = "0.3.0"\n',
+      'packages/cli/package.json': '{ "name": "@sqve/stomme", "version": "0.10.0" }\n',
+      'packages/style/package.json': '{ "name": "@sqve/stomme-style", "version": "5.1.0" }\n',
+    });
+
+    const result = yield* runTask(['package-pins'], root);
+    const pins = yield* fileSystem.readFileString(join(root, 'packages.toml'));
+
+    expect(result).toEqual({ exitCode: 0, lines: [] });
+    expect(pins).toBe('"@sqve/stomme-style" = "5.1.0"\n"@sqve/mutation" = "0.3.0"\n');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('runTask package-pins exits 1 and names packages.toml when it is not valid TOML', () =>
+  Effect.gen(function* () {
+    const root = yield* writeProject({
+      'packages.toml': '"unclosed',
+      'packages/style/package.json': '{ "name": "@sqve/stomme-style", "version": "5.1.0" }\n',
+    });
+
+    const result = yield* runTask(['package-pins'], root);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.lines).toHaveLength(1);
+    expect(result.lines[0]).toContain('packages.toml');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect('the usage runs every task through pnpm task', () =>
   Effect.gen(function* () {
     const { result } = yield* run(['unknown'], staleRepository);
@@ -55,7 +88,7 @@ it.effect('the usage runs every task through pnpm task', () =>
 
     const staleLines = commandLines.filter((line) => !line.startsWith('  pnpm task '));
 
-    expect(commandLines).toHaveLength(6);
+    expect(commandLines).toHaveLength(7);
     expect(staleLines).toEqual([]);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
@@ -92,6 +125,7 @@ it.effect.each([
   { name: 'an unknown task', taskArguments: ['mutation'] },
   { name: 'an argument after rules', taskArguments: ['rules', '--check'] },
   { name: 'an argument after ocr-smoke', taskArguments: ['ocr-smoke', '--extra'] },
+  { name: 'an argument after package-pins', taskArguments: ['package-pins', '--extra'] },
 ])('runTask exits 1 with the usage and writes nothing for $name', ({ taskArguments }) =>
   Effect.gen(function* () {
     const { result, table } = yield* run(taskArguments, staleRepository);

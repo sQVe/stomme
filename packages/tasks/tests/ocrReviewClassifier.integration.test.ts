@@ -22,7 +22,7 @@ interface ClassifierRun {
   readonly coverageError?: string;
 }
 
-const coverageCommand = `#!/bin/bash
+const coverageCommand = `#!/usr/bin/env bash
 case "$2" in
   *ocr-resume.json) code="$RESUME_COVERAGE"; usable="$RESUME_USABLE" ;;
   *) code="$FIRST_COVERAGE"; usable="$FIRST_USABLE" ;;
@@ -40,7 +40,7 @@ fi
 exit "$code"
 `;
 
-const ocrCommand = `#!/bin/bash
+const ocrCommand = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> ocr-arguments
 if [ -n "$RESUME_ERROR" ]; then
   printf '%s\\n' "$RESUME_ERROR" >&2

@@ -149,15 +149,12 @@ The Changeset workflow checks changes under `packages/style/src` with `pnpm chan
 
 The [Version packages workflow](../.github/workflows/version-packages.yml) runs Changesets on
 `main`. It opens a version pull request with `pnpm changeset:version`. Merging that pull request
-updates versions and changelogs, and publishes nothing.
+updates versions, local package pins in `packages.toml`, and changelogs, and publishes nothing.
 
 ### Release a version
 
-1. In the version pull request, update the pin in `packages.toml` to match the new style version it
-   sets. The version pull request fails its checks until this pin matches. The CLI ships these pins
-   and writes them into projects.
-2. Merge the version pull request.
-3. Push the tag `v<version>` on the merged commit, where `<version>` is the version in
+1. Merge the version pull request.
+2. Push the tag `v<version>` on the merged commit, where `<version>` is the version in
    `packages/cli/package.json`.
 
 The [Package release workflow](../.github/workflows/package-release.yml) then runs four jobs:

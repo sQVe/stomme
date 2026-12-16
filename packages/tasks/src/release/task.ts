@@ -12,11 +12,12 @@ import { exitCodeOf, reportLines } from './outcome.ts';
 import type { Gate } from './outcome.ts';
 import { packRelease } from './pack.ts';
 import type { PackRefusal, PackRequest } from './pack.ts';
+import { updatePackagePins } from './packageVersions.ts';
 import { pinRelease } from './pin.ts';
 
 type TaskResult = Effect.Effect<CommandResult, never, FileSystem.FileSystem | ChildProcessSpawner>;
 
-const releaseTasks = ['release-pack', 'release-pin', 'release-gate'] as const;
+const releaseTasks = ['package-pins', 'release-pack', 'release-pin', 'release-gate'] as const;
 
 export type ReleaseTask = (typeof releaseTasks)[number];
 
@@ -175,7 +176,27 @@ const runGateTask = (root: string, rest: readonly string[]): TaskResult | undefi
   return check(folder, gateProject(request));
 };
 
+const runPackagePinsTask = (root: string, rest: readonly string[]): TaskResult | undefined => {
+  if (rest.length > 0) {
+    return undefined;
+  }
+
+  return updatePackagePins(root).pipe(
+    Effect.as<CommandResult>({ exitCode: 0, lines: [] }),
+    Effect.catchTags({
+      InvalidManifest: ({ path, message }) =>
+        Effect.succeed(failed([`task: ${path} is not a usable manifest: ${message}`])),
+      InvalidPackagePins: ({ message }) => Effect.succeed(failed([`task: ${message}`])),
+      SchemaError: ({ message }) =>
+        Effect.succeed(failed([`task: packages.toml is not a usable pin table: ${message}`])),
+      PlatformError: ({ message }) =>
+        Effect.succeed(failed([`task: could not update packages.toml: ${message}`])),
+    }),
+  );
+};
+
 const runRelease = {
+  'package-pins': runPackagePinsTask,
   'release-pack': runPackTask,
   'release-pin': runPinTask,
   'release-gate': runGateTask,

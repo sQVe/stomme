@@ -9,7 +9,7 @@ import { writeProject } from '../../cli/tests/writeProject.ts';
 import { githubOutputs, readOutput, runShell, shellScript } from './ocrReviewRunner.ts';
 import { writeExecutable } from './writeExecutable.ts';
 
-const fakeOcr = `#!/bin/bash
+const fakeOcr = `#!/usr/bin/env bash
 printf '%s\\n' "$@" > arguments
 printf '%s\\n' '{"session_id":"session-1"}'
 printf '%s\\n' 'provider diagnostic' >&2
