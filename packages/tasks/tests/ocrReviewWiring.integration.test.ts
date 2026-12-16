@@ -94,7 +94,37 @@ it.effect('exposes provider settings as reusable workflow inputs with OpenAI def
       default: 'openai-responses',
     });
 
+    expect(callInput(workflow, 'llm-auth-header')).toEqual({
+      type: 'string',
+      default: '',
+    });
+
     expect(callInput(workflow, 'llm-extra-body')).toEqual({
+      type: 'string',
+      default: '',
+    });
+
+    expect(callInput(workflow, 'fallback-llm-url')).toEqual({
+      type: 'string',
+      default: 'https://api.anthropic.com',
+    });
+
+    expect(callInput(workflow, 'fallback-llm-model')).toEqual({
+      type: 'string',
+      default: 'claude-sonnet-5-5',
+    });
+
+    expect(callInput(workflow, 'fallback-llm-protocol')).toEqual({
+      type: 'string',
+      default: 'anthropic',
+    });
+
+    expect(callInput(workflow, 'fallback-llm-auth-header')).toEqual({
+      type: 'string',
+      default: 'x-api-key',
+    });
+
+    expect(callInput(workflow, 'fallback-llm-extra-body')).toEqual({
       type: 'string',
       default: '',
     });
@@ -102,7 +132,13 @@ it.effect('exposes provider settings as reusable workflow inputs with OpenAI def
     expect(job.env?.OCR_LLM_URL).toBe(`\${{ inputs.llm-url }}`);
     expect(job.env?.OCR_LLM_MODEL).toBe(`\${{ inputs.llm-model }}`);
     expect(job.env?.OCR_LLM_PROTOCOL).toBe(`\${{ inputs.llm-protocol }}`);
+    expect(job.env?.OCR_LLM_AUTH_HEADER).toBe(`\${{ inputs.llm-auth-header }}`);
     expect(job.env?.OCR_EXTRA_BODY).toBe(`\${{ inputs.llm-extra-body }}`);
+    expect(job.env?.OCR_FALLBACK_LLM_URL).toBe(`\${{ inputs.fallback-llm-url }}`);
+    expect(job.env?.OCR_FALLBACK_LLM_MODEL).toBe(`\${{ inputs.fallback-llm-model }}`);
+    expect(job.env?.OCR_FALLBACK_LLM_PROTOCOL).toBe(`\${{ inputs.fallback-llm-protocol }}`);
+    expect(job.env?.OCR_FALLBACK_LLM_AUTH_HEADER).toBe(`\${{ inputs.fallback-llm-auth-header }}`);
+    expect(job.env?.OCR_FALLBACK_EXTRA_BODY).toBe(`\${{ inputs.fallback-llm-extra-body }}`);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
@@ -180,6 +216,7 @@ it.effect.each([
 
     expect(job.with?.['workspace-cli']).toBe(workspace);
     expect(job.secrets?.['model-token']).toBe(`\${{ secrets.OPENAI_API_KEY }}`);
+    expect(job.secrets?.['fallback-model-token']).toBe(`\${{ secrets.ANTHROPIC_API_KEY }}`);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
@@ -416,11 +453,12 @@ it.effect('installs the pinned OCR and configures the selected provider settings
     expect(install.env?.OCR_NO_UPDATE).toBe('1');
 
     for (const setting of [
-      'llm.url "$OCR_LLM_URL"',
-      'llm.model "$OCR_LLM_MODEL"',
-      'llm.protocol "$OCR_LLM_PROTOCOL"',
+      'llm.url "$url"',
+      'llm.model "$model"',
+      'llm.protocol "$protocol"',
+      'llm.auth_header "$auth_header"',
       'language "English"',
-      'llm.extra_body "$OCR_EXTRA_BODY"',
+      'llm.extra_body "$extra_body"',
     ]) {
       expect(configuration.run).toContain(`ocr config set ${setting}`);
     }
