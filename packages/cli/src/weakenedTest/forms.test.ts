@@ -40,6 +40,10 @@ describe('addedMarker', () => {
     'it.live.todo(',
     'it.scoped.todo(',
     'it.scopedLive.todo(',
+    'it.concurrent.todo(',
+    'describe.concurrent.todo(',
+    'test.todo.concurrent(',
+    'it.todo.each(',
   ])('finds the skip %s at the start of a line', (marker) => {
     expect(addedMarker(`  ${marker}'case', () => {});`)).toEqual({ kind: 'skip', marker });
   });
@@ -54,6 +58,8 @@ describe('addedMarker', () => {
     '// @ts-nocheck',
     '// Stryker disable',
     '/* Stryker disable',
+    '//Stryker disable',
+    '/*Stryker disable',
   ])('finds the suppression %s at the start of a line', (marker) => {
     expect(addedMarker(`\t${marker} rest`)).toEqual({ kind: 'suppression', marker });
   });
@@ -63,6 +69,7 @@ describe('addedMarker', () => {
     'run(); // @ts-ignore',
     'run(); // Stryker disable next-line all',
     '// Stryker restore all',
+    '// Stryker disabled in local runs',
     "it('runs', () => {});",
     '/* @ts-ignore */',
     'it.skip.each,',
@@ -134,8 +141,8 @@ describe('caseDeclarations', () => {
     "const x = it('later');",
     "it('case ' + suffix, () => {});",
     "it.todo('later');",
-    'prop(name, [], () => {});',
-    "const x = prop('later', [], () => {});",
+    "prop('title', value);",
+    "effect.prop('title', value);",
     "it.prop([arbitrary])('curried', () => {});",
   ])('finds no case in %s', (line) => {
     expect(caseDeclarations(line)).toEqual([]);
@@ -217,9 +224,6 @@ describe('caseDeclarations', () => {
   });
 
   it.each([
-    "prop('case', [Schema.String], () => {});",
-    "prop.skip('case', [Schema.String], () => {});",
-    "prop.only('case', [Schema.String], () => {});",
     "it.prop('case', [Schema.String], () => {});",
     "it.prop.skip('case', [Schema.String], () => {});",
     "it.prop.only('case', [Schema.String], () => {});",
@@ -253,6 +257,27 @@ describe('caseDeclarations', () => {
   ])('names the property test case in %s', (line) => {
     expect(caseDeclarations(line)).toEqual([{ name: 'case', line: 1 }]);
   });
+
+  it.each([
+    "prop('case', [Schema.String], () => {});",
+    "prop.skip('case', [Schema.String], () => {});",
+    "prop.only('case', [Schema.String], () => {});",
+    "effect.prop('case', [Schema.String], () => Effect.void);",
+    "live.prop('case', [Schema.String], () => Effect.void);",
+  ])('names the case in %s when the file imports @effect/vitest', (line) => {
+    const text = `import { effect, live, prop } from '@effect/vitest';\n${line}`;
+
+    expect(caseDeclarations(text)).toEqual([{ name: 'case', line: 2 }]);
+  });
+
+  it.each(['prop(name, [], () => {});', "const x = prop('later', [], () => {});"])(
+    'finds no case in %s when the file imports @effect/vitest',
+    (line) => {
+      const text = `import { prop } from '@effect/vitest';\n${line}`;
+
+      expect(caseDeclarations(text)).toEqual([]);
+    },
+  );
 
   it('names a wrapped property test case at the call line', () => {
     const text = [

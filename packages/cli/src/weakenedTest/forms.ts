@@ -20,17 +20,22 @@ const propertySkips = [
   ...propertyOwners.flatMap((owner) => [`${owner}.prop.skip(`, `${owner}.skip.prop(`]),
 ];
 
-const propertyCaseStarts = [
+const propertyCalls = (owner: string) => [
+  `${owner}.prop(`,
+  `${owner}.prop.skip(`,
+  `${owner}.prop.only(`,
+  `${owner}.skip.prop(`,
+  `${owner}.only.prop(`,
+];
+
+const effectPackage = '@effect/vitest';
+
+// Ordinary code uses these names too, so they start a case only in a file that names the package.
+const effectPackageCaseStarts = [
   'prop(',
   'prop.skip(',
   'prop.only(',
-  ...propertyOwners.flatMap((owner) => [
-    `${owner}.prop(`,
-    `${owner}.prop.skip(`,
-    `${owner}.prop.only(`,
-    `${owner}.skip.prop(`,
-    `${owner}.only.prop(`,
-  ]),
+  ...effectRunners.flatMap((runner) => propertyCalls(runner)),
 ];
 
 const skippedTables = ['it', 'test', 'describe', 'suite'].flatMap((runner) => [
@@ -38,10 +43,8 @@ const skippedTables = ['it', 'test', 'describe', 'suite'].flatMap((runner) => [
   `${runner}.skip.each\``,
 ]);
 
-const todoSkips = [
-  ...['it', 'test', 'describe', 'suite'].map((runner) => `${runner}.todo(`),
-  ...effectRunners.map((runner) => `it.${runner}.todo(`),
-];
+// Vitest accepts modifiers on both sides of `todo`, such as `it.concurrent.todo(`.
+const todoCall = /^(?:it|test|describe|suite)(?:\.\w+)*\.todo(?:\.\w+)*[(`]/u;
 
 const skips = [
   'it.skip(',
@@ -54,7 +57,6 @@ const skips = [
   ...skippedTables,
   ...effectRunners.map((runner) => `it.${runner}.skip(`),
   ...propertySkips,
-  ...todoSkips,
 ];
 
 const suppressions = [
@@ -65,9 +67,10 @@ const suppressions = [
   '// @ts-ignore',
   '// @ts-expect-error',
   '// @ts-nocheck',
-  '// Stryker disable',
-  '/* Stryker disable',
 ];
+
+// Stryker reads a directive with at most one space after the comment opener.
+const strykerDisable = /^\/[/*]\s?Stryker disable(?=\s|$)/u;
 
 const caseStarts = [
   'it(',
@@ -83,18 +86,20 @@ const caseStarts = [
     `it.${runner}.skip(`,
     `it.${runner}.only(`,
   ]),
-  ...propertyCaseStarts,
+  ...propertyOwners.flatMap((owner) => propertyCalls(owner)),
 ];
 
 export const addedMarker = (line: string): Marker | undefined => {
   const trimmed = line.trim();
-  const skip = skips.find((marker) => trimmed.startsWith(marker));
+
+  const skip = skips.find((marker) => trimmed.startsWith(marker)) ?? todoCall.exec(trimmed)?.[0];
 
   if (skip !== undefined) {
     return { kind: 'skip', marker: skip };
   }
 
-  const suppression = suppressions.find((marker) => trimmed.startsWith(marker));
+  const suppression =
+    suppressions.find((marker) => trimmed.startsWith(marker)) ?? strykerDisable.exec(trimmed)?.[0];
 
   return suppression === undefined ? undefined : { kind: 'suppression', marker: suppression };
 };
@@ -164,10 +169,14 @@ export const caseDeclarations = (text: string): CaseDeclaration[] => {
   const declarations: CaseDeclaration[] = [];
   const lines = text.split('\n');
 
+  const starts = text.includes(effectPackage)
+    ? [...caseStarts, ...effectPackageCaseStarts]
+    : caseStarts;
+
   for (const [index, line] of lines.entries()) {
     const trimmed = line.trim();
 
-    const name = caseStarts.some((start) => trimmed.startsWith(start))
+    const name = starts.some((start) => trimmed.startsWith(start))
       ? caseName(trimmed, lines[index + 1])
       : undefined;
 
