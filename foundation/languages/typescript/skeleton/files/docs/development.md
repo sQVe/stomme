@@ -24,7 +24,7 @@ Run the smallest checks that cover your change:
 | TypeScript source                  | `pnpm run typecheck`, `pnpm run style:fix <files>`, `pnpm exec vp test related <files> --run` |
 | Tests only                         | `pnpm run typecheck`, `pnpm run style:fix <files>`, `pnpm exec vp test <files> --run`         |
 | Documentation or a workflow        | `pnpm run format <files>`, `pnpm exec stomme check`                                           |
-| `stomme.toml`                      | `pnpm exec stomme check`                                                                      |
+| `stomme.toml`                      | `pnpm run style:check`, `pnpm exec stomme check`                                              |
 | Dependencies or tool configuration | `pnpm run check`                                                                              |
 
 Replace `<files>` with the files you changed. Without them, `style:fix` and `format` rewrite the
