@@ -104,10 +104,10 @@ Claude as the optional fallback provider (with `fallback-model-token`). Callers 
 [the CLI README](../../packages/cli/README.md#review-pull-requests-with-ocr) for the default
 values and input list.
 
-When the primary token is unset or the primary provider fails with a provider error, the workflow
-switches to the fallback provider. It passes `--model` when resuming a session so completed files
-are reused. Both secrets supply tokens at request time without storing them in the OCR
-configuration.
+The workflow switches to the fallback provider when the primary token is unset, or when every
+unreviewed file fails with a provider error. It passes `--model` when resuming a session so
+completed files are reused. Both secrets supply tokens at request time without storing them in the
+OCR configuration.
 
 ### The check
 

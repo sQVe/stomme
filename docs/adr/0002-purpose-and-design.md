@@ -58,8 +58,8 @@ personal TypeScript projects. Each project pins a version, and its full check fa
   when stomme is absent ([ADR 0013](./0013-consumer-guides.md)).
 - `sync` writes the owned set for the installed release and selected layers, including the generated
   OCR files. It updates the managed `AGENTS.md` block and leaves text outside the markers alone.
-- `sync` sets every stomme npm package the project already declares in `package.json` to the
-  release's pinned version, and never adds a package.
+- `sync` sets every stomme npm package the project already declares in `dependencies` or
+  `devDependencies` to the release's pinned version, and never adds a package.
 - Before writing, `sync` checks every relative link in mirrored Markdown files and refuses any file
   whose bytes match neither the record nor the new content. It writes the record last.
 - Checks reject changed synced text, missing required files, invalid ADR indexes, broken layout or

@@ -122,8 +122,9 @@ gh workflow run ocr-targeted.yml -f "pull-request=$number" -f "commits=$from..$t
 Set `number`, `from`, and `to` to the pull request number and commit SHAs before you run the
 command.
 
-- For a single commit, set `commits` to its SHA. OCR compares that commit with its first parent.
-  For a merge commit, that comparison can include changes imported from the base branch.
+- For a single commit, pass its SHA instead of a range: `-f "commits=$sha"`. OCR compares that
+  commit with its first parent. For a merge commit, that comparison can include changes imported
+  from the base branch.
 - An explicit range must start at or after the target's unique merge base. The end must be a commit
   in the current PR.
 - The comment links to the Actions run and lists the reviewed SHAs.

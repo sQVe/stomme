@@ -33,8 +33,9 @@ The check runs these steps in order and stops at the first step that fails:
    scripts
 6. `stomme check`
 
-Once the project has a commit, `stomme check` needs `refs/remotes/origin/main` to resolve the
-target branch. Without it, the check fails with "the ref `refs/remotes/origin/main` does not
-resolve". Push `main` to `origin` first, or run `stomme check --base <ref>` with a local ref.
+Once the project has a commit, `stomme check` compares it with a target branch. The default is
+`refs/remotes/origin/main`, or the pull request's base branch on `origin` in GitHub Actions. Without
+that ref, the check fails with "the ref `refs/remotes/origin/main` does not resolve". Push `main` to
+`origin` first, or run `stomme check --base <ref>` with a local ref that shares history with `HEAD`.
 
 Fix style and format problems with `pnpm run style:fix`.

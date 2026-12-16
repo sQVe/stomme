@@ -8,7 +8,8 @@ checkout of the stomme repository.
 
 ## Install
 
-To start a new project, run `stomme init` in an empty directory (see [Commands](#commands)).
+To start a new project, run `pnpm dlx @sqve/stomme init --name <name>` in an empty directory. See
+[Commands](#commands) for the layers it accepts.
 
 To adopt stomme in an existing project:
 
@@ -25,8 +26,8 @@ To adopt stomme in an existing project:
    full_check = ["pnpm", "run", "check"]
    ```
 
-   Add optional `layers` (listed under [Commands](#commands)), `[roles]`, and `[modules]` tables as
-   needed.
+   Add an optional `layers` list, such as `layers = ["react"]`, and optional `[roles]` and
+   `[modules]` tables as needed. [Commands](#commands) lists the layers.
 
 3. Add any missing required project files: `docs/README.md`, `docs/development.md`,
    `docs/adr/README.md`, `docs/adr/TEMPLATE.md`, `AGENTS.md`, `renovate.json`, and `LICENSE`
@@ -42,11 +43,12 @@ To adopt stomme in an existing project:
    ```
 
 5. Run `pnpm exec stomme sync`. It writes `docs/stomme/`, the OCR rule files, and the managed
-   `AGENTS.md` block. It also sets the version of each stomme npm package that `package.json`
-   already declares to the release's pinned version, without adding new packages. Run `pnpm install`
-   when it changes a version.
+   `AGENTS.md` block. It also sets each stomme npm package already declared in `dependencies` or
+   `devDependencies` to the release's pinned version, and adds no packages. Run `pnpm install` when
+   it changes a version.
 6. Make `stomme check` part of the project's full check command (the command in `full_check`), then
-   run `pnpm exec stomme check` to check the setup.
+   run `pnpm exec stomme check` to check the setup. In a repository with commits, it compares with
+   `origin/main` by default. Pass `--base <ref>` when the target branch has another name.
 
 ## Commands
 
