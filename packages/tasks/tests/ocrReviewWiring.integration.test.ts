@@ -2,7 +2,7 @@ import { join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import * as ChildProcess from 'effect/process/ChildProcess';
 
 import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
@@ -462,13 +462,22 @@ it.effect('runs the review itself and asks the posting helper to resolve outdate
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+const rootManifestSchema = Schema.fromJsonString(
+  Schema.Struct({
+    devDependencies: Schema.Struct({
+      '@alibaba-group/open-code-review': Schema.String,
+    }),
+  }),
+);
+
 it.effect('installs the pinned OCR and configures the selected provider settings', () =>
   Effect.gen(function* () {
-    const job = yield* loadReview();
+    const [job, manifest] = yield* Effect.all([loadReview(), readRepositoryFile('package.json')]);
+    const { devDependencies } = yield* Schema.decodeEffect(rootManifestSchema)(manifest);
     const install = workflowStep(job, installOcrStep);
     const configuration = workflowStep(job, 'Configure OCR');
 
-    expect(job.env?.OCR_VERSION).toBe('1.14.2');
+    expect(job.env?.OCR_VERSION).toBe(devDependencies['@alibaba-group/open-code-review']);
 
     expect(install.run).toContain(
       `npm install -g "@alibaba-group/open-code-review@\${OCR_VERSION}"`,

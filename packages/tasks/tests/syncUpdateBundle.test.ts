@@ -18,7 +18,7 @@ import { git, runScript, runWorkflowProcess } from './syncWorkflowProcess.ts';
 const repository = 'test/repo';
 const artifactName = 'sync-artifact.zip';
 
-const fakeGithub = `#!/bin/bash
+const fakeGithub = `#!/usr/bin/env bash
 case "$*" in
   'api /repos/${repository}/actions/artifacts/7/zip')
     [ "$GH_TOKEN" = "runner-token" ] && cat "$ARTIFACT_FIXTURE" ;;

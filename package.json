@@ -10,7 +10,7 @@
     "format": "taplo=$(mise which taplo) && RUST_LOG=warn \"$taplo\" fmt && pnpm -r run format",
     "changeset": "changeset",
     "changeset:check": "changeset status --since=origin/main",
-    "changeset:version": "changeset version && node packages/cli/src/main.ts sync && pnpm -r --if-present run format",
+    "changeset:version": "changeset version && pnpm task package-pins && node packages/cli/src/main.ts sync && pnpm -r --if-present run format",
     "task": "node packages/tasks/src/main.ts"
   },
   "devDependencies": {

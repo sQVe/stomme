@@ -267,8 +267,10 @@ it.effect(
       const files: Record<string, string> = {
         'package.json': JSON.stringify(scripts),
         'pnpm-workspace.yaml': 'packages: [packages/*]\n',
+        'packages/tasks/src/main.ts':
+          "import { existsSync, writeFileSync } from 'node:fs';\nconst order = existsSync('versioned') ? 'after' : 'before';\nwriteFileSync('task-arguments', process.argv.slice(2).join(' ') + ' ' + order + ' version');\nwriteFileSync('pins-updated', '');\n",
         'packages/cli/src/main.ts':
-          "import { existsSync, writeFileSync } from 'node:fs';\nconst order = existsSync('versioned') ? 'after' : 'before';\nwriteFileSync('cli-arguments', process.argv.slice(2).join(' ') + ' ' + order + ' version');\n",
+          "import { existsSync, writeFileSync } from 'node:fs';\nconst order = existsSync('pins-updated') ? 'after' : 'before';\nwriteFileSync('cli-arguments', process.argv.slice(2).join(' ') + ' ' + order + ' pins');\n",
       };
 
       for (const name of packages) {
@@ -276,7 +278,7 @@ it.effect(
 
         files[`${path}/package.json`] = JSON.stringify({
           name,
-          scripts: { format: 'test -f ../../versioned && echo formatted > CHANGELOG.md' },
+          scripts: { format: 'test -f ../../pins-updated && echo formatted > CHANGELOG.md' },
         });
 
         files[`${path}/CHANGELOG.md`] = 'unformatted\n';
@@ -293,13 +295,15 @@ it.effect(
 
       const paths = Object.keys(files).filter((path) => path.endsWith('/CHANGELOG.md'));
       const changelogs = yield* Effect.forEach(paths, (path) => readText(folder, path));
+      const taskArguments = yield* readText(folder, 'task-arguments');
       const cliArguments = yield* readText(folder, 'cli-arguments');
 
-      const versioned = { result, changelogs, cliArguments };
+      const versioned = { result, changelogs, taskArguments, cliArguments };
 
       expect(versioned.result.exitCode, versioned.result.output).toBe(0);
       expect(versioned.changelogs).toEqual(['formatted\n', 'formatted\n']);
-      expect(versioned.cliArguments).toBe('sync after version');
+      expect(versioned.taskArguments).toBe('package-pins after version');
+      expect(versioned.cliArguments).toBe('sync after pins');
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );

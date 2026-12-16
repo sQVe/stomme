@@ -2,10 +2,16 @@ import { join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, FileSystem, PlatformError } from 'effect';
+import { Effect, FileSystem, PlatformError, Schema } from 'effect';
 
 import { writeProject } from '../../../cli/tests/writeProject.ts';
-import { checkPackageVersions, pinDisagreements, readManifests } from './packageVersions.ts';
+import {
+  checkPackageVersions,
+  pinDisagreements,
+  readManifests,
+  updatePackagePins,
+  updatePinTable,
+} from './packageVersions.ts';
 import type { PackageManifest } from './packageVersions.ts';
 
 const style = '@sqve/stomme-style';
@@ -239,5 +245,248 @@ it.effect('checkPackageVersions fails when the pin file is not valid TOML', () =
 
     expect(failure).toMatchObject({ _tag: 'InvalidPackagePins' });
     expect(failure.message).toContain(join(root, 'packages.toml'));
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it('updatePinTable updates only local public package pins and preserves the rest of the file', () => {
+  const source = [
+    '# Compatibility pins',
+    '"@sqve/stomme-style" = "5.0.3" # owned',
+    '"@sqve/mutation" = "0.3.0"',
+    'vite-plus = "1.8.0" # tool pin',
+    '',
+  ].join('\n');
+
+  const pins = {
+    [style]: '5.0.3',
+    '@sqve/mutation': '0.3.0',
+    'vite-plus': '1.8.0',
+  };
+
+  const manifests: readonly PackageManifest[] = [
+    manifest('cli', '@sqve/stomme', '0.10.0'),
+    manifest('style', style, '5.1.0'),
+    {
+      name: '@sqve/mutation',
+      version: '9.9.9',
+      isPrivate: true,
+      path: 'packages/priv/package.json',
+    },
+  ];
+
+  expect(updatePinTable(source, pins, manifests)).toEqual({
+    kind: 'updated',
+    text: [
+      '# Compatibility pins',
+      '"@sqve/stomme-style" = "5.1.0" # owned',
+      '"@sqve/mutation" = "0.3.0"',
+      'vite-plus = "1.8.0" # tool pin',
+      '',
+    ].join('\n'),
+  });
+});
+
+it('updatePinTable preserves bare keys, single-quoted keys, CRLF endings, and multiline foreign pins', () => {
+  const source = [
+    'foreign = """',
+    '"@sqve/stomme-style" = "0.0.0"',
+    '"""',
+    '"tab\t\\x41" = "0.1.0"',
+    "'@sqve/stomme-style' = '5.0.3'",
+    'vite-plus = "1.8.0"',
+  ].join('\r\n');
+
+  const pins = {
+    foreign: '"@sqve/stomme-style" = "0.0.0"\n',
+    'tab\tA': '0.1.0',
+    [style]: '5.0.3',
+    'vite-plus': '1.8.0',
+  };
+
+  expect(updatePinTable(source, pins, [manifest('style', style, '5.1.0')])).toEqual({
+    kind: 'updated',
+    text: [
+      'foreign = """',
+      '"@sqve/stomme-style" = "0.0.0"',
+      '"""',
+      '"tab\t\\x41" = "0.1.0"',
+      '\'@sqve/stomme-style\' = "5.1.0"',
+      'vite-plus = "1.8.0"',
+    ].join('\r\n'),
+  });
+});
+
+it('updatePinTable rejects duplicate public packages for a pinned name', () => {
+  const source = `"${style}" = "1.0.0"\n`;
+  const pins = { [style]: '1.0.0' };
+  const manifests = [manifest('style', style, '1.1.0'), manifest('style2', style, '1.2.0')];
+
+  expect(updatePinTable(source, pins, manifests)).toEqual({
+    kind: 'duplicate-package',
+    name: style,
+    paths: [styleManifest, 'packages/style2/package.json'],
+  });
+});
+
+it('updatePinTable rejects a multiline pin for a local package that needs updating', () => {
+  const source = `"${style}" = """\n1.0.0\n"""\n`;
+  const pins = { [style]: '1.0.0\n' };
+
+  expect(updatePinTable(source, pins, [manifest('style', style, '1.1.0')])).toEqual({
+    kind: 'unsupported-pin',
+    name: style,
+  });
+});
+
+const versionPart = Schema.Int.pipe(Schema.check(Schema.isBetween({ minimum: 0, maximum: 99 })));
+
+const semverSchema = Schema.Tuple([versionPart, versionPart, versionPart]);
+
+const formatVersion = ([major, minor, patch]: readonly [number, number, number]) =>
+  `${major}.${minor}.${patch}`;
+
+it.effect.prop(
+  'updatePinTable is idempotent and leaves foreign pins unchanged',
+  {
+    oldStyle: semverSchema,
+    newStyle: semverSchema,
+    foreign: semverSchema,
+    tool: semverSchema,
+  },
+  ({ oldStyle, newStyle, foreign, tool }) =>
+    Effect.sync(() => {
+      const oldStyleVersion = formatVersion(oldStyle);
+      const newStyleVersion = formatVersion(newStyle);
+      const foreignVersion = formatVersion(foreign);
+      const toolVersion = formatVersion(tool);
+
+      const source = [
+        `"${style}" = "${oldStyleVersion}"`,
+        `"@sqve/mutation" = "${foreignVersion}"`,
+        `vite-plus = "${toolVersion}"`,
+        '',
+      ].join('\n');
+
+      const manifests = [manifest('style', style, newStyleVersion)];
+
+      const firstPins = {
+        [style]: oldStyleVersion,
+        '@sqve/mutation': foreignVersion,
+        'vite-plus': toolVersion,
+      };
+
+      const first = updatePinTable(source, firstPins, manifests);
+
+      expect(first.kind).toBe('updated');
+
+      if (first.kind !== 'updated') {
+        return;
+      }
+
+      const secondPins = { ...firstPins, [style]: newStyleVersion };
+      const second = updatePinTable(first.text, secondPins, manifests);
+
+      expect(second).toEqual({ kind: 'updated', text: first.text });
+      expect(first.text).toContain(`"@sqve/mutation" = "${foreignVersion}"`);
+      expect(first.text).toContain(`vite-plus = "${toolVersion}"`);
+    }),
+);
+
+it.effect(
+  'updatePackagePins writes updated local pins and leaves foreign pins and unpinned packages alone',
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+
+      const root = yield* writeProject({
+        'packages.toml': `"${style}" = "5.0.3"\n"@sqve/mutation" = "0.3.0"\nvite-plus = "1.8.0"\n`,
+        'packages/cli/package.json': manifestText('@sqve/stomme', '0.10.0'),
+        [styleManifest]: manifestText(style, '5.1.0'),
+        'packages/tasks/package.json':
+          '{ "name": "@sqve/stomme-tasks", "version": "0.0.0", "private": true }\n',
+      });
+
+      yield* updatePackagePins(root);
+
+      const updated = yield* fileSystem.readFileString(join(root, 'packages.toml'));
+
+      expect(updated).toBe(
+        `"${style}" = "5.1.0"\n"@sqve/mutation" = "0.3.0"\nvite-plus = "1.8.0"\n`,
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  'updatePackagePins leaves packages.toml unwritten when every local pin already matches',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject(repository);
+      const writes: string[] = [];
+
+      yield* Effect.updateService(updatePackagePins(root), FileSystem.FileSystem, (fileSystem) => ({
+        ...fileSystem,
+        writeFileString: (path, data, options) => {
+          writes.push(path);
+
+          return fileSystem.writeFileString(path, data, options);
+        },
+      }));
+
+      expect(writes).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('updatePackagePins refuses invalid TOML without writing packages.toml', () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const broken = '"unclosed';
+    const root = yield* writeProject({ ...repository, 'packages.toml': broken });
+    const failure = yield* Effect.flip(updatePackagePins(root));
+    const after = yield* fileSystem.readFileString(join(root, 'packages.toml'));
+
+    expect(failure).toMatchObject({ _tag: 'InvalidPackagePins' });
+    expect(after).toBe(broken);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('updatePackagePins refuses duplicate public packages without writing packages.toml', () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const original = `"${style}" = "1.0.0"\n`;
+
+    const root = yield* writeProject({
+      'packages.toml': original,
+      [styleManifest]: manifestText(style, '1.1.0'),
+      'packages/style2/package.json': manifestText(style, '1.2.0'),
+    });
+
+    const failure = yield* Effect.flip(updatePackagePins(root));
+    const after = yield* fileSystem.readFileString(join(root, 'packages.toml'));
+
+    expect(failure).toMatchObject({
+      _tag: 'InvalidManifest',
+      path: 'packages/style2/package.json',
+    });
+
+    expect(after).toBe(original);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('updatePackagePins refuses a multiline local pin without writing packages.toml', () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const original = `"${style}" = """\n1.0.0\n"""\n`;
+
+    const root = yield* writeProject({
+      'packages.toml': original,
+      [styleManifest]: manifestText(style, '1.1.0'),
+    });
+
+    const failure = yield* Effect.flip(updatePackagePins(root));
+    const after = yield* fileSystem.readFileString(join(root, 'packages.toml'));
+
+    expect(failure).toMatchObject({ _tag: 'InvalidPackagePins' });
+    expect(failure.message).toContain(style);
+    expect(after).toBe(original);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
