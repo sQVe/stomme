@@ -122,6 +122,9 @@ To use OpenAI, set the OpenAI-compatible endpoint, model, and API-key secret in 
 ```yaml
 jobs:
   review:
+    permissions:
+      contents: write
+      pull-requests: write
     uses: sQVe/stomme/.github/workflows/ocr-review.yml@<commit> # v<version>
     with:
       llm-url: https://api.openai.com/v1
