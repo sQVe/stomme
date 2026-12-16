@@ -57,13 +57,15 @@ anything. It fails when a pin is missing.
 
 ### Full check stages
 
-`pnpm run check` runs three stages in order:
+`pnpm run check` runs four stages in order:
 
 1. `pnpm run check:tools`: runs typos, Taplo formatting, and actionlint with ShellCheck. It
    resolves all four executables with `mise which`.
-2. `pnpm run check:packages`: runs typechecking, linting, formatting, building, and tests in each
+2. `pnpm run check:knip`: runs Knip across the workspace to catch unused files, exports, and
+   dependencies.
+3. `pnpm run check:packages`: runs typechecking, linting, formatting, building, and tests in each
    package, including packed package tests on Node and Bun.
-3. `pnpm run check:stomme`: runs the CLI in `packages/cli` (`stomme check`) on the repository root.
+4. `pnpm run check:stomme`: runs the CLI in `packages/cli` (`stomme check`) on the repository root.
    Keep enough Git history to find the merge base with `origin/main`.
 
 Run `pnpm task ocr-smoke` to check OCR file admission and rule precedence directly against the
@@ -93,7 +95,7 @@ The pre-commit hook runs typos and checks TOML formatting.
 install the pinned tools and workspace dependencies with `sh scripts/setup-checks.sh`, using the
 same lockfiles as local development.
 
-- `Check` runs `pnpm run check:tools` and `pnpm run check:stomme` on Linux.
+- `Check` runs `pnpm run check:tools`, `pnpm run check:knip`, and `pnpm run check:stomme` on Linux.
 - `Test (Linux)` runs `pnpm run check:packages` on Linux, including packed tests on Node and Bun.
 - `review / OCR review` runs the [reusable OCR workflow](../.github/workflows/ocr-review.yml). It
   reads the checked-in [OCR rules](./stomme/ocr-rules.json). stomme's callers set `workspace-cli`,
