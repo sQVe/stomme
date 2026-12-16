@@ -18,6 +18,10 @@ ruleTester.run('no-focused-or-skipped-effect-tests', noFocusedOrSkippedEffectTes
     `${effectImport}export const read = (effect: { only: boolean }) => effect.only;`,
     "import { it } from 'vitest';\nit.effect.only('runs', () => Effect.void);",
     `${layerImport}layer(services, { buildPerTest: true })('store', (it) => { it.effect('runs', () => Effect.void); });`,
+    `${layerImport}layer(services)('store', (it) => { it.effect.each([1, 2])('runs %s', () => Effect.void); });`,
+    `${layerImport}layer(services)('store', (it) => { it.each\`a\`('runs', () => undefined); });`,
+    `${layerImport}export type Build = typeof layer;`,
+    `${layerImport}export const options = { layer: 1 };\nexport const value = options.layer;`,
     `${layerImport}it.only('runs', () => undefined);`,
     `${layerImport}describe('store', (it) => { it.effect.only('runs', () => Effect.void); });`,
     `${layerImport}layer(services)('store', (it) => { read((it) => it.effect.only); });`,
@@ -116,6 +120,46 @@ ruleTester.run('no-focused-or-skipped-effect-tests', noFocusedOrSkippedEffectTes
     {
       code: "import * as Vitest from '@effect/vitest';\nVitest.layer(services)('store', (it) => { it.effect.only('runs', () => Effect.void); });",
       errors: [{ messageId: 'focused' }],
+    },
+    {
+      code: `${layerImport}const withLayer = layer;`,
+      errors: [{ messageId: 'inlineLayer' }],
+    },
+    {
+      code: `${layerImport}const withLayer = it.layer;`,
+      errors: [{ messageId: 'inlineLayer' }],
+    },
+    {
+      code: `${layerImport}export { layer };`,
+      errors: [{ messageId: 'inlineLayer' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { const { effect } = it; });`,
+      errors: [{ messageId: 'indirectTester' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { const alias = it; });`,
+      errors: [{ messageId: 'indirectTester' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { const run = it.effect; });`,
+      errors: [{ messageId: 'indirectTester' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { registerTests(it); });`,
+      errors: [{ messageId: 'indirectTester' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { it.concurrent.only('runs', () => undefined); });`,
+      errors: [{ messageId: 'focused' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { it.concurrent.skip('runs', () => undefined); });`,
+      errors: [{ messageId: 'skipped' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', function () { registerTests(arguments); });`,
+      errors: [{ messageId: 'inlineLayer' }],
     },
   ],
 });

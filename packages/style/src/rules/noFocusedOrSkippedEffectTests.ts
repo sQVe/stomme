@@ -1,4 +1,4 @@
-import type { ESTree, Rule, SourceCode } from '@oxlint/plugins';
+import type { ESTree, Rule, SourceCode, Variable } from '@oxlint/plugins';
 
 import { effectTesters } from '../effectTesters.ts';
 import { staticPropertyName } from '../syntax/memberExpressions.ts';
@@ -88,36 +88,59 @@ const effectApiName = (sourceCode: SourceCode, node: ESTree.Node): string | unde
 
 // Vitest's own rules report `it.only` and `it.skip` on an imported `it`, but not on the `it` of a
 // `layer` block.
-const isReportedTester = (sourceCode: SourceCode, node: ESTree.Node): boolean => {
-  const name = effectApiName(sourceCode, node) ?? '';
+const startsAtLayerTester = (sourceCode: SourceCode, node: ESTree.Node): boolean => {
+  if (node.type === 'MemberExpression') {
+    return startsAtLayerTester(sourceCode, node.object);
+  }
 
-  const isImported = node.type !== 'Identifier' || effectImportName(sourceCode, node) !== undefined;
+  const isTester = effectApiName(sourceCode, node) === 'it';
 
-  const isLayerTester = name === 'it' && !isImported;
-
-  return isLayerTester || effectTesters.includes(name);
+  return isTester && node.type === 'Identifier' && effectImportName(sourceCode, node) === undefined;
 };
 
-const isInlineBlock = (layerCall: ESTree.CallExpression): boolean => {
+const isReportedTester = (sourceCode: SourceCode, node: ESTree.Node): boolean =>
+  effectTesters.includes(effectApiName(sourceCode, node) ?? '') ||
+  startsAtLayerTester(sourceCode, node);
+
+// Whether the code calls the node, or a member of it such as `it.effect.each`, where it stands.
+const isCalled = (node: ESTree.Node): boolean => {
+  const { parent } = node;
+
+  if (parent?.type === 'MemberExpression' && parent.object === node) {
+    return isCalled(parent);
+  }
+
+  if (parent?.type === 'TaggedTemplateExpression') {
+    return parent.tag === node;
+  }
+
+  return parent?.type === 'CallExpression' && parent.callee === node;
+};
+
+const indirectUses = (variable: Variable | undefined): readonly ESTree.Node[] => {
+  const uses = variable?.references.map((reference) => reference.identifier) ?? [];
+
+  return uses.filter((use) => use.parent.type !== 'TSTypeQuery' && !isCalled(use));
+};
+
+// The `it` parameter of `layer(services)('name', (it) => ...)`, or undefined when the block has
+// another form.
+const inlineTester = (layerCall: ESTree.CallExpression): Identifier | undefined => {
   const block = layerCall.parent;
 
   if (block.type !== 'CallExpression' || block.callee !== layerCall) {
-    return false;
+    return undefined;
   }
 
   const callback = block.arguments.at(-1);
 
   if (callback?.type !== 'ArrowFunctionExpression' && callback?.type !== 'FunctionExpression') {
-    return false;
+    return undefined;
   }
 
   const [tester] = callback.params;
 
-  if (tester === undefined) {
-    return true;
-  }
-
-  return tester.type === 'Identifier' && tester.name === 'it';
+  return tester?.type === 'Identifier' && tester.name === 'it' ? tester : undefined;
 };
 
 export const noFocusedOrSkippedEffectTestsRule: Rule = {
@@ -126,26 +149,55 @@ export const noFocusedOrSkippedEffectTestsRule: Rule = {
     schema: [],
     messages: {
       focused: 'Remove `.only`, so the whole suite runs.',
+      indirectTester:
+        'Call the tests of a `layer()` block on its `it`, not through a copy or a helper, so a focused or skipped test shows.',
       inlineLayer:
         'Call the `layer()` block at once, with an inline callback whose parameter is named `it`, so a focused or skipped test shows.',
       skipped: 'Remove `.skip`. Delete the test, or fix it so it passes.',
     },
   },
   create(context) {
-    return {
-      CallExpression(node) {
-        const isLayerCall = effectApiName(context.sourceCode, node.callee) === 'layer';
+    const { sourceCode } = context;
 
-        if (isLayerCall && !isInlineBlock(node)) {
-          context.report({ node, messageId: 'inlineLayer' });
+    const reportUses = (uses: readonly ESTree.Node[], messageId: string) => {
+      for (const node of uses) {
+        context.report({ node, messageId });
+      }
+    };
+
+    return {
+      ImportSpecifier(node) {
+        if (effectImportName(sourceCode, node.local) === 'layer') {
+          reportUses(indirectUses(resolveVariable(sourceCode, node.local)), 'inlineLayer');
         }
       },
-      MemberExpression(node) {
-        const modifier = staticPropertyName(node) ?? '';
-        const messageId = modifierMessages.get(modifier);
+      CallExpression(node) {
+        if (effectApiName(sourceCode, node.callee) !== 'layer') {
+          return;
+        }
 
-        if (messageId !== undefined && isReportedTester(context.sourceCode, node.object)) {
+        const tester = inlineTester(node);
+
+        if (tester === undefined) {
+          context.report({ node, messageId: 'inlineLayer' });
+
+          return;
+        }
+
+        reportUses(indirectUses(resolveVariable(sourceCode, tester)), 'indirectTester');
+      },
+      MemberExpression(node) {
+        const name = staticPropertyName(node) ?? '';
+        const messageId = modifierMessages.get(name);
+
+        if (messageId !== undefined && isReportedTester(sourceCode, node.object)) {
           context.report({ node, messageId });
+        }
+
+        const isLayerMember = name === 'layer' && effectApiName(sourceCode, node) === 'layer';
+
+        if (isLayerMember && !isCalled(node)) {
+          context.report({ node, messageId: 'inlineLayer' });
         }
       },
     };
