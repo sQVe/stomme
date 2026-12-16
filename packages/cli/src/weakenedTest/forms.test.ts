@@ -19,6 +19,27 @@ describe('addedMarker', () => {
     'it.live.skip(',
     'it.scoped.skip(',
     'it.scopedLive.skip(',
+    'prop.skip(',
+    'it.prop.skip(',
+    'it.skip.prop(',
+    'test.prop.skip(',
+    'test.skip.prop(',
+    'it.effect.prop.skip(',
+    'it.effect.skip.prop(',
+    'it.live.prop.skip(',
+    'it.live.skip.prop(',
+    'it.scoped.prop.skip(',
+    'it.scoped.skip.prop(',
+    'it.scopedLive.prop.skip(',
+    'it.scopedLive.skip.prop(',
+    'it.todo(',
+    'test.todo(',
+    'describe.todo(',
+    'suite.todo(',
+    'it.effect.todo(',
+    'it.live.todo(',
+    'it.scoped.todo(',
+    'it.scopedLive.todo(',
   ])('finds the skip %s at the start of a line', (marker) => {
     expect(addedMarker(`  ${marker}'case', () => {});`)).toEqual({ kind: 'skip', marker });
   });
@@ -31,6 +52,8 @@ describe('addedMarker', () => {
     '// @ts-ignore',
     '// @ts-expect-error',
     '// @ts-nocheck',
+    '// Stryker disable',
+    '/* Stryker disable',
   ])('finds the suppression %s at the start of a line', (marker) => {
     expect(addedMarker(`\t${marker} rest`)).toEqual({ kind: 'suppression', marker });
   });
@@ -38,10 +61,13 @@ describe('addedMarker', () => {
   it.each([
     "const marker = 'it.skip(';",
     'run(); // @ts-ignore',
+    'run(); // Stryker disable next-line all',
+    '// Stryker restore all',
     "it('runs', () => {});",
     '/* @ts-ignore */',
     'it.skip.each,',
-    'it.todo("later")',
+    'it.todo,',
+    "const marker = 'it.todo(';",
   ])('finds no marker in %s', (line) => {
     expect(addedMarker(line)).toBeUndefined();
   });
@@ -107,6 +133,10 @@ describe('caseDeclarations', () => {
     "it('unterminated, () => {});",
     "const x = it('later');",
     "it('case ' + suffix, () => {});",
+    "it.todo('later');",
+    'prop(name, [], () => {});',
+    "const x = prop('later', [], () => {});",
+    "it.prop([arbitrary])('curried', () => {});",
   ])('finds no case in %s', (line) => {
     expect(caseDeclarations(line)).toEqual([]);
   });
@@ -184,5 +214,55 @@ describe('caseDeclarations', () => {
 
   it('still finds a case on the line after an incomplete call', () => {
     expect(caseDeclarations("it(\nit('second', () => {});")).toEqual([{ name: 'second', line: 2 }]);
+  });
+
+  it.each([
+    "prop('case', [Schema.String], () => {});",
+    "prop.skip('case', [Schema.String], () => {});",
+    "prop.only('case', [Schema.String], () => {});",
+    "it.prop('case', [Schema.String], () => {});",
+    "it.prop.skip('case', [Schema.String], () => {});",
+    "it.prop.only('case', [Schema.String], () => {});",
+    "it.skip.prop('case', [Schema.String], () => {});",
+    "it.only.prop('case', [Schema.String], () => {});",
+    "test.prop('case', [Schema.String], () => {});",
+    "test.prop.skip('case', [Schema.String], () => {});",
+    "test.prop.only('case', [Schema.String], () => {});",
+    "test.skip.prop('case', [Schema.String], () => {});",
+    "test.only.prop('case', [Schema.String], () => {});",
+    "it.effect.prop('case', [Schema.String], () => Effect.void);",
+    "it.effect.prop.skip('case', [Schema.String], () => Effect.void);",
+    "it.effect.prop.only('case', [Schema.String], () => Effect.void);",
+    "it.effect.skip.prop('case', [Schema.String], () => Effect.void);",
+    "it.effect.only.prop('case', [Schema.String], () => Effect.void);",
+    "it.live.prop('case', [Schema.String], () => Effect.void);",
+    "it.live.prop.skip('case', [Schema.String], () => Effect.void);",
+    "it.live.prop.only('case', [Schema.String], () => Effect.void);",
+    "it.live.skip.prop('case', [Schema.String], () => Effect.void);",
+    "it.live.only.prop('case', [Schema.String], () => Effect.void);",
+    "it.scoped.prop('case', [Schema.String], () => Effect.void);",
+    "it.scoped.prop.skip('case', [Schema.String], () => Effect.void);",
+    "it.scoped.prop.only('case', [Schema.String], () => Effect.void);",
+    "it.scoped.skip.prop('case', [Schema.String], () => Effect.void);",
+    "it.scoped.only.prop('case', [Schema.String], () => Effect.void);",
+    "it.scopedLive.prop('case', [Schema.String], () => Effect.void);",
+    "it.scopedLive.prop.skip('case', [Schema.String], () => Effect.void);",
+    "it.scopedLive.prop.only('case', [Schema.String], () => Effect.void);",
+    "it.scopedLive.skip.prop('case', [Schema.String], () => Effect.void);",
+    "it.scopedLive.only.prop('case', [Schema.String], () => Effect.void);",
+  ])('names the property test case in %s', (line) => {
+    expect(caseDeclarations(line)).toEqual([{ name: 'case', line: 1 }]);
+  });
+
+  it('names a wrapped property test case at the call line', () => {
+    const text = [
+      'it.effect.prop(',
+      "  'wrapped property case',",
+      '  [Schema.String],',
+      '  () => Effect.void,',
+      ');',
+    ].join('\n');
+
+    expect(caseDeclarations(text)).toEqual([{ name: 'wrapped property case', line: 1 }]);
   });
 });

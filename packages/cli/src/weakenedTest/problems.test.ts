@@ -31,6 +31,19 @@ describe('weakenedTestProblems', () => {
     ]);
   });
 
+  it('reports an added todo test as a skip at its current line', () => {
+    const files = [file({ added: [{ line: 6, text: "  it.todo('later');" }] })];
+
+    expect(weakenedTestProblems(files, reference, false)).toEqual([
+      {
+        rule: 'weakened-test',
+        path: 'src/a.test.ts',
+        line: 6,
+        message: 'adds the test skip `it.todo(`; keep the test running',
+      },
+    ]);
+  });
+
   it('reports an added suppression at its current line', () => {
     const files = [file({ current: 'src/a.ts', added: [{ line: 2, text: '// @ts-ignore' }] })];
 
@@ -40,6 +53,24 @@ describe('weakenedTestProblems', () => {
         path: 'src/a.ts',
         line: 2,
         message: 'adds the suppression `// @ts-ignore`; fix the finding instead of hiding it',
+      },
+    ]);
+  });
+
+  it('reports an added Stryker disable comment as a suppression', () => {
+    const files = [
+      file({
+        current: 'src/a.ts',
+        added: [{ line: 5, text: '  // Stryker disable next-line all' }],
+      }),
+    ];
+
+    expect(weakenedTestProblems(files, reference, false)).toEqual([
+      {
+        rule: 'weakened-test',
+        path: 'src/a.ts',
+        line: 5,
+        message: 'adds the suppression `// Stryker disable`; fix the finding instead of hiding it',
       },
     ]);
   });
@@ -67,6 +98,24 @@ describe('weakenedTestProblems', () => {
         rule: 'weakened-test',
         path: 'src/a.test.ts',
         message: deletedMessage('wrapped gone', 3),
+      },
+    ]);
+  });
+
+  it('reports a deleted property test case', () => {
+    const files = [
+      file({
+        baseText:
+          "it('kept', f);\n\nit.effect.prop('holds', [Schema.String], () => Effect.void);\n",
+        currentText: "it('kept', f);\n",
+      }),
+    ];
+
+    expect(weakenedTestProblems(files, reference, false)).toEqual([
+      {
+        rule: 'weakened-test',
+        path: 'src/a.test.ts',
+        message: deletedMessage('holds', 3),
       },
     ]);
   });

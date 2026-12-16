@@ -8,10 +8,13 @@ reasons.
 
 `stomme check` reports three forms of test weakening:
 
-- Adding a test skip (such as `it.skip`, `test.skip`, `describe.skip`, `xit`, `xtest`, `xdescribe`,
-  `.skip.each`, or `@effect/vitest` `.skip` forms).
-- Adding a lint or typecheck suppression (`eslint-disable`, `oxlint-disable`, `@ts-ignore`,
-  `@ts-expect-error`, or `@ts-nocheck`).
+- Adding a test skip (`it.skip`, `test.skip`, `describe.skip`, `suite.skip`, `xit`, `xtest`,
+  `xdescribe`, `.skip.each`, `.todo` forms including `it.todo`, `test.todo`, `describe.todo`,
+  `suite.todo`, and `@effect/vitest` `.todo` forms, `@effect/vitest` `.skip` forms, or property test
+  `.skip` forms such as `prop.skip`, `it.prop.skip`, `it.skip.prop`, `test.prop.skip`,
+  `test.skip.prop`, and `@effect/vitest` `.prop.skip`/`.skip.prop` forms).
+- Adding a lint, typecheck, or mutation-testing suppression (`eslint-disable`, `oxlint-disable`,
+  `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`, `// Stryker disable`, or `/* Stryker disable`).
 - Deleting an existing test case.
 
 Added skips and suppressions are matched by prefix on each trimmed added line. Text that only
@@ -25,9 +28,11 @@ declaration files, hidden folders, and `node_modules`, `vendor`, `target`, `dist
 
 The check identifies each test case by its file path and quoted first-argument name. It matches
 lines starting with standard test calls (`it`, `test`, `xit`, `xtest`, and `.skip`/`.only`
-variants) or `@effect/vitest` calls (`it.effect`, `it.live`, `it.scoped`, `it.scopedLive`, and
-`.skip`/`.only` variants). When the call line ends at `(`, it reads the quoted name from the next
-line. Computed names such as `'case ' + suffix` are ignored.
+variants), `@effect/vitest` calls (`it.effect`, `it.live`, `it.scoped`, `it.scopedLive`, and
+`.skip`/`.only` variants), or property test calls (`prop`, `it.prop`, `test.prop`, `it.effect.prop`,
+`it.live.prop`, `it.scoped.prop`, `it.scopedLive.prop`, and `.skip`/`.only` variants). When the call
+line ends at `(`, it reads the quoted name from the next line. Computed names such as
+`'case ' + suffix` are ignored.
 
 A base test case counts as deleted when no current case in the same file shares its name. One added
 case with the same name elsewhere in the diff exempts one deleted case. Moving a test to another
@@ -70,7 +75,6 @@ new active directives or deleted tests.
 
 Catch these cases in review:
 
-- `it.todo` and `test.todo`.
 - Conditional skips such as `it.skipIf(...)` or `it.runIf(...)`.
 - Multi-line computed names where the operator starts on the next line (the check reads the string
   as the case name, such as `case ` for `it('case '` followed by `+ suffix`).

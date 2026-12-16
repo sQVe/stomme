@@ -13,10 +13,35 @@ export interface CaseDeclaration {
 // The runners of `@effect/vitest`, which the Effect guide requires for Effect tests.
 const effectRunners = ['effect', 'live', 'scoped', 'scopedLive'];
 
+const propertyOwners = ['it', 'test', ...effectRunners.map((runner) => `it.${runner}`)];
+
+const propertySkips = [
+  'prop.skip(',
+  ...propertyOwners.flatMap((owner) => [`${owner}.prop.skip(`, `${owner}.skip.prop(`]),
+];
+
+const propertyCaseStarts = [
+  'prop(',
+  'prop.skip(',
+  'prop.only(',
+  ...propertyOwners.flatMap((owner) => [
+    `${owner}.prop(`,
+    `${owner}.prop.skip(`,
+    `${owner}.prop.only(`,
+    `${owner}.skip.prop(`,
+    `${owner}.only.prop(`,
+  ]),
+];
+
 const skippedTables = ['it', 'test', 'describe', 'suite'].flatMap((runner) => [
   `${runner}.skip.each(`,
   `${runner}.skip.each\``,
 ]);
+
+const todoSkips = [
+  ...['it', 'test', 'describe', 'suite'].map((runner) => `${runner}.todo(`),
+  ...effectRunners.map((runner) => `it.${runner}.todo(`),
+];
 
 const skips = [
   'it.skip(',
@@ -28,6 +53,8 @@ const skips = [
   'xdescribe(',
   ...skippedTables,
   ...effectRunners.map((runner) => `it.${runner}.skip(`),
+  ...propertySkips,
+  ...todoSkips,
 ];
 
 const suppressions = [
@@ -38,6 +65,8 @@ const suppressions = [
   '// @ts-ignore',
   '// @ts-expect-error',
   '// @ts-nocheck',
+  '// Stryker disable',
+  '/* Stryker disable',
 ];
 
 const caseStarts = [
@@ -54,6 +83,7 @@ const caseStarts = [
     `it.${runner}.skip(`,
     `it.${runner}.only(`,
   ]),
+  ...propertyCaseStarts,
 ];
 
 export const addedMarker = (line: string): Marker | undefined => {
