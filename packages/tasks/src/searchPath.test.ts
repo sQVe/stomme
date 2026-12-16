@@ -1,7 +1,7 @@
 import { expect, it } from '@effect/vitest';
 import { ConfigProvider, Effect } from 'effect';
 
-import { searchPath } from './process.ts';
+import { searchPath } from './searchPath.ts';
 
 it.effect('searchPath reads the configured environment provider', () =>
   Effect.gen(function* () {

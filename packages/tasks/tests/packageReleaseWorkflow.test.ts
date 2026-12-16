@@ -7,9 +7,9 @@ import { Effect, Schema } from 'effect';
 import { fileExists, readText } from '../../cli/tests/fileTree.ts';
 import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
-import { searchPath } from '../src/ocrSmoke/process.ts';
 import { runProcess } from '../src/release/runProcess.ts';
 import { repositoryRoot } from '../src/repositoryRoot.ts';
+import { searchPath } from '../src/searchPath.ts';
 import { fakeTool } from './fakeTool.ts';
 
 const workflowFile = '.github/workflows/package-release.yml';

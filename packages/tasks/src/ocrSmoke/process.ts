@@ -1,10 +1,11 @@
-import { Config, Effect, Schema } from 'effect';
+import { Effect, Schema } from 'effect';
 import type { PlatformError, Scope } from 'effect';
 import * as ChildProcess from 'effect/process/ChildProcess';
 import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
 import { processOutputSchema, runProcess } from '../runProcess.ts';
 import type { ProcessOutput } from '../runProcess.ts';
+import { searchPath } from '../searchPath.ts';
 
 export interface OcrInstallation {
   readonly binary: string;
@@ -39,11 +40,6 @@ const runChecked = Effect.fn('runChecked')(function* (
 
   return output;
 });
-
-export const searchPath = Config.String('PATH').pipe(
-  Config.withDefault('/usr/bin:/bin'),
-  Effect.orDie,
-);
 
 const commitDate = '2020-01-01T00:00:00Z';
 

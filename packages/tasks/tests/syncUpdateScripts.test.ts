@@ -8,7 +8,7 @@ import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
 import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
-import { searchPath } from '../src/ocrSmoke/process.ts';
+import { searchPath } from '../src/searchPath.ts';
 import { fakeTool } from './fakeTool.ts';
 import {
   readSyncWorkflow,

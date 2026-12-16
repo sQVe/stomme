@@ -9,7 +9,7 @@ import * as ChildProcess from 'effect/process/ChildProcess';
 
 import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
-import { gitText, isolatedGitEnvironment, searchPath } from '../src/ocrSmoke/process.ts';
+import { gitText, isolatedGitEnvironment } from '../src/ocrSmoke/process.ts';
 import {
   buildReviewRange,
   colocatedTestPath,
@@ -20,6 +20,7 @@ import {
 import { runOcrSmoke } from '../src/ocrSmoke/smoke.ts';
 import { repositoryRoot } from '../src/repositoryRoot.ts';
 import { runProcess } from '../src/runProcess.ts';
+import { searchPath } from '../src/searchPath.ts';
 import { writeExecutable } from './writeExecutable.ts';
 
 interface Change {

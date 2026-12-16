@@ -6,9 +6,9 @@ import { Effect, FileSystem } from 'effect';
 
 import { writeProject } from '../../cli/tests/writeProject.ts';
 import { fakeNpm } from '../tests/fakeNpm.ts';
-import { searchPath } from './ocrSmoke/process.ts';
 import { writePackedPackages } from './release/packedPackages.ts';
 import { renderRuleTable } from './ruleTable.ts';
+import { searchPath } from './searchPath.ts';
 import { runTask } from './task.ts';
 
 const foundationTable = 'foundation/shared/rules.md';

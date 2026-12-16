@@ -3,7 +3,7 @@ import type { PlatformError, Scope } from 'effect';
 import * as ChildProcess from 'effect/process/ChildProcess';
 import { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
-import { searchPath } from '../src/ocrSmoke/process.ts';
+import { searchPath } from '../src/searchPath.ts';
 
 interface ProcessResult {
   exitCode: number;
