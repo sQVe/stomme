@@ -189,12 +189,22 @@ export const exportsOwnClass = (path: string, text: string): boolean =>
   ).test(text);
 
 const fileCaseProblem = (path: string, extensions: ReadonlySet<string>): Problem => {
+  const name = posix.basename(path);
+
+  if (isTest(path)) {
+    return fileProblem(
+      'typescript-file-case',
+      path,
+      `names the file \`${name}\`; use camelCase, or name it after a PascalCase class or component file beside it`,
+    );
+  }
+
   const pascalKind = extensions.has(posix.extname(path)) ? 'one class or component' : 'one class';
 
   return fileProblem(
     'typescript-file-case',
     path,
-    `names the file \`${posix.basename(path)}\`; use camelCase, or PascalCase for a file that exports ${pascalKind}`,
+    `names the file \`${name}\`; use camelCase, or PascalCase for a file that exports ${pascalKind}`,
   );
 };
 

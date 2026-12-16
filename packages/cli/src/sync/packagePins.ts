@@ -16,7 +16,16 @@ interface Broken {
 
 type ParsedManifest = { readonly kind: 'parsed'; readonly manifest: JsonObject } | Broken;
 
-type DependencyFields = { readonly kind: 'read'; readonly fields: readonly JsonObject[] } | Broken;
+type DependencyFieldName = (typeof dependencyFields)[number];
+
+interface DependencyField {
+  readonly field: DependencyFieldName;
+  readonly dependencies: JsonObject;
+}
+
+type DependencyFields =
+  | { readonly kind: 'read'; readonly fields: readonly DependencyField[] }
+  | Broken;
 
 interface PinChange {
   readonly dependencies: JsonObject;
@@ -29,6 +38,7 @@ type PinPlan =
   | {
       readonly kind: 'planned';
       readonly manifest: JsonObject;
+      readonly fields: readonly DependencyField[];
       readonly changes: readonly PinChange[];
     }
   | Broken;
@@ -37,6 +47,8 @@ interface PackagePinProblem {
   readonly kind: 'broken' | 'mismatch';
   readonly message: string;
 }
+
+type CliPinCheck = { readonly kind: 'checked'; readonly problems: PackagePinProblem[] } | Broken;
 
 export const manifestFile = 'package.json';
 
@@ -62,7 +74,7 @@ const parseManifest = (text: string): ParsedManifest => {
 
 // The dependency fields the manifest declares, which are the fields that hold pins.
 const readDependencyFields = (manifest: JsonObject): DependencyFields => {
-  const fields: JsonObject[] = [];
+  const fields: DependencyField[] = [];
 
   for (const field of dependencyFields) {
     const dependencies = manifest[field];
@@ -75,7 +87,7 @@ const readDependencyFields = (manifest: JsonObject): DependencyFields => {
       return { kind: 'broken', reason: `\`${field}\` is not an object` };
     }
 
-    fields.push(dependencies);
+    fields.push({ field, dependencies });
   }
 
   return { kind: 'read', fields };
@@ -91,7 +103,7 @@ const planPins = (manifest: JsonObject, pins: Readonly<Record<string, string>>):
   const changes: PinChange[] = [];
   const pinnedPackages = Object.entries(pins);
 
-  for (const dependencies of read.fields) {
+  for (const { dependencies } of read.fields) {
     for (const [name, pinned] of pinnedPackages) {
       if (!Object.hasOwn(dependencies, name)) {
         continue;
@@ -109,7 +121,7 @@ const planPins = (manifest: JsonObject, pins: Readonly<Record<string, string>>):
     }
   }
 
-  return { kind: 'planned', manifest, changes };
+  return { kind: 'planned', manifest, fields: read.fields, changes };
 };
 
 // Sets each pinned package the project already declares to the release's pin, and adds none.
@@ -140,10 +152,36 @@ export const pinPackages = (
   return { kind: 'changed', text: `${JSON.stringify(plan.manifest, undefined, 2)}\n` };
 };
 
-const mismatchMessage = (name: string, version: string, pinned: string) =>
-  name === cliPackage
-    ? `uses \`${name}\` ${version}; pin it to the exact version ${pinned}`
-    : `uses \`${name}\` ${version}; the pinned version is ${pinned}; run \`stomme sync\``;
+// Reusable workflows read `@sqve/stomme` only from `devDependencies` as an exact version.
+const checkCliPin = (fields: readonly DependencyField[], cliVersion: string): CliPinCheck => {
+  const problems: PackagePinProblem[] = [];
+
+  for (const { field, dependencies } of fields) {
+    if (!Object.hasOwn(dependencies, cliPackage)) {
+      continue;
+    }
+
+    const version = dependencies[cliPackage];
+
+    if (typeof version !== 'string') {
+      return { kind: 'broken', reason: `\`${cliPackage}\` has a version that is not a string` };
+    }
+
+    if (field === 'dependencies') {
+      problems.push({
+        kind: 'mismatch',
+        message: `declares \`${cliPackage}\` under \`dependencies\`; move it to \`devDependencies\` at exact version ${cliVersion}`,
+      });
+    } else if (version !== cliVersion) {
+      problems.push({
+        kind: 'mismatch',
+        message: `uses \`${cliPackage}\` ${version}; pin it to the exact version ${cliVersion}`,
+      });
+    }
+  }
+
+  return { kind: 'checked', problems };
+};
 
 export const inspectPackageManifest = (
   text: string,
@@ -158,16 +196,22 @@ export const inspectPackageManifest = (
 
   // A manifest that parses keeps its private flag even when its dependency fields are broken.
   const privateProject = parsed.manifest.private === true;
-  const plan = planPins(parsed.manifest, { ...pins, [cliPackage]: cliVersion });
+  const plan = planPins(parsed.manifest, pins);
 
   if (plan.kind === 'broken') {
     return { privateProject, problems: [{ kind: 'broken', message: plan.reason }] };
   }
 
-  const problems = plan.changes.map(({ name, version, pinned }): PackagePinProblem => ({
+  const cliCheck = checkCliPin(plan.fields, cliVersion);
+
+  if (cliCheck.kind === 'broken') {
+    return { privateProject, problems: [{ kind: 'broken', message: cliCheck.reason }] };
+  }
+
+  const pinProblems = plan.changes.map(({ name, version, pinned }): PackagePinProblem => ({
     kind: 'mismatch',
-    message: mismatchMessage(name, version, pinned),
+    message: `uses \`${name}\` ${version}; the pinned version is ${pinned}; run \`stomme sync\``,
   }));
 
-  return { privateProject, problems };
+  return { privateProject, problems: [...pinProblems, ...cliCheck.problems] };
 };

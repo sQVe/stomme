@@ -114,8 +114,8 @@ it.each([
     declared: `^${cliVersion}`,
   },
   {
-    name: 'another exact version in dependencies',
-    manifest: { dependencies: { '@sqve/stomme': '0.8.0' } },
+    name: 'another exact version in devDependencies',
+    manifest: { devDependencies: { '@sqve/stomme': '0.8.0' } },
     declared: '0.8.0',
   },
 ])(
@@ -127,6 +127,24 @@ it.each([
       {
         kind: 'mismatch',
         message: `uses \`@sqve/stomme\` ${declared}; pin it to the exact version ${cliVersion}`,
+      },
+    ]);
+  },
+);
+
+it.each([
+  { name: 'the exact running version', version: cliVersion },
+  { name: 'a range', version: `^${cliVersion}` },
+])(
+  'inspectPackageManifest reports @sqve/stomme declared under dependencies with $name',
+  ({ version }) => {
+    const manifest = { dependencies: { '@sqve/stomme': version } };
+    const { problems } = inspectPackageManifest(JSON.stringify(manifest), pins, cliVersion);
+
+    expect(problems).toEqual([
+      {
+        kind: 'mismatch',
+        message: `declares \`@sqve/stomme\` under \`dependencies\`; move it to \`devDependencies\` at exact version ${cliVersion}`,
       },
     ]);
   },
