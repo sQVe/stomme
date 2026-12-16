@@ -70,6 +70,26 @@ it.effect('checkProject reports nothing for a complete project', () =>
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect(
+  'checkProject reports a declared @sqve/stomme that is not the exact running version',
+  () =>
+    Effect.gen(function* () {
+      const manifest = `{"devDependencies":{"@sqve/stomme":"^${fixtureRelease.version}"}}\n`;
+      const problems = yield* check(completeProject, { 'package.json': manifest });
+
+      expect(problems).toEqual([['package.json', 'package-pin']]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('checkProject accepts a declared @sqve/stomme pinned to the exact running version', () =>
+  Effect.gen(function* () {
+    const manifest = `{"devDependencies":{"@sqve/stomme":"${fixtureRelease.version}"}}\n`;
+    const problems = yield* check(completeProject, { 'package.json': manifest });
+
+    expect(problems).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect('checkProject reports a module row that sorts before its predecessor', () =>
   Effect.gen(function* () {
     const problems = yield* checkedProblems({

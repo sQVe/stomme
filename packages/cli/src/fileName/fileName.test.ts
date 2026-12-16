@@ -43,6 +43,30 @@ it.effect('checkFileNames leaves .tsx files to the react layer when it is select
 );
 
 it.effect(
+  'checkFileNames reports invalid .tsx names and accepts PascalCase components and camelCase files when react is selected',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({
+        'src/Button.tsx': 'export const Button = () => null;\n',
+        'src/Button.test.tsx': 'export {};\n',
+        'src/ButtonHover.test.tsx': 'export {};\n',
+        'src/renderHelper.tsx': 'export const renderHelper = () => null;\n',
+        'src/bad_file-name.tsx': 'export {};\n',
+        'src/Missing.test.tsx': 'export {};\n',
+        'src/Card.fixture.tsx': 'export {};\n',
+      });
+
+      const paths = yield* caseProblemPaths(root, ['react']);
+
+      expect(paths).toEqual([
+        'src/Card.fixture.tsx',
+        'src/Missing.test.tsx',
+        'src/bad_file-name.tsx',
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
   'checkFileNames accepts PascalCase .ts components and their tests when effect-ui is selected',
   () =>
     Effect.gen(function* () {
@@ -82,7 +106,7 @@ it.effect(
 
       const paths = yield* caseProblemPaths(root, ['react', 'effect', 'effect-ui']);
 
-      expect(paths).toEqual(['src/bad_name.ts']);
+      expect(paths).toEqual(['src/bad_name.ts', 'src/bad_name.tsx']);
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 

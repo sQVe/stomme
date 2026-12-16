@@ -55,7 +55,8 @@ change reruns the check.
 ### Negative
 
 - The check needs the target branch in the local Git repository, and CI must fetch it.
-- Text matching misses forms that a real parser would see, such as a test name on another line.
+- Text matching misses forms that a real parser would see, such as `it.each` or a name separated
+  from the call line by a comment or blank line.
 - The check cannot record an accepted skip or suppression, so a project must fix the change.
 - Anyone who can label the pull request can approve a deleted case, the author included.
 - A pull request that edits its own workflow can set `GITHUB_EVENT_PATH` and approve its deletions,

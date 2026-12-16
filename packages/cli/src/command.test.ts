@@ -132,6 +132,33 @@ it.effect(
     }).pipe(Effect.provide(services)),
 );
 
+it.effect(
+  'runCommand check reports a drifted vite-plus version and sync pins it when declared',
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const { packagePins } = yield* readRelease;
+      const pinnedVitePlus = packagePins['vite-plus'];
+
+      const manifest = JSON.stringify({
+        devDependencies: { 'vite-plus': `${pinnedVitePlus}-other` },
+      });
+
+      const root = yield* writeProject({ ...completeProject, 'package.json': `${manifest}\n` });
+
+      const before = yield* runCommand(['check'], root);
+      const synced = yield* runCommand(['sync'], root);
+      const after = yield* runCommand(['check'], root);
+      const updated = yield* fileSystem.readFileString(join(root, 'package.json'));
+
+      expect(pinnedVitePlus).toBeDefined();
+      expect(pinPaths(before.lines)).toEqual(['package.json']);
+      expect(synced).toEqual({ exitCode: 0, lines: [] });
+      expect(after).toEqual({ exitCode: 0, lines: [] });
+      expect(JSON.parse(updated)).toEqual({ devDependencies: { 'vite-plus': pinnedVitePlus } });
+    }).pipe(Effect.provide(services)),
+);
+
 it.effect.each([
   { name: 'no command', commandArguments: [] },
   { name: 'an unknown command', commandArguments: ['lint'] },

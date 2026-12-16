@@ -387,3 +387,25 @@ it.effect('groups the npm package with the workflow pins by package name only', 
     expect(groups.map(matchKeys), presetPath).toEqual([['matchPackageNames']]);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+const pinnedBySync: readonly Update[] = [
+  '@sqve/stomme-style',
+  '@sqve/mutation',
+  'vite-plus',
+].flatMap((packageName) =>
+  ['npm', 'bun'].map((manager) => ({
+    name: `${packageName} (${manager})`,
+    manager,
+    packageName,
+    file: 'package.json',
+  })),
+);
+
+it.effect.each(pinnedBySync)('disables Renovate updates for $name', (update) =>
+  Effect.gen(function* () {
+    const { packageRules } = yield* readPreset();
+    const settings = settingsFor(packageRules, update);
+
+    expect(settings.enabled, presetPath).toBe(false);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);

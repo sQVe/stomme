@@ -90,7 +90,7 @@ export const checkProject = Effect.fn('checkProject')(function* (
   const installation = yield* readInstallation(root);
   const config = installation.kind === 'valid' ? installation.config : undefined;
   const syncedProblems = config === undefined ? [] : yield* checkSynced(root, config, release);
-  const manifest = yield* checkPackageManifest(root, release.packagePins);
+  const manifest = yield* checkPackageManifest(root, release.packagePins, release.version);
   const requiredPartProblems = yield* checkRequiredParts(root, manifest.privateProject);
   const adrProblems = yield* checkAdrs(root, adrFolder);
   const roleProblems = config === undefined ? [] : yield* checkRoles(root, config.roles);

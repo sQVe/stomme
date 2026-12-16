@@ -110,4 +110,79 @@ describe('caseDeclarations', () => {
   ])('finds no case in %s', (line) => {
     expect(caseDeclarations(line)).toEqual([]);
   });
+
+  it.each([
+    {
+      name: 'single-quoted wrapped name',
+      text: "it(\n  'wrapped case',\n  () => {},\n);",
+      expected: 'wrapped case',
+    },
+    {
+      name: 'double-quoted wrapped name in it.effect',
+      text: 'it.effect(\n  "wrapped \\"effect\\" case",\n  () => Effect.void,\n);',
+      expected: 'wrapped "effect" case',
+    },
+    {
+      name: 'wrapped name with trailing comment',
+      text: "it.live(\n  'wrapped case' /* note */,\n  () => Effect.void,\n);",
+      expected: 'wrapped case',
+    },
+    {
+      name: 'wrapped name with CRLF line endings',
+      text: "it.effect(\r\n  'wrapped case',\r\n  () => Effect.void,\r\n);",
+      expected: 'wrapped case',
+    },
+    {
+      name: 'wrapped name on the last line of the file',
+      text: "it.effect(\n  'wrapped case'",
+      expected: 'wrapped case',
+    },
+  ])('names a case with a $name at the call line', ({ text, expected }) => {
+    expect(caseDeclarations(text)).toEqual([{ name: expected, line: 1 }]);
+  });
+
+  it('names a wrapped case followed by another case on a later line', () => {
+    const text = [
+      'it.effect(',
+      "  'first wrapped case',",
+      '  () => Effect.void,',
+      ');',
+      '',
+      "it('second case', () => {});",
+    ].join('\n');
+
+    expect(caseDeclarations(text)).toEqual([
+      { name: 'first wrapped case', line: 1 },
+      { name: 'second case', line: 6 },
+    ]);
+  });
+
+  it.each([
+    { name: 'a computed wrapped name', text: "it(\n  'case ' + suffix,\n  () => {},\n);" },
+    {
+      name: 'a computed wrapped name after an inline comment',
+      text: "it(\n  'case ' /* note */ + suffix,\n  () => {},\n);",
+    },
+    {
+      name: 'a computed single-line name after an inline comment',
+      text: "it('case ' /* note */ + suffix, () => {});",
+    },
+    {
+      name: 'an identifier wrapped name',
+      text: 'it.effect(\n  caseName,\n  () => Effect.void,\n);',
+    },
+    { name: 'a template wrapped name', text: 'it(\n  `template`,\n  () => {},\n);' },
+    { name: 'a blank line before the wrapped name', text: "it(\n\n  'too far',\n  () => {},\n);" },
+    {
+      name: 'a comment on the call line before the wrapped name',
+      text: "it( // note\n  'after comment',\n  () => {},\n);",
+    },
+    { name: 'a call line at end of file', text: 'it.effect(' },
+  ])('ignores $name', ({ text }) => {
+    expect(caseDeclarations(text)).toEqual([]);
+  });
+
+  it('still finds a case on the line after an incomplete call', () => {
+    expect(caseDeclarations("it(\nit('second', () => {});")).toEqual([{ name: 'second', line: 2 }]);
+  });
 });

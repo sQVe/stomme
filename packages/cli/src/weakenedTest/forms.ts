@@ -71,14 +71,29 @@ export const addedMarker = (line: string): Marker | undefined => {
 
 const quotes = new Set(["'", '"']);
 
-// A `/` after a string starts a comment, since a string cannot be divided.
-const argumentEnds = new Set(['', ',', ')', '/']);
+const argumentEnds = new Set(['', ',', ')']);
 
-// The quoted first argument after the first `(`. A backslash escapes the next character. A
+// Skips trailing whitespace and inline comments on the same line after a quoted argument.
+const nextToken = (rest: string): string => {
+  let remaining = rest.trimStart();
+
+  while (remaining.startsWith('/*')) {
+    const close = remaining.indexOf('*/', 2);
+
+    if (close === -1) {
+      return '';
+    }
+
+    remaining = remaining.slice(close + 2).trimStart();
+  }
+
+  return remaining.startsWith('//') ? '' : (remaining[0] ?? '');
+};
+
+// A quoted string literal at the start of an argument. A backslash escapes the next character. A
 // computed argument names no case, so the quote must end the argument or the line.
-const caseName = (trimmed: string): string | undefined => {
-  const rest = trimmed.slice(trimmed.indexOf('(') + 1).trimStart();
-  const quote = rest[0] ?? '';
+const quotedArgument = (argument: string): string | undefined => {
+  const quote = argument[0] ?? '';
 
   if (!quotes.has(quote)) {
     return undefined;
@@ -86,18 +101,18 @@ const caseName = (trimmed: string): string | undefined => {
 
   let name = '';
 
-  for (let index = 1; index < rest.length; index += 1) {
-    const character = rest[index] ?? '';
+  for (let index = 1; index < argument.length; index += 1) {
+    const character = argument[index] ?? '';
 
     if (character === quote) {
-      const after = rest.slice(index + 1).trimStart()[0] ?? '';
+      const after = nextToken(argument.slice(index + 1));
 
       return argumentEnds.has(after) ? name : undefined;
     }
 
     if (character === '\\') {
       index += 1;
-      name += rest[index] ?? '';
+      name += argument[index] ?? '';
     } else {
       name += character;
     }
@@ -106,14 +121,24 @@ const caseName = (trimmed: string): string | undefined => {
   return undefined;
 };
 
+// The quoted first argument after the first `(`, or on the next line when the call line ends at
+// the opening parenthesis.
+const caseName = (trimmed: string, nextLine: string | undefined): string | undefined => {
+  const rest = trimmed.slice(trimmed.indexOf('(') + 1).trimStart();
+  const argument = rest === '' ? (nextLine?.trim() ?? '') : rest;
+
+  return quotedArgument(argument);
+};
+
 export const caseDeclarations = (text: string): CaseDeclaration[] => {
   const declarations: CaseDeclaration[] = [];
+  const lines = text.split('\n');
 
-  for (const [index, line] of text.split('\n').entries()) {
+  for (const [index, line] of lines.entries()) {
     const trimmed = line.trim();
 
     const name = caseStarts.some((start) => trimmed.startsWith(start))
-      ? caseName(trimmed)
+      ? caseName(trimmed, lines[index + 1])
       : undefined;
 
     if (name !== undefined) {

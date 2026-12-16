@@ -54,6 +54,23 @@ describe('weakenedTestProblems', () => {
     ]);
   });
 
+  it('reports a deleted case whose name was wrapped to the next line', () => {
+    const files = [
+      file({
+        baseText: "it('kept', f);\n\nit.effect(\n  'wrapped gone',\n  () => Effect.void,\n);\n",
+        currentText: "it('kept', f);\n",
+      }),
+    ];
+
+    expect(weakenedTestProblems(files, reference, false)).toEqual([
+      {
+        rule: 'weakened-test',
+        path: 'src/a.test.ts',
+        message: deletedMessage('wrapped gone', 3),
+      },
+    ]);
+  });
+
   it('reports a case whose file was deleted', () => {
     const files = [file({ baseText: "it('gone', f);\n", currentText: undefined })];
 
