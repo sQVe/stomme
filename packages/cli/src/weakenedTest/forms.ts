@@ -6,6 +6,7 @@ export interface Marker {
 }
 
 export interface CaseDeclaration {
+  readonly kind: 'example' | 'property';
   readonly name: string;
   readonly line: number;
 }
@@ -71,7 +72,7 @@ const suppressions = [
 // be a newline, so a directive also starts an unindented line.
 const strykerDisable = /^(?:\s*\/[/*]\s?)?Stryker disable(?=\s|$)/u;
 
-const caseStarts = [
+const exampleCaseStarts = [
   'it(',
   'test(',
   'it.skip(',
@@ -85,8 +86,9 @@ const caseStarts = [
     `it.${runner}.skip(`,
     `it.${runner}.only(`,
   ]),
-  ...propertyOwners.flatMap((owner) => propertyCalls(owner)),
 ];
+
+const propertyCaseStarts = propertyOwners.flatMap((owner) => propertyCalls(owner));
 
 export const addedMarker = (line: string): Marker | undefined => {
   const trimmed = line.trim();
@@ -170,21 +172,33 @@ const testFile = /\.(?:test|spec)\.[cm]?tsx?$/u;
 const holdsTests = (text: string, path: string): boolean =>
   testFile.test(path) || text.includes('@effect/vitest');
 
+const caseKind = (
+  trimmed: string,
+  propertyStarts: readonly string[],
+): CaseDeclaration['kind'] | undefined => {
+  if (propertyStarts.some((start) => trimmed.startsWith(start))) {
+    return 'property';
+  }
+
+  return exampleCaseStarts.some((start) => trimmed.startsWith(start)) ? 'example' : undefined;
+};
+
 export const caseDeclarations = (text: string, path: string): CaseDeclaration[] => {
   const declarations: CaseDeclaration[] = [];
   const lines = text.split('\n');
 
-  const starts = holdsTests(text, path) ? [...caseStarts, ...barePropertyCaseStarts] : caseStarts;
+  const propertyStarts = holdsTests(text, path)
+    ? [...propertyCaseStarts, ...barePropertyCaseStarts]
+    : propertyCaseStarts;
 
   for (const [index, line] of lines.entries()) {
     const trimmed = line.trim();
 
-    const name = starts.some((start) => trimmed.startsWith(start))
-      ? caseName(trimmed, lines[index + 1])
-      : undefined;
+    const kind = caseKind(trimmed, propertyStarts);
+    const name = kind === undefined ? undefined : caseName(trimmed, lines[index + 1]);
 
-    if (name !== undefined) {
-      declarations.push({ name, line: index + 1 });
+    if (kind !== undefined && name !== undefined) {
+      declarations.push({ kind, name, line: index + 1 });
     }
   }
 

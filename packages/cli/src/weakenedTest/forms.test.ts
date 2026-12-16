@@ -111,13 +111,15 @@ describe('caseDeclarations', () => {
     "it.effect.only('case', () => Effect.void);",
     "it('case' /* note */, () => {});",
   ])('names the case in %s', (line) => {
-    expect(caseDeclarations(line, 'src/a.test.ts')).toEqual([{ name: 'case', line: 1 }]);
+    expect(caseDeclarations(line, 'src/a.test.ts')).toEqual([
+      { kind: 'example', name: 'case', line: 1 },
+    ]);
   });
 
   it('names a case whose arguments continue on the next line', () => {
     expect(caseDeclarations("it('first'\nit('second')", 'src/a.test.ts')).toEqual([
-      { name: 'first', line: 1 },
-      { name: 'second', line: 2 },
+      { kind: 'example', name: 'first', line: 1 },
+      { kind: 'example', name: 'second', line: 2 },
     ]);
   });
 
@@ -135,14 +137,14 @@ describe('caseDeclarations', () => {
     ].join('\n');
 
     expect(caseDeclarations(text, 'src/a.test.ts')).toEqual([
-      { name: 'runs', line: 1 },
-      { name: 'adds "one"', line: 3 },
-      { name: 'skipped', line: 4 },
-      { name: 'only', line: 5 },
-      { name: 'only test', line: 6 },
-      { name: 'skipped test', line: 7 },
-      { name: 'x', line: 8 },
-      { name: 'xt', line: 9 },
+      { kind: 'example', name: 'runs', line: 1 },
+      { kind: 'example', name: 'adds "one"', line: 3 },
+      { kind: 'example', name: 'skipped', line: 4 },
+      { kind: 'example', name: 'only', line: 5 },
+      { kind: 'example', name: 'only test', line: 6 },
+      { kind: 'example', name: 'skipped test', line: 7 },
+      { kind: 'example', name: 'x', line: 8 },
+      { kind: 'example', name: 'xt', line: 9 },
     ]);
   });
 
@@ -189,7 +191,9 @@ describe('caseDeclarations', () => {
       expected: 'wrapped case',
     },
   ])('names a case with a $name at the call line', ({ text, expected }) => {
-    expect(caseDeclarations(text, 'src/a.test.ts')).toEqual([{ name: expected, line: 1 }]);
+    expect(caseDeclarations(text, 'src/a.test.ts')).toEqual([
+      { kind: 'example', name: expected, line: 1 },
+    ]);
   });
 
   it('names a wrapped case followed by another case on a later line', () => {
@@ -203,8 +207,8 @@ describe('caseDeclarations', () => {
     ].join('\n');
 
     expect(caseDeclarations(text, 'src/a.test.ts')).toEqual([
-      { name: 'first wrapped case', line: 1 },
-      { name: 'second case', line: 6 },
+      { kind: 'example', name: 'first wrapped case', line: 1 },
+      { kind: 'example', name: 'second case', line: 6 },
     ]);
   });
 
@@ -235,7 +239,7 @@ describe('caseDeclarations', () => {
 
   it('still finds a case on the line after an incomplete call', () => {
     expect(caseDeclarations("it(\nit('second', () => {});", 'src/a.test.ts')).toEqual([
-      { name: 'second', line: 2 },
+      { kind: 'example', name: 'second', line: 2 },
     ]);
   });
 
@@ -271,7 +275,9 @@ describe('caseDeclarations', () => {
     "it.scopedLive.skip.prop('case', [Schema.String], () => Effect.void);",
     "it.scopedLive.only.prop('case', [Schema.String], () => Effect.void);",
   ])('names the property test case in %s', (line) => {
-    expect(caseDeclarations(line, 'src/a.test.ts')).toEqual([{ name: 'case', line: 1 }]);
+    expect(caseDeclarations(line, 'src/a.test.ts')).toEqual([
+      { kind: 'property', name: 'case', line: 1 },
+    ]);
   });
 
   it.each([
@@ -281,7 +287,7 @@ describe('caseDeclarations', () => {
     "effect.prop('case', [Schema.String], () => Effect.void);",
     "live.prop('case', [Schema.String], () => Effect.void);",
   ])('names the case in %s only in a test file or beside @effect/vitest', (line) => {
-    const declared = [{ name: 'case', line: 1 }];
+    const declared = [{ kind: 'property', name: 'case', line: 1 }];
 
     expect(caseDeclarations(line, 'src/a.test.ts')).toEqual(declared);
     expect(caseDeclarations(line, 'src/a.spec.tsx')).toEqual(declared);
@@ -299,7 +305,7 @@ describe('caseDeclarations', () => {
     ].join('\n');
 
     expect(caseDeclarations(text, 'src/a.test.ts')).toEqual([
-      { name: 'wrapped property case', line: 1 },
+      { kind: 'property', name: 'wrapped property case', line: 1 },
     ]);
   });
 });

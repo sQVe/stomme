@@ -42,6 +42,9 @@ A base test case counts as deleted when no current case in the same file shares 
 case with the same name elsewhere in the diff exempts one deleted case. Moving a test to another
 file passes, while renaming a test counts as a deletion.
 
+Property tests and other tests count apart. Replacing one with the other counts as a deletion, even
+when the name stays.
+
 ## Approving a deleted case
 
 When a pull request removes a behavior and its tests, add the `stomme:deleted-tests` label to the

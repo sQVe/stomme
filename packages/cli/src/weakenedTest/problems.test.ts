@@ -123,6 +123,49 @@ describe('weakenedTestProblems', () => {
     expect(weakenedTestProblems(files, reference, false)).toEqual([]);
   });
 
+  it.each([
+    ["it('holds', f);", "prop('holds', value);"],
+    ["it('holds', f);", "it.prop('holds', [], f, { skip: true });"],
+    ["it.prop('holds', [], f);", "it('holds', f);"],
+  ])('reports %s as deleted when %s takes its name', (baseText, currentText) => {
+    const files = [file({ baseText, currentText })];
+
+    expect(weakenedTestProblems(files, reference, false)).toMatchObject([
+      { rule: 'weakened-test', path: 'src/a.test.ts' },
+    ]);
+  });
+
+  it('reports a deleted test when a plain file starts to name @effect/vitest', () => {
+    const helper = "prop('holds', value);\n";
+
+    const files = [
+      file({ baseText: "it('holds', f);\n", currentText: '' }),
+      file({
+        base: 'src/ui.ts',
+        current: 'src/ui.ts',
+        baseText: helper,
+        currentText: `// @effect/vitest\n${helper}`,
+      }),
+    ];
+
+    expect(weakenedTestProblems(files, reference, false)).toMatchObject([
+      { rule: 'weakened-test', path: 'src/a.test.ts' },
+    ]);
+  });
+
+  it('accepts a property test moved to another file and runner', () => {
+    const files = [
+      file({ baseText: "it.prop('moved', [], f);\n", currentText: '' }),
+      file({
+        base: 'src/b.test.ts',
+        current: 'src/b.test.ts',
+        currentText: "it.effect.prop('moved', [], f);\n",
+      }),
+    ];
+
+    expect(weakenedTestProblems(files, reference, false)).toEqual([]);
+  });
+
   it('reports a case whose file was deleted', () => {
     const files = [file({ baseText: "it('gone', f);\n", currentText: undefined })];
 
