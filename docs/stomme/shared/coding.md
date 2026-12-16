@@ -62,8 +62,8 @@ Follow [ADR 0009](./adr/0009-advisory-review-signals.md) for size review signals
 - Give each statement one job. Split a line that computes a value and also decides what to do with
   it.
 - Assign call chains and ternaries to named variables before using them in arguments, conditions,
-  templates, or literals. A chain that builds a view tree from a builder that a layer names may
-  stay inline as an argument.
+  templates, or literals. A chain that builds a view tree with a builder named by a layer may stay
+  inline as an argument.
 - Spread a ternary only for an optional property: `...(model === undefined ? {} : { model })`.
 - Build lists with optional items step by step: `push` each in its own `if`, or spread a helper
   returning `[]` when absent.
@@ -89,9 +89,9 @@ Follow [ADR 0007](./adr/0007-test-placement-and-fakes.md) for test placement and
 - When code must refuse, assert the error and that nothing else changed.
 - Do not assert inside a fake or callback whose errors the production code may catch. Record the
   value and assert after the call.
-- Before refactoring, reuse existing coverage or add a characterization test of observable behavior
-  that passes before and after. Do not force a failing test. For a rename, also check strings,
-  docs, and serialized names.
+- Before refactoring, reuse existing tests or add a test of observable behavior that passes before
+  and after. Do not force a failing test. For a rename, also check strings, docs, and serialized
+  names.
 
 ## Decide when a module gets a property test
 

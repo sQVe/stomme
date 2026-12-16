@@ -39,8 +39,8 @@ wins (for example, `effect-test-run` forbids `layer()` and whole-service `layerT
   - When a pipe step passed to `Effect.fn` changes the success or error type (such as
     `Effect.catchTag`), annotate the exported constant with its function type instead.
   - Annotate non-generator Effect functions with `Effect.Effect<Value, Error, Services>`.
-  - Pass pipe steps after the generator argument to `Effect.fn`. Each step receives the previous
-    result and original arguments; wrap steps that accept extra arguments as
+  - Pass pipe steps to `Effect.fn` after the generator argument. Each step receives the previous
+    result and original arguments. Wrap steps that accept extra arguments as
     `(effect) => step(effect)`.
   - Use `Effect.gen` only inline.
 - `effect-run-edge`: Run an `Effect` only in an entry point or an individual test. Other
@@ -55,7 +55,7 @@ wins (for example, `effect-test-run` forbids `layer()` and whole-service `layerT
 
 ## Errors
 
-- `effect-tagged-error`: Make every failure a caller branches on its own `Schema.TaggedError`
+- `effect-tagged-error`: Define each failure a caller branches on as its own `Schema.TaggedError`
   class in the error channel so it can cross serialization boundaries.
   - Use `Schema.Defect()` for a field that stores an unknown cause.
   - Keep failed platform operations as the platform's own error unless a caller branches on a
@@ -79,8 +79,8 @@ wins (for example, `effect-test-run` forbids `layer()` and whole-service `layerT
     path (such as `"myapp/db/Database"`), with the live implementation in `static readonly layer`.
   - When a service declares a port implemented by a separate adapter module, that adapter may
     define and export the live layer.
-- `effect-provide-entry`: The entry point provides all layers once. A layer that requires `effect`
-  may replace this rule in the `ui` and `app` roles.
+- `effect-provide-entry`: The entry point provides all layers once. A framework layer that requires
+  `effect` may replace this rule in the `ui` and `app` roles.
 
 ## Tests
 
