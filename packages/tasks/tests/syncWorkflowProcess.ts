@@ -3,6 +3,8 @@ import type { PlatformError, Scope } from 'effect';
 import * as ChildProcess from 'effect/process/ChildProcess';
 import { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
+import { searchPath } from '../src/ocrSmoke/process.ts';
+
 interface ProcessResult {
   exitCode: number;
   stdout: string;
@@ -22,7 +24,7 @@ export const runWorkflowProcess = Effect.fn('runWorkflowProcess')(function* (
   const command = ChildProcess.make(program, argumentsList, {
     cwd: directory,
     env: {
-      PATH: process.env.PATH ?? '/usr/bin:/bin',
+      PATH: yield* searchPath,
       GIT_CONFIG_GLOBAL: '/dev/null',
       GIT_CONFIG_NOSYSTEM: '1',
       GIT_ALLOW_PROTOCOL: 'file',

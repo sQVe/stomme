@@ -8,6 +8,7 @@ import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
 import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
+import { searchPath } from '../src/ocrSmoke/process.ts';
 import { fakeTool } from './fakeTool.ts';
 import {
   readSyncWorkflow,
@@ -243,7 +244,7 @@ const installPinnedStomme = Effect.fn('installPinnedStomme')(function* (
   const log = join(state, 'npm');
 
   const run = yield* runScript(root, script, {
-    PATH: [dirname(npm), process.env.PATH].join(delimiter),
+    PATH: [dirname(npm), yield* searchPath].join(delimiter),
     RUNNER_TEMP: join(state, 'temporary'),
     GITHUB_PATH: join(state, 'path'),
     NPM_LOG: log,

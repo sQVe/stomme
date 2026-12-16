@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Config, Effect, Option } from 'effect';
 
 import { checkAdrs, hasAdrIndex } from '../src/adr/adr.ts';
 import { checkProject } from '../src/checkProject.ts';
@@ -21,8 +21,10 @@ import { repositoryRoot } from './repositoryRoot.ts';
 it.effect('stomme passes its own check', () =>
   Effect.gen(function* () {
     const release = yield* readRelease;
-    const target = targetBranch(undefined, process.env['GITHUB_BASE_REF']);
-    const approved = yield* readDeletionApproval(process.env['GITHUB_EVENT_PATH']);
+    const baseRef = yield* Config.option(Config.String('GITHUB_BASE_REF'));
+    const eventPath = yield* Config.option(Config.String('GITHUB_EVENT_PATH'));
+    const target = targetBranch(undefined, Option.getOrUndefined(baseRef));
+    const approved = yield* readDeletionApproval(Option.getOrUndefined(eventPath));
     const problems = yield* checkProject(repositoryRoot, release, target, approved);
 
     expect(problems).toEqual([]);

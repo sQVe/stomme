@@ -7,6 +7,7 @@ import { Effect, FileSystem } from 'effect';
 
 import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
+import { searchPath } from '../src/ocrSmoke/process.ts';
 import {
   readSyncWorkflow,
   stepScript,
@@ -62,7 +63,7 @@ const prepareRepositories = Effect.fn('prepareRepositories')(function* () {
   yield* git(repositoryDirectory, ['push', '--quiet', remote, `HEAD:${updateBranch}`]);
 
   const environment = {
-    PATH: `${bin}:${process.env.PATH ?? '/usr/bin:/bin'}`,
+    PATH: `${bin}:${yield* searchPath}`,
     GIT_CONFIG_GLOBAL: gitConfig,
     REPOSITORY: repository,
     EXPECTED_SHA: base,

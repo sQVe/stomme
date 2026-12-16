@@ -7,6 +7,7 @@ import { Effect, Schema } from 'effect';
 import { fileExists, readText } from '../../cli/tests/fileTree.ts';
 import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
+import { searchPath } from '../src/ocrSmoke/process.ts';
 import { runProcess } from '../src/release/runProcess.ts';
 import { repositoryRoot } from '../src/repositoryRoot.ts';
 import { fakeTool } from './fakeTool.ts';
@@ -39,7 +40,7 @@ const pack = Effect.fn('pack')(function* (gitBody: string) {
   const folder = yield* writeProject({ outputs: '' });
   const git = yield* fakeTool(gitBody, 'git');
   const pnpm = yield* fakeTool('printf "%s\\n" "$*" > packed', 'pnpm');
-  const toolPath = [dirname(git), dirname(pnpm), process.env.PATH ?? ''].join(delimiter);
+  const toolPath = [dirname(git), dirname(pnpm), yield* searchPath].join(delimiter);
   const script = stepScript(workflow, 'Pack the release');
 
   const result = yield* runStep(script, folder, {
@@ -177,7 +178,7 @@ it.effect(
       const folder = yield* writeProject({});
       const gh = yield* fakeTool('if [ "$2" = view ]; then exit 1; fi\nprintf "%s\\n" "$*"', 'gh');
       const jq = yield* fakeTool('exit 0', 'jq');
-      const toolPath = [dirname(gh), dirname(jq), process.env.PATH ?? ''].join(delimiter);
+      const toolPath = [dirname(gh), dirname(jq), yield* searchPath].join(delimiter);
       const script = stepScript(workflow, 'Create the GitHub Release');
 
       const result = yield* runStep(script, folder, {
@@ -207,7 +208,7 @@ esac`,
     'npm',
   );
 
-  const toolPath = [dirname(jq), dirname(npm), process.env.PATH ?? ''].join(delimiter);
+  const toolPath = [dirname(jq), dirname(npm), yield* searchPath].join(delimiter);
 
   const script = stepScript(workflow, 'Publish the gated tarballs');
   const result = yield* runStep(script, tarballs, { PATH: toolPath });
@@ -286,7 +287,7 @@ it.effect(
 
       const folder = yield* writeProject(files);
       const changeset = yield* fakeTool('[ "$1" = version ] && touch versioned', 'changeset');
-      const toolPath = [dirname(changeset), process.env.PATH ?? ''].join(delimiter);
+      const toolPath = [dirname(changeset), yield* searchPath].join(delimiter);
 
       const result = yield* runProcess('pnpm', ['run', 'changeset:version'], {
         cwd: folder,

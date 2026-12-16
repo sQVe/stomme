@@ -114,6 +114,40 @@ it.effect('initProject with the effect layer makes Effect suggestions fail the t
   }).pipe(Effect.provide(services)),
 );
 
+it.effect(
+  'initProject with the effect layer fails the type-check on globals an Effect service covers',
+  () =>
+    Effect.gen(function* () {
+      const files = yield* inFolder({}, (root, release) =>
+        Effect.gen(function* () {
+          yield* initProject(root, { name: 'demo', layers: ['effect'] }, release);
+
+          return yield* textsIn(root);
+        }),
+      );
+
+      const tsconfig: unknown = JSON.parse(files['tsconfig.json'] ?? '{}');
+
+      const globals = ['Console', 'Date', 'Fetch', 'Random', 'Timers'].map(
+        (name) => `global${name}`,
+      );
+
+      const severities = [...globals, 'processEnv'].flatMap((name) => [
+        [name, 'error'],
+        [`${name}InEffect`, 'error'],
+      ]);
+
+      expect(tsconfig).toHaveProperty(
+        'compilerOptions.plugins.0.diagnosticSeverity',
+        expect.objectContaining({
+          ...Object.fromEntries(severities),
+          preferSchemaTaggedError: 'error',
+          unstableApiUsage: 'off',
+        }),
+      );
+    }).pipe(Effect.provide(services)),
+);
+
 it.effect('initProject adds the effectUi preset to vite.config.ts only with effect-ui', () =>
   Effect.gen(function* () {
     const withEffectUi = yield* inFolder({}, (root, release) =>

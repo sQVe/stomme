@@ -6,6 +6,7 @@ import { Effect, FileSystem } from 'effect';
 
 import { writeProject } from '../../cli/tests/writeProject.ts';
 import { fakeNpm } from '../tests/fakeNpm.ts';
+import { searchPath } from './ocrSmoke/process.ts';
 import { writePackedPackages } from './release/packedPackages.ts';
 import { renderRuleTable } from './ruleTable.ts';
 import { runTask } from './task.ts';
@@ -171,7 +172,7 @@ const runRelease = Effect.fn('runRelease')(function* (
   );
 
   const npm = yield* fakeNpm(published);
-  const toolPath = [dirname(npm), process.env.PATH ?? ''].join(delimiter);
+  const toolPath = [dirname(npm), yield* searchPath].join(delimiter);
 
   vi.stubEnv('PATH', toolPath);
 
