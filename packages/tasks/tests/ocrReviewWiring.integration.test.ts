@@ -106,7 +106,7 @@ it.effect('exposes provider settings as reusable workflow inputs with the curren
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect('leaves the provider extra body unset when a caller passes an empty value', () =>
+it.effect('applies caller provider settings and leaves extra body unset when empty', () =>
   Effect.gen(function* () {
     const root = yield* writeProject({});
     const script = yield* shellScript('Configure OCR');
@@ -116,14 +116,43 @@ it.effect('leaves the provider extra body unset when a caller passes an empty va
     const result = yield* runShell(root, script, {
       OCR_EXTRA_BODY: '',
       OCR_LLM_MODEL: 'gpt-6.2-sol',
+      OCR_LLM_PROTOCOL: 'openai-responses',
       OCR_LLM_URL: 'https://api.openai.com/v1',
       OCR_NO_UPDATE: '1',
     });
 
-    const commands = yield* readOutput(root, 'commands');
+    const commands = (yield* readOutput(root, 'commands')).trim().split('\n');
 
     expect(result.exitCode, result.stderr).toBe(0);
-    expect(commands).not.toContain('llm.extra_body');
+    expect(commands).toContain('config set llm.url https://api.openai.com/v1');
+    expect(commands).toContain('config set llm.model gpt-6.2-sol');
+    expect(commands).toContain('config set llm.protocol openai-responses');
+    expect(commands.some((line) => line.includes('llm.extra_body'))).toBe(false);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('writes provider extra body when a caller passes a non-empty value', () =>
+  Effect.gen(function* () {
+    const root = yield* writeProject({});
+    const script = yield* shellScript('Configure OCR');
+
+    yield* writeExecutable(join(root, 'bin/ocr'), '#!/bin/sh\nprintf "%s\\n" "$*" >> commands\n');
+
+    const result = yield* runShell(root, script, {
+      OCR_EXTRA_BODY: '{"thinking": {"type": "disabled"}}',
+      OCR_LLM_MODEL: 'morph-dsv41flash-1017',
+      OCR_LLM_PROTOCOL: 'openai',
+      OCR_LLM_URL: 'https://api.morphllm.com/v1',
+      OCR_NO_UPDATE: '1',
+    });
+
+    const commands = (yield* readOutput(root, 'commands')).trim().split('\n');
+
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(commands).toContain('config set llm.url https://api.morphllm.com/v1');
+    expect(commands).toContain('config set llm.model morph-dsv41flash-1017');
+    expect(commands).toContain('config set llm.protocol openai');
+    expect(commands).toContain('config set llm.extra_body {"thinking": {"type": "disabled"}}');
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
