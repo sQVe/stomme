@@ -12,10 +12,9 @@
 Manual reviewers check a pull request against the rules they remember. A review bot checks the same
 rules consistently, but separate copies of those rules drift away from the coding guides.
 
-Open Code Review (OCR) reviews a diff using one rule file of path globs and rule text, applying the
-first matching entry per file. stomme already generates a project's coding guides from one
-foundation based on the layers and roles in `stomme.toml`, so the review rules follow the same
-selection.
+Open Code Review (OCR) reviews a diff using one rule file of path globs and rule text. It applies
+the first matching entry per file. stomme already generates a project's coding guides from the
+layers and roles in `stomme.toml`, so review rules follow the same selection.
 
 ## Decision
 
@@ -32,10 +31,10 @@ review as a required coverage check whose findings stay advisory.
 - For consumer projects, the workflow installs only the exact `@sqve/stomme` version declared in
   `package.json` outside the checkout ([ADR 0020](./0020-npm-distribution.md)). No step executes
   code from the pull request or its dependencies.
-- stomme's own callers set `workspace-cli`, checking out the pull request's base commit to classify
-  reviews with that commit's CLI.
+- stomme's own callers set `workspace-cli`. The job checks out the pull request's base commit and
+  classifies reviews with that commit's CLI.
 - Pull request runs read the rule file from the merge commit checkout with full history so Git can
-  find the merge base. Public repositories drop checkout credentials after cloning; private
+  find the merge base. Public repositories drop checkout credentials after cloning. Private
   repositories keep them for later fetches.
 - Fork pull requests receive no secrets and are not supported.
 - The workflow trusts anyone who can push to the repository, because a branch pusher can edit the
@@ -45,20 +44,20 @@ review as a required coverage check whose findings stay advisory.
 ### Review once
 
 - OCR reviews a pull request once from its merge base. A complete review that posts its summary
-  adds the `ocr-reviewed` label, and later pushes pass the required check without calling the model
+  adds the `ocr-reviewed` label. Later pushes pass the required check without calling the model
   again.
-- Re-run the job on the current head, or remove the `ocr-reviewed` label to request a review on the
-  next push. A partial or failed review leaves the label unchanged.
+- To request another review, re-run the job on the current head, or remove the `ocr-reviewed` label
+  before the next push. A partial or failed review leaves the label unchanged.
 - Reviews queue per pull request so a push during a review sees the label once the review finishes.
-  GitHub keeps only one pending run in the group; re-run the job for the latest head if an older
+  GitHub keeps only one pending run in the group. Re-run the job for the latest head if an older
   re-run displaces it.
 
 ### Targeted reviews
 
 A manual dispatch reviews one commit or commit range in an open pull request. It uses the default
 branch's rule file and posts a separate advisory summary naming the reviewed SHAs. The required
-check and `ocr-reviewed` label still describe only the full review, and pushes never trigger
-targeted reviews.
+check and `ocr-reviewed` label still describe only the full review. Pushes never trigger targeted
+reviews.
 
 ### The rule file
 
@@ -66,11 +65,11 @@ targeted reviews.
   `docs/stomme/ocr-rules/`: `typescript.md` for the language entry and `<name>.md` for each project
   entry.
 - Each rule file embeds the general guide, TypeScript guide, and selected layer guides in full.
-  Embedding the text prevents the model from skipping separate guide reads and keeps diffs readable
-  in Markdown rather than escaped JSON.
+  Embedding the text prevents the model from skipping separate guide reads. Storing rules in
+  Markdown keeps diffs readable instead of escaped JSON.
 - OCR falls back to built-in rules if a rule file is missing. To prevent silent fallback,
-  `stomme check` validates every synced rule file locally, and the workflow fails before reviewing
-  if any referenced file is missing or not a regular file.
+  `stomme check` checks every synced rule file locally. The workflow also fails before reviewing if
+  any referenced file is missing or not a regular file.
 - The rule file uses one language entry with inline role clauses rather than one entry per role.
   OCR sends each distinct rule text as its own prompt block, so per-role entries would repeat the
   shared guides across roles.
@@ -79,7 +78,7 @@ targeted reviews.
   `src/ui/` does not match `src/uikit`.
 - Role clauses come from one source: blocks marked with inline `<!-- role:<role> -->` comments in
   shared ADR 0004 and selected layer guides. A rule that applies only inside one role moves into
-  that role's clause; rules constraining other roles stay in the global guide text.
+  that role's clause. Rules constraining other roles stay in the global guide text.
 
 ### Project rules
 
@@ -89,8 +88,8 @@ targeted reviews.
   `docs/stomme/ocr-rules/<name>.md` with the project text followed by the shared guides and role
   clauses.
 - A `rule` value with no space or line break ending in `.md`, `.markdown`, or `.txt` resolves
-  relative to `.opencodereview/` inside the project (outside `docs/stomme/`, never a symlink). Any
-  other value is literal rule text.
+  relative to `.opencodereview/` inside the project. It must stay outside `docs/stomme/` and never
+  be a symlink. Any other value is literal rule text.
 - `stomme sync` places project entries before the TypeScript entry because OCR applies only the
   first matching rule. Every entry sets `merge_system_rule: true` to keep OCR's built-in rules.
 - OCR's default path filter skips tests, so `stomme sync` adds test file patterns to `include`.
@@ -99,27 +98,27 @@ targeted reviews.
 
 ### Provider configuration
 
-The reusable workflow defaults to OpenAI (`https://api.openai.com/v1`, `gpt-6.2-sol`,
-`openai-responses`, empty `llm-auth-header`, and empty `llm-extra-body`) with `OPENAI_API_KEY`
-passed as `model-token`. Callers may also pass an optional `fallback-model-token` secret
-(`ANTHROPIC_API_KEY`), which defaults to Anthropic Claude (`https://api.anthropic.com`,
-`claude-sonnet-5-5`, `anthropic`, `x-api-key`, empty `fallback-llm-extra-body`). When the primary
-token is unset or the primary provider fails with a provider error, the workflow switches to the
-fallback provider and passes `--model` when resuming a session so completed files are reused.
-Callers may override `llm-*` or `fallback-llm-*` inputs to choose other models or providers
-(`llm-auth-header` and `fallback-llm-auth-header` apply only when the protocol is `anthropic`;
-OpenAI protocols always use Bearer auth). Both secrets supply tokens at request time without
-storing them in the OCR configuration.
+The reusable workflow defaults to OpenAI as the primary provider (with `model-token`) and Anthropic
+Claude as the optional fallback provider (with `fallback-model-token`). Callers may override
+`llm-*` or `fallback-llm-*` inputs to choose other models or providers. See
+[the CLI README](../../packages/cli/README.md#review-pull-requests-with-ocr) for the default
+values and input list.
+
+When the primary token is unset or the primary provider fails with a provider error, the workflow
+switches to the fallback provider. It passes `--model` when resuming a session so completed files
+are reused. Both secrets supply tokens at request time without storing them in the OCR
+configuration.
 
 ### The check
 
 - When OCR runs, the required check passes only when `stomme ocr-coverage` reports every selected
-  file as reviewed (completed or reused in the session). Failed or waived files fail the check;
-  excluded files leave no gap. Pushes after `ocr-reviewed` skip OCR and pass without a new review.
+  file as reviewed (completed or reused in the session). Failed or waived files fail the check,
+  while excluded files leave no gap. Pushes after `ocr-reviewed` skip OCR and pass without a new
+  review.
 - A budget-only partial review resumes once with no token budget, covering only unreviewed files.
   Provider failures retry up to three total attempts, switching to the optional fallback provider
-  when `fallback-model-token` is configured. Setup or
-  classification errors fail at once without retrying.
+  when `fallback-model-token` is configured. Setup or classification errors fail at once without
+  retrying.
 - Findings stay advisory, matching
   [shared ADR 0009](../stomme/shared/adr/0009-advisory-review-signals.md).
 - Before posting, the workflow drops `low` findings and posts all remaining findings as inline
@@ -138,7 +137,8 @@ storing them in the OCR configuration.
 - Findings never block merges, while the required check prevents merging an incomplete review when
   OCR runs.
 - Project-specific rules combine cleanly with shared rules in one file.
-- Callers can select an OpenAI-compatible provider without maintaining a copy of the reusable workflow.
+- Callers can select an OpenAI-compatible provider without maintaining a copy of the reusable
+  workflow.
 
 ### Negative
 
@@ -148,7 +148,7 @@ storing them in the OCR configuration.
 - An OCR or provider outage blocks merges until the review succeeds.
 - Pushes after a complete review are skipped unless someone re-runs the job or removes
   `ocr-reviewed`.
-- Findings rely on a model and do not replace human review; real defects labeled `low` appear only
+- Findings rely on a model and do not replace human review. Real defects labeled `low` appear only
   in the uploaded artifact.
 - A model that stops early while OCR records the file as completed passes the check, because the
   check trusts OCR's coverage record.
@@ -212,4 +212,4 @@ findings too, continuing the same fix-push loop.
 ### Ask the model for medium and above in the rule text
 
 Instruct the model to omit `low` findings in the prompt. Rejected because the model controls
-severity labels and tends to upgrade low findings to medium; filtering in the workflow is exact.
+severity labels and tends to upgrade low findings to medium. Filtering in the workflow is exact.
