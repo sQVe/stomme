@@ -39,9 +39,10 @@ the GitHub Release.
 
 `packages.toml` is the release's compatibility record. It names the stomme npm packages and the
 version of each that a project selects at that release. The record ships inside the CLI package,
-so a project's installed CLI version identifies one tested package set. A pin may trail the
-version in the repository until a release moves it. Before packing, the workflow requires the
-pin of each package it will publish, except the CLI, to match that package's version.
+so a project's installed CLI version identifies one tested package set. When a
+pinned package lives in this repository, its pin must match the version in its `package.json`, and
+the repository tests check that match. Before packing, the workflow requires the pin of each
+package it will publish, except the CLI, to match that package's version.
 
 ### Release gate
 

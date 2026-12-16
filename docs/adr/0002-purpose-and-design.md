@@ -8,9 +8,9 @@
 Projects copy coding rules, documentation policies, and tooling when they start. The copies miss
 parts and drift apart. A person must then find and repair the same gap in each project.
 
-Shared packages already provide a way to distribute rules, but version drift remains possible
-unless each project's full check enforces its pin. Projects also need different modules and
-capability names, so sharing a foundation must not force them to share application architecture.
+Shared packages already distribute rules, but version drift remains possible unless each project's
+full check enforces its pin. Projects also need different modules and capability names, so sharing
+a foundation must not force them to share application architecture.
 
 ## Decision
 
@@ -19,73 +19,63 @@ personal TypeScript projects. Each project pins a version, and its full check fa
 
 ### Shared rules and local choices
 
-stomme owns general and TypeScript coding guides, shared ADRs, the ADR template, structural
-role names, and starter files. Projects select framework layers as defined in
-[ADR 0005](./0005-languages-and-layers.md).
-
-Projects own their capability names, module import tables, and project decisions. `stomme.toml`
-holds the schema version, `full_check`, layers, role paths, module table, and bounded exceptions.
-
-`docs/stomme/` holds synced shared text that projects never edit. Its layout mirrors `foundation/`
-(`shared/`, `languages/typescript/`, and `layers/<name>/`) so relative links keep working. The
-owned set also holds generated OCR files built from the selection and optional
-`.opencodereview/rule.json`: `docs/stomme/ocr-rules.json` and one Markdown file per entry in
-`docs/stomme/ocr-rules/`. Link validation covers the mirrored Markdown files, because rule texts
-quote each guide under its repository path. [ADR 0017](./0017-open-code-review.md) records the
-review and rule file format.
-
-`docs/stomme/.sync-record.toml` records the release version and a content hash for each synced
-path, and `sync` writes it last. `sync` writes each file through a staging file beside it with the
-reserved `.stomme-staging.` prefix, so a crash leaves no half-written file. A later run removes
-untracked `.stomme-staging.` files from folders it writes to after checks pass. `sync` takes no
-lock. Two runs of one release write identical bytes, and a run whose staging file another run
-removed fails cleanly so a retry succeeds.
-
-`AGENTS.md` holds one managed block between `<!-- stomme:start -->` and `<!-- stomme:end -->`
-markers, and the record hashes that block. Text outside the markers belongs to the project.
-`docs/adr/` holds only project ADRs, numbered on their own.
-
-`stomme.toml` must be a regular file. `check` and `sync` refuse a symbolic link or any other file
-type as a broken installation, and neither follows the link. Checks assume the checkout stays
-unchanged while they run. The `stomme-imports` plugin still follows links because `check` already
-fails that project.
-
-The TypeScript style package lives in `packages/style` and publishes as
-`@sqve/stomme-style` with its own version. It holds the `stomme-imports` plugin, because no
-project uses the import rules without the style. `@sqve/mutation` stays separate, and stomme pins
-its version.
+- stomme owns general and TypeScript coding guides, shared ADRs, the ADR template, structural role
+  names, and starter files. Projects select framework layers as defined in
+  [ADR 0005](./0005-languages-and-layers.md).
+- Projects own their capability names, module import tables, and project decisions. `stomme.toml`
+  holds the schema version, `full_check`, layers, role paths, module table, and bounded exceptions.
+  `docs/adr/` holds only project ADRs, numbered on their own.
+- `docs/stomme/` holds synced shared text that projects never edit. Its layout mirrors `foundation/`
+  (`shared/`, `languages/typescript/`, and `layers/<name>/`) so relative links keep working.
+- The owned set also holds generated OCR files built from the selection and optional
+  `.opencodereview/rule.json`: `docs/stomme/ocr-rules.json` and one Markdown file per entry in
+  `docs/stomme/ocr-rules/`. Link checks cover the mirrored Markdown files, because rule texts quote
+  each guide under its repository path. [ADR 0017](./0017-open-code-review.md) records the review
+  and rule file format.
+- `docs/stomme/.sync-record.toml` records the release version and a content hash for each synced
+  path. `sync` writes it last.
+- `sync` writes each file through a staging file beside it with the reserved `.stomme-staging.`
+  prefix, so a crash leaves no half-written file. After checks pass, a later run removes untracked
+  `.stomme-staging.` files from folders it writes to.
+- `sync` takes no lock. Two runs of one release write identical bytes. A run whose staging file
+  another run removed fails cleanly so a retry succeeds.
+- `AGENTS.md` holds one managed block between `<!-- stomme:start -->` and `<!-- stomme:end -->`
+  markers. The sync record hashes that block. Text outside the markers belongs to the project.
+- `stomme.toml` must be a regular file. `check` and `sync` refuse a symbolic link or any other file
+  type as a broken installation, and neither follows the link. Checks assume the checkout stays
+  unchanged while they run. The `stomme-imports` plugin still follows links because `check` already
+  fails that project.
+- The TypeScript style package lives in `packages/style` and publishes as `@sqve/stomme-style` with
+  its own version. It holds the `stomme-imports` plugin, because no project uses the import rules
+  without the style. `@sqve/mutation` stays separate, and stomme pins its version.
 
 ### Distribution and enforcement
 
-The CLI provides `init`, `sync`, `guides`, `check`, `signals`, and `ocr-coverage`. The
-`stomme-imports` plugin in `@sqve/stomme-style` supplies the import rules. The CLI and the plugin
-read the same project configuration. A consumer loads coding guides from the project's synced text
-and uses its bundled guides only when stomme is absent ([ADR 0013](./0013-consumer-guides.md)).
-
-`sync` writes the owned set for the installed release and selected layers, including the generated
-OCR files. It updates the managed `AGENTS.md` block and leaves text outside the markers alone. It
-sets every stomme npm package the project already declares in `package.json` to the release's
-pinned version, and never adds a package. Before writing, `sync` checks every relative link in
-mirrored Markdown files and refuses any file whose bytes match neither the record nor the new
-content. It writes the record last.
-
-Checks reject changed synced text, missing required files, invalid ADR indexes, broken layout or
-imports, and dependency version drift. Existing projects may record violations by path and rule,
-but the list may only shrink.
-
-The shared rules table is generated from the rule registry in `packages/cli`.
-Each row names the rule's ID, owner, and status. Each enforced CLI rule has a passing and a
-failing fixture. A local check is removed only after stomme passes its fixtures; rules not enforced
-remain explicitly identified as such.
-
-Renovate updates the `@sqve/stomme` package and the sync and OCR workflow references in one update.
-It leaves the other stomme npm packages alone. The package pin is a bare exact version, and the
-workflow references are commits with trailing `# v<version>` comments. The sync workflow then
-writes synced files and package pins, and runs CI on the final commit. Sync must be idempotent and
-stop on a push conflict.
-
-stomme follows its own rules. Project adoption and enforcement are separate work from the initial
-repository setup.
+- The CLI provides `init`, `sync`, `guides`, `check`, `signals`, and `ocr-coverage`. The
+  `stomme-imports` plugin in `@sqve/stomme-style` supplies the import rules. The CLI and the plugin
+  read the same project configuration.
+- A consumer loads coding guides from the project's synced text and uses its bundled guides only
+  when stomme is absent ([ADR 0013](./0013-consumer-guides.md)).
+- `sync` writes the owned set for the installed release and selected layers, including the generated
+  OCR files. It updates the managed `AGENTS.md` block and leaves text outside the markers alone.
+- `sync` sets every stomme npm package the project already declares in `dependencies` or
+  `devDependencies` to the release's pinned version, and never adds a package.
+- Before writing, `sync` checks every relative link in mirrored Markdown files and refuses any file
+  whose bytes match neither the record nor the new content. It writes the record last.
+- Checks reject changed synced text, missing required files, invalid ADR indexes, broken layout or
+  imports, and dependency version drift. Existing projects may record violations by path and rule,
+  but the list may only shrink.
+- The shared rules table is generated from the rule registry in `packages/cli`. Each row names the
+  rule's ID, owner, and status. Each enforced CLI rule has a passing and a failing fixture. A local
+  check is removed only after stomme passes its fixtures. Rules not enforced remain explicitly
+  identified as such.
+- Renovate updates the `@sqve/stomme` package and the sync and OCR workflow references in one
+  update. It leaves the other stomme npm packages alone. The package pin is a bare exact version,
+  and the workflow references are commits with trailing `# v<version>` comments.
+- The sync workflow then writes synced files and package pins, and runs CI on the final commit.
+  Sync must be idempotent and stop on a push conflict.
+- stomme follows its own rules. Project adoption and enforcement are separate work from the initial
+  repository setup.
 
 ## Consequences
 
@@ -130,5 +120,5 @@ reader would resolve targets itself, and the gate would still write through the 
 ### Lock the synced folder for the whole run
 
 Hold an exclusive lock on a file in the folder while a run plans and writes, so a second run waits.
-Rejected because Node has no portable advisory file lock, a lock file left by a crashed run needs
-stale-lock handling, and two runs of one release write the same bytes anyway.
+Rejected because Node has no portable advisory file lock, and a lock file left by a crashed run
+needs stale-lock handling. Two runs of one release write the same bytes anyway.
