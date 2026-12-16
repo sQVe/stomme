@@ -1,6 +1,7 @@
 import type { ESTree, Rule, SourceCode, Variable } from '@oxlint/plugins';
 
 import { effectTesters } from '../effectTesters.ts';
+import { constantString } from '../syntax/constantString.ts';
 import { staticPropertyName } from '../syntax/memberExpressions.ts';
 import { resolveVariable } from '../syntax/variables.ts';
 
@@ -89,6 +90,9 @@ const effectApiName = (sourceCode: SourceCode, node: ESTree.Node): string | unde
   return isLayerTester ? 'it' : effectImportName(sourceCode, node);
 };
 
+const returnsTester = ({ callee }: ESTree.CallExpression): boolean =>
+  callee.type === 'MemberExpression' && testerFactories.has(staticPropertyName(callee) ?? '');
+
 // Vitest's own rules report `it.only` and `it.skip` on an imported `it`, but not on the `it` of a
 // `layer` block.
 const startsAtLayerTester = (sourceCode: SourceCode, node: ESTree.Node): boolean => {
@@ -97,7 +101,7 @@ const startsAtLayerTester = (sourceCode: SourceCode, node: ESTree.Node): boolean
   }
 
   if (node.type === 'CallExpression') {
-    return startsAtLayerTester(sourceCode, node.callee);
+    return returnsTester(node) && startsAtLayerTester(sourceCode, node.callee);
   }
 
   const isTester = effectApiName(sourceCode, node) === 'it';
@@ -109,8 +113,11 @@ const isReportedTester = (sourceCode: SourceCode, node: ESTree.Node): boolean =>
   effectTesters.includes(effectApiName(sourceCode, node) ?? '') ||
   startsAtLayerTester(sourceCode, node);
 
-const returnsTester = ({ callee }: ESTree.CallExpression): boolean =>
-  callee.type === 'MemberExpression' && testerFactories.has(staticPropertyName(callee) ?? '');
+const isDropped = ({ parent }: ESTree.CallExpression): boolean => {
+  const isVoid = parent.type === 'UnaryExpression' && parent.operator === 'void';
+
+  return isVoid || parent.type === 'ExpressionStatement';
+};
 
 // Whether the code calls the node, or a member of it such as `it.effect.each`, where it stands. A
 // call that returns a tester counts only when the code drops that tester or calls it there too.
@@ -129,15 +136,45 @@ const isCalled = (node: ESTree.Node): boolean => {
     return false;
   }
 
-  const isDropped = parent.parent.type === 'ExpressionStatement';
-
-  return isDropped || !returnsTester(parent) || isCalled(parent);
+  return !returnsTester(parent) || isDropped(parent) || isCalled(parent);
 };
 
-const indirectUses = (variable: Variable | undefined): readonly ESTree.Node[] => {
+// Stricter than `isCalled`, because `layer.call` and `layer.bind` hide the block from this rule.
+const isDirectlyCalled = (node: ESTree.Node): boolean =>
+  node.parent?.type === 'CallExpression' && node.parent.callee === node;
+
+// Whether the name stands in a type such as `typeof it.effect`.
+const isInTypeQuery = (node: ESTree.Node): boolean => {
+  const { parent } = node;
+
+  if (parent?.type === 'TSQualifiedName') {
+    return isInTypeQuery(parent);
+  }
+
+  return parent?.type === 'TSTypeQuery';
+};
+
+const valueUses = (variable: Variable | undefined): readonly ESTree.Node[] => {
   const uses = variable?.references.map((reference) => reference.identifier) ?? [];
 
-  return uses.filter((use) => use.parent.type !== 'TSTypeQuery' && !isCalled(use));
+  return uses.filter((use) => !isInTypeQuery(use));
+};
+
+const destructuresLayer = (pattern: ESTree.Node): boolean => {
+  if (pattern.type !== 'ObjectPattern') {
+    return false;
+  }
+
+  return pattern.properties.some((property) => {
+    if (property.type !== 'Property') {
+      return false;
+    }
+
+    const { key } = property;
+    const name = key.type === 'Identifier' && !property.computed ? key.name : constantString(key);
+
+    return name === 'layer';
+  });
 };
 
 // The `it` parameter of `layer(services)('name', (it) => ...)`, or undefined when the block has
@@ -165,6 +202,8 @@ export const noFocusedOrSkippedEffectTestsRule: Rule = {
     type: 'problem',
     schema: [],
     messages: {
+      computedTester:
+        'Name the member of the `it` of a `layer()` block in place, so a focused or skipped test shows.',
       focused: 'Remove `.only`, so the whole suite runs.',
       indirectTester:
         'Call the tests of a `layer()` block on its `it`, not through a copy or a helper, so a focused or skipped test shows.',
@@ -185,7 +224,12 @@ export const noFocusedOrSkippedEffectTestsRule: Rule = {
     return {
       ImportSpecifier(node) {
         if (effectImportName(sourceCode, node.local) === 'layer') {
-          reportUses(indirectUses(resolveVariable(sourceCode, node.local)), 'inlineLayer');
+          const uses = valueUses(resolveVariable(sourceCode, node.local));
+
+          reportUses(
+            uses.filter((use) => !isDirectlyCalled(use)),
+            'inlineLayer',
+          );
         }
       },
       CallExpression(node) {
@@ -201,10 +245,37 @@ export const noFocusedOrSkippedEffectTestsRule: Rule = {
           return;
         }
 
-        reportUses(indirectUses(resolveVariable(sourceCode, tester)), 'indirectTester');
+        const uses = valueUses(resolveVariable(sourceCode, tester));
+
+        reportUses(
+          uses.filter((use) => !isCalled(use)),
+          'indirectTester',
+        );
+      },
+      VariableDeclarator(node) {
+        if (node.init === null || !destructuresLayer(node.id)) {
+          return;
+        }
+
+        const isLayerTester = startsAtLayerTester(sourceCode, node.init);
+        const owner = effectApiName(sourceCode, node.init);
+        const ownsLayer = owner === namespaceImport || owner === 'it';
+
+        if (ownsLayer && !isLayerTester) {
+          context.report({ node: node.id, messageId: 'inlineLayer' });
+        }
       },
       MemberExpression(node) {
-        const name = staticPropertyName(node) ?? '';
+        const name = staticPropertyName(node);
+
+        if (name === undefined) {
+          if (startsAtLayerTester(sourceCode, node.object)) {
+            context.report({ node, messageId: 'computedTester' });
+          }
+
+          return;
+        }
+
         const messageId = modifierMessages.get(name);
 
         if (messageId !== undefined && isReportedTester(sourceCode, node.object)) {
@@ -213,7 +284,7 @@ export const noFocusedOrSkippedEffectTestsRule: Rule = {
 
         const isLayerMember = name === 'layer' && effectApiName(sourceCode, node) === 'layer';
 
-        if (isLayerMember && !isCalled(node)) {
+        if (isLayerMember && !isDirectlyCalled(node)) {
           context.report({ node, messageId: 'inlineLayer' });
         }
       },

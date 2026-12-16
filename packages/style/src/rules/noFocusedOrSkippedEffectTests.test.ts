@@ -24,6 +24,10 @@ ruleTester.run('no-focused-or-skipped-effect-tests', noFocusedOrSkippedEffectTes
     `${layerImport}layer(services)('store', (it) => { it.effect.skipIf(isWindows)('runs', () => Effect.void); });`,
     `${layerImport}layer(services)('store', (it) => { it.override({ port: 1 }); });`,
     `${layerImport}layer(services)('store', (it) => { names.forEach((name) => it.effect(name, () => Effect.void)); });`,
+    `${layerImport}layer(services)('store', (it) => { type Register = typeof it.effect; });`,
+    `${layerImport}layer(services)('store', (it) => { void it.override({ port: 1 }); });`,
+    `${layerImport}layer(services)('store', (it) => { const skipped = it.describe('nested', register).options?.skip; });`,
+    "import * as Vitest from '@effect/vitest';\nconst { expect } = Vitest;",
     `${layerImport}export type Build = typeof layer;`,
     `${layerImport}export const options = { layer: 1 };\nexport const value = options.layer;`,
     `${layerImport}it.only('runs', () => undefined);`,
@@ -208,6 +212,38 @@ ruleTester.run('no-focused-or-skipped-effect-tests', noFocusedOrSkippedEffectTes
     {
       code: `${layerImport}layer(services)('store', (it) => { const supported = () => it.runIf(isLinux); });`,
       errors: [{ messageId: 'indirectTester' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { const mode = 'skip'; it.effect[mode]('runs', () => Effect.void); });`,
+      errors: [{ messageId: 'computedTester' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { const supported = it[method](isLinux); });`,
+      errors: [{ messageId: 'computedTester' }],
+    },
+    {
+      code: "import * as Vitest from '@effect/vitest';\nconst { layer } = Vitest;",
+      errors: [{ messageId: 'inlineLayer' }],
+    },
+    {
+      code: "import * as Vitest from '@effect/vitest';\nconst { 'layer': withLayer } = Vitest;",
+      errors: [{ messageId: 'inlineLayer' }],
+    },
+    {
+      code: `${layerImport}const { layer: withLayer } = it;`,
+      errors: [{ messageId: 'inlineLayer' }],
+    },
+    {
+      code: `${layerImport}layer.call(undefined, services)('store', registerTests);`,
+      errors: [{ messageId: 'inlineLayer' }],
+    },
+    {
+      code: `${layerImport}it.layer.call(undefined, services)('store', registerTests);`,
+      errors: [{ messageId: 'inlineLayer' }],
+    },
+    {
+      code: "import * as Vitest from '@effect/vitest';\nVitest.layer.bind(undefined);",
+      errors: [{ messageId: 'inlineLayer' }],
     },
   ],
 });
