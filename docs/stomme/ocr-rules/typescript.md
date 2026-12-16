@@ -158,7 +158,8 @@ These rules replace the default mechanisms of
 
 Read the version-matched agent docs shipped inside `node_modules/effect/AGENTS.md` and
 `node_modules/effect/ai-docs/` rather than web docs. Where they differ from this guide, this guide
-wins (for example, `effect-test-run` forbids `layer()` and whole-service `layerTest` fakes).
+wins (for example, `effect-test-run` forbids shared `layer()` blocks and whole-service `layerTest`
+fakes).
 
 ## Version and diagnostics
 
@@ -169,6 +170,9 @@ wins (for example, `effect-test-run` forbids `layer()` and whole-service `layerT
   `@effect/tsgo`.
   - Enable `@effect/language-service` in `tsconfig.json` with `unstableApiUsage` off (version pins
     handle unstable APIs) and `ignoreEffectSuggestionsInTscExitCode: false` so suggestions fail CI.
+  - Set `preferSchemaTaggedError`, `processEnv`, and `globalConsole`, `globalDate`, `globalFetch`,
+    `globalRandom`, and `globalTimers` to `error`, with the `InEffect` form of each `global` and
+    `processEnv` diagnostic. They are off by default, and `stomme init` sets them.
   - Pin `@effect/tsgo` to an exact version. Upgrade `typescript` only to a version the pinned
     `@effect/tsgo` ships, or `effect-tsgo tsc` silently falls back to an older compiler.
   - Configure editors to run `effect-tsgo tsc --lsp` as the only TypeScript language server.
@@ -238,7 +242,9 @@ wins (for example, `effect-test-run` forbids `layer()` and whole-service `layerT
   - Use `it.live` only when a test needs the real clock or `Console`, and `it.effect.prop` with
     schemas for property tests.
   - Provide layers per test with `Effect.provide`, or build them inside the test scope with
-    `Layer.build`. Never share layers across a suite with `layer()`.
+    `Layer.build`. A group of tests may use `layer(services, { buildPerTest: true })` instead, with
+    the callback's parameter named `it`. Never share a layer between tests, so never use `layer()`
+    without `buildPerTest: true`, not even around a per-test block.
   - File tests use the real platform layer and follow
     [ADR 0007](../shared/adr/0007-test-placement-and-fakes.md). Fake only operations the real
     boundary cannot produce, using `Effect.updateService`.

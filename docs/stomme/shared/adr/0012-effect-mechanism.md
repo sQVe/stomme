@@ -105,6 +105,7 @@ property tests from schemas.
 
 Provide a suite's services once with `layer()` from `@effect/vitest`. Rejected because the suite
 shares one instance of each service, so state that one test leaves behind reaches the next test.
+`layer()` with `buildPerTest: true` builds the services for each test, so the guide allows it.
 
 ### Effect diagnostics in the editor only
 
