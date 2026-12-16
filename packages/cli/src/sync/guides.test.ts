@@ -2,8 +2,7 @@ import { dirname, join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Result } from 'effect';
-import type { FileSystem } from 'effect';
+import { Effect, FileSystem, Result } from 'effect';
 
 import {
   fileExists,
@@ -14,7 +13,9 @@ import {
   writeText,
 } from '../../tests/fileTree.ts';
 import { writeProject } from '../../tests/writeProject.ts';
+import { pathFrom } from '../pathKind.ts';
 import { writeGuides } from './guides.ts';
+import { syncProject } from './sync.ts';
 
 interface Setup {
   readonly directory: string;
@@ -26,6 +27,8 @@ type Step<Value> = (setup: Setup) => Effect.Effect<Value, unknown, FileSystem.Fi
 const foundationFiles = {
   'shared/coding.md': '# Coding\n\nSee [the rules](rules.md).\n',
   'shared/rules.md': '# Rules\n',
+  'shared/adr/README.md': '# ADRs\n',
+  'shared/adr/0001-documentation-scope.md': '# Scope\n',
   'languages/typescript/guide.md': '# TypeScript\n',
   'layers/pi/guide.md': '# Pi\n',
   'layers/react/guide.md': '# React\n',
@@ -70,6 +73,8 @@ it.effect('writeGuides writes every guide and a record that matches them', () =>
       'languages/typescript/guide.md',
       'layers/pi/guide.md',
       'layers/react/guide.md',
+      'shared/adr/0001-documentation-scope.md',
+      'shared/adr/README.md',
       'shared/coding.md',
       'shared/rules.md',
     ]);
@@ -225,5 +230,256 @@ it.effect('writeGuides refuses a symbolic link as a folder inside the directory'
 
     expect(run.found).toEqual({ reason: 'symbolic-link', path: 'shared' });
     expect(run.after).toEqual(run.before);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+const projectFiles = {
+  'stomme.toml': 'schema = 1\nfull_check = ["pnpm", "run", "check"]\nlayers = ["pi"]\n',
+  'AGENTS.md': '# Project\n\nOwn text.\n',
+  'docs/adr/README.md': '# Project ADRs\n',
+};
+
+const sampleHash = 'a'.repeat(64);
+
+it.effect(
+  'writeGuides refuses a folder synced by stomme sync and leaves every file unchanged',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject(projectFiles);
+      const foundation = yield* writeProject(foundationFiles);
+      const release = { foundation, version: '0.3.0', packagePins: {} };
+
+      yield* syncProject(root, release);
+
+      const directory = join(root, 'docs/stomme');
+      const before = yield* snapshot(root);
+      const found = refusalOf(yield* Effect.result(writeGuides(directory, release)));
+      const after = yield* snapshot(root);
+
+      expect(found).toEqual({ reason: 'project-synced-folder', path: directory });
+      expect(after).toEqual(before);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each([
+  {
+    name: 'a record with a managed block hash',
+    record: `schema = 2\nversion = "0.3.0"\nagents = "${sampleHash}"\n`,
+  },
+  {
+    name: 'a record with the generated OCR rule manifest',
+    record: `schema = 2\nversion = "0.3.0"\n\n[files]\n"ocr-rules.json" = "${sampleHash}"\n`,
+  },
+  {
+    name: 'a record with a generated OCR rule text',
+    record: `schema = 2\nversion = "0.3.0"\n\n[files]\n"ocr-rules/typescript.md" = "${sampleHash}"\n`,
+  },
+])('writeGuides refuses $name and changes nothing', ({ record }) =>
+  Effect.gen(function* () {
+    const run = yield* refusedRun({ 'out/.sync-record.toml': record }, () => Effect.void);
+
+    expect(run.found).toEqual({ reason: 'project-synced-folder', path: run.directory });
+    expect(run.after).toEqual(run.before);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each([
+  { name: 'docs/stomme before the first sync', target: 'docs/stomme' },
+  { name: 'a subfolder inside docs/stomme', target: 'docs/stomme/bundle' },
+])('writeGuides refuses $name in a stomme project and changes nothing', ({ target }) =>
+  Effect.gen(function* () {
+    const root = yield* writeProject(projectFiles);
+    const foundation = yield* writeProject(foundationFiles);
+    const directory = join(root, target);
+    const release = { foundation, version: '0.3.0', packagePins: {} };
+
+    const before = yield* snapshot(root);
+    const found = refusalOf(yield* Effect.result(writeGuides(directory, release)));
+    const after = yield* snapshot(root);
+
+    expect(found).toEqual({ reason: 'project-synced-folder', path: directory });
+    expect(after).toEqual(before);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  'writeGuides refuses a missing subfolder reached through a symlink into docs/stomme and changes nothing',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject(projectFiles);
+      const foundation = yield* writeProject(foundationFiles);
+      const release = { foundation, version: '0.3.0', packagePins: {} };
+
+      yield* syncProject(root, release);
+      yield* linkTo(root, 'docs/stomme', 'shortcut');
+
+      const directory = join(root, 'shortcut/bundle');
+      const before = yield* snapshot(root);
+      const found = refusalOf(yield* Effect.result(writeGuides(directory, release)));
+      const after = yield* snapshot(root);
+
+      expect(found).toEqual({ reason: 'project-synced-folder', path: directory });
+      expect(after).toEqual(before);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  'writeGuides refuses a raw parent traversal after a missing folder that reaches docs/stomme through a symlink',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject(projectFiles);
+      const foundation = yield* writeProject(foundationFiles);
+      const release = { foundation, version: '0.3.0', packagePins: {} };
+
+      yield* syncProject(root, release);
+      yield* linkTo(root, 'docs/stomme', 'shortcut');
+
+      const directory = pathFrom(root, 'missing/../shortcut/bundle');
+      const before = yield* snapshot(root);
+      const found = refusalOf(yield* Effect.result(writeGuides(directory, release)));
+      const after = yield* snapshot(root);
+
+      expect(found).toEqual({ reason: 'project-synced-folder', path: directory });
+      expect(after).toEqual(before);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  'writeGuides refuses a raw parent traversal after a missing folder that lands on a symbolic link',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({ 'elsewhere/keep': 'Keep.\n' });
+      const foundation = yield* writeProject(foundationFiles);
+      const release = { foundation, version: '0.3.0', packagePins: {} };
+
+      yield* linkTo(root, 'elsewhere', 'shortcut');
+
+      const directory = pathFrom(root, 'missing/../shortcut');
+      const before = yield* snapshot(root);
+      const found = refusalOf(yield* Effect.result(writeGuides(directory, release)));
+      const after = yield* snapshot(root);
+
+      expect(found).toEqual({ reason: 'symbolic-link', path: directory });
+      expect(after).toEqual(before);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  'writeGuides refuses a missing subfolder under a differently cased Docs/Stomme on a case-insensitive filesystem',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({
+        'stomme.toml': projectFiles['stomme.toml'],
+        'Docs/Stomme/keep': 'keep\n',
+      });
+
+      const foundation = yield* writeProject(foundationFiles);
+      const release = { foundation, version: '0.3.0', packagePins: {} };
+      const directory = join(root, 'Docs/Stomme/bundle');
+
+      const caseMap = new Map([
+        [join(root, 'docs'), join(root, 'Docs')],
+        [join(root, 'docs/stomme'), join(root, 'Docs/Stomme')],
+        [join(root, 'Docs/stomme'), join(root, 'Docs/Stomme')],
+      ]);
+
+      const mapPath = (path: string) => caseMap.get(path) ?? path;
+
+      const caseInsensitive = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+        ...fileSystem,
+        stat: (path) => fileSystem.stat(mapPath(path)),
+        realPath: (path) => fileSystem.realPath(mapPath(path)),
+      });
+
+      const before = yield* snapshot(root);
+
+      const outcome = yield* Effect.updateService(
+        Effect.result(writeGuides(directory, release)),
+        FileSystem.FileSystem,
+        caseInsensitive,
+      );
+
+      const after = yield* snapshot(root);
+
+      expect(refusalOf(outcome)).toEqual({ reason: 'project-synced-folder', path: directory });
+      expect(after).toEqual(before);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each([
+  {
+    name: 'a dangling symbolic link',
+    files: {} satisfies Record<string, string>,
+    prepare: (root: string) => linkTo(root, 'missing-target', 'stomme.toml'),
+  },
+  {
+    name: 'a directory',
+    files: { 'stomme.toml/keep': '' } satisfies Record<string, string>,
+    prepare: () => Effect.void,
+  },
+])('writeGuides refuses docs/stomme when stomme.toml is $name', ({ files, prepare }) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const root = yield* writeProject(files);
+
+    yield* prepare(root);
+
+    const foundation = yield* writeProject(foundationFiles);
+    const release = { foundation, version: '0.3.0', packagePins: {} };
+    const directory = join(root, 'docs/stomme');
+    const entriesBefore = yield* fileSystem.readDirectory(root);
+    const found = refusalOf(yield* Effect.result(writeGuides(directory, release)));
+    const entriesAfter = yield* fileSystem.readDirectory(root);
+    const docsExists = yield* fileExists(root, 'docs');
+
+    expect(found).toEqual({ reason: 'project-synced-folder', path: directory });
+    expect(entriesAfter).toEqual(entriesBefore);
+    expect(docsExists).toBe(false);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  'writeGuides refuses a subfolder inside a synced folder even when stomme.toml is absent',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({
+        'docs/stomme/.sync-record.toml': `schema = 2\nversion = "0.3.0"\nagents = "${sampleHash}"\n`,
+      });
+
+      const foundation = yield* writeProject(foundationFiles);
+      const release = { foundation, version: '0.3.0', packagePins: {} };
+      const directory = join(root, 'docs/stomme/bundle');
+
+      const before = yield* snapshot(root);
+      const found = refusalOf(yield* Effect.result(writeGuides(directory, release)));
+      const after = yield* snapshot(root);
+
+      expect(found).toEqual({ reason: 'project-synced-folder', path: directory });
+      expect(after).toEqual(before);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('writeGuides writes and refreshes a separate bundle folder inside a synced project', () =>
+  Effect.gen(function* () {
+    const root = yield* writeProject(projectFiles);
+    const foundation = yield* writeProject(foundationFiles);
+    const release = { foundation, version: '0.3.0', packagePins: {} };
+
+    yield* syncProject(root, release);
+
+    const syncedBefore = yield* snapshot(join(root, 'docs/stomme'));
+    const bundle = join(root, 'vendor/guides');
+    const first = yield* Effect.result(writeGuides(bundle, release));
+
+    yield* writeText(foundation, 'shared/rules.md', '# Rules\n\nUpdated.\n');
+
+    const second = yield* Effect.result(writeGuides(bundle, release));
+    const syncedAfter = yield* snapshot(join(root, 'docs/stomme'));
+    const bundleFiles = yield* snapshot(bundle);
+
+    expect(Result.isSuccess(first)).toBe(true);
+    expect(Result.isSuccess(second)).toBe(true);
+    expect(syncedAfter).toEqual(syncedBefore);
+    expect(bundleFiles['shared/rules.md']).toContain('Updated.');
   }).pipe(Effect.provide(NodeServices.layer)),
 );

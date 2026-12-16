@@ -34,11 +34,13 @@ const refusalSchema = Schema.Union([
   Schema.Struct({
     reason: Schema.Literals([
       'edited',
+      'edited-block',
       'extra-file',
       'not-a-directory',
       'not-a-file',
       'not-a-folder',
       'not-text',
+      'project-synced-folder',
       'symbolic-link',
     ]),
     path: Schema.String,
@@ -65,11 +67,15 @@ export const refuse = (refusal: Refusal): Effect.Effect<never, SyncRefusal> =>
 
 const fixedRefusalMessages = {
   edited: 'differs from the synced text; undo the edit or remove the file',
+  'edited-block':
+    'has a managed block that differs from the synced text; undo the edit or remove only the marked block, then run `stomme sync` again',
   'extra-file': 'is not owned by stomme; remove it',
   'not-a-directory': 'is not a directory',
   'not-a-file': 'is not a regular file',
   'not-a-folder': 'is not a folder',
   'not-text': 'is not valid UTF-8 text',
+  'project-synced-folder':
+    "is owned by a project's `stomme sync`; run `stomme sync` instead, or choose another folder",
   'symbolic-link': 'is a symbolic link; use a regular file or folder',
 };
 
