@@ -121,7 +121,8 @@ it.effect('applies caller provider settings and leaves extra body unset when emp
       OCR_NO_UPDATE: '1',
     });
 
-    const commands = (yield* readOutput(root, 'commands')).trim().split('\n');
+    const output = yield* readOutput(root, 'commands');
+    const commands = (output ?? '').trim().split('\n');
 
     expect(result.exitCode, result.stderr).toBe(0);
     expect(commands).toContain('config set llm.url https://api.openai.com/v1');
@@ -146,7 +147,8 @@ it.effect('writes provider extra body when a caller passes a non-empty value', (
       OCR_NO_UPDATE: '1',
     });
 
-    const commands = (yield* readOutput(root, 'commands')).trim().split('\n');
+    const output = yield* readOutput(root, 'commands');
+    const commands = (output ?? '').trim().split('\n');
 
     expect(result.exitCode, result.stderr).toBe(0);
     expect(commands).toContain('config set llm.url https://api.morphllm.com/v1');
