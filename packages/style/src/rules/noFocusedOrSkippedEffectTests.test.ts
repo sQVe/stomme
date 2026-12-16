@@ -18,6 +18,7 @@ ruleTester.run('no-focused-or-skipped-effect-tests', noFocusedOrSkippedEffectTes
     `${effectImport}export const read = (effect: { only: boolean }) => effect.only;`,
     "import { it } from 'vitest';\nit.effect.only('runs', () => Effect.void);",
     `${layerImport}layer(services, { buildPerTest: true })('store', (it) => { it.effect('runs', () => Effect.void); });`,
+    `${layerImport}it.only('runs', () => undefined);`,
     `${layerImport}describe('store', (it) => { it.effect.only('runs', () => Effect.void); });`,
     `${layerImport}layer(services)('store', (it) => { read((it) => it.effect.only); });`,
     "import { layer } from './layer.ts';\nlayer(services)('store', (it) => { it.effect.only('runs', () => Effect.void); });",
@@ -69,8 +70,36 @@ ruleTester.run('no-focused-or-skipped-effect-tests', noFocusedOrSkippedEffectTes
       errors: [{ messageId: 'focused' }],
     },
     {
-      code: `${layerImport}layer(services)((test) => { test.live.skip('runs', () => Effect.void); });`,
+      code: `${layerImport}layer(services)((it) => { it.effect.skip('runs', () => Effect.void); });`,
       errors: [{ messageId: 'skipped' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { it.only('runs', () => undefined); });`,
+      errors: [{ messageId: 'focused' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { it.skip('runs', () => undefined); });`,
+      errors: [{ messageId: 'skipped' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', registerTests);`,
+      errors: [{ messageId: 'inlineLayer' }],
+    },
+    {
+      code: `${layerImport}const withStore = layer(services);\nwithStore('store', (it) => { it.effect('runs', () => Effect.void); });`,
+      errors: [{ messageId: 'inlineLayer' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', ({ effect }) => { effect('runs', () => Effect.void); });`,
+      errors: [{ messageId: 'inlineLayer' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (test) => { test.effect('runs', () => Effect.void); });`,
+      errors: [{ messageId: 'inlineLayer' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { it.layer(other)('nested', registerTests); });`,
+      errors: [{ messageId: 'inlineLayer' }],
     },
     {
       code: `${layerImport}layer(services)('store', function (it) { it.effect.skip('runs', () => Effect.void); });`,

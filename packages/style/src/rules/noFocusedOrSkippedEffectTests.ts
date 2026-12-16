@@ -45,9 +45,6 @@ const effectImportName = (sourceCode: SourceCode, identifier: Identifier): strin
   return specifierName(definition.node);
 };
 
-const importsAs = (sourceCode: SourceCode, node: ESTree.Node, name: string): node is Identifier =>
-  node.type === 'Identifier' && effectImportName(sourceCode, node) === name;
-
 // What `build` is in `build(services)('name', (it) => ...)`, for the `it` of that callback.
 const blockBuilder = (
   sourceCode: SourceCode,
@@ -70,51 +67,57 @@ const blockBuilder = (
   return call.callee.type === 'CallExpression' ? call.callee.callee : undefined;
 };
 
-// `it`, `Vitest.it` on the namespace, or the `it` that a `layer` block passes to its callback. The
-// block comes from `layer`, `Vitest.layer`, or the `layer` of another test root.
-const isTestRoot = (sourceCode: SourceCode, node: ESTree.Node): boolean => {
+// The name in `@effect/vitest` of what the node reaches, such as `effect` for `it.effect`. The
+// parameter of a `layer` block's callback is that block's `it`.
+const effectApiName = (sourceCode: SourceCode, node: ESTree.Node): string | undefined => {
   if (node.type === 'MemberExpression') {
-    return staticPropertyName(node) === 'it' && importsAs(sourceCode, node.object, namespaceImport);
+    const owner = effectApiName(sourceCode, node.object);
+
+    return owner === namespaceImport || owner === 'it' ? staticPropertyName(node) : undefined;
   }
 
   if (node.type !== 'Identifier') {
-    return false;
-  }
-
-  if (importsAs(sourceCode, node, 'it')) {
-    return true;
+    return undefined;
   }
 
   const builder = blockBuilder(sourceCode, node);
+  const isLayerTester = builder !== undefined && effectApiName(sourceCode, builder) === 'layer';
 
-  if (builder?.type !== 'MemberExpression') {
-    return builder !== undefined && importsAs(sourceCode, builder, 'layer');
-  }
-
-  const { object } = builder;
-
-  const onEffectImport =
-    importsAs(sourceCode, object, namespaceImport) || isTestRoot(sourceCode, object);
-
-  return staticPropertyName(builder) === 'layer' && onEffectImport;
+  return isLayerTester ? 'it' : effectImportName(sourceCode, node);
 };
 
-// `it.effect` and `it.live`, the directly imported `effect` and `live`, or either on the namespace.
-const isEffectTester = (sourceCode: SourceCode, node: ESTree.Node): boolean => {
-  if (node.type === 'Identifier') {
-    return effectTesters.includes(effectImportName(sourceCode, node) ?? '');
-  }
+// Vitest's own rules report `it.only` and `it.skip` on an imported `it`, but not on the `it` of a
+// `layer` block.
+const isReportedTester = (sourceCode: SourceCode, node: ESTree.Node): boolean => {
+  const name = effectApiName(sourceCode, node) ?? '';
 
-  if (node.type !== 'MemberExpression') {
+  const isImported = node.type !== 'Identifier' || effectImportName(sourceCode, node) !== undefined;
+
+  const isLayerTester = name === 'it' && !isImported;
+
+  return isLayerTester || effectTesters.includes(name);
+};
+
+const isInlineBlock = (layerCall: ESTree.CallExpression): boolean => {
+  const block = layerCall.parent;
+
+  if (block.type !== 'CallExpression' || block.callee !== layerCall) {
     return false;
   }
 
-  const tester = staticPropertyName(node) ?? '';
-  const onTestRoot = isTestRoot(sourceCode, node.object);
-  const onNamespace = importsAs(sourceCode, node.object, namespaceImport);
-  const onEffectImport = onTestRoot || onNamespace;
+  const callback = block.arguments.at(-1);
 
-  return effectTesters.includes(tester) && onEffectImport;
+  if (callback?.type !== 'ArrowFunctionExpression' && callback?.type !== 'FunctionExpression') {
+    return false;
+  }
+
+  const [tester] = callback.params;
+
+  if (tester === undefined) {
+    return true;
+  }
+
+  return tester.type === 'Identifier' && tester.name === 'it';
 };
 
 export const noFocusedOrSkippedEffectTestsRule: Rule = {
@@ -123,16 +126,25 @@ export const noFocusedOrSkippedEffectTestsRule: Rule = {
     schema: [],
     messages: {
       focused: 'Remove `.only`, so the whole suite runs.',
+      inlineLayer:
+        'Call the `layer()` block at once, with an inline callback whose parameter is named `it`, so a focused or skipped test shows.',
       skipped: 'Remove `.skip`. Delete the test, or fix it so it passes.',
     },
   },
   create(context) {
     return {
+      CallExpression(node) {
+        const isLayerCall = effectApiName(context.sourceCode, node.callee) === 'layer';
+
+        if (isLayerCall && !isInlineBlock(node)) {
+          context.report({ node, messageId: 'inlineLayer' });
+        }
+      },
       MemberExpression(node) {
         const modifier = staticPropertyName(node) ?? '';
         const messageId = modifierMessages.get(modifier);
 
-        if (messageId !== undefined && isEffectTester(context.sourceCode, node.object)) {
+        if (messageId !== undefined && isReportedTester(context.sourceCode, node.object)) {
           context.report({ node, messageId });
         }
       },
