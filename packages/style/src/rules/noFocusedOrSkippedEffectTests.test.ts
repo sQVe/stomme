@@ -20,6 +20,10 @@ ruleTester.run('no-focused-or-skipped-effect-tests', noFocusedOrSkippedEffectTes
     `${layerImport}layer(services, { buildPerTest: true })('store', (it) => { it.effect('runs', () => Effect.void); });`,
     `${layerImport}layer(services)('store', (it) => { it.effect.each([1, 2])('runs %s', () => Effect.void); });`,
     `${layerImport}layer(services)('store', (it) => { it.each\`a\`('runs', () => undefined); });`,
+    `${layerImport}layer(services)('store', (it) => { it.runIf(isLinux)('runs', () => undefined); });`,
+    `${layerImport}layer(services)('store', (it) => { it.effect.skipIf(isWindows)('runs', () => Effect.void); });`,
+    `${layerImport}layer(services)('store', (it) => { it.override({ port: 1 }); });`,
+    `${layerImport}layer(services)('store', (it) => { names.forEach((name) => it.effect(name, () => Effect.void)); });`,
     `${layerImport}export type Build = typeof layer;`,
     `${layerImport}export const options = { layer: 1 };\nexport const value = options.layer;`,
     `${layerImport}it.only('runs', () => undefined);`,
@@ -160,6 +164,50 @@ ruleTester.run('no-focused-or-skipped-effect-tests', noFocusedOrSkippedEffectTes
     {
       code: `${layerImport}layer(services)('store', function () { registerTests(arguments); });`,
       errors: [{ messageId: 'inlineLayer' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { it.runIf(isLinux).only('runs', () => undefined); });`,
+      errors: [{ messageId: 'focused' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { it.skipIf(isWindows).skip('runs', () => undefined); });`,
+      errors: [{ messageId: 'skipped' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { it.extend({ port: 1 }).concurrent.only('runs', () => undefined); });`,
+      errors: [{ messageId: 'focused' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { it.extend({ port: 1 }).runIf(isLinux).only('runs', () => undefined); });`,
+      errors: [{ messageId: 'focused' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { const supported = it.runIf(isLinux); });`,
+      errors: [{ messageId: 'indirectTester' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { const supported = it.skipIf(isWindows).concurrent; });`,
+      errors: [{ messageId: 'indirectTester' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { const withPort = it.extend({ port: 1 }); });`,
+      errors: [{ messageId: 'indirectTester' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { const withPort = it.override({ port: 1 }); });`,
+      errors: [{ messageId: 'indirectTester' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { const withPort = it.scoped({ port: 1 }); });`,
+      errors: [{ messageId: 'indirectTester' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { registerTests(it.effect.runIf(isLinux)); });`,
+      errors: [{ messageId: 'indirectTester' }],
+    },
+    {
+      code: `${layerImport}layer(services)('store', (it) => { const supported = () => it.runIf(isLinux); });`,
+      errors: [{ messageId: 'indirectTester' }],
     },
   ],
 });

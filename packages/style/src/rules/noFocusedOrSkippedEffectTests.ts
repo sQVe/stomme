@@ -13,6 +13,9 @@ const modifierMessages = new Map<string, 'focused' | 'skipped'>([
   ['skip', 'skipped'],
 ]);
 
+// The calls on a tester that return a tester, which has its own `only` and `skip`.
+const testerFactories = new Set(['extend', 'override', 'runIf', 'scoped', 'skipIf']);
+
 const specifierName = (specifier: ESTree.Node): string | undefined => {
   if (specifier.type === 'ImportNamespaceSpecifier') {
     return namespaceImport;
@@ -93,6 +96,10 @@ const startsAtLayerTester = (sourceCode: SourceCode, node: ESTree.Node): boolean
     return startsAtLayerTester(sourceCode, node.object);
   }
 
+  if (node.type === 'CallExpression') {
+    return startsAtLayerTester(sourceCode, node.callee);
+  }
+
   const isTester = effectApiName(sourceCode, node) === 'it';
 
   return isTester && node.type === 'Identifier' && effectImportName(sourceCode, node) === undefined;
@@ -102,7 +109,11 @@ const isReportedTester = (sourceCode: SourceCode, node: ESTree.Node): boolean =>
   effectTesters.includes(effectApiName(sourceCode, node) ?? '') ||
   startsAtLayerTester(sourceCode, node);
 
-// Whether the code calls the node, or a member of it such as `it.effect.each`, where it stands.
+const returnsTester = ({ callee }: ESTree.CallExpression): boolean =>
+  callee.type === 'MemberExpression' && testerFactories.has(staticPropertyName(callee) ?? '');
+
+// Whether the code calls the node, or a member of it such as `it.effect.each`, where it stands. A
+// call that returns a tester counts only when the code drops that tester or calls it there too.
 const isCalled = (node: ESTree.Node): boolean => {
   const { parent } = node;
 
@@ -114,7 +125,13 @@ const isCalled = (node: ESTree.Node): boolean => {
     return parent.tag === node;
   }
 
-  return parent?.type === 'CallExpression' && parent.callee === node;
+  if (parent?.type !== 'CallExpression' || parent.callee !== node) {
+    return false;
+  }
+
+  const isDropped = parent.parent.type === 'ExpressionStatement';
+
+  return isDropped || !returnsTester(parent) || isCalled(parent);
 };
 
 const indirectUses = (variable: Variable | undefined): readonly ESTree.Node[] => {
