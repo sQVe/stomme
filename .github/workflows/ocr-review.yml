@@ -10,6 +10,18 @@ on:
       workspace-cli:
         type: boolean
         default: false
+      llm-url:
+        type: string
+        default: https://api.openai.com/v1
+      llm-model:
+        type: string
+        default: gpt-6.2-sol
+      llm-protocol:
+        type: string
+        default: openai-responses
+      llm-extra-body:
+        type: string
+        default: ''
     secrets:
       model-token:
         required: true
@@ -31,10 +43,11 @@ jobs:
       OCR_INCREMENTAL: 'true'
       OCR_STICKY_SUMMARY: 'true'
       OCR_VERSION: '1.14.2'
-      OCR_LLM_URL: https://api.morphllm.com/v1
-      OCR_LLM_MODEL: morph-dsv41flash-1017
+      OCR_LLM_URL: ${{ inputs.llm-url }}
+      OCR_LLM_MODEL: ${{ inputs.llm-model }}
+      OCR_LLM_PROTOCOL: ${{ inputs.llm-protocol }}
       OCR_RULE: docs/stomme/ocr-rules.json
-      OCR_EXTRA_BODY: '{"thinking": {"type": "disabled"}}'
+      OCR_EXTRA_BODY: ${{ inputs.llm-extra-body }}
       RESOLVE_OUTDATED: 'true'
     steps:
       - name: Decide whether to review
@@ -111,7 +124,7 @@ jobs:
           MODEL_TOKEN: ${{ secrets.model-token }}
         run: |
           if [ -z "$MODEL_TOKEN" ]; then
-            echo "::error::MORPH_API_KEY is not set"
+            echo "::error::OCR model-token secret is not set"
             exit 1
           fi
 
@@ -363,12 +376,14 @@ jobs:
           ocr config set llm.url "$OCR_LLM_URL"
           ocr config set llm.model "$OCR_LLM_MODEL"
           ocr config set llm.use_anthropic "false"
-          ocr config set llm.protocol "openai"
+          ocr config set llm.protocol "$OCR_LLM_PROTOCOL"
           ocr config set llm.auth_header ""
           # The command OCR runs at request time, so the token never reaches the
           # config file. The escaped dollar keeps it unexpanded here.
           ocr config set llm.auth_token_cmd "printf \"%s\" \"\$OCR_LLM_TOKEN\""
-          ocr config set llm.extra_body "$OCR_EXTRA_BODY"
+          if [ -n "$OCR_EXTRA_BODY" ]; then
+            ocr config set llm.extra_body "$OCR_EXTRA_BODY"
+          fi
           ocr config set language "English"
 
       - name: Run the review

@@ -24,4 +24,4 @@ jobs:
       commits: ${{ inputs.commits }}
       workspace-cli: true
     secrets:
-      model-token: ${{ secrets.MORPH_API_KEY }}
+      model-token: ${{ secrets.OPENAI_API_KEY }}

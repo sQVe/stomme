@@ -11,4 +11,4 @@ jobs:
       pull-requests: write
     uses: sQVe/stomme/.github/workflows/ocr-review.yml@{{commit}} # v{{version}}
     secrets:
-      model-token: ${{ secrets.MORPH_API_KEY }}
+      model-token: ${{ secrets.OPENAI_API_KEY }}

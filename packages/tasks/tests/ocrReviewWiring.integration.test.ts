@@ -74,6 +74,96 @@ it.effect('runs the pinned package unless the caller asks for the workspace CLI'
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect('exposes provider settings as reusable workflow inputs with OpenAI defaults', () =>
+  Effect.gen(function* () {
+    const workflow = yield* loadWorkflow();
+    const job = yield* loadReview();
+
+    expect(callInput(workflow, 'llm-url')).toEqual({
+      type: 'string',
+      default: 'https://api.openai.com/v1',
+    });
+
+    expect(callInput(workflow, 'llm-model')).toEqual({
+      type: 'string',
+      default: 'gpt-6.2-sol',
+    });
+
+    expect(callInput(workflow, 'llm-protocol')).toEqual({
+      type: 'string',
+      default: 'openai-responses',
+    });
+
+    expect(callInput(workflow, 'llm-extra-body')).toEqual({
+      type: 'string',
+      default: '',
+    });
+
+    expect(job.env?.OCR_LLM_URL).toBe(`\${{ inputs.llm-url }}`);
+    expect(job.env?.OCR_LLM_MODEL).toBe(`\${{ inputs.llm-model }}`);
+    expect(job.env?.OCR_LLM_PROTOCOL).toBe(`\${{ inputs.llm-protocol }}`);
+    expect(job.env?.OCR_EXTRA_BODY).toBe(`\${{ inputs.llm-extra-body }}`);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  'applies caller provider settings and leaves extra body unset when empty',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({});
+      const script = yield* shellScript('Configure OCR');
+
+      yield* writeExecutable(join(root, 'bin/ocr'), '#!/bin/sh\nprintf "%s\\n" "$*" >> commands\n');
+
+      const result = yield* runShell(root, script, {
+        OCR_EXTRA_BODY: '',
+        OCR_LLM_MODEL: 'gpt-6.2-sol',
+        OCR_LLM_PROTOCOL: 'openai-responses',
+        OCR_LLM_URL: 'https://api.openai.com/v1',
+        OCR_NO_UPDATE: '1',
+      });
+
+      const output = yield* readOutput(root, 'commands');
+      const commands = (output ?? '').trim().split('\n');
+
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(commands).toContain('config set llm.url https://api.openai.com/v1');
+      expect(commands).toContain('config set llm.model gpt-6.2-sol');
+      expect(commands).toContain('config set llm.protocol openai-responses');
+      expect(commands.some((line) => line.includes('llm.extra_body'))).toBe(false);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'writes provider extra body when a caller passes a non-empty value',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({});
+      const script = yield* shellScript('Configure OCR');
+
+      yield* writeExecutable(join(root, 'bin/ocr'), '#!/bin/sh\nprintf "%s\\n" "$*" >> commands\n');
+
+      const result = yield* runShell(root, script, {
+        OCR_EXTRA_BODY: '{"reasoning": {"effort": "low"}}',
+        OCR_LLM_MODEL: 'custom-model',
+        OCR_LLM_PROTOCOL: 'openai',
+        OCR_LLM_URL: 'https://api.example.test/v1',
+        OCR_NO_UPDATE: '1',
+      });
+
+      const output = yield* readOutput(root, 'commands');
+      const commands = (output ?? '').trim().split('\n');
+
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(commands).toContain('config set llm.url https://api.example.test/v1');
+      expect(commands).toContain('config set llm.model custom-model');
+      expect(commands).toContain('config set llm.protocol openai');
+      expect(commands).toContain('config set llm.extra_body {"reasoning": {"effort": "low"}}');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
 it.effect.each([
   { path: '.github/workflows/ocr.yml', name: 'review', workspace: true },
   { path: '.github/workflows/ocr-targeted.yml', name: 'targeted', workspace: true },
@@ -86,7 +176,10 @@ it.effect.each([
   Effect.gen(function* () {
     const caller = yield* loadWorkflow(path);
 
-    expect(workflowJob(caller, name).with?.['workspace-cli']).toBe(workspace);
+    const job = workflowJob(caller, name);
+
+    expect(job.with?.['workspace-cli']).toBe(workspace);
+    expect(job.secrets?.['model-token']).toBe(`\${{ secrets.OPENAI_API_KEY }}`);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
@@ -325,7 +418,7 @@ it.effect('installs the pinned OCR and configures the selected provider settings
     for (const setting of [
       'llm.url "$OCR_LLM_URL"',
       'llm.model "$OCR_LLM_MODEL"',
-      'llm.protocol "openai"',
+      'llm.protocol "$OCR_LLM_PROTOCOL"',
       'language "English"',
       'llm.extra_body "$OCR_EXTRA_BODY"',
     ]) {
@@ -337,9 +430,11 @@ it.effect('installs the pinned OCR and configures the selected provider settings
 it.effect('skips drafts on the full-review route and checks for a model token', () =>
   Effect.gen(function* () {
     const job = yield* loadReview();
+    const tokenCheck = workflowStep(job, 'Check the model token');
 
     expect(job.if).toBe(`\${{ ${reviewGuard} }}`);
-    expect(workflowStep(job, 'Check the model token').run).toContain('if [ -z "$MODEL_TOKEN" ]');
+    expect(tokenCheck.run).toContain('if [ -z "$MODEL_TOKEN" ]');
+    expect(tokenCheck.run).toContain('OCR model-token secret is not set');
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 

@@ -94,7 +94,7 @@ Optional workflow inputs:
 ## Review pull requests with OCR
 
 Add `.github/workflows/ocr.yml` to run Open Code Review on pull requests (`stomme init` writes this
-file with the release commit):
+file pinned to the release commit):
 
 ```yaml
 name: OCR
@@ -110,11 +110,21 @@ jobs:
       pull-requests: write
     uses: sQVe/stomme/.github/workflows/ocr-review.yml@<commit> # v<version>
     secrets:
-      model-token: ${{ secrets.MORPH_API_KEY }}
+      model-token: ${{ secrets.OPENAI_API_KEY }}
 ```
 
-Set the `MORPH_API_KEY` repository secret to the Morph token. The caller grants `contents: write`
-and `pull-requests: write`.
+Set the `OPENAI_API_KEY` repository secret to an OpenAI project service-account API key (OpenAI API
+usage and billing are managed separately from ChatGPT subscriptions). The caller grants
+`contents: write` and `pull-requests: write`.
+
+The reusable workflow defaults to OpenAI and accepts optional override inputs:
+
+- `llm-url` (default `https://api.openai.com/v1`)
+- `llm-model` (default `gpt-6.2-sol`)
+- `llm-protocol` (default `openai-responses`, required for `gpt-6.2-sol` tool calls)
+- `llm-extra-body` (default empty, leaving `llm.extra_body` unset)
+
+Review behavior:
 
 - OCR reviews a pull request once from its merge base and adds the `ocr-reviewed` label after a
   complete review. Re-run the job on the current head, or remove the label to request a review on
@@ -124,8 +134,8 @@ and `pull-requests: write`.
   with its reason.
 - Require the `review / OCR review` check in branch protection so pull requests cannot merge with an
   incomplete review when OCR runs. Pushes after `ocr-reviewed` pass without running OCR again. The
-  check fails without `MORPH_API_KEY` and on fork pull requests, which receive no secrets and are
-  not supported.
+  check fails without the `model-token` secret and on fork pull requests, which receive no secrets
+  and are not supported.
 
 See [ADR 0017](../../docs/adr/0017-open-code-review.md) for review rules and coverage checks.
 

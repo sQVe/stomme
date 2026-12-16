@@ -33,6 +33,7 @@ const jobSchema = Schema.Struct({
   env: Schema.optional(valuesSchema),
   uses: Schema.optional(Schema.String),
   with: Schema.optional(valuesSchema),
+  secrets: Schema.optional(valuesSchema),
   concurrency: Schema.optional(valuesSchema),
 });
 
