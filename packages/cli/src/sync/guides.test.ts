@@ -2,8 +2,7 @@ import { dirname, join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Result } from 'effect';
-import type { FileSystem } from 'effect';
+import { Effect, FileSystem, Result } from 'effect';
 
 import {
   fileExists,
@@ -14,6 +13,7 @@ import {
   writeText,
 } from '../../tests/fileTree.ts';
 import { writeProject } from '../../tests/writeProject.ts';
+import { pathFrom } from '../pathKind.ts';
 import { writeGuides } from './guides.ts';
 import { syncProject } from './sync.ts';
 
@@ -314,6 +314,142 @@ it.effect(
       yield* linkTo(root, 'docs/stomme', 'shortcut');
 
       const directory = join(root, 'shortcut/bundle');
+      const before = yield* snapshot(root);
+      const found = refusalOf(yield* Effect.result(writeGuides(directory, release)));
+      const after = yield* snapshot(root);
+
+      expect(found).toEqual({ reason: 'project-synced-folder', path: directory });
+      expect(after).toEqual(before);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  'writeGuides refuses a raw parent traversal after a missing folder that reaches docs/stomme through a symlink',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject(projectFiles);
+      const foundation = yield* writeProject(foundationFiles);
+      const release = { foundation, version: '0.3.0', packagePins: {} };
+
+      yield* syncProject(root, release);
+      yield* linkTo(root, 'docs/stomme', 'shortcut');
+
+      const directory = pathFrom(root, 'missing/../shortcut/bundle');
+      const before = yield* snapshot(root);
+      const found = refusalOf(yield* Effect.result(writeGuides(directory, release)));
+      const after = yield* snapshot(root);
+
+      expect(found).toEqual({ reason: 'project-synced-folder', path: directory });
+      expect(after).toEqual(before);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  'writeGuides refuses a raw parent traversal after a missing folder that lands on a symbolic link',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({ 'elsewhere/keep': 'Keep.\n' });
+      const foundation = yield* writeProject(foundationFiles);
+      const release = { foundation, version: '0.3.0', packagePins: {} };
+
+      yield* linkTo(root, 'elsewhere', 'shortcut');
+
+      const directory = pathFrom(root, 'missing/../shortcut');
+      const before = yield* snapshot(root);
+      const found = refusalOf(yield* Effect.result(writeGuides(directory, release)));
+      const after = yield* snapshot(root);
+
+      expect(found).toEqual({ reason: 'symbolic-link', path: directory });
+      expect(after).toEqual(before);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  'writeGuides refuses a missing subfolder under a differently cased Docs/Stomme on a case-insensitive filesystem',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({
+        'stomme.toml': projectFiles['stomme.toml'],
+        'Docs/Stomme/keep': 'keep\n',
+      });
+
+      const foundation = yield* writeProject(foundationFiles);
+      const release = { foundation, version: '0.3.0', packagePins: {} };
+      const directory = join(root, 'Docs/Stomme/bundle');
+
+      const caseMap = new Map([
+        [join(root, 'docs'), join(root, 'Docs')],
+        [join(root, 'docs/stomme'), join(root, 'Docs/Stomme')],
+        [join(root, 'Docs/stomme'), join(root, 'Docs/Stomme')],
+      ]);
+
+      const mapPath = (path: string) => caseMap.get(path) ?? path;
+
+      const caseInsensitive = (fileSystem: FileSystem.FileSystem): FileSystem.FileSystem => ({
+        ...fileSystem,
+        stat: (path) => fileSystem.stat(mapPath(path)),
+        realPath: (path) => fileSystem.realPath(mapPath(path)),
+      });
+
+      const before = yield* snapshot(root);
+
+      const outcome = yield* Effect.updateService(
+        Effect.result(writeGuides(directory, release)),
+        FileSystem.FileSystem,
+        caseInsensitive,
+      );
+
+      const after = yield* snapshot(root);
+
+      expect(refusalOf(outcome)).toEqual({ reason: 'project-synced-folder', path: directory });
+      expect(after).toEqual(before);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each([
+  {
+    name: 'a dangling symbolic link',
+    files: {} satisfies Record<string, string>,
+    prepare: (root: string) => linkTo(root, 'missing-target', 'stomme.toml'),
+  },
+  {
+    name: 'a directory',
+    files: { 'stomme.toml/keep': '' } satisfies Record<string, string>,
+    prepare: () => Effect.void,
+  },
+])('writeGuides refuses docs/stomme when stomme.toml is $name', ({ files, prepare }) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const root = yield* writeProject(files);
+
+    yield* prepare(root);
+
+    const foundation = yield* writeProject(foundationFiles);
+    const release = { foundation, version: '0.3.0', packagePins: {} };
+    const directory = join(root, 'docs/stomme');
+    const entriesBefore = yield* fileSystem.readDirectory(root);
+    const found = refusalOf(yield* Effect.result(writeGuides(directory, release)));
+    const entriesAfter = yield* fileSystem.readDirectory(root);
+    const docsExists = yield* fileExists(root, 'docs');
+
+    expect(found).toEqual({ reason: 'project-synced-folder', path: directory });
+    expect(entriesAfter).toEqual(entriesBefore);
+    expect(docsExists).toBe(false);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  'writeGuides refuses a subfolder inside a synced folder even when stomme.toml is absent',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({
+        'docs/stomme/.sync-record.toml': `schema = 2\nversion = "0.3.0"\nagents = "${sampleHash}"\n`,
+      });
+
+      const foundation = yield* writeProject(foundationFiles);
+      const release = { foundation, version: '0.3.0', packagePins: {} };
+      const directory = join(root, 'docs/stomme/bundle');
+
       const before = yield* snapshot(root);
       const found = refusalOf(yield* Effect.result(writeGuides(directory, release)));
       const after = yield* snapshot(root);
