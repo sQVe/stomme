@@ -17,6 +17,26 @@ const styleModulePath = join(repositoryRoot, 'packages/style/src/style.ts');
 const styleModuleUrl = pathToFileURL(styleModulePath).href;
 const cliModules = join(repositoryRoot, 'packages/cli/node_modules');
 const vitePlusBin = join(cliModules, 'vite-plus/dist/bin.js');
+const effectTypeCheckBin = join(cliModules, '@effect/tsgo/dist/effect-tsgo.cjs');
+
+// One line for each diagnostic the starter turns on, first outside and then inside an Effect.
+const coveredGlobals = {
+  globalConsole: "export const a = () => { console.log('text'); };",
+  globalDate: 'export const b = () => Date.now();',
+  globalFetch: "export const c = () => fetch('https://example.com');",
+  globalRandom: 'export const d = () => Math.random();',
+  globalTimers: 'export const e = () => setTimeout(() => undefined, 1);',
+  processEnv: "export const f = () => process.env['HOME'];",
+  preferSchemaTaggedError: "export class Failure extends Data.TaggedError('Failure')<{}> {}",
+  globalConsoleInEffect: "export const g = Effect.gen(function* () { console.log('text'); });",
+  globalDateInEffect: 'export const h = Effect.gen(function* () { return Date.now(); });',
+  globalFetchInEffect:
+    "export const i = Effect.gen(function* () { return fetch('https://example.com'); });",
+  globalRandomInEffect: 'export const j = Effect.gen(function* () { return Math.random(); });',
+  globalTimersInEffect:
+    'export const k = Effect.gen(function* () { setTimeout(() => undefined, 1); });',
+  processEnvInEffect: "export const l = Effect.gen(function* () { return process.env['HOME']; });",
+};
 
 const noteEditorPath = 'src/NoteEditor.ts';
 
@@ -271,6 +291,35 @@ it.effect(
 
       expect(hasNoteEditorRule('stomme-style(naming-convention)')).toBe(true);
       expect(hasNoteEditorRule('stomme-style(no-unnamed-arguments)')).toBe(true);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'stomme init with the effect layer fails the type-check on globals an Effect service covers',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({});
+      const initArguments = ['init', '--name', 'demo', '--layers', 'effect'];
+
+      const environment = { STOMME_RELEASE_COMMIT: '0123456789abcdef0123456789abcdef01234567' };
+
+      yield* runNode(entryPoint, initArguments, root, environment);
+
+      const imports = "import { Data, Effect } from 'effect';";
+      const source = [imports, ...Object.values(coveredGlobals), ''].join('\n');
+
+      yield* wireWorkspaceStyle(root);
+      yield* writeText(root, 'src/globals.ts', source);
+
+      const typeCheck = yield* runNode(effectTypeCheckBin, ['tsc', '--noEmit'], root);
+
+      const missing = Object.keys(coveredGlobals).filter(
+        (name) => !typeCheck.stdout.includes(`effect(${name})`),
+      );
+
+      expect(missing).toEqual([]);
+      expect(typeCheck.exitCode).not.toBe(0);
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
