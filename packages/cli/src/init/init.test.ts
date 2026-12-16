@@ -114,6 +114,34 @@ it.effect('initProject with the effect layer makes Effect suggestions fail the t
   }).pipe(Effect.provide(services)),
 );
 
+it.effect('initProject adds the effectUi preset to vite.config.ts only with effect-ui', () =>
+  Effect.gen(function* () {
+    const withEffectUi = yield* inFolder({}, (root, release) =>
+      Effect.gen(function* () {
+        yield* initProject(root, { name: 'demo', layers: ['effect', 'effect-ui'] }, release);
+
+        return yield* textsIn(root);
+      }),
+    );
+
+    const withoutEffectUi = yield* inFolder({}, (root, release) =>
+      Effect.gen(function* () {
+        yield* initProject(root, { name: 'demo', layers: ['effect'] }, release);
+
+        return yield* textsIn(root);
+      }),
+    );
+
+    expect(withEffectUi['vite.config.ts']).toContain(
+      "import { effectUi, format, lint, react, vitest } from '@sqve/stomme-style';",
+    );
+
+    expect(withEffectUi['vite.config.ts']).toContain('extends: [lint, react, vitest, effectUi],');
+    expect(withoutEffectUi['vite.config.ts']).not.toContain('effectUi');
+    expect(withoutEffectUi['vite.config.ts']).toContain('extends: [lint, react, vitest],');
+  }).pipe(Effect.provide(services)),
+);
+
 it.effect(
   'initProject pins the sync and the OCR workflow to the release commit with the version',
   () =>
@@ -165,7 +193,7 @@ it.effect('initProject writes no .pi file and leaves no placeholder, for every l
     );
 
     const paths = Object.keys(files);
-    const placeholder = /\{\{(?:name|version|commit)\}\}/u;
+    const placeholder = /\{\{(?:name|version|commit|styleImports|lintPresets)\}\}/u;
     const unfilled = paths.filter((path) => placeholder.test(`${path} ${files[path]}`));
 
     expect(paths).toContain('mods/demo/main.ts');

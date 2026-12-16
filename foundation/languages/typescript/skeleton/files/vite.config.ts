@@ -1,9 +1,9 @@
-import { format, lint, react, vitest } from '@sqve/stomme-style';
+import { {{styleImports}} } from '@sqve/stomme-style';
 import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
   lint: {
-    extends: [lint, react, vitest],
+    extends: [{{lintPresets}}],
     ignorePatterns: ['mods/**/main.js', 'mods/**/gpui-kit.d.ts'],
   },
   fmt: {

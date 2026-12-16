@@ -31,9 +31,11 @@ Each source owns one `skeleton/` folder next to the shared material it belongs t
 
 A skeleton holds `files/`, whose files keep their project-relative path, and `merge/`, whose files
 are fragments of a shared target at the same path. `{{name}}`, `{{version}}`, and `{{commit}}` are
-replaced in every path and text. `{{commit}}` is the release commit, so a starter can pin a shared
-workflow by commit as [ADR 0016](./0016-pin-the-sync-workflow-by-release-commit.md) records. A
-release carries its starters with its synced text.
+replaced in every path and text, and `{{styleImports}}` and `{{lintPresets}}` append any lint
+presets added by selected layers to TypeScript's single `vite.config.ts`. `{{commit}}` is the
+release commit, so a starter can pin a shared workflow by commit as
+[ADR 0016](./0016-pin-the-sync-workflow-by-release-commit.md) records. A release carries its
+starters with its synced text.
 
 A layer that needs set-up steps puts them in `docs/<layer>.md` in its skeleton. The language's
 `docs/development.md` links that path pattern, because whole-file ownership stops a layer from
