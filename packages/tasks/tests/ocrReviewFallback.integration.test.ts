@@ -9,6 +9,16 @@ import { writeProject } from '../../cli/tests/writeProject.ts';
 import { githubOutputs, readOutput, runShell, shellScript } from './ocrReviewRunner.ts';
 import { writeExecutable } from './writeExecutable.ts';
 
+interface FallbackClassifyOptions {
+  readonly first: string;
+  readonly ocrExit: string;
+  readonly firstCoverage: string;
+  readonly firstUsable?: string;
+  readonly resumeBody?: string;
+  readonly resumeCoverage?: string;
+  readonly resumeCode?: string;
+}
+
 const fallbackDefaults = {
   OCR_LLM_URL: 'https://api.openai.com/v1',
   OCR_LLM_MODEL: 'gpt-6.2-sol',
@@ -72,6 +82,18 @@ const providerRunFailure = JSON.stringify({
   },
 });
 
+const setupRunFailure = JSON.stringify({
+  status: 'failed',
+  manifest: {
+    schema_version: 'ocr.run-manifest/v1',
+    terminal_state: 'failed',
+    run_failure: {
+      classification: 'setup',
+      reason: 'invalid review ref',
+    },
+  },
+});
+
 const completeResult = JSON.stringify({
   status: 'complete',
   session_id: 'session-2',
@@ -102,16 +124,68 @@ printf '%s\\n' "coverage from $2"
 exit "$code"
 `;
 
+// Tracks config writes in a state file so review assertions check the actual
+// configured provider rather than env vars OCR ignores when config.json exists.
 const fakeOcrScript = `#!/bin/sh
-if [ "$1" = "config" ]; then
+state_dir="ocr-state"
+mkdir -p "$state_dir"
+if [ "$1" = "config" ] && [ "$2" = "set" ]; then
+  printf '%s' "$4" > "$state_dir/$3"
   printf '%s\\n' "$*" >> config-commands
   exit 0
 fi
+url="$(cat "$state_dir/llm.url" 2>/dev/null || printf 'initial-primary')"
+model="$(cat "$state_dir/llm.model" 2>/dev/null || printf 'initial-primary')"
+protocol="$(cat "$state_dir/llm.protocol" 2>/dev/null || printf 'initial-primary')"
+auth_header="$(cat "$state_dir/llm.auth_header" 2>/dev/null || printf '')"
+extra_body="$(cat "$state_dir/llm.extra_body" 2>/dev/null || printf '')"
 printf '%s\\n' "$*" >> review-arguments
-printf '%s|%s|%s\\n' "$OCR_LLM_TOKEN" "$OCR_LLM_PROTOCOL" "$OCR_LLM_MODEL" >> review-env
+printf '%s|%s|%s|%s|%s|%s\\n' "$OCR_LLM_TOKEN" "$url" "$model" "$protocol" "$auth_header" "$extra_body" >> review-state
 printf '%s' "$RESUME_BODY"
 exit "$RESUME_CODE"
 `;
+
+const runFallbackClassify = Effect.fn('runFallbackClassify')(function* (
+  options: FallbackClassifyOptions,
+) {
+  const root = yield* writeProject({ 'ocr-result.json': options.first });
+  const script = yield* shellScript('Classify and resume the review');
+
+  yield* writeExecutable(join(root, 'bin/stomme'), fakeCoverageScript);
+  yield* writeExecutable(join(root, 'bin/ocr'), fakeOcrScript);
+
+  const result = yield* runShell(root, script, {
+    ...fallbackDefaults,
+    GITHUB_OUTPUT: 'output',
+    STOMME: join(root, 'bin/stomme'),
+    ACTIVE_PROVIDER: 'primary',
+    MODEL_TOKEN: 'openai-key',
+    FALLBACK_MODEL_TOKEN: 'anthropic-key',
+    MERGE_BASE: 'merge-base',
+    HEAD_SHA: 'head-sha',
+    OCR_RULE: 'docs/stomme/ocr-rules.json',
+    OCR_EXIT_CODE: options.ocrExit,
+    FIRST_COVERAGE: options.firstCoverage,
+    FIRST_USABLE: options.firstUsable ?? 'true',
+    RESUME_COVERAGE: options.resumeCoverage ?? '0',
+    RESUME_USABLE: 'true',
+    RESUME_CODE: options.resumeCode ?? '0',
+    RESUME_BODY: options.resumeBody ?? completeResult,
+  });
+
+  const output = (yield* readOutput(root, 'output')) ?? '';
+  const configText = yield* readOutput(root, 'config-commands');
+  const argsText = yield* readOutput(root, 'review-arguments');
+  const stateText = yield* readOutput(root, 'review-state');
+
+  return {
+    result,
+    outputs: githubOutputs(output),
+    configCommands: configText === undefined ? undefined : configText.trim().split('\n'),
+    reviewArgs: argsText === undefined ? [] : argsText.trim().split('\n'),
+    reviewState: stateText === undefined ? [] : stateText.trim().split('\n'),
+  };
+});
 
 it.effect.each([
   {
@@ -149,10 +223,9 @@ it.effect.each([
       });
 
       const output = yield* readOutput(root, 'output');
-
-      expect(result.exitCode, result.stderr).toBe(exitCode);
       const outputs = githubOutputs(output ?? '');
 
+      expect(result.exitCode, result.stderr).toBe(exitCode);
       expect(outputs.get('provider')).toBe(provider);
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
@@ -194,7 +267,7 @@ it.effect(
 
       yield* writeExecutable(
         join(root, 'bin/ocr'),
-        '#!/bin/sh\nprintf "%s|%s\\n" "$OCR_LLM_TOKEN" "$OCR_LLM_PROTOCOL" >> run-env\nprintf "{}"\n',
+        '#!/bin/sh\nprintf "%s\\n" "$OCR_LLM_TOKEN" >> run-token\nprintf "{}"\n',
       );
 
       const result = yield* runShell(root, script, {
@@ -209,10 +282,10 @@ it.effect(
         GITHUB_OUTPUT: 'output',
       });
 
-      const runEnv = yield* readOutput(root, 'run-env');
+      const runToken = yield* readOutput(root, 'run-token');
 
       expect(result.exitCode, result.stderr).toBe(0);
-      expect(runEnv?.trim()).toBe('anthropic-key|anthropic');
+      expect(runToken?.trim()).toBe('anthropic-key');
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
@@ -221,90 +294,39 @@ it.effect(
   'switches to Claude fallback on a resumable provider failure and passes --model',
   () =>
     Effect.gen(function* () {
-      const root = yield* writeProject({ 'ocr-result.json': providerFailureResult });
-      const script = yield* shellScript('Classify and resume the review');
-
-      yield* writeExecutable(join(root, 'bin/stomme'), fakeCoverageScript);
-      yield* writeExecutable(join(root, 'bin/ocr'), fakeOcrScript);
-
-      const result = yield* runShell(root, script, {
-        ...fallbackDefaults,
-        GITHUB_OUTPUT: 'output',
-        STOMME: join(root, 'bin/stomme'),
-        ACTIVE_PROVIDER: 'primary',
-        MODEL_TOKEN: 'openai-key',
-        FALLBACK_MODEL_TOKEN: 'anthropic-key',
-        MERGE_BASE: 'merge-base',
-        HEAD_SHA: 'head-sha',
-        OCR_RULE: 'docs/stomme/ocr-rules.json',
-        OCR_EXIT_CODE: '1',
-        FIRST_COVERAGE: '2',
-        FIRST_USABLE: 'true',
-        RESUME_COVERAGE: '0',
-        RESUME_USABLE: 'true',
-        RESUME_CODE: '0',
-        RESUME_BODY: completeResult,
-      });
-
-      const outputs = githubOutputs((yield* readOutput(root, 'output')) ?? '');
-
-      const configCommands = ((yield* readOutput(root, 'config-commands')) ?? '')
-        .trim()
-        .split('\n');
-
-      const reviewArgs = ((yield* readOutput(root, 'review-arguments')) ?? '').trim().split('\n');
-      const reviewEnv = ((yield* readOutput(root, 'review-env')) ?? '').trim().split('\n');
+      const { result, outputs, configCommands, reviewArgs, reviewState } =
+        yield* runFallbackClassify({
+          first: providerFailureResult,
+          ocrExit: '1',
+          firstCoverage: '2',
+        });
 
       expect(result.exitCode, result.stderr).toBe(0);
       expect(outputs.get('final')).toBe('0');
       expect(outputs.get('post_resumed')).toBe('true');
-      expect(configCommands).toContain('config set llm.url https://api.anthropic.com');
-      expect(configCommands).toContain('config set llm.model claude-sonnet-5-5');
-      expect(configCommands).toContain('config set llm.protocol anthropic');
-      expect(configCommands).toContain('config set llm.auth_header x-api-key');
       expect(configCommands).toContain('config set llm.extra_body {}');
 
       expect(reviewArgs).toEqual([
         'review --from merge-base --to head-sha --resume session-1 --model claude-sonnet-5-5 --rule docs/stomme/ocr-rules.json --format json --audience agent',
       ]);
 
-      expect(reviewEnv).toEqual(['anthropic-key|anthropic|claude-sonnet-5-5']);
+      expect(reviewState).toEqual([
+        'anthropic-key|https://api.anthropic.com|claude-sonnet-5-5|anthropic|x-api-key|{}',
+      ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
 
 it.effect(
-  'falls back with a fresh review when primary fails with a provider run_failure and no session',
+  'falls back with a fresh review when primary fails with a provider run_failure and no coverage',
   () =>
     Effect.gen(function* () {
-      const root = yield* writeProject({ 'ocr-result.json': providerRunFailure });
-      const script = yield* shellScript('Classify and resume the review');
-
-      yield* writeExecutable(join(root, 'bin/stomme'), fakeCoverageScript);
-      yield* writeExecutable(join(root, 'bin/ocr'), fakeOcrScript);
-
-      const result = yield* runShell(root, script, {
-        ...fallbackDefaults,
-        GITHUB_OUTPUT: 'output',
-        STOMME: join(root, 'bin/stomme'),
-        ACTIVE_PROVIDER: 'primary',
-        MODEL_TOKEN: 'openai-key',
-        FALLBACK_MODEL_TOKEN: 'anthropic-key',
-        MERGE_BASE: 'merge-base',
-        HEAD_SHA: 'head-sha',
-        OCR_RULE: 'docs/stomme/ocr-rules.json',
-        OCR_EXIT_CODE: '1',
-        FIRST_COVERAGE: '1',
-        FIRST_USABLE: 'true',
-        RESUME_COVERAGE: '0',
-        RESUME_USABLE: 'true',
-        RESUME_CODE: '0',
-        RESUME_BODY: completeResult,
+      const { result, outputs, reviewArgs, reviewState } = yield* runFallbackClassify({
+        first: providerRunFailure,
+        ocrExit: '1',
+        firstCoverage: '1',
+        firstUsable: 'false',
       });
-
-      const outputs = githubOutputs((yield* readOutput(root, 'output')) ?? '');
-      const reviewArgs = ((yield* readOutput(root, 'review-arguments')) ?? '').trim().split('\n');
-      const reviewEnv = ((yield* readOutput(root, 'review-env')) ?? '').trim().split('\n');
 
       expect(result.exitCode, result.stderr).toBe(0);
       expect(outputs.get('final')).toBe('0');
@@ -314,7 +336,29 @@ it.effect(
         'review --from merge-base --to head-sha --rule docs/stomme/ocr-rules.json --format json --audience agent --timeout 15',
       ]);
 
-      expect(reviewEnv).toEqual(['anthropic-key|anthropic|claude-sonnet-5-5']);
+      expect(reviewState).toEqual([
+        'anthropic-key|https://api.anthropic.com|claude-sonnet-5-5|anthropic|x-api-key|{}',
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'does not fall back on a non-provider setup failure even when a fallback token is set',
+  () =>
+    Effect.gen(function* () {
+      const { result, outputs, configCommands, reviewArgs } = yield* runFallbackClassify({
+        first: setupRunFailure,
+        ocrExit: '1',
+        firstCoverage: '1',
+        firstUsable: 'false',
+      });
+
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(outputs.get('final')).toBe('1');
+      expect(outputs.get('reason')).toBe('invalid review ref');
+      expect(configCommands).toBeUndefined();
+      expect(reviewArgs).toEqual([]);
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
@@ -323,35 +367,12 @@ it.effect(
   'keeps the primary provider on a budget partial resume even when a fallback token is configured',
   () =>
     Effect.gen(function* () {
-      const root = yield* writeProject({ 'ocr-result.json': budgetResult });
-      const script = yield* shellScript('Classify and resume the review');
-
-      yield* writeExecutable(join(root, 'bin/stomme'), fakeCoverageScript);
-      yield* writeExecutable(join(root, 'bin/ocr'), fakeOcrScript);
-
-      const result = yield* runShell(root, script, {
-        ...fallbackDefaults,
-        GITHUB_OUTPUT: 'output',
-        STOMME: join(root, 'bin/stomme'),
-        ACTIVE_PROVIDER: 'primary',
-        MODEL_TOKEN: 'openai-key',
-        FALLBACK_MODEL_TOKEN: 'anthropic-key',
-        MERGE_BASE: 'merge-base',
-        HEAD_SHA: 'head-sha',
-        OCR_RULE: 'docs/stomme/ocr-rules.json',
-        OCR_EXIT_CODE: '0',
-        FIRST_COVERAGE: '2',
-        FIRST_USABLE: 'true',
-        RESUME_COVERAGE: '0',
-        RESUME_USABLE: 'true',
-        RESUME_CODE: '0',
-        RESUME_BODY: completeResult,
-      });
-
-      const outputs = githubOutputs((yield* readOutput(root, 'output')) ?? '');
-      const configCommands = yield* readOutput(root, 'config-commands');
-      const reviewArgs = ((yield* readOutput(root, 'review-arguments')) ?? '').trim().split('\n');
-      const reviewEnv = ((yield* readOutput(root, 'review-env')) ?? '').trim().split('\n');
+      const { result, outputs, configCommands, reviewArgs, reviewState } =
+        yield* runFallbackClassify({
+          first: budgetResult,
+          ocrExit: '0',
+          firstCoverage: '2',
+        });
 
       expect(result.exitCode, result.stderr).toBe(0);
       expect(outputs.get('final')).toBe('0');
@@ -361,7 +382,7 @@ it.effect(
         'review --from merge-base --to head-sha --resume session-1 --rule docs/stomme/ocr-rules.json --format json --audience agent',
       ]);
 
-      expect(reviewEnv).toEqual(['openai-key|openai-responses|gpt-6.2-sol']);
+      expect(reviewState).toEqual(['openai-key|initial-primary|initial-primary|initial-primary||']);
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
@@ -370,43 +391,23 @@ it.effect(
   'caps total attempts at three when both primary and fallback fail on the provider',
   () =>
     Effect.gen(function* () {
-      const root = yield* writeProject({ 'ocr-result.json': providerFailureResult });
-      const script = yield* shellScript('Classify and resume the review');
-
-      yield* writeExecutable(join(root, 'bin/stomme'), fakeCoverageScript);
-      yield* writeExecutable(join(root, 'bin/ocr'), fakeOcrScript);
-
-      const result = yield* runShell(root, script, {
-        ...fallbackDefaults,
-        GITHUB_OUTPUT: 'output',
-        STOMME: join(root, 'bin/stomme'),
-        ACTIVE_PROVIDER: 'primary',
-        MODEL_TOKEN: 'openai-key',
-        FALLBACK_MODEL_TOKEN: 'anthropic-key',
-        MERGE_BASE: 'merge-base',
-        HEAD_SHA: 'head-sha',
-        OCR_RULE: 'docs/stomme/ocr-rules.json',
-        OCR_EXIT_CODE: '1',
-        FIRST_COVERAGE: '2',
-        FIRST_USABLE: 'true',
-        RESUME_COVERAGE: '2',
-        RESUME_USABLE: 'true',
-        RESUME_CODE: '1',
-        RESUME_BODY: providerFailureResult,
+      const { result, outputs, reviewArgs, reviewState } = yield* runFallbackClassify({
+        first: providerFailureResult,
+        ocrExit: '1',
+        firstCoverage: '2',
+        resumeBody: providerFailureResult,
+        resumeCoverage: '2',
+        resumeCode: '1',
       });
-
-      const outputs = githubOutputs((yield* readOutput(root, 'output')) ?? '');
-      const reviewArgs = ((yield* readOutput(root, 'review-arguments')) ?? '').trim().split('\n');
-      const reviewEnv = ((yield* readOutput(root, 'review-env')) ?? '').trim().split('\n');
 
       expect(result.exitCode, result.stderr).toBe(0);
       expect(outputs.get('final')).toBe('1');
       expect(outputs.get('reason')).toMatch(/provider.*3.*src\/b\.ts/);
       expect(reviewArgs).toHaveLength(2);
 
-      expect(reviewEnv).toEqual([
-        'anthropic-key|anthropic|claude-sonnet-5-5',
-        'anthropic-key|anthropic|claude-sonnet-5-5',
+      expect(reviewState).toEqual([
+        'anthropic-key|https://api.anthropic.com|claude-sonnet-5-5|anthropic|x-api-key|{}',
+        'anthropic-key|https://api.anthropic.com|claude-sonnet-5-5|anthropic|x-api-key|{}',
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,

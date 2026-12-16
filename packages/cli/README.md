@@ -142,8 +142,8 @@ Review behavior:
   with its reason.
 - Require the `review / OCR review` check in branch protection so pull requests cannot merge with an
   incomplete review when OCR runs. Pushes after `ocr-reviewed` pass without running OCR again. The
-  check fails without the `model-token` secret and on fork pull requests, which receive no secrets
-  and are not supported.
+  check fails when neither `model-token` nor `fallback-model-token` is set, and on fork pull
+  requests, which receive no secrets and are not supported.
 
 See [ADR 0017](../../docs/adr/0017-open-code-review.md) for review rules and coverage checks.
 

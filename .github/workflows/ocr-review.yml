@@ -453,19 +453,13 @@ jobs:
             --timeout 15
           )
           echo "Reviewing ${args[1]}..${args[3]}"
-          code=0
+          token="$MODEL_TOKEN"
           if [ "${ACTIVE_PROVIDER:-primary}" = "fallback" ]; then
-            OCR_LLM_TOKEN="$FALLBACK_MODEL_TOKEN" \
-              OCR_LLM_URL="$OCR_FALLBACK_LLM_URL" \
-              OCR_LLM_MODEL="$OCR_FALLBACK_LLM_MODEL" \
-              OCR_LLM_PROTOCOL="$OCR_FALLBACK_LLM_PROTOCOL" \
-              OCR_LLM_AUTH_HEADER="${OCR_FALLBACK_LLM_AUTH_HEADER:-}" \
-              OCR_LLM_TIMEOUT="300" OCR_NO_UPDATE="1" \
-              ocr review "${args[@]}" > /tmp/ocr-result.json 2> /tmp/ocr-stderr.log || code=$?
-          else
-            OCR_LLM_TOKEN="$MODEL_TOKEN" OCR_LLM_TIMEOUT="300" OCR_NO_UPDATE="1" \
-              ocr review "${args[@]}" > /tmp/ocr-result.json 2> /tmp/ocr-stderr.log || code=$?
+            token="$FALLBACK_MODEL_TOKEN"
           fi
+          code=0
+          OCR_LLM_TOKEN="$token" OCR_LLM_TIMEOUT="300" OCR_NO_UPDATE="1" \
+            ocr review "${args[@]}" > /tmp/ocr-result.json 2> /tmp/ocr-stderr.log || code=$?
           echo "OCR_EXIT_CODE=$code" >> "$GITHUB_ENV"
           echo "exit_code=$code" >> "$GITHUB_OUTPUT"
           echo "=== OCR result ==="
@@ -488,7 +482,6 @@ jobs:
           if [ "$active_provider" = "fallback" ]; then
             token="$FALLBACK_MODEL_TOKEN"
           fi
-          switched_to_fallback=0
           trap 'echo "final=1" >> "$GITHUB_OUTPUT"' ERR
 
           # The first review and its retries. A provider error says nothing
@@ -633,95 +626,75 @@ jobs:
             jq -e '.manifest.run_failure.classification == "provider"' "$1" > /dev/null 2>&1
           }
 
-          can_fallback() {
-            [ "$active_provider" = "primary" ] && [ -n "${FALLBACK_MODEL_TOKEN:-}" ]
-          }
-
-          fallback_needed() {
-            if ! can_fallback; then
-              return 1
-            fi
-            if [ "$classified" = "1" ] && provider_failure "$result"; then
-              return 0
-            fi
-            if provider_run_failure "$result"; then
-              return 0
-            fi
-            if [ "$classified" != "1" ] && [ "${ocr_exit:-0}" != "0" ]; then
-              return 0
-            fi
-            return 1
-          }
-
-          # A budget partial is resumed once, because its budget is spent. A
-          # provider failure is retried (switching to the fallback provider when
-          # configured). A result that the coverage command rejects is never
-          # resumed on the same provider.
-          resumable() {
+          # Decide the next action once per iteration: switch to fallback on a
+          # recorded primary provider failure, retry a resumable provider
+          # failure, resume a budget partial once, or stop.
+          next_action() {
             if [ "$attempts" -ge "$MAX_ATTEMPTS" ]; then
-              return 1
+              echo stop
+              return
             fi
-            if fallback_needed; then
-              return 0
+            if [ "$active_provider" = "primary" ] && [ -n "${FALLBACK_MODEL_TOKEN:-}" ]; then
+              if { [ "$classified" = "1" ] && provider_failure "$result"; } || provider_run_failure "$result"; then
+                echo switch
+                return
+              fi
             fi
-            if [ -z "$session_id" ]; then
-              return 1
+            if [ -n "$session_id" ] && [ "$classified" = "1" ]; then
+              if provider_failure "$result"; then
+                echo retry
+                return
+              fi
+              if [ "$final" = "2" ] && [ "$ocr_exit" = "0" ] && [ "$budget_resumes" = "0" ]; then
+                echo budget
+                return
+              fi
             fi
-            if [ "$classified" != "1" ]; then
-              return 1
-            fi
-            if provider_failure "$result"; then
-              return 0
-            fi
-            if [ "$final" != "2" ] || [ "$ocr_exit" != "0" ] || [ "$budget_resumes" != "0" ]; then
-              return 1
-            fi
-            return 0
+            echo stop
           }
 
-          while resumable; do
+          while action="$(next_action)" && [ "$action" != "stop" ]; do
             attempts=$((attempts + 1))
-            if fallback_needed; then
-              active_provider="fallback"
-              token="$FALLBACK_MODEL_TOKEN"
-              switched_to_fallback=1
-              echo "::warning::Primary OCR provider failed; switching to fallback provider (${OCR_FALLBACK_LLM_MODEL})"
-              OCR_NO_UPDATE="1" ocr config set llm.url "$OCR_FALLBACK_LLM_URL"
-              OCR_NO_UPDATE="1" ocr config set llm.model "$OCR_FALLBACK_LLM_MODEL"
-              OCR_NO_UPDATE="1" ocr config set llm.protocol "$OCR_FALLBACK_LLM_PROTOCOL"
-              OCR_NO_UPDATE="1" ocr config set llm.auth_header "${OCR_FALLBACK_LLM_AUTH_HEADER:-}"
-              if [ -n "${OCR_FALLBACK_EXTRA_BODY:-}" ]; then
-                OCR_NO_UPDATE="1" ocr config set llm.extra_body "$OCR_FALLBACK_EXTRA_BODY"
-              else
-                OCR_NO_UPDATE="1" ocr config set llm.extra_body "{}"
-              fi
-            elif ! provider_failure "$result"; then
-              budget_resumes=$((budget_resumes + 1))
-            fi
+            case "$action" in
+              switch)
+                active_provider="fallback"
+                token="$FALLBACK_MODEL_TOKEN"
+                echo "::warning::Primary OCR provider failed; switching to fallback provider (${OCR_FALLBACK_LLM_MODEL})"
+                OCR_NO_UPDATE="1" ocr config set llm.url "$OCR_FALLBACK_LLM_URL"
+                OCR_NO_UPDATE="1" ocr config set llm.model "$OCR_FALLBACK_LLM_MODEL"
+                OCR_NO_UPDATE="1" ocr config set llm.protocol "$OCR_FALLBACK_LLM_PROTOCOL"
+                OCR_NO_UPDATE="1" ocr config set llm.auth_header "${OCR_FALLBACK_LLM_AUTH_HEADER:-}"
+                # OCR rejects "" for llm.extra_body and cannot unset it; "{}" clears any primary value.
+                if [ -n "${OCR_FALLBACK_EXTRA_BODY:-}" ]; then
+                  OCR_NO_UPDATE="1" ocr config set llm.extra_body "$OCR_FALLBACK_EXTRA_BODY"
+                else
+                  OCR_NO_UPDATE="1" ocr config set llm.extra_body "{}"
+                fi
+                ;;
+              budget)
+                budget_resumes=$((budget_resumes + 1))
+                ;;
+              retry)
+                ;;
+            esac
 
+            args=(
+              --from "${REVIEW_FROM:-$MERGE_BASE}"
+              --to "${REVIEW_TO:-$HEAD_SHA}"
+            )
             if [ -n "$session_id" ] && [ "$classified" = "1" ]; then
-              args=(
-                --from "${REVIEW_FROM:-$MERGE_BASE}"
-                --to "${REVIEW_TO:-$HEAD_SHA}"
-                --resume "$session_id"
-              )
-              if [ "$switched_to_fallback" = "1" ]; then
+              args+=(--resume "$session_id")
+              if [ "$active_provider" = "fallback" ]; then
                 args+=(--model "$OCR_FALLBACK_LLM_MODEL")
               fi
-              args+=(
-                --rule "$OCR_RULE"
-                --format json
-                --audience agent
-              )
-            else
-              args=(
-                --from "${REVIEW_FROM:-$MERGE_BASE}"
-                --to "${REVIEW_TO:-$HEAD_SHA}"
-                --rule "$OCR_RULE"
-                --format json
-                --audience agent
-                --timeout 15
-              )
+            fi
+            args+=(
+              --rule "$OCR_RULE"
+              --format json
+              --audience agent
+            )
+            if [ -z "$session_id" ] || [ "$classified" != "1" ]; then
+              args+=(--timeout 15)
             fi
             if [ -n "${EFFORT:-}" ]; then
               args+=(--effort "$EFFORT")
@@ -729,18 +702,8 @@ jobs:
 
             ocr_exit=0
             rm -f /tmp/ocr-resume.json /tmp/ocr-resume.err
-            if [ "$active_provider" = "fallback" ]; then
-              OCR_LLM_TOKEN="$token" \
-                OCR_LLM_URL="$OCR_FALLBACK_LLM_URL" \
-                OCR_LLM_MODEL="$OCR_FALLBACK_LLM_MODEL" \
-                OCR_LLM_PROTOCOL="$OCR_FALLBACK_LLM_PROTOCOL" \
-                OCR_LLM_AUTH_HEADER="${OCR_FALLBACK_LLM_AUTH_HEADER:-}" \
-                OCR_LLM_TIMEOUT="300" OCR_NO_UPDATE="1" \
-                ocr review "${args[@]}" > /tmp/ocr-resume.json 2> /tmp/ocr-resume.err || ocr_exit=$?
-            else
-              OCR_LLM_TOKEN="$token" OCR_LLM_TIMEOUT="300" OCR_NO_UPDATE="1" \
-                ocr review "${args[@]}" > /tmp/ocr-resume.json 2> /tmp/ocr-resume.err || ocr_exit=$?
-            fi
+            OCR_LLM_TOKEN="$token" OCR_LLM_TIMEOUT="300" OCR_NO_UPDATE="1" \
+              ocr review "${args[@]}" > /tmp/ocr-resume.json 2> /tmp/ocr-resume.err || ocr_exit=$?
             reason_file=/tmp/ocr-resume.json
 
             # The resumed JSON is classified whenever it holds usable JSON,
