@@ -149,11 +149,14 @@ it.effect('exposes provider settings as reusable workflow inputs with OpenAI def
     const classifyStep = workflowStep(job, classificationStep);
 
     expect(tokenStep.id).toBe('token');
+    expect(tokenStep.env?.MODEL_TOKEN).toBe(`\${{ secrets.model-token }}`);
     expect(tokenStep.env?.FALLBACK_MODEL_TOKEN).toBe(`\${{ secrets.fallback-model-token }}`);
     expect(configureStep.env?.ACTIVE_PROVIDER).toBe(`\${{ steps.token.outputs.provider }}`);
     expect(runStep.env?.ACTIVE_PROVIDER).toBe(`\${{ steps.token.outputs.provider }}`);
+    expect(runStep.env?.MODEL_TOKEN).toBe(`\${{ secrets.model-token }}`);
     expect(runStep.env?.FALLBACK_MODEL_TOKEN).toBe(`\${{ secrets.fallback-model-token }}`);
     expect(classifyStep.env?.ACTIVE_PROVIDER).toBe(`\${{ steps.token.outputs.provider }}`);
+    expect(classifyStep.env?.MODEL_TOKEN).toBe(`\${{ secrets.model-token }}`);
     expect(classifyStep.env?.FALLBACK_MODEL_TOKEN).toBe(`\${{ secrets.fallback-model-token }}`);
   }).pipe(Effect.provide(NodeServices.layer)),
 );

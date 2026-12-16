@@ -75,12 +75,40 @@ const budgetResult = JSON.stringify({
 
 const inputRunFailure = JSON.stringify({
   status: 'failed',
+  session_id: 'session-1',
   manifest: {
     schema_version: 'ocr.run-manifest/v1',
     terminal_state: 'failed',
     run_failure: {
       classification: 'input',
       reason: 'invalid review ref',
+    },
+    coverage: {
+      selected: [{ item_id: '0', path: 'src/a.ts' }],
+      completed: [],
+      failed: [{ item_id: '0', path: 'src/a.ts', classification: 'provider' }],
+      waived: [],
+      reused: [],
+      excluded: [],
+    },
+  },
+});
+
+const sessionlessProviderFailure = JSON.stringify({
+  status: 'partial',
+  manifest: {
+    schema_version: 'ocr.run-manifest/v1',
+    terminal_state: 'partial',
+    coverage: {
+      selected: [
+        { item_id: '0', path: 'src/a.ts' },
+        { item_id: '1', path: 'src/b.ts' },
+      ],
+      completed: [{ item_id: '0', path: 'src/a.ts' }],
+      failed: [{ item_id: '1', path: 'src/b.ts', classification: 'provider' }],
+      waived: [],
+      reused: [],
+      excluded: [],
     },
   },
 });
@@ -385,19 +413,39 @@ it.effect(
 );
 
 it.effect(
-  'does not fall back on an input run_failure even when a fallback token is set',
+  'does not fall back on an input run_failure even with a session and fallback token',
   () =>
     Effect.gen(function* () {
       const { result, outputs, configCommands, reviewArgs } = yield* runFallbackClassify({
         first: inputRunFailure,
         ocrExit: '1',
         firstCoverage: '1',
-        firstUsable: 'false',
+        firstUsable: 'true',
       });
 
       expect(result.exitCode, result.stderr).toBe(0);
       expect(outputs.get('final')).toBe('1');
       expect(outputs.get('reason')).toBe('invalid review ref');
+      expect(configCommands).toBeUndefined();
+      expect(reviewArgs).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'stops without retrying or switching on a sessionless provider failure with nonzero exit',
+  () =>
+    Effect.gen(function* () {
+      const { result, outputs, configCommands, reviewArgs } = yield* runFallbackClassify({
+        first: sessionlessProviderFailure,
+        ocrExit: '1',
+        firstCoverage: '2',
+        firstUsable: 'true',
+      });
+
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(outputs.get('final')).toBe('1');
+      expect(outputs.get('reason')).toMatch(/provider.*1.*src\/b\.ts/);
       expect(configCommands).toBeUndefined();
       expect(reviewArgs).toEqual([]);
     }).pipe(Effect.provide(NodeServices.layer)),

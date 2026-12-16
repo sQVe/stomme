@@ -106,8 +106,10 @@ passed as `model-token`. Callers may also pass an optional `fallback-model-token
 `claude-sonnet-5-5`, `anthropic`, `x-api-key`, empty `fallback-llm-extra-body`). When the primary
 token is unset or the primary provider fails with a provider error, the workflow switches to the
 fallback provider and passes `--model` when resuming a session so completed files are reused.
-Callers may override `llm-*` or `fallback-llm-*` inputs to choose other models or providers (`llm-auth-header` and `fallback-llm-auth-header` apply only when the protocol is `anthropic`; OpenAI protocols always use Bearer auth). Both
-secrets supply tokens at request time without storing them in the OCR configuration.
+Callers may override `llm-*` or `fallback-llm-*` inputs to choose other models or providers
+(`llm-auth-header` and `fallback-llm-auth-header` apply only when the protocol is `anthropic`;
+OpenAI protocols always use Bearer auth). Both secrets supply tokens at request time without
+storing them in the OCR configuration.
 
 ### The check
 
@@ -141,8 +143,8 @@ secrets supply tokens at request time without storing them in the OCR configurat
 ### Negative
 
 - Editing `.opencodereview/rule.json` fails `stomme check` until `stomme sync` runs.
-- Each repository sets its `model-token` secret and branch protection by hand, and manages provider
-  billing separately.
+- Each repository sets at least one provider secret (`model-token`, `fallback-model-token`, or
+  both) and branch protection by hand, and manages provider billing separately.
 - An OCR or provider outage blocks merges until the review succeeds.
 - Pushes after a complete review are skipped unless someone re-runs the job or removes
   `ocr-reviewed`.

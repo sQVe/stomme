@@ -114,9 +114,10 @@ jobs:
       fallback-model-token: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
-Set `OPENAI_API_KEY` (primary) and optionally `ANTHROPIC_API_KEY` (fallback when `OPENAI_API_KEY` is
-unset or every unreviewed file fails with a `provider` error; timeouts and setup errors do not
-trigger fallback). The caller grants `contents: write` and `pull-requests: write`.
+Set `OPENAI_API_KEY` (primary), `ANTHROPIC_API_KEY` (fallback), or both. When `OPENAI_API_KEY` is
+unset, the review starts on the fallback provider; when both are set, the workflow switches to the
+fallback provider if every unreviewed file fails with a `provider` error (timeouts and setup errors
+do not trigger fallback). The caller grants `contents: write` and `pull-requests: write`.
 
 The reusable workflow defaults to OpenAI primary with Anthropic Claude fallback and accepts optional
 override inputs:
