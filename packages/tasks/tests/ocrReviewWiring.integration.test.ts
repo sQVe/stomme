@@ -89,6 +89,11 @@ it.effect('exposes provider settings as reusable workflow inputs with the curren
       default: 'morph-dsv41flash-1017',
     });
 
+    expect(callInput(workflow, 'llm-protocol')).toEqual({
+      type: 'string',
+      default: 'openai',
+    });
+
     expect(callInput(workflow, 'llm-extra-body')).toEqual({
       type: 'string',
       default: '{"thinking": {"type": "disabled"}}',
@@ -96,6 +101,7 @@ it.effect('exposes provider settings as reusable workflow inputs with the curren
 
     expect(job.env?.OCR_LLM_URL).toBe(`\${{ inputs.llm-url }}`);
     expect(job.env?.OCR_LLM_MODEL).toBe(`\${{ inputs.llm-model }}`);
+    expect(job.env?.OCR_LLM_PROTOCOL).toBe(`\${{ inputs.llm-protocol }}`);
     expect(job.env?.OCR_EXTRA_BODY).toBe(`\${{ inputs.llm-extra-body }}`);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
@@ -372,7 +378,7 @@ it.effect('installs the pinned OCR and configures the selected provider settings
     for (const setting of [
       'llm.url "$OCR_LLM_URL"',
       'llm.model "$OCR_LLM_MODEL"',
-      'llm.protocol "openai"',
+      'llm.protocol "$OCR_LLM_PROTOCOL"',
       'language "English"',
       'llm.extra_body "$OCR_EXTRA_BODY"',
     ]) {

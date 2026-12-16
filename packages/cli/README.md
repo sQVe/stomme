@@ -126,6 +126,7 @@ jobs:
     with:
       llm-url: https://api.openai.com/v1
       llm-model: gpt-6.2-sol
+      llm-protocol: openai-responses
       llm-extra-body: ''
     secrets:
       model-token: ${{ secrets.OPENAI_API_KEY }}

@@ -16,6 +16,9 @@ on:
       llm-model:
         type: string
         default: morph-dsv41flash-1017
+      llm-protocol:
+        type: string
+        default: openai
       llm-extra-body:
         type: string
         default: '{"thinking": {"type": "disabled"}}'
@@ -42,6 +45,7 @@ jobs:
       OCR_VERSION: '1.14.2'
       OCR_LLM_URL: ${{ inputs.llm-url }}
       OCR_LLM_MODEL: ${{ inputs.llm-model }}
+      OCR_LLM_PROTOCOL: ${{ inputs.llm-protocol }}
       OCR_RULE: docs/stomme/ocr-rules.json
       OCR_EXTRA_BODY: ${{ inputs.llm-extra-body }}
       RESOLVE_OUTDATED: 'true'
@@ -372,7 +376,7 @@ jobs:
           ocr config set llm.url "$OCR_LLM_URL"
           ocr config set llm.model "$OCR_LLM_MODEL"
           ocr config set llm.use_anthropic "false"
-          ocr config set llm.protocol "openai"
+          ocr config set llm.protocol "$OCR_LLM_PROTOCOL"
           ocr config set llm.auth_header ""
           # The command OCR runs at request time, so the token never reaches the
           # config file. The escaped dollar keeps it unexpanded here.
