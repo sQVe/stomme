@@ -1,5 +1,23 @@
 # @sqve/stomme
 
+## 0.9.0
+
+### Minor Changes
+
+- [#199](https://github.com/sQVe/stomme/pull/199)
+  [`6fbc7b8`](https://github.com/sQVe/stomme/commit/6fbc7b8af7b010342f84f78883ab959155509bf1) Thanks
+  [@sQVe](https://github.com/sQVe)! - Add optional fallback provider support (defaulting to
+  Anthropic `claude-sonnet-5-5` via `fallback-model-token: ${{ secrets.ANTHROPIC_API_KEY }}`) and
+  `llm-auth-header` to the reusable OCR review workflow. When the primary provider fails with a
+  provider error or its secret is unset, OCR automatically switches to the fallback provider.
+
+- [#197](https://github.com/sQVe/stomme/pull/197)
+  [`53260c3`](https://github.com/sQVe/stomme/commit/53260c38c6dd3b9b52c3fe25d3cbe1c0d40d3a3e) Thanks
+  [@sQVe](https://github.com/sQVe)! - Switch the default OCR review provider from Morph to OpenAI
+  (`gpt-6.2-sol` over `openai-responses`, with `OPENAI_API_KEY` as `model-token`) and allow callers
+  to override `llm-url`, `llm-model`, `llm-protocol`, and `llm-extra-body`. Update existing
+  `.github/workflows/ocr.yml` callers from `MORPH_API_KEY` to `OPENAI_API_KEY`.
+
 ## 0.8.0
 
 ### Minor Changes
