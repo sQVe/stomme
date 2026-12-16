@@ -42,7 +42,7 @@ on:
         default: ''
     secrets:
       model-token:
-        required: true
+        required: false
       fallback-model-token:
         required: false
 
@@ -621,34 +621,25 @@ jobs:
             exit 0
           fi
 
-          provider_run_failure() {
-            [ -f "$1" ] || return 1
-            jq -e '.manifest.run_failure.classification == "provider"' "$1" > /dev/null 2>&1
-          }
-
           # Decide the next action once per iteration: switch to fallback on a
           # recorded primary provider failure, retry a resumable provider
           # failure, resume a budget partial once, or stop.
           next_action() {
-            if [ "$attempts" -ge "$MAX_ATTEMPTS" ]; then
+            if [ "$attempts" -ge "$MAX_ATTEMPTS" ] || [ -z "$session_id" ] || [ "$classified" != "1" ]; then
               echo stop
               return
             fi
-            if [ "$active_provider" = "primary" ] && [ -n "${FALLBACK_MODEL_TOKEN:-}" ]; then
-              if { [ "$classified" = "1" ] && provider_failure "$result"; } || provider_run_failure "$result"; then
+            if provider_failure "$result"; then
+              if [ "$active_provider" = "primary" ] && [ -n "${FALLBACK_MODEL_TOKEN:-}" ]; then
                 echo switch
-                return
-              fi
-            fi
-            if [ -n "$session_id" ] && [ "$classified" = "1" ]; then
-              if provider_failure "$result"; then
+              else
                 echo retry
-                return
               fi
-              if [ "$final" = "2" ] && [ "$ocr_exit" = "0" ] && [ "$budget_resumes" = "0" ]; then
-                echo budget
-                return
-              fi
+              return
+            fi
+            if [ "$final" = "2" ] && [ "$ocr_exit" = "0" ] && [ "$budget_resumes" = "0" ]; then
+              echo budget
+              return
             fi
             echo stop
           }
@@ -681,21 +672,16 @@ jobs:
             args=(
               --from "${REVIEW_FROM:-$MERGE_BASE}"
               --to "${REVIEW_TO:-$HEAD_SHA}"
+              --resume "$session_id"
             )
-            if [ -n "$session_id" ] && [ "$classified" = "1" ]; then
-              args+=(--resume "$session_id")
-              if [ "$active_provider" = "fallback" ]; then
-                args+=(--model "$OCR_FALLBACK_LLM_MODEL")
-              fi
+            if [ "$active_provider" = "fallback" ]; then
+              args+=(--model "$OCR_FALLBACK_LLM_MODEL")
             fi
             args+=(
               --rule "$OCR_RULE"
               --format json
               --audience agent
             )
-            if [ -z "$session_id" ] || [ "$classified" != "1" ]; then
-              args+=(--timeout 15)
-            fi
             if [ -n "${EFFORT:-}" ]; then
               args+=(--effort "$EFFORT")
             fi

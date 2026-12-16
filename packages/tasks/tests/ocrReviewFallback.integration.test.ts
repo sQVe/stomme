@@ -13,6 +13,9 @@ interface FallbackClassifyOptions {
   readonly first: string;
   readonly ocrExit: string;
   readonly firstCoverage: string;
+  readonly activeProvider?: 'primary' | 'fallback';
+  readonly modelToken?: string;
+  readonly fallbackExtraBody?: string;
   readonly firstUsable?: string;
   readonly resumeBody?: string;
   readonly resumeCoverage?: string;
@@ -70,25 +73,13 @@ const budgetResult = JSON.stringify({
   },
 });
 
-const providerRunFailure = JSON.stringify({
+const inputRunFailure = JSON.stringify({
   status: 'failed',
   manifest: {
     schema_version: 'ocr.run-manifest/v1',
     terminal_state: 'failed',
     run_failure: {
-      classification: 'provider',
-      reason: 'HTTP 429: insufficient quota',
-    },
-  },
-});
-
-const setupRunFailure = JSON.stringify({
-  status: 'failed',
-  manifest: {
-    schema_version: 'ocr.run-manifest/v1',
-    terminal_state: 'failed',
-    run_failure: {
-      classification: 'setup',
+      classification: 'input',
       reason: 'invalid review ref',
     },
   },
@@ -134,9 +125,9 @@ if [ "$1" = "config" ] && [ "$2" = "set" ]; then
   printf '%s\\n' "$*" >> config-commands
   exit 0
 fi
-url="$(cat "$state_dir/llm.url" 2>/dev/null || printf 'initial-primary')"
-model="$(cat "$state_dir/llm.model" 2>/dev/null || printf 'initial-primary')"
-protocol="$(cat "$state_dir/llm.protocol" 2>/dev/null || printf 'initial-primary')"
+url="$(cat "$state_dir/llm.url" 2>/dev/null || printf 'initial')"
+model="$(cat "$state_dir/llm.model" 2>/dev/null || printf 'initial')"
+protocol="$(cat "$state_dir/llm.protocol" 2>/dev/null || printf 'initial')"
 auth_header="$(cat "$state_dir/llm.auth_header" 2>/dev/null || printf '')"
 extra_body="$(cat "$state_dir/llm.extra_body" 2>/dev/null || printf '')"
 printf '%s\\n' "$*" >> review-arguments
@@ -156,10 +147,11 @@ const runFallbackClassify = Effect.fn('runFallbackClassify')(function* (
 
   const result = yield* runShell(root, script, {
     ...fallbackDefaults,
+    OCR_FALLBACK_EXTRA_BODY: options.fallbackExtraBody ?? '',
     GITHUB_OUTPUT: 'output',
     STOMME: join(root, 'bin/stomme'),
-    ACTIVE_PROVIDER: 'primary',
-    MODEL_TOKEN: 'openai-key',
+    ACTIVE_PROVIDER: options.activeProvider ?? 'primary',
+    MODEL_TOKEN: options.modelToken ?? 'openai-key',
     FALLBACK_MODEL_TOKEN: 'anthropic-key',
     MERGE_BASE: 'merge-base',
     HEAD_SHA: 'head-sha',
@@ -259,6 +251,30 @@ it.effect(
 );
 
 it.effect(
+  'writes fallback extra body in Configure OCR when OCR_FALLBACK_EXTRA_BODY is non-empty',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({});
+      const script = yield* shellScript('Configure OCR');
+
+      yield* writeExecutable(join(root, 'bin/ocr'), '#!/bin/sh\nprintf "%s\\n" "$*" >> commands\n');
+
+      const result = yield* runShell(root, script, {
+        ...fallbackDefaults,
+        ACTIVE_PROVIDER: 'fallback',
+        OCR_FALLBACK_EXTRA_BODY: '{"thinking": {"type": "disabled"}}',
+      });
+
+      const output = yield* readOutput(root, 'commands');
+      const commands = (output ?? '').trim().split('\n');
+
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(commands).toContain('config set llm.extra_body {"thinking": {"type": "disabled"}}');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
   'passes the fallback token in Run the review when ACTIVE_PROVIDER is fallback',
   () =>
     Effect.gen(function* () {
@@ -291,7 +307,7 @@ it.effect(
 );
 
 it.effect(
-  'switches to Claude fallback on a resumable provider failure and passes --model',
+  'switches to Claude fallback on a resumable provider failure and clears empty extra body',
   () =>
     Effect.gen(function* () {
       const { result, outputs, configCommands, reviewArgs, reviewState } =
@@ -318,37 +334,62 @@ it.effect(
 );
 
 it.effect(
-  'falls back with a fresh review when primary fails with a provider run_failure and no coverage',
+  'writes a non-empty fallback extra body when switching providers',
   () =>
     Effect.gen(function* () {
-      const { result, outputs, reviewArgs, reviewState } = yield* runFallbackClassify({
-        first: providerRunFailure,
+      const { result, outputs, configCommands, reviewState } = yield* runFallbackClassify({
+        first: providerFailureResult,
         ocrExit: '1',
-        firstCoverage: '1',
-        firstUsable: 'false',
+        firstCoverage: '2',
+        fallbackExtraBody: '{"thinking": {"type": "disabled"}}',
       });
 
       expect(result.exitCode, result.stderr).toBe(0);
       expect(outputs.get('final')).toBe('0');
-      expect(outputs.get('post_resumed')).toBe('true');
 
-      expect(reviewArgs).toEqual([
-        'review --from merge-base --to head-sha --rule docs/stomme/ocr-rules.json --format json --audience agent --timeout 15',
-      ]);
+      expect(configCommands).toContain(
+        'config set llm.extra_body {"thinking": {"type": "disabled"}}',
+      );
 
       expect(reviewState).toEqual([
-        'anthropic-key|https://api.anthropic.com|claude-sonnet-5-5|anthropic|x-api-key|{}',
+        'anthropic-key|https://api.anthropic.com|claude-sonnet-5-5|anthropic|x-api-key|{"thinking": {"type": "disabled"}}',
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
 
 it.effect(
-  'does not fall back on a non-provider setup failure even when a fallback token is set',
+  'uses the fallback token without reconfiguring when Classify starts on ACTIVE_PROVIDER=fallback',
+  () =>
+    Effect.gen(function* () {
+      const { result, outputs, configCommands, reviewArgs, reviewState } =
+        yield* runFallbackClassify({
+          first: providerFailureResult,
+          ocrExit: '1',
+          firstCoverage: '2',
+          activeProvider: 'fallback',
+          modelToken: '',
+        });
+
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(outputs.get('final')).toBe('0');
+      expect(configCommands).toBeUndefined();
+
+      expect(reviewArgs).toEqual([
+        'review --from merge-base --to head-sha --resume session-1 --model claude-sonnet-5-5 --rule docs/stomme/ocr-rules.json --format json --audience agent',
+      ]);
+
+      expect(reviewState).toEqual(['anthropic-key|initial|initial|initial||']);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'does not fall back on an input run_failure even when a fallback token is set',
   () =>
     Effect.gen(function* () {
       const { result, outputs, configCommands, reviewArgs } = yield* runFallbackClassify({
-        first: setupRunFailure,
+        first: inputRunFailure,
         ocrExit: '1',
         firstCoverage: '1',
         firstUsable: 'false',
@@ -382,27 +423,29 @@ it.effect(
         'review --from merge-base --to head-sha --resume session-1 --rule docs/stomme/ocr-rules.json --format json --audience agent',
       ]);
 
-      expect(reviewState).toEqual(['openai-key|initial-primary|initial-primary|initial-primary||']);
+      expect(reviewState).toEqual(['openai-key|initial|initial|initial||']);
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
 
 it.effect(
-  'caps total attempts at three when both primary and fallback fail on the provider',
+  'caps total attempts at three and reconfigures only once when both providers fail',
   () =>
     Effect.gen(function* () {
-      const { result, outputs, reviewArgs, reviewState } = yield* runFallbackClassify({
-        first: providerFailureResult,
-        ocrExit: '1',
-        firstCoverage: '2',
-        resumeBody: providerFailureResult,
-        resumeCoverage: '2',
-        resumeCode: '1',
-      });
+      const { result, outputs, configCommands, reviewArgs, reviewState } =
+        yield* runFallbackClassify({
+          first: providerFailureResult,
+          ocrExit: '1',
+          firstCoverage: '2',
+          resumeBody: providerFailureResult,
+          resumeCoverage: '2',
+          resumeCode: '1',
+        });
 
       expect(result.exitCode, result.stderr).toBe(0);
       expect(outputs.get('final')).toBe('1');
       expect(outputs.get('reason')).toMatch(/provider.*3.*src\/b\.ts/);
+      expect(configCommands).toHaveLength(5);
       expect(reviewArgs).toHaveLength(2);
 
       expect(reviewState).toEqual([

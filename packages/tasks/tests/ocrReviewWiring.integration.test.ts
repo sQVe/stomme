@@ -12,6 +12,7 @@ import { readPinnedHelper, summaryMarker } from './ocrReviewPostingHelper.ts';
 import { readOutput, reviewJob, runShell, shellScript } from './ocrReviewRunner.ts';
 import {
   callInput,
+  callSecret,
   loadWorkflow,
   readRepositoryFile,
   workflowJob,
@@ -139,6 +140,21 @@ it.effect('exposes provider settings as reusable workflow inputs with OpenAI def
     expect(job.env?.OCR_FALLBACK_LLM_PROTOCOL).toBe(`\${{ inputs.fallback-llm-protocol }}`);
     expect(job.env?.OCR_FALLBACK_LLM_AUTH_HEADER).toBe(`\${{ inputs.fallback-llm-auth-header }}`);
     expect(job.env?.OCR_FALLBACK_EXTRA_BODY).toBe(`\${{ inputs.fallback-llm-extra-body }}`);
+    expect(callSecret(workflow, 'model-token')).toEqual({ required: false });
+    expect(callSecret(workflow, 'fallback-model-token')).toEqual({ required: false });
+
+    const tokenStep = workflowStep(job, 'Check the model token');
+    const configureStep = workflowStep(job, 'Configure OCR');
+    const runStep = workflowStep(job, 'Run the review');
+    const classifyStep = workflowStep(job, classificationStep);
+
+    expect(tokenStep.id).toBe('token');
+    expect(tokenStep.env?.FALLBACK_MODEL_TOKEN).toBe(`\${{ secrets.fallback-model-token }}`);
+    expect(configureStep.env?.ACTIVE_PROVIDER).toBe(`\${{ steps.token.outputs.provider }}`);
+    expect(runStep.env?.ACTIVE_PROVIDER).toBe(`\${{ steps.token.outputs.provider }}`);
+    expect(runStep.env?.FALLBACK_MODEL_TOKEN).toBe(`\${{ secrets.fallback-model-token }}`);
+    expect(classifyStep.env?.ACTIVE_PROVIDER).toBe(`\${{ steps.token.outputs.provider }}`);
+    expect(classifyStep.env?.FALLBACK_MODEL_TOKEN).toBe(`\${{ secrets.fallback-model-token }}`);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
