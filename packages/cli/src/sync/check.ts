@@ -225,6 +225,7 @@ export const checkSynced = Effect.fn('checkSynced')(function* (
 export const checkPackageManifest = (
   root: string,
   packagePins: Readonly<Record<string, string>>,
+  cliVersion: string,
 ): Files<PackageManifestCheck> =>
   Effect.gen(function* () {
     const file = yield* readExistingText(root, manifestFile);
@@ -233,7 +234,7 @@ export const checkPackageManifest = (
       return { privateProject: false, problems: [] };
     }
 
-    const manifest = inspectPackageManifest(file.text, packagePins);
+    const manifest = inspectPackageManifest(file.text, packagePins, cliVersion);
 
     const problems = manifest.problems.map(({ message }): Problem => ({
       rule: 'package-pin',

@@ -47,8 +47,10 @@ it.each([
   expect(pinPackages(text, pins).kind).toBe('broken');
 });
 
+const cliVersion = '0.9.0';
+
 const problemCount = (manifest: unknown) =>
-  inspectPackageManifest(JSON.stringify(manifest), pins).problems.length;
+  inspectPackageManifest(JSON.stringify(manifest), pins, cliVersion).problems.length;
 
 it.each([
   { name: 'another version', manifest: { dependencies: { '@sqve/mutation': '0.1.1' } } },
@@ -76,7 +78,7 @@ it.each([
   { name: 'dependencies that are not an object', text: '{"dependencies":"x"}' },
   { name: 'devDependencies that are an array', text: '{"devDependencies":[]}' },
 ])('inspectPackageManifest reports $name', ({ text }) => {
-  expect(inspectPackageManifest(text, pins).problems).toHaveLength(1);
+  expect(inspectPackageManifest(text, pins, cliVersion).problems).toHaveLength(1);
 });
 
 it.each([
@@ -100,5 +102,52 @@ it.each([
 it('inspectPackageManifest reports a non-string pin as a broken manifest', () => {
   const text = '{"dependencies":{"@sqve/stomme-style":1,"@sqve/mutation":"0.1.0"}}';
 
-  expect(inspectPackageManifest(text, pins).problems).toMatchObject([{ kind: 'broken' }]);
+  expect(inspectPackageManifest(text, pins, cliVersion).problems).toMatchObject([
+    { kind: 'broken' },
+  ]);
+});
+
+it.each([
+  {
+    name: 'a caret range matching the running version',
+    manifest: { devDependencies: { '@sqve/stomme': `^${cliVersion}` } },
+    declared: `^${cliVersion}`,
+  },
+  {
+    name: 'another exact version in dependencies',
+    manifest: { dependencies: { '@sqve/stomme': '0.8.0' } },
+    declared: '0.8.0',
+  },
+])(
+  'inspectPackageManifest reports @sqve/stomme with $name and names the exact version fix',
+  ({ manifest, declared }) => {
+    const { problems } = inspectPackageManifest(JSON.stringify(manifest), pins, cliVersion);
+
+    expect(problems).toEqual([
+      {
+        kind: 'mismatch',
+        message: `uses \`@sqve/stomme\` ${declared}; pin it to the exact version ${cliVersion}`,
+      },
+    ]);
+  },
+);
+
+it('inspectPackageManifest reports a non-string @sqve/stomme version as a broken manifest', () => {
+  const text = '{"devDependencies":{"@sqve/stomme":1}}';
+
+  expect(inspectPackageManifest(text, pins, cliVersion).problems).toMatchObject([
+    { kind: 'broken' },
+  ]);
+});
+
+it('inspectPackageManifest accepts @sqve/stomme pinned to the exact running version', () => {
+  const manifest = { devDependencies: { '@sqve/stomme': cliVersion } };
+
+  expect(problemCount(manifest)).toBe(0);
+});
+
+it('pinPackages leaves a non-exact @sqve/stomme version unchanged', () => {
+  const text = `{"devDependencies":{"@sqve/stomme":"^${cliVersion}"}}\n`;
+
+  expect(pinPackages(text, pins)).toEqual({ kind: 'unchanged' });
 });

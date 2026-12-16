@@ -409,7 +409,11 @@ const pinsChecked = Effect.fn('pinsChecked')(function* (
 
   yield* change(root);
 
-  const manifest = yield* checkPackageManifest(root, fixtureRelease.packagePins);
+  const manifest = yield* checkPackageManifest(
+    root,
+    fixtureRelease.packagePins,
+    fixtureRelease.version,
+  );
 
   return pathsAndRules(manifest.problems);
 });
@@ -421,6 +425,10 @@ it.effect.each([
   {
     name: 'another version of a stomme package',
     text: '{"dependencies":{"@sqve/mutation":"0.2.0"}}',
+  },
+  {
+    name: 'a non-exact @sqve/stomme version',
+    text: `{"devDependencies":{"@sqve/stomme":"^${fixtureRelease.version}"}}`,
   },
   { name: 'text that is not JSON', text: '{ not json' },
 ])('checkPackageManifest reports a package.json with $name', ({ text }) =>

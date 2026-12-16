@@ -43,23 +43,23 @@ To adopt stomme in an existing project:
    ```
 
 5. Run `pnpm exec stomme sync`. It writes `docs/stomme/`, the OCR rule files, and the managed
-   `AGENTS.md` block. It also sets each stomme npm package already declared in `dependencies` or
-   `devDependencies` to the release's pinned version, and adds no packages. Run `pnpm install` when
-   it changes a version.
+   `AGENTS.md` block. It also sets each package pinned by the release (such as `@sqve/stomme-style`,
+   `@sqve/mutation`, and `vite-plus`) already declared in `dependencies` or `devDependencies` to its
+   pinned version, and adds no packages. Run `pnpm install` when it changes a version.
 6. Make `stomme check` part of the project's full check command (the command in `full_check`), then
    run `pnpm exec stomme check` to check the setup. In a repository with commits, it compares with
    `origin/main` by default. Pass `--base <ref>` when the target branch has another name.
 
 ## Commands
 
-| Command                                         | Purpose                                                                                                |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `stomme check [--base <ref>]`                   | Check the project in the current directory. `--base` names the target branch.                          |
-| `stomme signals [--json]`                       | List structure signals for review. Signals never fail the command.                                     |
-| `stomme sync`                                   | Write `docs/stomme/`, OCR rule files, the managed `AGENTS.md` block, and declared stomme package pins. |
-| `stomme guides <dir>`                           | Write every guide to `<dir>`, with no project needed.                                                  |
-| `stomme init --name <name> [--layers <layers>]` | Create a project in the current empty directory.                                                       |
-| `stomme ocr-coverage <result-file>`             | Classify an Open Code Review JSON result.                                                              |
+| Command                                         | Purpose                                                                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `stomme check [--base <ref>]`                   | Check the project in the current directory. `--base` names the target branch.                           |
+| `stomme signals [--json]`                       | List structure signals for review. Signals never fail the command.                                      |
+| `stomme sync`                                   | Write `docs/stomme/`, OCR rule files, the managed `AGENTS.md` block, and declared release package pins. |
+| `stomme guides <dir>`                           | Write every guide to `<dir>`, with no project needed.                                                   |
+| `stomme init --name <name> [--layers <layers>]` | Create a project in the current empty directory.                                                        |
+| `stomme ocr-coverage <result-file>`             | Classify an Open Code Review JSON result.                                                               |
 
 Valid `--layers` values are a comma-separated list from `effect`, `effect-ui`, `herdr`, `pi`, and
 `react` (`effect-ui` requires `effect`).

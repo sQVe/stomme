@@ -35,15 +35,6 @@ const pascalComponentExtensions: Readonly<Record<LayerName, readonly string[]>> 
   react: ['.tsx'],
 };
 
-// A layer that owns its own file-case rule for an extension skips `typescript-file-case` on it.
-const layerOwnedCaseExtensions: Readonly<Record<LayerName, readonly string[]>> = {
-  effect: [],
-  'effect-ui': [],
-  herdr: [],
-  pi: [],
-  react: ['.tsx'],
-};
-
 const layerLabels: Readonly<Record<LayerName, string>> = {
   effect: 'Effect',
   'effect-ui': 'Effect UI',
@@ -59,17 +50,10 @@ export const isLayerName = (name: string): name is LayerName => layerNames.has(n
 export const layerLabel = (layer: string): string =>
   isLayerName(layer) ? layerLabels[layer] : layer;
 
-const selectedExtensions = (
-  selected: readonly string[],
-  byLayer: Readonly<Record<LayerName, readonly string[]>>,
-): ReadonlySet<string> =>
-  new Set(selected.flatMap((layer) => (isLayerName(layer) ? byLayer[layer] : [])));
-
 export const componentExtensions = (selected: readonly string[]): ReadonlySet<string> =>
-  selectedExtensions(selected, pascalComponentExtensions);
-
-export const skippedCaseExtensions = (selected: readonly string[]): ReadonlySet<string> =>
-  selectedExtensions(selected, layerOwnedCaseExtensions);
+  new Set(
+    selected.flatMap((layer) => (isLayerName(layer) ? pascalComponentExtensions[layer] : [])),
+  );
 
 const missingRequiredProblems = (selected: ReadonlySet<LayerName>) =>
   [...selected].flatMap((layer) =>

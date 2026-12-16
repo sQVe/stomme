@@ -110,7 +110,7 @@ export const rules = {
   },
   'package-pin': {
     summary:
-      'A shared package in the root `package.json` has the version that the installed stomme pins.',
+      'A pinned package or `@sqve/stomme` in the root `package.json` has the exact version that the installed stomme requires.',
     owner: 'common',
     applies: 'the root `package.json` exists',
     fields: [],

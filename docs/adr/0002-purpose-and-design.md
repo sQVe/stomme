@@ -58,8 +58,9 @@ personal TypeScript projects. Each project pins a version, and its full check fa
   when stomme is absent ([ADR 0013](./0013-consumer-guides.md)).
 - `sync` writes the owned set for the installed release and selected layers, including the generated
   OCR files. It updates the managed `AGENTS.md` block and leaves text outside the markers alone.
-- `sync` sets every stomme npm package the project already declares in `dependencies` or
-  `devDependencies` to the release's pinned version, and never adds a package.
+- `sync` sets every package pinned in `packages.toml` (the other stomme npm packages and
+  `vite-plus`) that the project already declares in `dependencies` or `devDependencies` to the
+  release's pinned version, and never adds a package.
 - Before writing, `sync` checks every relative link in mirrored Markdown files and refuses any file
   whose bytes match neither the record nor the new content. It writes the record last.
 - Checks reject changed synced text, missing required files, invalid ADR indexes, broken layout or
@@ -70,8 +71,8 @@ personal TypeScript projects. Each project pins a version, and its full check fa
   check is removed only after stomme passes its fixtures. Rules not enforced remain explicitly
   identified as such.
 - Renovate updates the `@sqve/stomme` package and the sync and OCR workflow references in one
-  update. It leaves the other stomme npm packages alone. The package pin is a bare exact version,
-  and the workflow references are commits with trailing `# v<version>` comments.
+  update. It leaves the packages pinned in `packages.toml` alone. The package pin is a bare exact
+  version, and the workflow references are commits with trailing `# v<version>` comments.
 - The sync workflow then writes synced files and package pins, and runs CI on the final commit.
   Sync must be idempotent and stop on a push conflict.
 - stomme follows its own rules. Project adoption and enforcement are separate work from the initial

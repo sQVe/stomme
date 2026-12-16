@@ -258,8 +258,23 @@ describe('fileCaseProblems', () => {
   it('reports a PascalCase test whose only .tsx file beside it is a fixture', () => {
     const files = ['tests/Card.fixture.tsx', 'tests/Card.test.ts'];
 
-    expect(found(fileCaseProblems(files, noClasses, tsxComponents, tsxComponents))).toEqual([
+    expect(found(fileCaseProblems(files, noClasses, tsxComponents))).toEqual([
+      ['tests/Card.fixture.tsx', 'typescript-file-case', 'Card.fixture.tsx'],
       ['tests/Card.test.ts', 'typescript-file-case', 'Card.test.ts'],
+    ]);
+  });
+
+  it('reports invalid .tsx names and accepts camelCase .tsx files when a layer names .tsx components', () => {
+    const files = [
+      'src/bad_file-name.tsx',
+      'src/Missing.test.tsx',
+      'src/renderHelper.tsx',
+      'src/Button.tsx',
+    ];
+
+    expect(found(fileCaseProblems(files, noClasses, tsxComponents))).toEqual([
+      ['src/bad_file-name.tsx', 'typescript-file-case', 'bad_file-name.tsx'],
+      ['src/Missing.test.tsx', 'typescript-file-case', 'Missing.test.tsx'],
     ]);
   });
 

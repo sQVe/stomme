@@ -40,6 +40,8 @@ interface PackagePinProblem {
 
 export const manifestFile = 'package.json';
 
+const cliPackage = '@sqve/stomme';
+
 const dependencyFields = ['dependencies', 'devDependencies'] as const;
 
 const isJsonObject = Schema.is(Schema.Record(Schema.String, Schema.Unknown));
@@ -110,7 +112,7 @@ const planPins = (manifest: JsonObject, pins: Readonly<Record<string, string>>):
   return { kind: 'planned', manifest, changes };
 };
 
-// Sets each stomme package the project already declares to the release's pin, and adds none.
+// Sets each pinned package the project already declares to the release's pin, and adds none.
 export const pinPackages = (
   text: string,
   pins: Readonly<Record<string, string>>,
@@ -138,9 +140,15 @@ export const pinPackages = (
   return { kind: 'changed', text: `${JSON.stringify(plan.manifest, undefined, 2)}\n` };
 };
 
+const mismatchMessage = (name: string, version: string, pinned: string) =>
+  name === cliPackage
+    ? `uses \`${name}\` ${version}; pin it to the exact version ${pinned}`
+    : `uses \`${name}\` ${version}; the pinned version is ${pinned}; run \`stomme sync\``;
+
 export const inspectPackageManifest = (
   text: string,
   pins: Readonly<Record<string, string>>,
+  cliVersion: string,
 ): { privateProject: boolean; problems: PackagePinProblem[] } => {
   const parsed = parseManifest(text);
 
@@ -150,7 +158,7 @@ export const inspectPackageManifest = (
 
   // A manifest that parses keeps its private flag even when its dependency fields are broken.
   const privateProject = parsed.manifest.private === true;
-  const plan = planPins(parsed.manifest, pins);
+  const plan = planPins(parsed.manifest, { ...pins, [cliPackage]: cliVersion });
 
   if (plan.kind === 'broken') {
     return { privateProject, problems: [{ kind: 'broken', message: plan.reason }] };
@@ -158,7 +166,7 @@ export const inspectPackageManifest = (
 
   const problems = plan.changes.map(({ name, version, pinned }): PackagePinProblem => ({
     kind: 'mismatch',
-    message: `uses \`${name}\` ${version}; the pinned version is ${pinned}; run \`stomme sync\``,
+    message: mismatchMessage(name, version, pinned),
   }));
 
   return { privateProject, problems };
