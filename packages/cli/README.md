@@ -124,12 +124,14 @@ override inputs:
 - `llm-url` (default `https://api.openai.com/v1`)
 - `llm-model` (default `gpt-6.2-sol`)
 - `llm-protocol` (default `openai-responses`, required for `gpt-6.2-sol` tool calls)
-- `llm-auth-header` (default empty for Bearer auth)
+- `llm-auth-header` (default empty; only applied when `llm-protocol` is `anthropic` — OpenAI
+  protocols always use Bearer auth)
 - `llm-extra-body` (default empty, leaving `llm.extra_body` unset)
 - `fallback-llm-url` (default `https://api.anthropic.com`)
 - `fallback-llm-model` (default `claude-sonnet-5-5`)
 - `fallback-llm-protocol` (default `anthropic`)
-- `fallback-llm-auth-header` (default `x-api-key`)
+- `fallback-llm-auth-header` (default `x-api-key`; only applied when `fallback-llm-protocol` is
+  `anthropic`)
 - `fallback-llm-extra-body` (default empty)
 
 Review behavior:
