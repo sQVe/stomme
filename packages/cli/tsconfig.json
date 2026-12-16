@@ -1,4 +1,5 @@
 {
+  "extends": "../../foundation/layers/effect/skeleton/merge/tsconfig.json",
   "compilerOptions": {
     "target": "ES2024",
     "module": "NodeNext",
@@ -20,16 +21,7 @@
     "noUnusedParameters": true,
     "allowUnreachableCode": false,
     "allowUnusedLabels": false,
-    "types": ["node"],
-    "plugins": [
-      {
-        "name": "@effect/language-service",
-        "ignoreEffectSuggestionsInTscExitCode": false,
-        "diagnosticSeverity": {
-          "unstableApiUsage": "off"
-        }
-      }
-    ]
+    "types": ["node"]
   },
   "include": ["src/**/*.ts", "tests/**/*.ts", "vite.config.ts"],
   "exclude": ["tests/fixtures/**"]

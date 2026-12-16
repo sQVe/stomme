@@ -15,6 +15,26 @@
    `pnpm install` because a new project has no lockfile. Once the lockfile is committed, CI can use
    `pnpm install --frozen-lockfile` and the `cache: pnpm` option of `actions/setup-node`.
 
+## Check while you work
+
+Run the smallest checks that cover your change:
+
+| Change                             | Commands                                                                                      |
+| ---------------------------------- | --------------------------------------------------------------------------------------------- |
+| TypeScript source                  | `pnpm run typecheck`, `pnpm run style:fix <files>`, `pnpm exec vp test related <files> --run` |
+| Tests only                         | `pnpm run typecheck`, `pnpm run style:fix <files>`, `pnpm exec vp test <files> --run`         |
+| Documentation or a workflow        | `pnpm run format <files>`, `pnpm exec stomme check`                                           |
+| `stomme.toml`                      | `pnpm run style:check`, `pnpm exec stomme check`                                              |
+| Dependencies or tool configuration | `pnpm run check`                                                                              |
+
+Replace `<files>` with the files you changed. Without them, `style:fix` and `format` rewrite the
+whole project.
+
+`vp test related` runs the tests that import the files you name, directly or through other files.
+Also run each test that reads a changed file from disk, because `related` does not find it.
+
+For a workflow, these commands find broken YAML and wrong stomme pins, but not a misspelled key.
+
 ## Run the full check
 
 Run the full check before you finish a change:

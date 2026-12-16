@@ -12,6 +12,10 @@ may stay inline as arguments per the [coding guide](../../shared/coding.md).
 
 Effect UI ships in the `effect` package, under `effect/ui`. Its docs ship there too, in
 `node_modules/effect/ai-docs/src/90_ui/`. Read them at the `effect` version the project pins.
+Where they differ from this guide or a shared ADR, stomme's rule wins. In particular, do not copy
+the folders in `02_composition/70_project-structure.ts`. Name folders and files by
+[ADR 0003](../../shared/adr/0003-owner-folders-and-file-names.md), and declare modules by
+[ADR 0002](../../shared/adr/0002-capability-modules.md).
 
 ## Boundaries
 

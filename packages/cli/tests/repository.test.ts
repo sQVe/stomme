@@ -3,30 +3,28 @@ import { join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, Layer } from 'effect';
 
 import { checkAdrs, hasAdrIndex } from '../src/adr/adr.ts';
-import { checkProject } from '../src/checkProject.ts';
+import { runCommand } from '../src/command.ts';
+import { directoryEntriesLayer } from '../src/init/directoryEntries.ts';
 import { layers } from '../src/layer.ts';
 import { roles } from '../src/role.ts';
-import { readFoundation, readRelease } from '../src/sync/foundation.ts';
+import { readFoundation } from '../src/sync/foundation.ts';
 import { renderOcrRules } from '../src/sync/ocrRules.ts';
 import { readProjectRules } from '../src/sync/projectRulesFile.ts';
-import { targetBranch } from '../src/targetBranch.ts';
-import { readDeletionApproval } from '../src/weakenedTest/approval.ts';
 import { repositoryRoot } from './repositoryRoot.ts';
 
-// Reads the target branch and the approval from the environment that `stomme check` reads, so a
-// labeled or stacked pull request gets the same result in this test as in `check:stomme`.
+const services = Layer.merge(NodeServices.layer, directoryEntriesLayer);
+
+// Runs the command itself, so a labeled or stacked pull request gets the same result in this test
+// as in `check:stomme`.
 it.effect('stomme passes its own check', () =>
   Effect.gen(function* () {
-    const release = yield* readRelease;
-    const target = targetBranch(undefined, process.env['GITHUB_BASE_REF']);
-    const approved = yield* readDeletionApproval(process.env['GITHUB_EVENT_PATH']);
-    const problems = yield* checkProject(repositoryRoot, release, target, approved);
+    const result = yield* runCommand(['check'], repositoryRoot);
 
-    expect(problems).toEqual([]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+    expect(result).toEqual({ exitCode: 0, lines: [] });
+  }).pipe(Effect.provide(services)),
 );
 
 it.effect('the shared ADRs keep the ADR rules', () =>
