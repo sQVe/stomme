@@ -111,18 +111,29 @@ jobs:
     uses: sQVe/stomme/.github/workflows/ocr-review.yml@<commit> # v<version>
     secrets:
       model-token: ${{ secrets.OPENAI_API_KEY }}
+      fallback-model-token: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
-Set the `OPENAI_API_KEY` repository secret to an OpenAI project service-account API key (OpenAI API
-usage and billing are managed separately from ChatGPT subscriptions). The caller grants
-`contents: write` and `pull-requests: write`.
+Set `OPENAI_API_KEY` (primary), `ANTHROPIC_API_KEY` (fallback), or both. When `OPENAI_API_KEY` is
+unset, the review starts on the fallback provider; when both are set, the workflow switches to the
+fallback provider if every unreviewed file fails with a `provider` error (timeouts and setup errors
+do not trigger fallback). The caller grants `contents: write` and `pull-requests: write`.
 
-The reusable workflow defaults to OpenAI and accepts optional override inputs:
+The reusable workflow defaults to OpenAI primary with Anthropic Claude fallback and accepts optional
+override inputs:
 
 - `llm-url` (default `https://api.openai.com/v1`)
 - `llm-model` (default `gpt-6.2-sol`)
 - `llm-protocol` (default `openai-responses`, required for `gpt-6.2-sol` tool calls)
+- `llm-auth-header` (default empty; only applied when `llm-protocol` is `anthropic` — OpenAI
+  protocols always use Bearer auth)
 - `llm-extra-body` (default empty, leaving `llm.extra_body` unset)
+- `fallback-llm-url` (default `https://api.anthropic.com`)
+- `fallback-llm-model` (default `claude-sonnet-5-5`)
+- `fallback-llm-protocol` (default `anthropic`)
+- `fallback-llm-auth-header` (default `x-api-key`; only applied when `fallback-llm-protocol` is
+  `anthropic`)
+- `fallback-llm-extra-body` (default empty)
 
 Review behavior:
 
@@ -134,8 +145,8 @@ Review behavior:
   with its reason.
 - Require the `review / OCR review` check in branch protection so pull requests cannot merge with an
   incomplete review when OCR runs. Pushes after `ocr-reviewed` pass without running OCR again. The
-  check fails without the `model-token` secret and on fork pull requests, which receive no secrets
-  and are not supported.
+  check fails when neither `model-token` nor `fallback-model-token` is set, and on fork pull
+  requests, which receive no secrets and are not supported.
 
 See [ADR 0017](../../docs/adr/0017-open-code-review.md) for review rules and coverage checks.
 

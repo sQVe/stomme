@@ -100,11 +100,16 @@ targeted reviews.
 ### Provider configuration
 
 The reusable workflow defaults to OpenAI (`https://api.openai.com/v1`, `gpt-6.2-sol`,
-`openai-responses`, and an empty `llm-extra-body`) with `OPENAI_API_KEY` passed as the required
-`model-token` secret. Callers may override `llm-url`, `llm-model`, `llm-protocol`, and
-`llm-extra-body` to select another model or OpenAI-compatible provider. An empty `llm-extra-body`
-leaves `llm.extra_body` unset. The `model-token` secret supplies the token at request time without
-storing it in the OCR configuration.
+`openai-responses`, empty `llm-auth-header`, and empty `llm-extra-body`) with `OPENAI_API_KEY`
+passed as `model-token`. Callers may also pass an optional `fallback-model-token` secret
+(`ANTHROPIC_API_KEY`), which defaults to Anthropic Claude (`https://api.anthropic.com`,
+`claude-sonnet-5-5`, `anthropic`, `x-api-key`, empty `fallback-llm-extra-body`). When the primary
+token is unset or the primary provider fails with a provider error, the workflow switches to the
+fallback provider and passes `--model` when resuming a session so completed files are reused.
+Callers may override `llm-*` or `fallback-llm-*` inputs to choose other models or providers
+(`llm-auth-header` and `fallback-llm-auth-header` apply only when the protocol is `anthropic`;
+OpenAI protocols always use Bearer auth). Both secrets supply tokens at request time without
+storing them in the OCR configuration.
 
 ### The check
 
@@ -112,7 +117,8 @@ storing it in the OCR configuration.
   file as reviewed (completed or reused in the session). Failed or waived files fail the check;
   excluded files leave no gap. Pushes after `ocr-reviewed` skip OCR and pass without a new review.
 - A budget-only partial review resumes once with no token budget, covering only unreviewed files.
-  Provider failures retry up to three total attempts with the same provider and model. Setup or
+  Provider failures retry up to three total attempts, switching to the optional fallback provider
+  when `fallback-model-token` is configured. Setup or
   classification errors fail at once without retrying.
 - Findings stay advisory, matching
   [shared ADR 0009](../stomme/shared/adr/0009-advisory-review-signals.md).
@@ -137,8 +143,8 @@ storing it in the OCR configuration.
 ### Negative
 
 - Editing `.opencodereview/rule.json` fails `stomme check` until `stomme sync` runs.
-- Each repository sets its `model-token` secret and branch protection by hand, and manages provider
-  billing separately.
+- Each repository sets at least one provider secret (`model-token`, `fallback-model-token`, or
+  both) and branch protection by hand, and manages provider billing separately.
 - An OCR or provider outage blocks merges until the review succeeds.
 - Pushes after a complete review are skipped unless someone re-runs the job or removes
   `ocr-reviewed`.

@@ -39,7 +39,10 @@ const jobSchema = Schema.Struct({
 
 const callSchema = Schema.Struct({
   workflow_call: Schema.optional(
-    Schema.Struct({ inputs: Schema.optional(Schema.Record(Schema.String, valuesSchema)) }),
+    Schema.Struct({
+      inputs: Schema.optional(Schema.Record(Schema.String, valuesSchema)),
+      secrets: Schema.optional(Schema.Record(Schema.String, valuesSchema)),
+    }),
   ),
 });
 
@@ -71,6 +74,9 @@ export const loadWorkflow = (
 
 export const callInput = (workflow: Workflow, name: string): unknown =>
   typeof workflow.on === 'string' ? undefined : workflow.on?.workflow_call?.inputs?.[name];
+
+export const callSecret = (workflow: Workflow, name: string): unknown =>
+  typeof workflow.on === 'string' ? undefined : workflow.on?.workflow_call?.secrets?.[name];
 
 export const workflowJob = (workflow: Workflow, name: string): typeof jobSchema.Type => {
   const job = workflow.jobs[name];

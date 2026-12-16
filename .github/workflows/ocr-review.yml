@@ -19,12 +19,32 @@ on:
       llm-protocol:
         type: string
         default: openai-responses
+      llm-auth-header:
+        type: string
+        default: ''
       llm-extra-body:
+        type: string
+        default: ''
+      fallback-llm-url:
+        type: string
+        default: https://api.anthropic.com
+      fallback-llm-model:
+        type: string
+        default: claude-sonnet-5-5
+      fallback-llm-protocol:
+        type: string
+        default: anthropic
+      fallback-llm-auth-header:
+        type: string
+        default: x-api-key
+      fallback-llm-extra-body:
         type: string
         default: ''
     secrets:
       model-token:
-        required: true
+        required: false
+      fallback-model-token:
+        required: false
 
 jobs:
   review:
@@ -46,8 +66,14 @@ jobs:
       OCR_LLM_URL: ${{ inputs.llm-url }}
       OCR_LLM_MODEL: ${{ inputs.llm-model }}
       OCR_LLM_PROTOCOL: ${{ inputs.llm-protocol }}
+      OCR_LLM_AUTH_HEADER: ${{ inputs.llm-auth-header }}
       OCR_RULE: docs/stomme/ocr-rules.json
       OCR_EXTRA_BODY: ${{ inputs.llm-extra-body }}
+      OCR_FALLBACK_LLM_URL: ${{ inputs.fallback-llm-url }}
+      OCR_FALLBACK_LLM_MODEL: ${{ inputs.fallback-llm-model }}
+      OCR_FALLBACK_LLM_PROTOCOL: ${{ inputs.fallback-llm-protocol }}
+      OCR_FALLBACK_LLM_AUTH_HEADER: ${{ inputs.fallback-llm-auth-header }}
+      OCR_FALLBACK_EXTRA_BODY: ${{ inputs.fallback-llm-extra-body }}
       RESOLVE_OUTDATED: 'true'
     steps:
       - name: Decide whether to review
@@ -120,13 +146,21 @@ jobs:
 
       - name: Check the model token
         if: steps.decision.outputs.review == 'true'
+        id: token
         env:
           MODEL_TOKEN: ${{ secrets.model-token }}
+          FALLBACK_MODEL_TOKEN: ${{ secrets.fallback-model-token }}
         run: |
           if [ -z "$MODEL_TOKEN" ]; then
+            if [ -n "$FALLBACK_MODEL_TOKEN" ]; then
+              echo "::notice::Primary OCR model-token secret is not set; using fallback provider"
+              echo "provider=fallback" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             echo "::error::OCR model-token secret is not set"
             exit 1
           fi
+          echo "provider=primary" >> "$GITHUB_OUTPUT"
 
       - name: Check out the pull request
         if: steps.decision.outputs.review == 'true'
@@ -367,22 +401,36 @@ jobs:
       - name: Configure OCR
         if: steps.decision.outputs.review == 'true'
         env:
+          ACTIVE_PROVIDER: ${{ steps.token.outputs.provider }}
           OCR_NO_UPDATE: '1'
         run: |
+          if [ "${ACTIVE_PROVIDER:-primary}" = "fallback" ]; then
+            url="$OCR_FALLBACK_LLM_URL"
+            model="$OCR_FALLBACK_LLM_MODEL"
+            protocol="$OCR_FALLBACK_LLM_PROTOCOL"
+            auth_header="${OCR_FALLBACK_LLM_AUTH_HEADER:-}"
+            extra_body="${OCR_FALLBACK_EXTRA_BODY:-}"
+          else
+            url="$OCR_LLM_URL"
+            model="$OCR_LLM_MODEL"
+            protocol="$OCR_LLM_PROTOCOL"
+            auth_header="${OCR_LLM_AUTH_HEADER:-}"
+            extra_body="${OCR_EXTRA_BODY:-}"
+          fi
           ocr config unset provider
           ocr config set llm.auth_token ""
           ocr config set llm.extra_headers ""
           ocr config set llm.retry_codes ""
-          ocr config set llm.url "$OCR_LLM_URL"
-          ocr config set llm.model "$OCR_LLM_MODEL"
+          ocr config set llm.url "$url"
+          ocr config set llm.model "$model"
           ocr config set llm.use_anthropic "false"
-          ocr config set llm.protocol "$OCR_LLM_PROTOCOL"
-          ocr config set llm.auth_header ""
+          ocr config set llm.protocol "$protocol"
+          ocr config set llm.auth_header "$auth_header"
           # The command OCR runs at request time, so the token never reaches the
           # config file. The escaped dollar keeps it unexpanded here.
           ocr config set llm.auth_token_cmd "printf \"%s\" \"\$OCR_LLM_TOKEN\""
-          if [ -n "$OCR_EXTRA_BODY" ]; then
-            ocr config set llm.extra_body "$OCR_EXTRA_BODY"
+          if [ -n "$extra_body" ]; then
+            ocr config set llm.extra_body "$extra_body"
           fi
           ocr config set language "English"
 
@@ -390,8 +438,11 @@ jobs:
         if: steps.decision.outputs.review == 'true'
         id: review
         env:
-          MODEL_TOKEN: ${{ secrets.model-token }}
+          OCR_LLM_TOKEN: ${{ steps.token.outputs.provider == 'fallback' && secrets.fallback-model-token || secrets.model-token }}
         run: |
+          # Keep the selected key shell-local and export it only for ocr review.
+          token="${OCR_LLM_TOKEN:-}"
+          export -n OCR_LLM_TOKEN
           # A partial review from a timeout or a provider error exits nonzero,
           # and the classification below decides the job result.
           args=(
@@ -404,7 +455,7 @@ jobs:
           )
           echo "Reviewing ${args[1]}..${args[3]}"
           code=0
-          OCR_LLM_TOKEN="$MODEL_TOKEN" OCR_LLM_TIMEOUT="300" OCR_NO_UPDATE="1" \
+          OCR_LLM_TOKEN="$token" OCR_LLM_TIMEOUT="300" OCR_NO_UPDATE="1" \
             ocr review "${args[@]}" > /tmp/ocr-result.json 2> /tmp/ocr-stderr.log || code=$?
           echo "OCR_EXIT_CODE=$code" >> "$GITHUB_ENV"
           echo "exit_code=$code" >> "$GITHUB_OUTPUT"
@@ -419,9 +470,18 @@ jobs:
         env:
           STOMME: stomme
           MODEL_TOKEN: ${{ secrets.model-token }}
+          FALLBACK_MODEL_TOKEN: ${{ secrets.fallback-model-token }}
+          ACTIVE_PROVIDER: ${{ steps.token.outputs.provider }}
           OCR_EXIT_CODE: ${{ env.OCR_EXIT_CODE }}
         run: |
-          token="$MODEL_TOKEN"
+          active_provider="${ACTIVE_PROVIDER:-primary}"
+          primary_token="${MODEL_TOKEN:-}"
+          fallback_token="${FALLBACK_MODEL_TOKEN:-}"
+          export -n MODEL_TOKEN FALLBACK_MODEL_TOKEN OCR_LLM_TOKEN
+          token="$primary_token"
+          if [ "$active_provider" = "fallback" ]; then
+            token="$fallback_token"
+          fi
           trap 'echo "final=1" >> "$GITHUB_OUTPUT"' ERR
 
           # The first review and its retries. A provider error says nothing
@@ -561,41 +621,77 @@ jobs:
             exit 0
           fi
 
-          # A budget partial is resumed once, because its budget is spent. A
-          # provider failure is retried. A result that the coverage command
-          # rejects is never resumed.
-          resumable() {
-            if [ -z "$session_id" ]; then
-              return 1
-            fi
-            if [ "$classified" != "1" ]; then
-              return 1
-            fi
-            if [ "$attempts" -ge "$MAX_ATTEMPTS" ]; then
-              return 1
+          # Decide the next action once per iteration: switch to fallback on a
+          # recorded primary provider failure (resuming when a session exists,
+          # or starting fresh otherwise), retry a resumable provider failure,
+          # resume a budget partial once, or stop.
+          next_action() {
+            if [ "$attempts" -ge "$MAX_ATTEMPTS" ] || [ "$classified" != "1" ]; then
+              echo stop
+              return
             fi
             if provider_failure "$result"; then
-              return 0
+              if [ "$active_provider" = "primary" ] && [ -n "$fallback_token" ]; then
+                echo switch
+                return
+              fi
+              if [ -n "$session_id" ]; then
+                echo retry
+                return
+              fi
+              echo stop
+              return
             fi
-            if [ "$final" != "2" ] || [ "$ocr_exit" != "0" ] || [ "$budget_resumes" != "0" ]; then
-              return 1
+            if [ -n "$session_id" ] && [ "$final" = "2" ] && [ "$ocr_exit" = "0" ] && [ "$budget_resumes" = "0" ]; then
+              echo budget
+              return
             fi
-            return 0
+            echo stop
           }
 
-          while resumable; do
+          while action="$(next_action)" && [ "$action" != "stop" ]; do
             attempts=$((attempts + 1))
-            if ! provider_failure "$result"; then
-              budget_resumes=$((budget_resumes + 1))
-            fi
+            case "$action" in
+              switch)
+                active_provider="fallback"
+                token="$fallback_token"
+                echo "::warning::Primary OCR provider failed; switching to fallback provider (${OCR_FALLBACK_LLM_MODEL})"
+                OCR_NO_UPDATE="1" ocr config set llm.url "$OCR_FALLBACK_LLM_URL"
+                OCR_NO_UPDATE="1" ocr config set llm.model "$OCR_FALLBACK_LLM_MODEL"
+                OCR_NO_UPDATE="1" ocr config set llm.protocol "$OCR_FALLBACK_LLM_PROTOCOL"
+                OCR_NO_UPDATE="1" ocr config set llm.auth_header "${OCR_FALLBACK_LLM_AUTH_HEADER:-}"
+                # OCR rejects "" for llm.extra_body and cannot unset it; "{}" clears any primary value.
+                if [ -n "${OCR_FALLBACK_EXTRA_BODY:-}" ]; then
+                  OCR_NO_UPDATE="1" ocr config set llm.extra_body "$OCR_FALLBACK_EXTRA_BODY"
+                else
+                  OCR_NO_UPDATE="1" ocr config set llm.extra_body "{}"
+                fi
+                ;;
+              budget)
+                budget_resumes=$((budget_resumes + 1))
+                ;;
+              retry)
+                ;;
+            esac
+
             args=(
               --from "${REVIEW_FROM:-$MERGE_BASE}"
               --to "${REVIEW_TO:-$HEAD_SHA}"
-              --resume "$session_id"
+            )
+            if [ -n "$session_id" ]; then
+              args+=(--resume "$session_id")
+              if [ "$active_provider" = "fallback" ]; then
+                args+=(--model "$OCR_FALLBACK_LLM_MODEL")
+              fi
+            fi
+            args+=(
               --rule "$OCR_RULE"
               --format json
               --audience agent
             )
+            if [ -z "$session_id" ]; then
+              args+=(--timeout 15)
+            fi
             if [ -n "${EFFORT:-}" ]; then
               args+=(--effort "$EFFORT")
             fi

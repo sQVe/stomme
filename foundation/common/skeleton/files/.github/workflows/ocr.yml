@@ -12,3 +12,4 @@ jobs:
     uses: sQVe/stomme/.github/workflows/ocr-review.yml@{{commit}} # v{{version}}
     secrets:
       model-token: ${{ secrets.OPENAI_API_KEY }}
+      fallback-model-token: ${{ secrets.ANTHROPIC_API_KEY }}

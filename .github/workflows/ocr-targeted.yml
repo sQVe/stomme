@@ -25,3 +25,4 @@ jobs:
       workspace-cli: true
     secrets:
       model-token: ${{ secrets.OPENAI_API_KEY }}
+      fallback-model-token: ${{ secrets.ANTHROPIC_API_KEY }}
