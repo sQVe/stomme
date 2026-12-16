@@ -14,6 +14,7 @@ import {
 } from '../../tests/fileTree.ts';
 import { writeProject } from '../../tests/writeProject.ts';
 import { renderBlock } from './agentsBlock.ts';
+import { refusalMessage, SyncRefusal } from './refusal.ts';
 import { syncProject } from './sync.ts';
 
 interface Setup {
@@ -200,9 +201,58 @@ it.effect('syncProject refuses an edited managed block and changes nothing', () 
       }),
     );
 
-    expect(run.found).toEqual({ reason: 'edited', path: 'AGENTS.md' });
+    expect(run.found).toEqual({ reason: 'edited-block', path: 'AGENTS.md' });
     expect(run.after).toEqual(run.before);
   }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  'syncProject advises removing only the edited managed block and preserves surrounding text after recovery',
+  () =>
+    Effect.gen(function* () {
+      const initialAgents =
+        '# Project\n\nBefore block.\n<!-- stomme:start -->\nold\n<!-- stomme:end -->\nAfter block.\n';
+
+      const result = yield* inProject({ ...projectFiles, 'AGENTS.md': initialAgents }, (setup) =>
+        Effect.gen(function* () {
+          yield* sync(setup);
+
+          const syncedAgents = yield* readText(setup.root, 'AGENTS.md');
+          const editedAgents = syncedAgents.replace('## Shared rules', '## Rules');
+
+          yield* writeText(setup.root, 'AGENTS.md', editedAgents);
+
+          const refused = yield* sync(setup);
+
+          const withoutBlock = editedAgents.replace(
+            /<!-- stomme:start -->[\s\S]*?<!-- stomme:end -->\n?/u,
+            '',
+          );
+
+          yield* writeText(setup.root, 'AGENTS.md', withoutBlock);
+
+          const recovered = yield* sync(setup);
+          const finalAgents = yield* readText(setup.root, 'AGENTS.md');
+
+          return { refused, recovered, finalAgents };
+        }),
+      );
+
+      expect(Result.isFailure(result.refused)).toBe(true);
+
+      const message =
+        Result.isFailure(result.refused) && result.refused.failure instanceof SyncRefusal
+          ? refusalMessage(result.refused.failure.refusal)
+          : '';
+
+      expect(message).toContain('undo the edit or remove only the marked block');
+      expect(message).toContain('run `stomme sync` again');
+      expect(message).not.toContain('remove the file');
+      expect(Result.isSuccess(result.recovered)).toBe(true);
+      expect(result.finalAgents).toContain('# Project\n\nBefore block.\n');
+      expect(result.finalAgents).toContain('After block.\n');
+      expect(result.finalAgents).toContain('<!-- stomme:start -->\n## Shared rules\n');
+    }).pipe(Effect.provide(NodeServices.layer)),
 );
 
 it.effect('syncProject refuses a file on the first sync that differs from the synced text', () =>

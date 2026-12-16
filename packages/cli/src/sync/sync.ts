@@ -124,7 +124,7 @@ const planBlock = (
       }
 
       if (record !== undefined && state !== 'stale') {
-        return yield* refuse({ reason: 'edited', path: agentsFile });
+        return yield* refuse({ reason: 'edited-block', path: agentsFile });
       }
     }
 

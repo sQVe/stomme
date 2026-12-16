@@ -297,6 +297,93 @@ it.effect('runCommand guides writes the guides to a folder relative to the worki
   }).pipe(Effect.provide(services)),
 );
 
+it.effect(
+  'runCommand guides refuses docs/stomme in a synced project and leaves check passing',
+  () =>
+    Effect.gen(function* () {
+      const root = yield* writeProject(completeProject);
+
+      yield* runCommand(['sync'], root);
+
+      const before = yield* snapshot(join(root, 'docs/stomme'));
+      const refused = yield* runCommand(['guides', 'docs/stomme'], root);
+      const after = yield* snapshot(join(root, 'docs/stomme'));
+      const checked = yield* runCommand(['check'], root);
+
+      expect(refused.exitCode).toBe(1);
+      expect(refused.lines).toHaveLength(1);
+      expect(refused.lines[0]).toContain('stomme sync');
+      expect(refused.lines[0]).toMatch(/\[project-synced-folder\]$/u);
+      expect(after).toEqual(before);
+      expect(checked).toEqual({ exitCode: 0, lines: [] });
+    }).pipe(Effect.provide(services)),
+);
+
+it.effect(
+  'runCommand sync advises removing only the edited managed block in AGENTS.md and recovers without losing other text',
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+
+      const root = yield* writeProject({
+        ...completeProject,
+        'AGENTS.md': '# Project\n\nKeep this note.\n',
+      });
+
+      yield* runCommand(['sync'], root);
+
+      const agentsPath = join(root, 'AGENTS.md');
+      const syncedAgents = yield* fileSystem.readFileString(agentsPath);
+      const editedAgents = syncedAgents.replace('## Shared rules', '## Edited rules');
+
+      yield* fileSystem.writeFileString(agentsPath, editedAgents);
+
+      const blockRefusal = yield* runCommand(['sync'], root);
+
+      const withoutBlock = editedAgents.replace(
+        /<!-- stomme:start -->[\s\S]*?<!-- stomme:end -->\n?/u,
+        '',
+      );
+
+      yield* fileSystem.writeFileString(agentsPath, withoutBlock);
+
+      const recovered = yield* runCommand(['sync'], root);
+      const checked = yield* runCommand(['check'], root);
+      const finalAgents = yield* fileSystem.readFileString(agentsPath);
+
+      expect(blockRefusal.exitCode).toBe(1);
+
+      expect(blockRefusal.lines).toEqual([
+        'stomme: AGENTS.md: has a managed block that differs from the synced text; undo the edit or remove only the marked block, then run `stomme sync` again [edited-block]',
+      ]);
+
+      expect(recovered).toEqual({ exitCode: 0, lines: [] });
+      expect(checked).toEqual({ exitCode: 0, lines: [] });
+      expect(finalAgents).toContain('# Project\n\nKeep this note.\n');
+    }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand sync keeps the whole-file refusal message for an edited synced file', () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const root = yield* writeProject(completeProject);
+
+    yield* runCommand(['sync'], root);
+
+    const codingPath = join(root, 'docs/stomme/shared/coding.md');
+
+    yield* fileSystem.writeFileString(codingPath, 'edited\n');
+
+    const fileRefusal = yield* runCommand(['sync'], root);
+
+    expect(fileRefusal.exitCode).toBe(1);
+
+    expect(fileRefusal.lines).toEqual([
+      'stomme: docs/stomme/shared/coding.md: differs from the synced text; undo the edit or remove the file [edited]',
+    ]);
+  }).pipe(Effect.provide(services)),
+);
+
 it.effect.each([
   { name: 'guides without a folder', commandArguments: ['guides'] },
   { name: 'guides with an empty folder', commandArguments: ['guides', ''] },
