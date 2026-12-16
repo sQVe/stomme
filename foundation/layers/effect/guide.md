@@ -95,8 +95,9 @@ fakes).
   - Use `it.live` only when a test needs the real clock or `Console`, and `it.effect.prop` with
     schemas for property tests.
   - Provide layers per test with `Effect.provide`, or build them inside the test scope with
-    `Layer.build`. A group of tests may use `layer(services, { buildPerTest: true })` instead, with
-    the callback's parameter named `it`. Never share a layer between tests, so never use `layer()`
+    `Layer.build`. A group of tests may use `layer(services, { buildPerTest: true })` instead.
+    Call the block at once with an inline callback whose parameter is named `it`, so the linter sees
+    focused and skipped tests in it. Never share a layer between tests, so never use `layer()`
     without `buildPerTest: true`, not even around a per-test block.
   - File tests use the real platform layer and follow
     [ADR 0007](../../shared/adr/0007-test-placement-and-fakes.md). Fake only operations the real
