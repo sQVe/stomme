@@ -1,0 +1,19 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreFiles": ["foundation/**/skeleton/files/**", "packages/cli/tests/fixtures/**"],
+  "workspaces": {
+    ".": {
+      "ignoreBinaries": ["mise"],
+      "ignoreDependencies": ["@effect/tsgo"]
+    },
+    "packages/cli": {
+      "ignoreDependencies": ["@effect/language-service", "toml-eslint-parser"]
+    },
+    "packages/style": {
+      "entry": ["src/style.ts", "src/plugin.ts"]
+    },
+    "packages/tasks": {
+      "ignoreDependencies": ["@effect/language-service"]
+    }
+  }
+}

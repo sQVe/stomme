@@ -4,13 +4,13 @@ import { longestBacktickRun } from './longestBacktickRun.ts';
 import { readJson } from './readJson.ts';
 import { schemaMessage } from './schemaMessage.ts';
 
-export interface Unreviewed {
+interface Unreviewed {
   readonly path: string;
   readonly classification: string;
   readonly reason: string;
 }
 
-export interface Excluded {
+interface Excluded {
   readonly path: string;
   readonly reason: string;
 }

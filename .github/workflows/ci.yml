@@ -33,6 +33,7 @@ jobs:
       - name: Install check tools and workspace dependencies
         run: sh scripts/setup-checks.sh
       - run: mise exec -- pnpm run check:tools
+      - run: mise exec -- pnpm run check:knip
       - run: mise exec -- pnpm run check:stomme
 
   test:

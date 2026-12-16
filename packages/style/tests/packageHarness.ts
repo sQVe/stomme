@@ -13,7 +13,7 @@ type CaseFolder = (
   base?: string,
 ) => Promise<{ folder: string; directory: string }>;
 
-export interface PackageContext {
+interface PackageContext {
   readonly consumer: Consumer;
   caseFolder: CaseFolder;
 }
