@@ -124,6 +124,8 @@ The reusable workflow defaults to OpenAI and accepts optional override inputs:
 - `llm-protocol` (default `openai-responses`, required for `gpt-6.2-sol` tool calls)
 - `llm-extra-body` (default empty, leaving `llm.extra_body` unset)
 
+Review behavior:
+
 - OCR reviews a pull request once from its merge base and adds the `ocr-reviewed` label after a
   complete review. Re-run the job on the current head, or remove the label to request a review on
   the next push.
