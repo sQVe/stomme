@@ -438,10 +438,11 @@ jobs:
         if: steps.decision.outputs.review == 'true'
         id: review
         env:
-          MODEL_TOKEN: ${{ secrets.model-token }}
-          FALLBACK_MODEL_TOKEN: ${{ secrets.fallback-model-token }}
-          ACTIVE_PROVIDER: ${{ steps.token.outputs.provider }}
+          OCR_LLM_TOKEN: ${{ steps.token.outputs.provider == 'fallback' && secrets.fallback-model-token || secrets.model-token }}
         run: |
+          # Keep the selected key shell-local and export it only for ocr review.
+          token="${OCR_LLM_TOKEN:-}"
+          export -n OCR_LLM_TOKEN
           # A partial review from a timeout or a provider error exits nonzero,
           # and the classification below decides the job result.
           args=(
@@ -453,10 +454,6 @@ jobs:
             --timeout 15
           )
           echo "Reviewing ${args[1]}..${args[3]}"
-          token="$MODEL_TOKEN"
-          if [ "${ACTIVE_PROVIDER:-primary}" = "fallback" ]; then
-            token="$FALLBACK_MODEL_TOKEN"
-          fi
           code=0
           OCR_LLM_TOKEN="$token" OCR_LLM_TIMEOUT="300" OCR_NO_UPDATE="1" \
             ocr review "${args[@]}" > /tmp/ocr-result.json 2> /tmp/ocr-stderr.log || code=$?
@@ -478,9 +475,12 @@ jobs:
           OCR_EXIT_CODE: ${{ env.OCR_EXIT_CODE }}
         run: |
           active_provider="${ACTIVE_PROVIDER:-primary}"
-          token="$MODEL_TOKEN"
+          primary_token="${MODEL_TOKEN:-}"
+          fallback_token="${FALLBACK_MODEL_TOKEN:-}"
+          export -n MODEL_TOKEN FALLBACK_MODEL_TOKEN OCR_LLM_TOKEN
+          token="$primary_token"
           if [ "$active_provider" = "fallback" ]; then
-            token="$FALLBACK_MODEL_TOKEN"
+            token="$fallback_token"
           fi
           trap 'echo "final=1" >> "$GITHUB_OUTPUT"' ERR
 
@@ -622,22 +622,27 @@ jobs:
           fi
 
           # Decide the next action once per iteration: switch to fallback on a
-          # recorded primary provider failure, retry a resumable provider
-          # failure, resume a budget partial once, or stop.
+          # recorded primary provider failure (resuming when a session exists,
+          # or starting fresh otherwise), retry a resumable provider failure,
+          # resume a budget partial once, or stop.
           next_action() {
-            if [ "$attempts" -ge "$MAX_ATTEMPTS" ] || [ -z "$session_id" ] || [ "$classified" != "1" ]; then
+            if [ "$attempts" -ge "$MAX_ATTEMPTS" ] || [ "$classified" != "1" ]; then
               echo stop
               return
             fi
             if provider_failure "$result"; then
-              if [ "$active_provider" = "primary" ] && [ -n "${FALLBACK_MODEL_TOKEN:-}" ]; then
+              if [ "$active_provider" = "primary" ] && [ -n "$fallback_token" ]; then
                 echo switch
-              else
-                echo retry
+                return
               fi
+              if [ -n "$session_id" ]; then
+                echo retry
+                return
+              fi
+              echo stop
               return
             fi
-            if [ "$final" = "2" ] && [ "$ocr_exit" = "0" ] && [ "$budget_resumes" = "0" ]; then
+            if [ -n "$session_id" ] && [ "$final" = "2" ] && [ "$ocr_exit" = "0" ] && [ "$budget_resumes" = "0" ]; then
               echo budget
               return
             fi
@@ -649,7 +654,7 @@ jobs:
             case "$action" in
               switch)
                 active_provider="fallback"
-                token="$FALLBACK_MODEL_TOKEN"
+                token="$fallback_token"
                 echo "::warning::Primary OCR provider failed; switching to fallback provider (${OCR_FALLBACK_LLM_MODEL})"
                 OCR_NO_UPDATE="1" ocr config set llm.url "$OCR_FALLBACK_LLM_URL"
                 OCR_NO_UPDATE="1" ocr config set llm.model "$OCR_FALLBACK_LLM_MODEL"
@@ -672,16 +677,21 @@ jobs:
             args=(
               --from "${REVIEW_FROM:-$MERGE_BASE}"
               --to "${REVIEW_TO:-$HEAD_SHA}"
-              --resume "$session_id"
             )
-            if [ "$active_provider" = "fallback" ]; then
-              args+=(--model "$OCR_FALLBACK_LLM_MODEL")
+            if [ -n "$session_id" ]; then
+              args+=(--resume "$session_id")
+              if [ "$active_provider" = "fallback" ]; then
+                args+=(--model "$OCR_FALLBACK_LLM_MODEL")
+              fi
             fi
             args+=(
               --rule "$OCR_RULE"
               --format json
               --audience agent
             )
+            if [ -z "$session_id" ]; then
+              args+=(--timeout 15)
+            fi
             if [ -n "${EFFORT:-}" ]; then
               args+=(--effort "$EFFORT")
             fi

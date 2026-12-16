@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
@@ -7,7 +9,7 @@ import * as ChildProcess from 'effect/process/ChildProcess';
 
 import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../cli/tests/writeProject.ts';
-import { gitText } from '../src/ocrSmoke/process.ts';
+import { gitText, isolatedGitEnvironment, searchPath } from '../src/ocrSmoke/process.ts';
 import {
   buildReviewRange,
   colocatedTestPath,
@@ -23,6 +25,15 @@ import { writeExecutable } from './writeExecutable.ts';
 interface Change {
   readonly path: string;
   readonly kind: 'admission' | 'catch-all' | 'narrow-glob' | 'missing';
+}
+
+interface StubRequest {
+  readonly url: string;
+  readonly authorization: string | undefined;
+  readonly apiKeyHeader: string | undefined;
+  readonly model: string;
+  readonly includesFirstFile: boolean;
+  readonly includesSecondFile: boolean;
 }
 
 it.effect(
@@ -288,6 +299,333 @@ it.effect(
       const result = yield* runProcess(command);
 
       expect(result.exitCode, result.stderr).toBe(0);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+const requestBodySchema = Schema.fromJsonString(
+  Schema.Struct({
+    model: Schema.String,
+    input: Schema.optional(Schema.Unknown),
+    messages: Schema.optional(Schema.Unknown),
+  }),
+);
+
+const decodeRequestBody = Schema.decodeUnknownSync(requestBodySchema);
+
+const reviewOutputSchema = Schema.fromJsonString(
+  Schema.Struct({
+    status: Schema.String,
+    session_id: Schema.String,
+    manifest: Schema.Struct({
+      coverage: Schema.Struct({
+        completed: Schema.Array(Schema.Struct({ path: Schema.String })),
+        reused: Schema.Array(Schema.Struct({ path: Schema.String })),
+        failed: Schema.Array(Schema.Struct({ path: Schema.String, classification: Schema.String })),
+      }),
+    }),
+  }),
+);
+
+const decodeReviewOutput = Schema.decodeUnknownSync(reviewOutputSchema);
+
+const generateFixtureFile = (label: string, offset: number) =>
+  `${Array.from(
+    { length: 140 },
+    (_, index) => `export const ${label}Value${index} = ${offset + index} + "${label.repeat(4)}";`,
+  ).join('\n')}\n`;
+
+const handleStubRequest = (
+  request: IncomingMessage,
+  response: ServerResponse,
+  requests: StubRequest[],
+) => {
+  const chunks: Buffer[] = [];
+
+  request.on('data', (chunk: Buffer) => {
+    chunks.push(chunk);
+  });
+
+  request.on('end', () => {
+    const raw = Buffer.concat(chunks).toString('utf8');
+    const parsed = decodeRequestBody(raw);
+    const payload = JSON.stringify(parsed.input ?? parsed.messages ?? '');
+    const includesFirstFile = payload.includes('<file path=\\"src/a.ts\\">');
+    const includesSecondFile = payload.includes('<file path=\\"src/b.ts\\">');
+    const url = request.url ?? '';
+
+    const apiKeyHeader =
+      typeof request.headers['x-api-key'] === 'string' ? request.headers['x-api-key'] : undefined;
+
+    requests.push({
+      url,
+      authorization: request.headers.authorization,
+      apiKeyHeader,
+      model: parsed.model,
+      includesFirstFile,
+      includesSecondFile,
+    });
+
+    if (url.startsWith('/v1/responses')) {
+      if (includesSecondFile) {
+        response.writeHead(402, { 'content-type': 'application/json' });
+
+        response.end(
+          JSON.stringify({
+            error: { message: 'primary quota exceeded', type: 'insufficient_quota' },
+          }),
+        );
+
+        return;
+      }
+
+      response.writeHead(200, { 'content-type': 'application/json' });
+
+      response.end(
+        JSON.stringify({
+          id: 'resp_1',
+          status: 'completed',
+          output: [
+            {
+              type: 'function_call',
+              id: 'fc_1',
+              call_id: 'call_1',
+              name: 'task_done',
+              arguments: JSON.stringify({ summary: 'ok' }),
+            },
+          ],
+          usage: { input_tokens: 10, output_tokens: 5 },
+        }),
+      );
+
+      return;
+    }
+
+    if (url.startsWith('/v1/messages')) {
+      response.writeHead(200, { 'content-type': 'application/json' });
+
+      response.end(
+        JSON.stringify({
+          id: 'msg_1',
+          type: 'message',
+          role: 'assistant',
+          model: parsed.model,
+          content: [
+            {
+              type: 'tool_use',
+              id: 'toolu_1',
+              name: 'task_done',
+              input: { summary: 'ok' },
+            },
+          ],
+          stop_reason: 'tool_use',
+          usage: { input_tokens: 10, output_tokens: 5 },
+        }),
+      );
+
+      return;
+    }
+
+    response.writeHead(404);
+    response.end();
+  });
+};
+
+const startProviderStubServer = Effect.acquireRelease(
+  Effect.callback<{
+    readonly port: number;
+    readonly requests: readonly StubRequest[];
+    readonly server: ReturnType<typeof createServer>;
+  }>((resume) => {
+    const requests: StubRequest[] = [];
+
+    const server = createServer((request, response) => {
+      handleStubRequest(request, response, requests);
+    });
+
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      const port = typeof address === 'object' && address !== null ? address.port : 0;
+
+      resume(Effect.succeed({ port, requests, server }));
+    });
+  }),
+  ({ server }) =>
+    Effect.callback<undefined>((resume) => {
+      server.close(() => {
+        resume(Effect.undefined);
+      });
+    }),
+);
+
+it.effect(
+  'resumes a partial primary session on Anthropic fallback with pinned OCR and reuses completed files',
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* searchPath;
+
+      const home = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: 'stomme-ocr-fallback-home-',
+      });
+
+      const repo = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: 'stomme-ocr-fallback-repo-',
+      });
+
+      const { port, requests } = yield* startProviderStubServer;
+
+      yield* fileSystem.makeDirectory(join(repo, 'src'), { recursive: true });
+      yield* gitText(repo, ['init', '-q', '-b', 'main', '--template=']);
+      yield* fileSystem.writeFileString(join(repo, 'src/a.ts'), generateFixtureFile('alpha', 0));
+      yield* fileSystem.writeFileString(join(repo, 'src/b.ts'), generateFixtureFile('beta', 0));
+      yield* gitText(repo, ['add', '-A']);
+      yield* gitText(repo, ['commit', '-m', 'base']);
+
+      const base = yield* gitText(repo, ['rev-parse', 'HEAD']);
+
+      yield* fileSystem.writeFileString(join(repo, 'src/a.ts'), generateFixtureFile('alpha', 1000));
+      yield* fileSystem.writeFileString(join(repo, 'src/b.ts'), generateFixtureFile('beta', 1000));
+      yield* gitText(repo, ['add', '-A']);
+      yield* gitText(repo, ['commit', '-m', 'head']);
+
+      const head = yield* gitText(repo, ['rev-parse', 'HEAD']);
+      const ocrBinary = join(repositoryRoot, binary);
+
+      const invokeOcr = (
+        commandArguments: readonly string[],
+        extraEnvironment: Readonly<Record<string, string>> = {},
+      ) =>
+        runProcess(
+          ChildProcess.make(ocrBinary, ['--color', 'never', ...commandArguments], {
+            cwd: repo,
+            env: {
+              ...isolatedGitEnvironment,
+              PATH: path,
+              HOME: home,
+              XDG_CONFIG_HOME: home,
+              OCR_NO_UPDATE: '1',
+              ...extraEnvironment,
+            },
+          }),
+        );
+
+      const primaryConfig = [
+        ['config', 'set', 'llm.url', `http://127.0.0.1:${port}/v1`],
+        ['config', 'set', 'llm.model', 'gpt-6.2-sol'],
+        ['config', 'set', 'llm.use_anthropic', 'false'],
+        ['config', 'set', 'llm.protocol', 'openai-responses'],
+        ['config', 'set', 'llm.auth_header', ''],
+        ['config', 'set', 'llm.auth_token_cmd', 'printf "%s" "$OCR_LLM_TOKEN"'],
+      ];
+
+      for (const argumentsList of primaryConfig) {
+        const result = yield* invokeOcr(argumentsList);
+
+        expect(result.exitCode, result.stderr).toBe(0);
+      }
+
+      const primaryRun = yield* invokeOcr(
+        [
+          'review',
+          '--from',
+          base,
+          '--to',
+          head,
+          '--max-tokens',
+          '10000',
+          '--format',
+          'json',
+          '--audience',
+          'agent',
+        ],
+        { OCR_LLM_TOKEN: 'openai-test-key' },
+      );
+
+      expect(primaryRun.exitCode, primaryRun.stderr).toBe(1);
+
+      const primaryOutput = decodeReviewOutput(primaryRun.stdout);
+
+      expect(primaryOutput.status).toBe('partial');
+
+      expect(primaryOutput.manifest.coverage.completed.map((item) => item.path)).toEqual([
+        'src/a.ts',
+      ]);
+
+      expect(primaryOutput.manifest.coverage.failed).toEqual([
+        { path: 'src/b.ts', classification: 'provider' },
+      ]);
+
+      const fallbackConfig = [
+        ['config', 'set', 'llm.url', `http://127.0.0.1:${port}`],
+        ['config', 'set', 'llm.model', 'claude-sonnet-5-5'],
+        ['config', 'set', 'llm.protocol', 'anthropic'],
+        ['config', 'set', 'llm.auth_header', 'x-api-key'],
+        ['config', 'set', 'llm.extra_body', '{}'],
+      ];
+
+      for (const argumentsList of fallbackConfig) {
+        const result = yield* invokeOcr(argumentsList);
+
+        expect(result.exitCode, result.stderr).toBe(0);
+      }
+
+      const fallbackRun = yield* invokeOcr(
+        [
+          'review',
+          '--from',
+          base,
+          '--to',
+          head,
+          '--resume',
+          primaryOutput.session_id,
+          '--model',
+          'claude-sonnet-5-5',
+          '--max-tokens',
+          '10000',
+          '--format',
+          'json',
+          '--audience',
+          'agent',
+        ],
+        { OCR_LLM_TOKEN: 'anthropic-test-key' },
+      );
+
+      expect(fallbackRun.exitCode, fallbackRun.stderr).toBe(0);
+
+      const fallbackOutput = decodeReviewOutput(fallbackRun.stdout);
+
+      expect(fallbackOutput.status).toBe('complete');
+
+      expect(fallbackOutput.manifest.coverage.reused.map((item) => item.path)).toEqual([
+        'src/a.ts',
+      ]);
+
+      expect(fallbackOutput.manifest.coverage.completed.map((item) => item.path)).toEqual([
+        'src/b.ts',
+      ]);
+
+      expect(fallbackOutput.manifest.coverage.failed).toEqual([]);
+
+      const primaryRequests = requests.filter((request) => request.url.startsWith('/v1/responses'));
+      const fallbackRequests = requests.filter((request) => request.url.startsWith('/v1/messages'));
+
+      expect(primaryRequests.length).toBeGreaterThanOrEqual(2);
+      expect(fallbackRequests.length).toBeGreaterThanOrEqual(1);
+
+      for (const request of primaryRequests) {
+        expect(request.authorization).toBe('Bearer openai-test-key');
+        expect(request.apiKeyHeader).toBeUndefined();
+        expect(request.model).toBe('gpt-6.2-sol');
+      }
+
+      for (const request of fallbackRequests) {
+        expect(request.authorization).toBeUndefined();
+        expect(request.apiKeyHeader).toBe('anthropic-test-key');
+        expect(request.model).toBe('claude-sonnet-5-5');
+        expect(request.includesFirstFile).toBe(false);
+        expect(request.includesSecondFile).toBe(true);
+      }
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );

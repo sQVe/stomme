@@ -15,6 +15,7 @@ interface FallbackClassifyOptions {
   readonly firstCoverage: string;
   readonly activeProvider?: 'primary' | 'fallback';
   readonly modelToken?: string;
+  readonly fallbackToken?: string;
   readonly fallbackExtraBody?: string;
   readonly firstUsable?: string;
   readonly resumeBody?: string;
@@ -120,17 +121,21 @@ const completeResult = JSON.stringify({
     schema_version: 'ocr.run-manifest/v1',
     terminal_state: 'complete',
     coverage: {
-      selected: [{ item_id: '0', path: 'src/a.ts' }],
-      completed: [{ item_id: '0', path: 'src/a.ts' }],
+      selected: [
+        { item_id: '0', path: 'src/a.ts' },
+        { item_id: '1', path: 'src/b.ts' },
+      ],
+      completed: [{ item_id: '1', path: 'src/b.ts' }],
       failed: [],
       waived: [],
-      reused: [],
+      reused: [{ item_id: '0', path: 'src/a.ts' }],
       excluded: [],
     },
   },
 });
 
 const fakeCoverageScript = `#!/bin/sh
+printf 'coverage|%s|%s|%s\\n' "\${MODEL_TOKEN-unset}" "\${FALLBACK_MODEL_TOKEN-unset}" "\${OCR_LLM_TOKEN-unset}" >> child-env
 case "$2" in
   *ocr-resume.json) code="$RESUME_COVERAGE"; usable="$RESUME_USABLE" ;;
   *) code="$FIRST_COVERAGE"; usable="$FIRST_USABLE" ;;
@@ -149,10 +154,12 @@ const fakeOcrScript = `#!/bin/sh
 state_dir="ocr-state"
 mkdir -p "$state_dir"
 if [ "$1" = "config" ] && [ "$2" = "set" ]; then
+  printf 'config|%s|%s|%s\\n' "\${MODEL_TOKEN-unset}" "\${FALLBACK_MODEL_TOKEN-unset}" "\${OCR_LLM_TOKEN-unset}" >> child-env
   printf '%s' "$4" > "$state_dir/$3"
   printf '%s\\n' "$*" >> config-commands
   exit 0
 fi
+printf 'review|%s|%s|%s\\n' "\${MODEL_TOKEN-unset}" "\${FALLBACK_MODEL_TOKEN-unset}" "\${OCR_LLM_TOKEN-unset}" >> child-env
 url="$(cat "$state_dir/llm.url" 2>/dev/null || printf 'initial')"
 model="$(cat "$state_dir/llm.model" 2>/dev/null || printf 'initial')"
 protocol="$(cat "$state_dir/llm.protocol" 2>/dev/null || printf 'initial')"
@@ -180,7 +187,7 @@ const runFallbackClassify = Effect.fn('runFallbackClassify')(function* (
     STOMME: join(root, 'bin/stomme'),
     ACTIVE_PROVIDER: options.activeProvider ?? 'primary',
     MODEL_TOKEN: options.modelToken ?? 'openai-key',
-    FALLBACK_MODEL_TOKEN: 'anthropic-key',
+    FALLBACK_MODEL_TOKEN: options.fallbackToken ?? 'anthropic-key',
     MERGE_BASE: 'merge-base',
     HEAD_SHA: 'head-sha',
     OCR_RULE: 'docs/stomme/ocr-rules.json',
@@ -197,6 +204,7 @@ const runFallbackClassify = Effect.fn('runFallbackClassify')(function* (
   const configText = yield* readOutput(root, 'config-commands');
   const argsText = yield* readOutput(root, 'review-arguments');
   const stateText = yield* readOutput(root, 'review-state');
+  const childEnvText = yield* readOutput(root, 'child-env');
 
   return {
     result,
@@ -204,6 +212,7 @@ const runFallbackClassify = Effect.fn('runFallbackClassify')(function* (
     configCommands: configText === undefined ? undefined : configText.trim().split('\n'),
     reviewArgs: argsText === undefined ? [] : argsText.trim().split('\n'),
     reviewState: stateText === undefined ? [] : stateText.trim().split('\n'),
+    childEnv: childEnvText === undefined ? [] : childEnvText.trim().split('\n'),
   };
 });
 
@@ -303,7 +312,7 @@ it.effect(
 );
 
 it.effect(
-  'passes the fallback token in Run the review when ACTIVE_PROVIDER is fallback',
+  'passes only OCR_LLM_TOKEN to ocr review and strips raw key variables in Run the review',
   () =>
     Effect.gen(function* () {
       const root = yield* writeProject({});
@@ -311,14 +320,15 @@ it.effect(
 
       yield* writeExecutable(
         join(root, 'bin/ocr'),
-        '#!/bin/sh\nprintf "%s\\n" "$OCR_LLM_TOKEN" >> run-token\nprintf "{}"\n',
+        `#!/bin/sh
+printf "%s|%s|%s\\n" "\${OCR_LLM_TOKEN-unset}" "\${MODEL_TOKEN-unset}" "\${FALLBACK_MODEL_TOKEN-unset}" >> run-env
+printf "{}"
+`,
       );
 
       const result = yield* runShell(root, script, {
         ...fallbackDefaults,
-        ACTIVE_PROVIDER: 'fallback',
-        MODEL_TOKEN: 'openai-key',
-        FALLBACK_MODEL_TOKEN: 'anthropic-key',
+        OCR_LLM_TOKEN: 'selected-key',
         MERGE_BASE: 'base-sha',
         HEAD_SHA: 'head-sha',
         OCR_RULE: 'docs/stomme/ocr-rules.json',
@@ -326,10 +336,10 @@ it.effect(
         GITHUB_OUTPUT: 'output',
       });
 
-      const runToken = yield* readOutput(root, 'run-token');
+      const runEnv = yield* readOutput(root, 'run-env');
 
       expect(result.exitCode, result.stderr).toBe(0);
-      expect(runToken?.trim()).toBe('anthropic-key');
+      expect(runEnv?.trim()).toBe('selected-key|unset|unset');
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
@@ -338,7 +348,7 @@ it.effect(
   'switches to Claude fallback on a resumable provider failure and clears empty extra body',
   () =>
     Effect.gen(function* () {
-      const { result, outputs, configCommands, reviewArgs, reviewState } =
+      const { result, outputs, configCommands, reviewArgs, reviewState, childEnv } =
         yield* runFallbackClassify({
           first: providerFailureResult,
           ocrExit: '1',
@@ -356,6 +366,17 @@ it.effect(
 
       expect(reviewState).toEqual([
         'anthropic-key|https://api.anthropic.com|claude-sonnet-5-5|anthropic|x-api-key|{}',
+      ]);
+
+      expect(childEnv).toEqual([
+        'coverage|unset|unset|unset',
+        'config|unset|unset|unset',
+        'config|unset|unset|unset',
+        'config|unset|unset|unset',
+        'config|unset|unset|unset',
+        'config|unset|unset|unset',
+        'review|unset|unset|anthropic-key',
+        'coverage|unset|unset|unset',
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
@@ -433,7 +454,35 @@ it.effect(
 );
 
 it.effect(
-  'stops without retrying or switching on a sessionless provider failure with nonzero exit',
+  'starts a fresh fallback review on a sessionless primary provider failure when fallback token is set',
+  () =>
+    Effect.gen(function* () {
+      const { result, outputs, configCommands, reviewArgs, reviewState } =
+        yield* runFallbackClassify({
+          first: sessionlessProviderFailure,
+          ocrExit: '1',
+          firstCoverage: '2',
+          firstUsable: 'true',
+        });
+
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(outputs.get('final')).toBe('0');
+      expect(outputs.get('post_resumed')).toBe('true');
+      expect(configCommands).toHaveLength(5);
+
+      expect(reviewArgs).toEqual([
+        'review --from merge-base --to head-sha --rule docs/stomme/ocr-rules.json --format json --audience agent --timeout 15',
+      ]);
+
+      expect(reviewState).toEqual([
+        'anthropic-key|https://api.anthropic.com|claude-sonnet-5-5|anthropic|x-api-key|{}',
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'stops without retrying on a sessionless provider failure when no fallback switch is available',
   () =>
     Effect.gen(function* () {
       const { result, outputs, configCommands, reviewArgs } = yield* runFallbackClassify({
@@ -441,6 +490,7 @@ it.effect(
         ocrExit: '1',
         firstCoverage: '2',
         firstUsable: 'true',
+        fallbackToken: '',
       });
 
       expect(result.exitCode, result.stderr).toBe(0);

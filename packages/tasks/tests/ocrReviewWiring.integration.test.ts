@@ -152,9 +152,14 @@ it.effect('exposes provider settings as reusable workflow inputs with OpenAI def
     expect(tokenStep.env?.MODEL_TOKEN).toBe(`\${{ secrets.model-token }}`);
     expect(tokenStep.env?.FALLBACK_MODEL_TOKEN).toBe(`\${{ secrets.fallback-model-token }}`);
     expect(configureStep.env?.ACTIVE_PROVIDER).toBe(`\${{ steps.token.outputs.provider }}`);
-    expect(runStep.env?.ACTIVE_PROVIDER).toBe(`\${{ steps.token.outputs.provider }}`);
-    expect(runStep.env?.MODEL_TOKEN).toBe(`\${{ secrets.model-token }}`);
-    expect(runStep.env?.FALLBACK_MODEL_TOKEN).toBe(`\${{ secrets.fallback-model-token }}`);
+
+    expect(runStep.env?.OCR_LLM_TOKEN).toBe(
+      `\${{ steps.token.outputs.provider == 'fallback' && secrets.fallback-model-token || secrets.model-token }}`,
+    );
+
+    expect(runStep.env?.ACTIVE_PROVIDER).toBeUndefined();
+    expect(runStep.env?.MODEL_TOKEN).toBeUndefined();
+    expect(runStep.env?.FALLBACK_MODEL_TOKEN).toBeUndefined();
     expect(classifyStep.env?.ACTIVE_PROVIDER).toBe(`\${{ steps.token.outputs.provider }}`);
     expect(classifyStep.env?.MODEL_TOKEN).toBe(`\${{ secrets.model-token }}`);
     expect(classifyStep.env?.FALLBACK_MODEL_TOKEN).toBe(`\${{ secrets.fallback-model-token }}`);
