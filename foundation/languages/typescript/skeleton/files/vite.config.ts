@@ -7,12 +7,7 @@ export default defineConfig({
   },
   fmt: {
     ...format,
-    ignorePatterns: [
-      'pnpm-lock.yaml',
-      'package.json',
-      'AGENTS.md',
-      'docs/stomme/**',
-    ],
+    ignorePatterns: ['pnpm-lock.yaml', 'package.json', 'AGENTS.md', 'docs/stomme/**'],
   },
   test: {
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
