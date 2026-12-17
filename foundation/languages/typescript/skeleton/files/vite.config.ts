@@ -4,7 +4,6 @@ import { defineConfig } from 'vite-plus';
 export default defineConfig({
   lint: {
     extends: [{{lintPresets}}],
-    ignorePatterns: ['mods/**/main.js', 'mods/**/gpui-kit.d.ts'],
   },
   fmt: {
     ...format,
@@ -13,11 +12,9 @@ export default defineConfig({
       'package.json',
       'AGENTS.md',
       'docs/stomme/**',
-      'mods/**/main.js',
-      'mods/**/gpui-kit.d.ts',
     ],
   },
   test: {
-    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'mods/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
   },
 });
