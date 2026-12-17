@@ -47,7 +47,7 @@ personal TypeScript projects. Each project pins a version, and its full check fa
   fails that project.
 - The TypeScript style package lives in `packages/style` and publishes as `@sqve/stomme-style` with
   its own version. It holds the `stomme-imports` plugin, because no project uses the import rules
-  without the style. `@sqve/mutation` stays separate, and stomme pins its version.
+  without the style.
 
 ### Distribution and enforcement
 

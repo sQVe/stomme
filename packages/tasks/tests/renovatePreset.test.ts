@@ -388,11 +388,7 @@ it.effect('groups the npm package with the workflow pins by package name only', 
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-const pinnedBySync: readonly Update[] = [
-  '@sqve/stomme-style',
-  '@sqve/mutation',
-  'vite-plus',
-].flatMap((packageName) =>
+const pinnedBySync: readonly Update[] = ['@sqve/stomme-style', 'vite-plus'].flatMap((packageName) =>
   ['npm', 'bun'].map((manager) => ({
     name: `${packageName} (${manager})`,
     manager,
