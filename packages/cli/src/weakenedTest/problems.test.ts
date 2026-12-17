@@ -135,6 +135,20 @@ describe('weakenedTestProblems', () => {
     ]);
   });
 
+  it.each([
+    ["it('holds', f);", "it.prop('holds', [], f);"],
+    ["it.prop('holds', [], f);", "it('holds', f);"],
+  ])('reports %s as deleted when another file adds %s', (baseText, currentText) => {
+    const files = [
+      file({ baseText, currentText: '' }),
+      file({ base: 'src/b.test.ts', current: 'src/b.test.ts', currentText }),
+    ];
+
+    expect(weakenedTestProblems(files, reference, false)).toMatchObject([
+      { rule: 'weakened-test', path: 'src/a.test.ts' },
+    ]);
+  });
+
   it('reports a deleted test when a plain file starts to name @effect/vitest', () => {
     const helper = "prop('holds', value);\n";
 
