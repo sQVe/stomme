@@ -17,7 +17,7 @@ import { syncProject } from './sync.ts';
 
 type Step = (root: string) => Effect.Effect<unknown, unknown, FileSystem.FileSystem>;
 
-const configText = `${minimalConfigText}layers = ["pi"]\n`;
+const configText = `${minimalConfigText}layers = ["effect"]\n`;
 
 const projectFiles = {
   'stomme.toml': configText,
@@ -300,7 +300,7 @@ it.effect('checkSynced reports the guide of a layer that stomme.toml no longer l
 
     expect(problems).toEqual([
       ['docs/stomme/ocr-rules/typescript.md', 'synced-files'],
-      ['docs/stomme/layers/pi/guide.md', 'synced-files'],
+      ['docs/stomme/layers/effect/guide.md', 'synced-files'],
       ['AGENTS.md', 'agents-block'],
     ]);
   }).pipe(Effect.provide(NodeServices.layer)),
@@ -526,11 +526,11 @@ it.effect.each([
 it.effect.each([
   {
     name: 'a symbolic link',
-    path: 'docs/stomme/layers/pi',
+    path: 'docs/stomme/layers/effect',
     reason: 'symbolic-link',
-    dropped: 'docs/stomme/layers/pi/guide.md',
+    dropped: 'docs/stomme/layers/effect/guide.md',
     config: minimalConfigText,
-    change: linkAway('docs/stomme/layers/pi'),
+    change: linkAway('docs/stomme/layers/effect'),
   },
   {
     name: 'a regular file',

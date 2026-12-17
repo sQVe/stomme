@@ -27,11 +27,11 @@ const refusalOf = (sources: readonly StarterSource[]) => {
 };
 
 it('planInit writes a stomme.toml with the full check and the selected layers', () => {
-  const config = parseConfig(filesOf(['herdr', 'pi'], [])['stomme.toml'] ?? '');
+  const config = parseConfig(filesOf(['effect', 'react'], [])['stomme.toml'] ?? '');
 
   expect(config).toMatchObject({
     kind: 'valid',
-    config: { fullCheck: ['pnpm', 'run', 'check'], layers: ['herdr', 'pi'], roles: {} },
+    config: { fullCheck: ['pnpm', 'run', 'check'], layers: ['effect', 'react'], roles: {} },
   });
 });
 
@@ -92,14 +92,14 @@ it('planInit merges the fragments that several sources give one target', () => {
 it('planInit refuses two sources that own one file, even with equal text', () => {
   const refusal = refusalOf([
     source('typescript', { 'src/main.ts': 'same' }),
-    source('pi', { 'src/main.ts': 'same' }),
+    source('effect', { 'src/main.ts': 'same' }),
   ]);
 
   expect(refusal).toEqual({
     reason: 'owner-clash',
     path: 'src/main.ts',
     first: 'typescript',
-    second: 'pi',
+    second: 'effect',
   });
 });
 
@@ -126,7 +126,7 @@ it('planInit refuses a merge target that another source owns as a whole file', (
 it('planInit refuses fragments that set one key to different values', () => {
   const refusal = refusalOf([
     source('typescript', {}, { 'package.json': '{ "scripts": { "check": "one" } }' }),
-    source('herdr', {}, { 'package.json': '{ "scripts": { "check": "two" } }' }),
+    source('react', {}, { 'package.json': '{ "scripts": { "check": "two" } }' }),
   ]);
 
   expect(refusal).toEqual({
@@ -134,6 +134,6 @@ it('planInit refuses fragments that set one key to different values', () => {
     path: 'package.json',
     key: 'scripts.check',
     first: 'typescript',
-    second: 'herdr',
+    second: 'react',
   });
 });

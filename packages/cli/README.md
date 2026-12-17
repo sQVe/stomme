@@ -61,8 +61,8 @@ To adopt stomme in an existing project:
 | `stomme init --name <name> [--layers <layers>]` | Create a project in the current empty directory.                                                        |
 | `stomme ocr-coverage <result-file>`             | Classify an Open Code Review JSON result.                                                               |
 
-Valid `--layers` values are a comma-separated list from `effect`, `effect-ui`, `herdr`, `pi`, and
-`react` (`effect-ui` requires `effect`).
+Valid `--layers` values are a comma-separated list from `effect`, `effect-ui`, and `react`
+(`effect-ui` requires `effect`).
 
 ## Sync updates in CI
 

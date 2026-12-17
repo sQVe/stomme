@@ -73,7 +73,7 @@ it.each([
 });
 
 it('findSyncedFileProblems reports a recorded file that this release does not own', () => {
-  const key = 'layers/pi/guide.md';
+  const key = 'layers/effect/guide.md';
   const recorded = hashOf('3');
   const files = { ...record.files, [key]: recorded };
   const present = [...folder.present, key];
@@ -89,12 +89,12 @@ it('findSyncedFileProblems reports a recorded file that this release does not ow
   } satisfies SyncedFolder;
 
   expect(found({ ...record, files }, missing)).toEqual([
-    ['docs/stomme/layers/pi/guide.md', 'synced-files'],
+    ['docs/stomme/layers/effect/guide.md', 'synced-files'],
   ]);
 });
 
 it('findSyncedFileProblems reports an edited file that this release dropped as edited', () => {
-  const key = 'layers/pi/guide.md';
+  const key = 'layers/effect/guide.md';
   const recorded = hashOf('3');
   const files = { ...record.files, [key]: recorded };
 
@@ -118,12 +118,12 @@ it('findSyncedFileProblems reports each file that is neither owned nor recorded,
   ]);
 });
 
-const block = renderBlock({ layers: ['pi'], fullCheck: ['pnpm', 'run', 'check'] });
+const block = renderBlock({ layers: ['effect'], fullCheck: ['pnpm', 'run', 'check'] });
 const blockRecord: SyncRecord = { version: '1.2.3', agents: contentHash(block), files: {} };
 const agentsText = `# Project\n\n${block}\nOwn text.\n`;
 const edited = block.replace('## Shared rules', '## Rules');
 const otherLayers = renderBlock({ layers: [], fullCheck: ['pnpm', 'run', 'check'] });
-const otherFullCheck = renderBlock({ layers: ['pi'], fullCheck: ['pnpm', 'check'] });
+const otherFullCheck = renderBlock({ layers: ['effect'], fullCheck: ['pnpm', 'check'] });
 
 it.each([
   { name: 'the block and its recorded hash', text: agentsText, blockRecord },
@@ -196,28 +196,28 @@ it.each([
   { kind: 'not-a-file', reason: 'not-a-file' },
   { kind: 'link', reason: 'symbolic-link' },
 ] as const)('findSyncedFileProblems reports a dropped $kind as a refusal', ({ kind, reason }) => {
-  const key = 'layers/pi/guide.md';
+  const key = 'layers/effect/guide.md';
   const recorded = hashOf('3');
   const files = { ...record.files, [key]: recorded };
   const dropped = [{ key, recorded, state: { kind } }];
 
   expect(
     findSyncedFileProblems({ ...record, files }, '1.2.3', { ...folder, dropped }),
-  ).toMatchObject([{ path: 'docs/stomme/layers/pi/guide.md', kind: 'refusal', reason }]);
+  ).toMatchObject([{ path: 'docs/stomme/layers/effect/guide.md', kind: 'refusal', reason }]);
 });
 
 it.each(['symbolic-link', 'not-a-folder'] as const)(
   'findSyncedFileProblems reports a dropped file blocked by a parent as %s',
   (reason) => {
-    const key = 'layers/pi/guide.md';
-    const path = 'docs/stomme/layers/pi';
+    const key = 'layers/effect/guide.md';
+    const path = 'docs/stomme/layers/effect';
     const recorded = hashOf('3');
     const changedRecord = { ...record, files: { ...record.files, [key]: recorded } };
 
     const changedFolder = {
       ...folder,
       dropped: [{ key, recorded, state: { kind: 'unreachable', refusal: { reason, path } } }],
-      present: [...folder.present, 'layers/pi'],
+      present: [...folder.present, 'layers/effect'],
     } satisfies SyncedFolder;
 
     expect(findSyncedFileProblems(changedRecord, '1.2.3', changedFolder)).toEqual([

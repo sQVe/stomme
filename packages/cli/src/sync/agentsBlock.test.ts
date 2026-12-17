@@ -6,13 +6,13 @@ const block = '<!-- stomme:start -->\n## Shared rules\n<!-- stomme:end -->\n';
 
 it('renderBlock links the guide of every selected layer', () => {
   const text = renderBlock({
-    layers: ['effect-ui', 'pi', 'react'],
+    layers: ['effect-ui', 'effect', 'react'],
     fullCheck: ['pnpm', 'run', 'check'],
   });
 
   expect(text).toContain('## Shared rules\n');
   expect(text).toContain('[the Effect UI guide](docs/stomme/layers/effect-ui/guide.md)');
-  expect(text).toContain('[the Pi guide](docs/stomme/layers/pi/guide.md)');
+  expect(text).toContain('[the Effect guide](docs/stomme/layers/effect/guide.md)');
   expect(text).toContain('[the React guide](docs/stomme/layers/react/guide.md)');
   expect(text).toContain('(docs/stomme/languages/typescript/guide.md)');
   expect(text.match(/docs\/adr\/README\.md/gu)).toHaveLength(1);

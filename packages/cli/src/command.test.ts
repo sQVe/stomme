@@ -317,7 +317,7 @@ it.effect('runCommand guides writes the guides to a folder relative to the worki
     const fileSystem = yield* FileSystem.FileSystem;
     const root = yield* writeProject({});
     const result = yield* runCommand(['guides', 'out/guides'], root);
-    const exists = yield* fileSystem.exists(`${root}/out/guides/layers/pi/guide.md`);
+    const exists = yield* fileSystem.exists(`${root}/out/guides/layers/react/guide.md`);
 
     expect(result).toEqual({ exitCode: 0, lines: [] });
     expect(exists).toBe(true);
@@ -687,7 +687,7 @@ it.effect('runCommand guides follows a link before resolving a parent part', () 
     yield* fileSystem.symlink(join(root, 'actual/nested'), join(root, 'link'));
     yield* runCommand(['guides', 'link/../out'], root);
 
-    const guide = 'out/layers/pi/guide.md';
+    const guide = 'out/layers/react/guide.md';
     const requested = yield* fileSystem.exists(join(root, 'actual', guide));
     const normalized = yield* fileSystem.exists(join(root, guide));
 
@@ -755,12 +755,12 @@ const initThen = Effect.fn('initThen')(function* (
   return { init, next: yield* runCommand(nextCommand, root), files: yield* snapshot(root) };
 });
 
-it.effect('runCommand init writes the selected pi layer and passes the project check', () =>
+it.effect('runCommand init writes the selected react layer and passes the project check', () =>
   Effect.gen(function* () {
     const withCommit = { STOMME_RELEASE_COMMIT: releaseCommit };
 
     const { init, next, files } = yield* initThen(
-      ['--name', 'demo', '--layers', 'pi'],
+      ['--name', 'demo', '--layers', 'react'],
       {},
       withCommit,
       ['check'],
@@ -768,7 +768,7 @@ it.effect('runCommand init writes the selected pi layer and passes the project c
 
     expect(init).toEqual({ exitCode: 0, lines: [] });
     expect(next).toEqual({ exitCode: 0, lines: [] });
-    expect(files).toHaveProperty(['src/piExtension.ts']);
+    expect(files).toHaveProperty(['src/App.tsx']);
   }).pipe(Effect.provide(services)),
 );
 

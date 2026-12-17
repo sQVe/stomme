@@ -30,7 +30,7 @@ const foundationFiles = {
   'shared/adr/README.md': '# ADRs\n',
   'shared/adr/0001-documentation-scope.md': '# Scope\n',
   'languages/typescript/guide.md': '# TypeScript\n',
-  'layers/pi/guide.md': '# Pi\n',
+  'layers/effect/guide.md': '# Effect\n',
   'layers/react/guide.md': '# React\n',
 };
 
@@ -71,7 +71,7 @@ it.effect('writeGuides writes every guide and a record that matches them', () =>
     expect(Object.keys(files)).toEqual([
       '.sync-record.toml',
       'languages/typescript/guide.md',
-      'layers/pi/guide.md',
+      'layers/effect/guide.md',
       'layers/react/guide.md',
       'shared/adr/0001-documentation-scope.md',
       'shared/adr/README.md',
@@ -115,7 +115,7 @@ it.effect(
         Effect.gen(function* () {
           yield* guides(setup);
           yield* writeText(setup.directory, 'notes.md', 'mine');
-          yield* writeText(setup.directory, 'layers/pi/.stomme-staging.7.0.guide.md', 'half');
+          yield* writeText(setup.directory, 'layers/effect/.stomme-staging.7.0.guide.md', 'half');
           yield* removeFolder(setup.foundation, 'layers/react');
           yield* guides(setup);
 
@@ -127,7 +127,7 @@ it.effect(
 
       expect(files).toContain('notes.md');
       expect(files).not.toContain('layers/react/guide.md');
-      expect(files).not.toContain('layers/pi/.stomme-staging.7.0.guide.md');
+      expect(files).not.toContain('layers/effect/.stomme-staging.7.0.guide.md');
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 
@@ -234,7 +234,7 @@ it.effect('writeGuides refuses a symbolic link as a folder inside the directory'
 );
 
 const projectFiles = {
-  'stomme.toml': 'schema = 1\nfull_check = ["pnpm", "run", "check"]\nlayers = ["pi"]\n',
+  'stomme.toml': 'schema = 1\nfull_check = ["pnpm", "run", "check"]\nlayers = ["effect"]\n',
   'AGENTS.md': '# Project\n\nOwn text.\n',
   'docs/adr/README.md': '# Project ADRs\n',
 };

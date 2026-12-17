@@ -30,14 +30,14 @@ const foundationFiles = {
   'shared/adr/README.md': '# ADRs\n',
   'shared/adr/0001-documentation-scope.md': '# Scope\n',
   'languages/typescript/guide.md': '# TypeScript\n',
-  'layers/pi/guide.md': '# Pi\n',
+  'layers/effect/guide.md': '# Effect\n',
   'layers/react/guide.md': '# React\n',
 };
 
 const minimalConfig = 'schema = 1\nfull_check = ["pnpm", "run", "check"]\n';
 
 const projectFiles = {
-  'stomme.toml': `${minimalConfig}layers = ["pi"]\n`,
+  'stomme.toml': `${minimalConfig}layers = ["effect"]\n`,
   'AGENTS.md': '# Project\n\nOwn text.\n',
   'docs/adr/README.md': '# Project ADRs\n',
 };
@@ -91,7 +91,7 @@ it.effect('syncProject writes the synced set, the record and the managed block',
     expect(result.files).toEqual([
       '.sync-record.toml',
       'languages/typescript/guide.md',
-      'layers/pi/guide.md',
+      'layers/effect/guide.md',
       'ocr-rules.json',
       'ocr-rules/typescript.md',
       'shared/adr/0001-documentation-scope.md',
@@ -101,7 +101,7 @@ it.effect('syncProject writes the synced set, the record and the managed block',
     ]);
 
     expect(result.agents).toMatch(/^# Project\n\nOwn text\.\n<!-- stomme:start -->\n/u);
-    expect(result.agents).toContain('(docs/stomme/layers/pi/guide.md)');
+    expect(result.agents).toContain('(docs/stomme/layers/effect/guide.md)');
     expect(result.record).toContain('version = "0.3.0"');
     expect(result.record).toContain('agents = "');
   }).pipe(Effect.provide(NodeServices.layer)),
@@ -280,7 +280,7 @@ it.effect('syncProject replaces a managed block that has no record, as on the fi
 
 it.effect('syncProject keeps the UTF-8 BOM and text outside the managed block byte for byte', () =>
   Effect.gen(function* () {
-    const block = renderBlock({ layers: ['pi'], fullCheck: ['pnpm', 'run', 'check'] });
+    const block = renderBlock({ layers: ['effect'], fullCheck: ['pnpm', 'run', 'check'] });
     const suffix = 'Own text.\r\n';
     const agents = `\uFEFF<!-- stomme:start -->\nold\n<!-- stomme:end -->\n${suffix}`;
 
@@ -360,7 +360,7 @@ it.effect('syncProject removes the guide of a layer the project dropped', () =>
         yield* writeText(setup.root, 'stomme.toml', minimalConfig);
         yield* sync(setup);
 
-        return yield* fileExists(setup.root, 'docs/stomme/layers/pi/guide.md');
+        return yield* fileExists(setup.root, 'docs/stomme/layers/effect/guide.md');
       }),
     );
 
@@ -374,11 +374,11 @@ it.effect('syncProject refuses to remove an edited guide of a dropped layer', ()
       Effect.gen(function* () {
         yield* syncedOnce(setup);
         yield* writeText(setup.root, 'stomme.toml', minimalConfig);
-        yield* writeText(setup.root, 'docs/stomme/layers/pi/guide.md', 'edited');
+        yield* writeText(setup.root, 'docs/stomme/layers/effect/guide.md', 'edited');
       }),
     );
 
-    expect(run.found).toEqual({ reason: 'edited', path: 'docs/stomme/layers/pi/guide.md' });
+    expect(run.found).toEqual({ reason: 'edited', path: 'docs/stomme/layers/effect/guide.md' });
     expect(run.after).toEqual(run.before);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
@@ -641,7 +641,7 @@ it.effect('syncProject writes the OCR rule file and the rule text of the selecte
 
     expect(text).toContain('File: docs/stomme/shared/coding.md\n\n# Coding\n');
     expect(text).toContain('File: docs/stomme/languages/typescript/guide.md\n\n# TypeScript\n');
-    expect(text).toContain('File: docs/stomme/layers/pi/guide.md\n\n# Pi\n');
+    expect(text).toContain('File: docs/stomme/layers/effect/guide.md\n\n# Effect\n');
     expect(text).not.toContain('# React');
   }).pipe(Effect.provide(NodeServices.layer)),
 );

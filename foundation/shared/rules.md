@@ -70,8 +70,3 @@ partly enforced rule does not detect.
 | `react-jsx-extension` | Only a file that contains JSX uses `.tsx`. | layer `react` | always | none | none | none | guidance only |
 | `react-component-file` | A file that mainly exports one component is named after it in PascalCase. | layer `react` | always | none | none | packages/cli/tests/fixtures/rules/react-component-file | not enforced |
 | `react-test-placement` | A `.tsx` unit test sits beside its owner as `<owner>.test.tsx` or `<owner><Behavior>.test.tsx`. | layer `react` | always | none | none | packages/cli/tests/fixtures/rules/react-test-placement | not enforced |
-| `pi-discovered-path` | `package.json` declares every path Pi discovers, and renaming code keeps those paths. | layer `pi` | always | none | none | none | guidance only |
-| `pi-registered-name` | Renaming code keeps every name registered with Pi. | layer `pi` | always | none | none | none | guidance only |
-| `herdr-mod-bundle` | Each mod builds into one `main.js` bundle; imports of Herdr's own modules stay imports. | layer `herdr` | always | none | none | none | guidance only |
-| `herdr-mod-files` | A mod keeps the fixed names `main.js` and `mod.json`, and its install script copies every file Herdr needs at run time. | layer `herdr` | always | none | none | none | guidance only |
-| `herdr-declarations` | Mods typecheck against declarations that the pinned Herdr generates, and the repository never commits them. | layer `herdr` | always | none | none | none | guidance only |

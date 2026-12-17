@@ -43,9 +43,11 @@ it.effect('readInstallation reads a project without a stomme.toml as missing', (
 
 it.effect('readInstallation reads a valid stomme.toml', () =>
   Effect.gen(function* () {
-    const installation = yield* read({ 'stomme.toml': `${minimalConfigText}layers = ["pi"]\n` });
+    const installation = yield* read({
+      'stomme.toml': `${minimalConfigText}layers = ["effect"]\n`,
+    });
 
-    expect(installation).toMatchObject({ kind: 'valid', config: { layers: ['pi'] } });
+    expect(installation).toMatchObject({ kind: 'valid', config: { layers: ['effect'] } });
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 

@@ -520,45 +520,6 @@ export const rules = {
     fields: [],
     enforcement: { kind: 'checkerPending' },
   },
-  'pi-discovered-path': {
-    summary:
-      '`package.json` declares every path Pi discovers, and renaming code keeps those paths.',
-    owner: { layer: 'pi' },
-    applies: 'always',
-    fields: [],
-    enforcement: { kind: 'guidanceOnly' },
-  },
-  'pi-registered-name': {
-    summary: 'Renaming code keeps every name registered with Pi.',
-    owner: { layer: 'pi' },
-    applies: 'always',
-    fields: [],
-    enforcement: { kind: 'guidanceOnly' },
-  },
-  'herdr-mod-bundle': {
-    summary:
-      "Each mod builds into one `main.js` bundle; imports of Herdr's own modules stay imports.",
-    owner: { layer: 'herdr' },
-    applies: 'always',
-    fields: [],
-    enforcement: { kind: 'guidanceOnly' },
-  },
-  'herdr-mod-files': {
-    summary:
-      'A mod keeps the fixed names `main.js` and `mod.json`, and its install script copies every file Herdr needs at run time.',
-    owner: { layer: 'herdr' },
-    applies: 'always',
-    fields: [],
-    enforcement: { kind: 'guidanceOnly' },
-  },
-  'herdr-declarations': {
-    summary:
-      'Mods typecheck against declarations that the pinned Herdr generates, and the repository never commits them.',
-    owner: { layer: 'herdr' },
-    applies: 'always',
-    fields: [],
-    enforcement: { kind: 'guidanceOnly' },
-  },
 } as const satisfies Record<string, RuleMetadata>;
 
 export type Rule = keyof typeof rules;

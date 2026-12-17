@@ -182,7 +182,7 @@ it.effect('initProject installs stomme as an exact devDependency and through no 
   }).pipe(Effect.provide(services)),
 );
 
-it.effect('initProject writes no .pi file and leaves no placeholder, for every layer', () =>
+it.effect('initProject leaves no placeholder, for every layer', () =>
   Effect.gen(function* () {
     const files = yield* inFolder({}, (root, release) =>
       Effect.gen(function* () {
@@ -196,8 +196,6 @@ it.effect('initProject writes no .pi file and leaves no placeholder, for every l
     const placeholder = /\{\{(?:name|version|commit|styleImports|lintPresets)\}\}/u;
     const unfilled = paths.filter((path) => placeholder.test(`${path} ${files[path]}`));
 
-    expect(paths).toContain('mods/demo/main.ts');
-    expect(paths.filter((path) => path.startsWith('.pi'))).toEqual([]);
     expect(unfilled).toEqual([]);
   }).pipe(Effect.provide(services)),
 );
@@ -331,7 +329,7 @@ it.effect('initProject refuses without a release commit and writes nothing', () 
 const clashingFoundation = {
   'common/skeleton/files/AGENTS.md': '# {{name}}\n',
   'languages/typescript/skeleton/merge/package.json': '{ "scripts": { "check": "one" } }',
-  'layers/pi/skeleton/merge/package.json': '{ "scripts": { "check": "two" } }',
+  'layers/effect/skeleton/merge/package.json': '{ "scripts": { "check": "two" } }',
 };
 
 it.effect('initProject refuses starters that clash and writes nothing', () =>
@@ -339,14 +337,25 @@ it.effect('initProject refuses starters that clash and writes nothing', () =>
     const { refusal, files } = yield* inFolder({}, (root, release) =>
       Effect.gen(function* () {
         const foundation = yield* writeProject(clashingFoundation);
-        const run = initProject(root, { name: 'demo', layers: ['pi'] }, { ...release, foundation });
+
+        const run = initProject(
+          root,
+          { name: 'demo', layers: ['effect'] },
+          { ...release, foundation },
+        );
+
         const result = yield* Effect.result(run);
 
         return { refusal: refusalOf(result), files: yield* snapshot(root) };
       }),
     );
 
-    expect(refusal).toMatchObject({ reason: 'merge-clash', path: 'package.json', second: 'pi' });
+    expect(refusal).toMatchObject({
+      reason: 'merge-clash',
+      path: 'package.json',
+      second: 'effect',
+    });
+
     expect(files).toEqual({});
   }).pipe(Effect.provide(services)),
 );
