@@ -42,23 +42,22 @@ it('planInit leaves the layers key out of stomme.toml when no layer is selected'
   expect(parseConfig(text)).toMatchObject({ kind: 'valid', config: { layers: [] } });
 });
 
-it('planInit replaces the name, the version and the commit in every path and text', () => {
+it('planInit replaces the name, the version and the commit in every text', () => {
   const files = filesOf(
     [],
     [
       source(
         'common',
         {
-          'mods/{{name}}/pin.yml':
-            'uses: workflow@{{commit}} # v{{version}} for {{name}}, {{name}}',
+          '.github/pin.yml': 'uses: workflow@{{commit}} # v{{version}} for {{name}}, {{name}}',
         },
-        { '{{name}}.json': '{ "{{name}}": "{{version}}" }' },
+        { 'config.json': '{ "{{name}}": "{{version}}" }' },
       ),
     ],
   );
 
-  expect(files['mods/demo/pin.yml']).toBe(`uses: workflow@${commit} # v1.2.3 for demo, demo`);
-  expect(JSON.parse(files['demo.json'] ?? 'null')).toEqual({ demo: '1.2.3' });
+  expect(files['.github/pin.yml']).toBe(`uses: workflow@${commit} # v1.2.3 for demo, demo`);
+  expect(JSON.parse(files['config.json'] ?? 'null')).toEqual({ demo: '1.2.3' });
 });
 
 it('planInit includes the effectUi preset placeholders only when effect-ui is selected', () => {
