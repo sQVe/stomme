@@ -11,11 +11,6 @@ import { readJson } from './readJson.ts';
 
 type Manifest = Readonly<Record<string, unknown>>;
 
-interface Evidence {
-  readonly path: string;
-  readonly description: string;
-}
-
 const manifestFile = 'package.json';
 
 const dependencyFields = [
@@ -47,15 +42,10 @@ const dependsOn = (manifest: Manifest, name: string): boolean =>
     return isRecord(dependencies) && Object.hasOwn(dependencies, name);
   });
 
-const evidenceOf = (manifest: Manifest | undefined, dependency: string): Evidence | undefined =>
-  manifest !== undefined && dependsOn(manifest, dependency)
-    ? { path: manifestFile, description: `depends on \`${dependency}\`` }
-    : undefined;
-
-const layerUseProblem = (layer: LayerName, { path, description }: Evidence): Problem => ({
+const layerUseProblem = (layer: LayerName, dependency: string): Problem => ({
   rule: 'layer-declared',
-  path,
-  message: `${description}, so the project uses ${layer}; add \`${layer}\` to \`layers\` in stomme.toml`,
+  path: manifestFile,
+  message: `depends on \`${dependency}\`, so the project uses ${layer}; add \`${layer}\` to \`layers\` in stomme.toml`,
   key: layer,
 });
 
@@ -66,6 +56,11 @@ export const layerUseProblems = (
   manifestText: string | undefined,
 ): Problem[] => {
   const manifest = parseManifest(manifestText);
+
+  if (manifest === undefined) {
+    return [];
+  }
+
   const problems: Problem[] = [];
 
   for (const layer of layers) {
@@ -75,10 +70,8 @@ export const layerUseProblems = (
       continue;
     }
 
-    const evidence = evidenceOf(manifest, dependency);
-
-    if (evidence !== undefined) {
-      problems.push(layerUseProblem(layer, evidence));
+    if (dependsOn(manifest, dependency)) {
+      problems.push(layerUseProblem(layer, dependency));
     }
   }
 
