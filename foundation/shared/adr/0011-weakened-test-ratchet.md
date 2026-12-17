@@ -16,17 +16,18 @@ a baseline outside the change, so the change cannot approve its own weakening.
 
 ## Decision
 
-`stomme check` reports one rule, `weakened-test`, for a change that adds a test skip, adds a lint or
-type-check suppression, or deletes a test case against the target branch.
+`stomme check` reports one rule, `weakened-test`, for a change that adds a test skip, adds a lint,
+type-check or mutation-testing suppression, or deletes a test case against the target branch.
 
 The check compares the working tree against the merge base of `HEAD` and the target ref, using the
 same target resolution as [ADR 0010](./0010-recorded-violations.md). A missing target ref fails the
 check so the gate never skips silently. A repository with no commits yet reports nothing; CI always
 has a commit, so the gate runs there.
 
-The check identifies a test case by its file and its name. A rename therefore counts as a deleted
-case, while a move to another file does not. A deleted case is reported at its line in the merge
-base.
+The check identifies a test case by its file, its name and whether it is a property test. A rename
+therefore counts as a deleted case, while a move to another file does not. Replacing a property test
+with another kind of test, or the other way around, also counts as a deleted case. A deleted case is
+reported at its line in the merge base.
 
 Detection uses bounded text matching on added lines and test declarations in both trees, not a
 framework-specific parser.

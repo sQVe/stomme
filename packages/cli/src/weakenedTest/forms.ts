@@ -6,6 +6,7 @@ export interface Marker {
 }
 
 export interface CaseDeclaration {
+  readonly kind: 'example' | 'property';
   readonly name: string;
   readonly line: number;
 }
@@ -13,10 +14,36 @@ export interface CaseDeclaration {
 // The runners of `@effect/vitest`, which the Effect guide requires for Effect tests.
 const effectRunners = ['effect', 'live', 'scoped', 'scopedLive'];
 
+const propertyOwners = ['it', 'test', ...effectRunners.map((runner) => `it.${runner}`)];
+
+const propertySkips = [
+  'prop.skip(',
+  ...propertyOwners.flatMap((owner) => [`${owner}.prop.skip(`, `${owner}.skip.prop(`]),
+];
+
+const propertyCalls = (owner: string) => [
+  `${owner}.prop(`,
+  `${owner}.prop.skip(`,
+  `${owner}.prop.only(`,
+  `${owner}.skip.prop(`,
+  `${owner}.only.prop(`,
+];
+
+// Ordinary code uses these names too, so they start a case only where `holdsTests` is true.
+const barePropertyCaseStarts = [
+  'prop(',
+  'prop.skip(',
+  'prop.only(',
+  ...effectRunners.flatMap((runner) => propertyCalls(runner)),
+];
+
 const skippedTables = ['it', 'test', 'describe', 'suite'].flatMap((runner) => [
   `${runner}.skip.each(`,
   `${runner}.skip.each\``,
 ]);
+
+// Vitest accepts modifiers on both sides of `todo`, such as `it.concurrent.todo(`.
+const todoCall = /^(?:it|test|describe|suite)(?:\.\w+)*\.todo(?:\.\w+)*[(`]/u;
 
 const skips = [
   'it.skip(',
@@ -28,6 +55,7 @@ const skips = [
   'xdescribe(',
   ...skippedTables,
   ...effectRunners.map((runner) => `it.${runner}.skip(`),
+  ...propertySkips,
 ];
 
 const suppressions = [
@@ -40,7 +68,11 @@ const suppressions = [
   '// @ts-nocheck',
 ];
 
-const caseStarts = [
+// Stryker reads a directive with at most one whitespace character after the comment opener. That can
+// be a newline, so a directive also starts an unindented line.
+const strykerDisable = /^(?:\s*\/[/*]\s?)?Stryker disable(?=\s|$)/u;
+
+const exampleCaseStarts = [
   'it(',
   'test(',
   'it.skip(',
@@ -56,15 +88,20 @@ const caseStarts = [
   ]),
 ];
 
+const propertyCaseStarts = propertyOwners.flatMap((owner) => propertyCalls(owner));
+
 export const addedMarker = (line: string): Marker | undefined => {
   const trimmed = line.trim();
-  const skip = skips.find((marker) => trimmed.startsWith(marker));
+
+  const skip = skips.find((marker) => trimmed.startsWith(marker)) ?? todoCall.exec(trimmed)?.[0];
 
   if (skip !== undefined) {
     return { kind: 'skip', marker: skip };
   }
 
-  const suppression = suppressions.find((marker) => trimmed.startsWith(marker));
+  const suppression =
+    suppressions.find((marker) => trimmed.startsWith(marker)) ??
+    strykerDisable.exec(line)?.[0].trimStart();
 
   return suppression === undefined ? undefined : { kind: 'suppression', marker: suppression };
 };
@@ -130,19 +167,38 @@ const caseName = (trimmed: string, nextLine: string | undefined): string | undef
   return quotedArgument(argument);
 };
 
-export const caseDeclarations = (text: string): CaseDeclaration[] => {
+const testFile = /\.(?:test|spec)\.[cm]?tsx?$/u;
+
+const holdsTests = (text: string, path: string): boolean =>
+  testFile.test(path) || text.includes('@effect/vitest');
+
+const caseKind = (
+  trimmed: string,
+  propertyStarts: readonly string[],
+): CaseDeclaration['kind'] | undefined => {
+  if (propertyStarts.some((start) => trimmed.startsWith(start))) {
+    return 'property';
+  }
+
+  return exampleCaseStarts.some((start) => trimmed.startsWith(start)) ? 'example' : undefined;
+};
+
+export const caseDeclarations = (text: string, path: string): CaseDeclaration[] => {
   const declarations: CaseDeclaration[] = [];
   const lines = text.split('\n');
+
+  const propertyStarts = holdsTests(text, path)
+    ? [...propertyCaseStarts, ...barePropertyCaseStarts]
+    : propertyCaseStarts;
 
   for (const [index, line] of lines.entries()) {
     const trimmed = line.trim();
 
-    const name = caseStarts.some((start) => trimmed.startsWith(start))
-      ? caseName(trimmed, lines[index + 1])
-      : undefined;
+    const kind = caseKind(trimmed, propertyStarts);
+    const name = kind === undefined ? undefined : caseName(trimmed, lines[index + 1]);
 
-    if (name !== undefined) {
-      declarations.push({ name, line: index + 1 });
+    if (kind !== undefined && name !== undefined) {
+      declarations.push({ kind, name, line: index + 1 });
     }
   }
 
