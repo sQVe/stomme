@@ -68,10 +68,7 @@ and plans every file before the first write, so an invalid request writes nothin
 
 `stomme init` sets `full_check = ["pnpm", "run", "check"]` in `stomme.toml`, as
 [ADR 0019](./0019-full-check-in-stomme-config.md) describes. The starter's check runs
-`stomme check`, so a new project fails on drift from its first commit. It runs each
-`check:layer:<layer>` script after the tests and before `stomme check`. A layer adds a check this
-way because merge refuses a second value for `scripts.check`, so no layer can extend the
-language's check script itself. Each layer uses its own key, `check:layer:<layer>`, and pnpm runs every matching script, fails when one fails, and passes when none match.
+`stomme check`, so a new project fails on drift from its first commit.
 
 ## Consequences
 
