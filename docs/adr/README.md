@@ -64,3 +64,4 @@ the commit in its row.
 | 0001 | Documentation scope | [Shared ADR 0001](../stomme/shared/adr/0001-documentation-scope.md) | `a9ab5247` |
 | 0004 | A Rust coding guide adapts Tau's coding rules | None | `e327995` |
 | 0006 | Check the shared Rust lint policy as a floor | None | `e327995` |
+| 0015 | Generate Herdr declarations from a pinned herdr-app | None | `2ce19236` |
