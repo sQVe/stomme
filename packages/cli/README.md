@@ -43,9 +43,9 @@ To adopt stomme in an existing project:
    ```
 
 5. Run `pnpm exec stomme sync`. It writes `docs/stomme/`, the OCR rule files, and the managed
-   `AGENTS.md` block. It also sets each package pinned by the release (such as `@sqve/stomme-style`,
-   `@sqve/mutation`, and `vite-plus`) already declared in `dependencies` or `devDependencies` to its
-   pinned version, and adds no packages. Run `pnpm install` when it changes a version.
+   `AGENTS.md` block. It also sets each package pinned by the release (such as `@sqve/stomme-style`
+   and `vite-plus`) already declared in `dependencies` or `devDependencies` to its pinned version,
+   and adds no packages. Run `pnpm install` when it changes a version.
 6. Make `stomme check` part of the project's full check command (the command in `full_check`), then
    run `pnpm exec stomme check` to check the setup. In a repository with commits, it compares with
    `origin/main` by default. Pass `--base <ref>` when the target branch has another name.

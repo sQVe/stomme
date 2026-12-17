@@ -14,8 +14,7 @@ stomme ships under MIT, so every dependency must have a compatible license.
 
 ## Decision
 
-stomme pins its tools, runs one full check through pnpm, checks its dependencies in CI, and treats
-mutation testing as advice.
+stomme pins its tools, runs one full check through pnpm, and checks its dependencies in CI.
 
 ### Toolchain
 
@@ -56,11 +55,6 @@ mutation testing as advice.
 - Renovate groups all five Vite Plus style toolchain pins, including major updates, without
   automerge. The style package's pin test guards their agreement with Vite Plus.
 
-### Mutation testing
-
-- Mutation testing is advice. A surviving mutant does not fail CI, because tests cannot catch an
-  equivalent mutant.
-
 ## Consequences
 
 ### Positive
@@ -68,13 +62,11 @@ mutation testing as advice.
 - Developers and CI run the same tools and the same check.
 - Advisories are checked before code ships and again after it ships.
 - Hooks catch spelling and TOML formatting failures before a commit.
-- Mutation reports show code that tests may not defend.
 
 ### Negative
 
 - License review depends on the author and the reviewer of each change.
-- Hooks and mutation runs add time, and the check tools need installation.
-- Survivors can remain unfixed because they do not fail CI.
+- Hooks add time, and the check tools need installation.
 
 ## Alternatives considered
 
@@ -84,11 +76,6 @@ Run whichever `actionlint` PATH finds first. Rejected because the pin, not PATH 
 version, so a machine with an older binary would run a different check. The step does not install
 the pin itself: the check installs nothing, and a missing pin fails with the commands that install
 it.
-
-### Survivors fail CI
-
-Reject every surviving mutant. Rejected because equivalent mutants would require exclusions or
-tests written only to satisfy mutation tooling.
 
 ### No advisory checks
 
