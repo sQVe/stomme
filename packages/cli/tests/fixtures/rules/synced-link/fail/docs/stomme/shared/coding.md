@@ -1,0 +1,3 @@
+# Coding
+
+## Keep functions small

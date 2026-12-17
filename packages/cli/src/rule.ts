@@ -100,6 +100,14 @@ export const rules = {
     fields: ['layers'],
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/sync/drift.ts' },
   },
+  'synced-link': {
+    summary:
+      "A link from a project's own Markdown file into `docs/stomme/` names an existing file, and its anchor names a heading there.",
+    owner: 'common',
+    applies: 'always',
+    fields: [],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/projectLinks.ts' },
+  },
   'agents-block': {
     summary:
       '`AGENTS.md` holds the managed block between its markers, and its record matches the block.',

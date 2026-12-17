@@ -11,6 +11,7 @@ import { checkModuleRowPaths } from './moduleRowPath.ts';
 import type { ModuleRow } from './moduleTable.ts';
 import { checkModuleTableOrder } from './moduleTableOrder.ts';
 import type { Problem } from './problem.ts';
+import { checkProjectLinks } from './projectLinks.ts';
 import { checkRequiredParts } from './requiredParts.ts';
 import { checkRoles } from './role.ts';
 import { checkPackageManifest, checkSynced } from './sync/check.ts';
@@ -97,6 +98,7 @@ export const checkProject = Effect.fn('checkProject')(function* (
   const workflowPinProblems = yield* checkWorkflowPins(root, release.version);
   const files = yield* readSourceFiles(root);
   const fileNameProblems = yield* checkFileNames(root, files, config?.layers ?? []);
+  const projectLinkProblems = yield* checkProjectLinks(root, files);
 
   const layerUseProblems = config === undefined ? [] : yield* checkLayerUse(root, config.layers);
 
@@ -119,6 +121,7 @@ export const checkProject = Effect.fn('checkProject')(function* (
     ...moduleRowProblems,
     ...workflowPinProblems,
     ...fileNameProblems,
+    ...projectLinkProblems,
     ...layerUseProblems,
     ...weakened,
   ];

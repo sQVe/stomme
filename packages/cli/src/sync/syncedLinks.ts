@@ -21,27 +21,36 @@ interface RelativeLink {
   readonly anchor: string | undefined;
 }
 
-const collectTargets = (node: Nodes, targets: string[]): void => {
+interface MarkdownLink {
+  readonly target: string;
+  // The line of the link, or of the definition a reference link uses.
+  readonly line: number | undefined;
+}
+
+const collectLinks = (node: Nodes, links: MarkdownLink[]): void => {
   const hasTarget = node.type === 'link' || node.type === 'image' || node.type === 'definition';
 
   if (hasTarget) {
-    targets.push(node.url);
+    links.push({ target: node.url, line: node.position?.start.line });
   }
 
   if ('children' in node) {
     for (const child of node.children) {
-      collectTargets(child, targets);
+      collectLinks(child, links);
     }
   }
 };
 
-export const linkTargets = (text: string): string[] => {
-  const targets: string[] = [];
+export const markdownLinks = (text: string): MarkdownLink[] => {
+  const links: MarkdownLink[] = [];
 
-  collectTargets(parseMarkdown(text).tree, targets);
+  collectLinks(parseMarkdown(text).tree, links);
 
-  return targets;
+  return links;
 };
+
+export const linkTargets = (text: string): string[] =>
+  markdownLinks(text).map(({ target }) => target);
 
 const collectHeadings = (node: Nodes, headings: string[]): void => {
   if (node.type === 'heading') {
@@ -62,7 +71,7 @@ const slug = (heading: string): string =>
     .replaceAll(/[^\p{Letter}\p{Mark}\p{Decimal_Number}\p{Connector_Punctuation} -]/gu, '')
     .replaceAll(' ', '-');
 
-const headingAnchors = (text: string): Set<string> => {
+export const headingAnchors = (text: string): Set<string> => {
   const headings: string[] = [];
   const anchors = new Set<string>();
 
@@ -183,7 +192,14 @@ const decodeAnchor = (anchor: string): string | undefined => {
   }
 };
 
-const isMarkdown = (key: string) => key.endsWith('.md');
+export const isMarkdown = (key: string): boolean => key.endsWith('.md');
+
+// An anchor that does not percent-decode names no heading.
+export const hasAnchor = (anchors: ReadonlySet<string>, anchor: string): boolean => {
+  const decoded = decodeAnchor(anchor);
+
+  return decoded !== undefined && anchors.has(decoded);
+};
 
 export const brokenLink = (files: readonly SyncedFile[]): BrokenLink | undefined => {
   const contents = new Map(files.map((file) => [file.key, file.content]));
@@ -214,12 +230,11 @@ export const brokenLink = (files: readonly SyncedFile[]): BrokenLink | undefined
         return { path: file.key, target };
       }
 
-      const anchor = link.anchor === undefined ? undefined : decodeAnchor(link.anchor);
-      const checksAnchor = link.anchor !== undefined && isMarkdown(resolved);
+      if (link.anchor === undefined || !isMarkdown(resolved)) {
+        continue;
+      }
 
-      const anchorMissing = anchor === undefined || !anchorsOf(resolved, content).has(anchor);
-
-      if (checksAnchor && anchorMissing) {
+      if (!hasAnchor(anchorsOf(resolved, content), link.anchor)) {
         return { path: file.key, target };
       }
     }

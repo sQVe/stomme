@@ -1,0 +1,86 @@
+import { join, posix } from 'node:path';
+
+import { Effect, FileSystem } from 'effect';
+import type { PlatformError } from 'effect';
+
+import { syncedFolder } from './config/text.ts';
+import { pathKind } from './pathKind.ts';
+import type { Problem } from './problem.ts';
+import { isInsideFolder } from './projectPath.ts';
+import {
+  hasAnchor,
+  headingAnchors,
+  isMarkdown,
+  markdownLinks,
+  relativeLink,
+  resolveLink,
+} from './sync/syncedLinks.ts';
+
+// Sync checks the links inside the synced folder itself.
+const isProjectMarkdown = (path: string): boolean =>
+  isMarkdown(path) && !isInsideFolder(path, syncedFolder);
+
+// What is wrong with a link from the file at `path`, or undefined when it resolves or does not
+// point into the synced folder.
+const linkFault = Effect.fn('linkFault')(function* (
+  root: string,
+  path: string,
+  target: string,
+): Effect.fn.Return<string | undefined, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const link = relativeLink(target);
+
+  if (link === undefined) {
+    return undefined;
+  }
+
+  const resolved = resolveLink(posix.dirname(path), link.path);
+
+  if (resolved === undefined || !isInsideFolder(resolved, syncedFolder)) {
+    return undefined;
+  }
+
+  const kind = yield* pathKind(join(root, resolved));
+
+  if (kind === 'missing') {
+    return `links to \`${target}\`, which does not exist`;
+  }
+
+  if (kind !== 'file') {
+    return `links to \`${target}\`, which is not a file`;
+  }
+
+  if (link.anchor === undefined || !isMarkdown(resolved)) {
+    return undefined;
+  }
+
+  const fileSystem = yield* FileSystem.FileSystem;
+  const text = yield* fileSystem.readFileString(join(root, resolved));
+
+  if (hasAnchor(headingAnchors(text), link.anchor)) {
+    return undefined;
+  }
+
+  return `links to \`${link.path}\`, which has no heading for \`#${link.anchor}\``;
+});
+
+export const checkProjectLinks = Effect.fn('checkProjectLinks')(function* (
+  root: string,
+  files: readonly string[],
+): Effect.fn.Return<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const problems: Problem[] = [];
+
+  for (const path of files.filter((file) => isProjectMarkdown(file))) {
+    const text = yield* fileSystem.readFileString(join(root, path));
+
+    for (const { target, line } of markdownLinks(text)) {
+      const message = yield* linkFault(root, path, target);
+
+      if (message !== undefined) {
+        problems.push({ rule: 'synced-link', path, line, key: target, message });
+      }
+    }
+  }
+
+  return problems;
+});
