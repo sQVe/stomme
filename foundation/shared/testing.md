@@ -6,7 +6,8 @@ Apply these rules when you place, name, or write a test, a fake, or a fixture. T
 
 ## Placement and names
 
-- A unit test sits beside its owner as `<owner>.test.ts` or `<owner><Behavior>.test.ts`.
+- A unit test sits beside its owner, as the
+  [TypeScript guide](../languages/typescript/guide.md#test-placement) says.
 - `<Behavior>` starts with an uppercase letter. If several single-file module rows in the test's
   folder match, the row with the longest file stem owns the test. A test whose name without
   `.test` is a source file belongs to that file instead.
@@ -27,15 +28,13 @@ Apply these rules when you place, name, or write a test, a fake, or a fixture. T
 
 - Production code must not import test support. This is part of the project-local `fixture-import`
   rule.
-- Tests replace only the effects a module uses, with fakes and a fake clock.
 - Fake the boundary, not the module: a child process, the file system, the clock, or an outside
-  service. Pass fakes through the effect mechanism of
+  service. Replace only the effects a module uses. Pass fakes through the effect mechanism of
   [Narrow effects](./structure.md#narrow-effects).
 - Do not fake pure code, and do not add an interface only so a test can fake it.
 - Assert outcomes. Read a list of calls only when the call is the behavior.
-- When code must refuse, assert the error and that nothing else changed.
-- Do not assert inside a fake whose errors the code may catch. Record the value and assert after the
-  call.
+- Assert a refusal and a fake that may throw as the
+  [coding guide](./coding.md#write-tests-that-can-fail) says.
 
 ## Fixtures and support files
 

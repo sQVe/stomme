@@ -57,8 +57,9 @@ when the name stays.
 
 When a pull request removes a behavior and its tests, add the `stomme:deleted-tests` label to the
 pull request. `stomme check` reads pull request labels from the GitHub event payload in
-`GITHUB_EVENT_PATH`, with no token or network call, and ignores deleted-case problems only. Added skips, todos, and suppressions still fail. Local runs have no pull
-request payload, so deleted cases still fail locally.
+`GITHUB_EVENT_PATH`, with no token or network call, and ignores deleted-case problems only. Added
+skips, todos, and suppressions still fail. Local runs have no pull request payload, so deleted cases
+still fail locally.
 
 Configure pull request workflows that run `stomme check` with `labeled` and `unlabeled` triggers so
 label changes re-run the check:
@@ -74,13 +75,21 @@ as such an edit can bypass any check the workflow runs. Review workflow changes.
 
 ## Target branch resolution
 
-The check compares against the merge base of `HEAD` and the target ref
-([ADR 0010](./adr/0010-recorded-violations.md)). If the target ref does not resolve or shares no
-history with `HEAD`, `stomme check` reports a problem naming the ref and fails. A `git` failure
-also fails the run; the gate never skips silently.
+The recorded-violations gate and `weakened-test` share one resolved target. `check --base <ref>`
+names the ref. Without the flag, the check uses the remote-tracking ref
+`refs/remotes/origin/<GITHUB_BASE_REF>` when `GITHUB_BASE_REF` is set and not empty, and
+`refs/remotes/origin/main` otherwise. The full ref keeps a tag named `origin/<name>` from replacing
+the fetched target. GitHub Actions sets `GITHUB_BASE_REF` in pull request runs. An empty value
+counts as unset, because GitHub sets it to an empty string on push and schedule runs.
 
-A repository with no commits yet reports nothing. In CI, fetch the target branch (`fetch-depth: 0`
-in `actions/checkout`).
+The check compares against the merge base of `HEAD` and the target ref. If the target ref does not
+resolve or shares no history with `HEAD`, `stomme check` reports one `weakened-test` problem naming
+the ref and asking the reader to fetch it, and fails. A `git` failure also fails the run with its
+cause; the gate never skips silently.
+
+A folder outside a repository, or a repository with no commits yet, has no target, so both gates
+report nothing. In CI, fetch the target branch (`fetch-depth: 0` in `actions/checkout`). A project
+needs no flag or wrapper to pass the base.
 
 ## Oxlint overrides and unused directives
 
@@ -111,13 +120,11 @@ instead.
 
 ## Recorded violations
 
-A project that adopts these rules may record its current violations by path and rule in a bounded
-field in `stomme.toml`. The list may only shrink.
-
 `stomme check` reads recorded breaks from `[[violations]]` entries in `stomme.toml`. Each entry has
 the required string fields `path`, `rule`, and `key`, and matches one problem when all three are
 equal. An unknown rule ID, a missing or extra field, or two equal entries is a broken installation
-that names the entry. Only keyed problems match an entry.
+that names the entry. Only keyed problems match an entry, so a rule without keys cannot have
+recorded breaks.
 
 ### Stale entries
 
@@ -130,22 +137,11 @@ it.
 ### Growth against the target branch
 
 When the list is not empty, the check reads `stomme.toml` from the target branch with `git` in the
-project root. `check --base <ref>` names the ref. Without the flag, the check uses the
-remote-tracking ref `refs/remotes/origin/<GITHUB_BASE_REF>` when `GITHUB_BASE_REF` is set and not
-empty, and `refs/remotes/origin/main` otherwise. The full ref keeps a tag named `origin/<name>` from
-replacing the fetched target. GitHub Actions sets `GITHUB_BASE_REF` in pull request runs. An empty
-value counts as unset, because GitHub sets it to an empty string on push and schedule runs.
-
-The check reads the file at the merge base of `HEAD` and the target ref, where the change forked.
-Entries added or removed on the target branch after that commit belong to other changes, so a
-branch behind the target or a release tag compares only its own work.
-
-This gate and `weakened-test` share one resolved target. If the ref does not resolve or shares no
-commit with `HEAD`, `stomme check` reports one `weakened-test` problem naming the ref and asking
-the reader to fetch it. A folder outside a repository, or a repository with no commits yet, has no
-target so both gates report nothing. A `git` failure fails the run with its cause and never skips
-this gate. If the target branch has no `stomme.toml`, the project is adopting the rules and the
-gate reports nothing.
+project root. It reads the file at the merge base of `HEAD` and the
+[target ref](#target-branch-resolution), where the change forked. Entries added or removed on the
+target branch after that commit belong to other changes, so a branch behind the target or a release
+tag compares only its own work. If the target branch has no `stomme.toml`, the project is adopting
+the rules and the gate reports nothing.
 
 The check reads only the target `violations` array as `(path, rule, key)` strings. It ignores every
 other field and does not validate the target installation. Invalid TOML or an entry without three
@@ -153,8 +149,4 @@ strings produces one `violation-growth` problem naming the ref. Each current ent
 list lacks produces one `violation-growth` problem naming the entry. This catches an added entry and
 an entry the target branch removed.
 
-An empty list never reads the target `stomme.toml`. A project's CI must fetch the target branch before it
-runs the check. With `actions/checkout` this means `fetch-depth: 0`. A project needs no flag or
-wrapper to pass the base.
-
-Every recorded break needs a stable key, so a rule without keys cannot have recorded breaks.
+An empty list never reads the target `stomme.toml`.

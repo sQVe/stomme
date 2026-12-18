@@ -44,8 +44,8 @@ and layers. A project keeps its module table, its role paths, and its layers in 
 
 - Feature code stays with its feature. Code moves to a shared module only once two existing
   consumers need it.
-- Types live in the module that owns them. Do not add a shared `types`, `utils`, or re-export-only
-  module.
+- Types live in the module that owns them, not in a catch-all file, as
+  [No catch-all files](#no-catch-all-files) says.
 
 ## Folders and entry files
 
@@ -56,9 +56,7 @@ and layers. A project keeps its module table, its role paths, and its layers in 
   sit directly inside it. The `entry-outside-folder` rule applies regardless of which rows own those
   files.
 - The entry file for `report/` is `report/report.ts`. Source folders hold no `index` files.
-- Other modules use a closed folder module through its entry file and the public files its row
-  lists in `stomme.toml`. An open module makes every file public, as [Rows](#rows) says. Tests may
-  use private files.
+- Other modules use a folder module as [Rows](#rows) says. Tests may use private files.
 - An entry file may re-export the public API from the module's other files. It is still named after
   its folder.
 - A folder that only groups modules is not a module and has no entry file.
@@ -89,7 +87,7 @@ Casing:
 
 - Use camelCase for TypeScript files. Use PascalCase only when the file mainly exports one class
   with the same name, or one component that a selected layer names in PascalCase.
-- Use kebab-case under `docs/`. ADRs use the `NNNN-kebab.md` form.
+- Use kebab-case under `docs/`. ADR file names follow [The index](./documentation.md#the-index).
 - Use uppercase file names only when an outside convention requires them, such as `LICENSE`,
   `README.md`, and `TEMPLATE.md`.
 
@@ -145,8 +143,8 @@ a part outside every role.
 - Layers only add or narrow rules, with two exceptions: one selected layer may replace a marked
   default mechanism, and a layer may replace another layer's rule where that rule allows it. Each
   rule has one owner and one ID, so combining layers cannot create competing definitions of a rule.
-- A shared ADR may mark one section as its default mechanism. A selected layer may replace that
-  section, and nothing else in a shared ADR. At most one selected layer replaces a given default,
+- A shared guide may mark one section as its default mechanism. A selected layer may replace that
+  section, and nothing else in a shared guide. At most one selected layer replaces a given default,
   so two layers that replace the same one conflict.
 - A layer's rule may allow a layer that requires it to replace that rule in named roles. A layer
   replaces another layer's rule only where that rule allows it.
