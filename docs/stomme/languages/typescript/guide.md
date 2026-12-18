@@ -32,8 +32,8 @@ A layer guide may narrow this rule.
 
 ## Default mechanisms for packages that do not import `effect`
 
-These defaults apply when a package does not import `effect`. When it does, the `effect` layer's
-guide replaces them.
+These defaults apply when a package imports neither `effect` nor an `effect/*` module. When it
+imports either, the `effect` layer's guide replaces them.
 
 - Return a discriminated union of the outcomes a caller branches on.
 - Throw for invalid input and failed operations no caller tells apart. Add an `Error` subclass only

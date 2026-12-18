@@ -4,7 +4,7 @@ Apply these rules with the [TypeScript coding guide](../../languages/typescript/
 package whose source imports `effect` or an `effect/*` module. Other packages keep the default
 mechanisms. Each rule starts with its ID in the [rules table](../../shared/rules.md).
 
-In a package that imports `effect`, these rules replace the
+In such a package, these rules replace the
 [default mechanisms](../../languages/typescript/guide.md#default-mechanisms-for-packages-that-do-not-import-effect),
 while keeping the principles of [ADR 0005](../../shared/adr/0005-results-and-parse-once.md) and
 [ADR 0006](../../shared/adr/0006-side-effect-records.md). See
@@ -22,8 +22,8 @@ For example, `effect-test-run` forbids shared `layer()` blocks and whole-service
 - `effect-diagnostics`: Typecheck each Effect package with `effect-tsgo tsc --noEmit` from
   `@effect/tsgo`.
   - Enable `@effect/language-service` in `tsconfig.json`. Turn `unstableApiUsage` off because
-    version pins handle unstable APIs. Set `ignoreEffectSuggestionsInTscExitCode: false` so
-    suggestions fail CI.
+    version pins handle unstable APIs. Set `ignoreEffectSuggestionsInTscExitCode: false`, so
+    errors, warnings, and suggestions all fail CI.
   - Set these diagnostics to `error`: `preferSchemaTaggedError`, `processEnv`, `globalConsole`,
     `globalDate`, `globalFetch`, `globalRandom`, `globalTimers`, and the `InEffect` form of each
     `global` and `processEnv` diagnostic. They are off by default, and `stomme init` sets them.
@@ -37,8 +37,9 @@ For example, `effect-test-run` forbids shared `layer()` blocks and whole-service
 
 - `effect-pure-code`: Keep domain calculations as plain functions that return plain values and run
   without an Effect runtime.
-- `effect-signature`: Write the full return type of every exported function that returns an
-  `Effect`.
+- `effect-signature`: Return an `Effect` from every function that performs I/O or returns a
+  failure a caller branches on. Write the full return type of every exported function that returns
+  an `Effect`.
   - Define generator functions with `Effect.fn("name")`, named after the function, so each call
     carries a named span and stack frame. They return `Effect.fn.Return<Value, Error, Services>`.
   - When a pipe step passed to `Effect.fn`, such as `Effect.catchTag`, changes the success or error

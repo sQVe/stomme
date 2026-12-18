@@ -42,8 +42,8 @@ Apply these rules when you place, name, or write a test, a fake, or a fixture. T
   `fixtures/` folder beside its source file. For example, `report.ts` can use
   `fixtures/reportEmpty.json`. A fixture used by two modules or by `tests/` lives in `tests/`.
 - Setup shared by two or more test files lives in one support module in `tests/`. Setup used by one
-  test file stays in it. [Modules and the table](./structure.md#modules-and-the-table) defines the
-  import rule for this support code.
+  test file stays in it. [Fakes and assertions](#fakes-and-assertions) holds the import rule for
+  this support code.
 - Tests can read immutable shipped data, including checked-in fixtures, in place. A test writes
   files only in a scoped temporary directory.
 - When you change a record writer, keep frozen fixture files for each supported version. Tests read

@@ -58,8 +58,8 @@ even when the name stays the same.
 When a pull request removes a behavior and its tests, add the `stomme:deleted-tests` label to the
 pull request. `stomme check` reads pull request labels from the GitHub event payload in
 `GITHUB_EVENT_PATH` with no token or network call. With that label, the check ignores deleted-case
-problems only. Added skips, todos, and suppressions still fail. Local runs have no pull request
-payload, so deleted cases still fail locally.
+problems only. Added skips, todos, and suppressions still fail. Without a readable pull request
+event, such as in a local run, deleted cases still fail.
 
 Add `labeled` and `unlabeled` triggers to pull request workflows that run `stomme check` so label
 changes re-run the check:
@@ -85,7 +85,7 @@ unset, because GitHub sets it to an empty string on push and schedule runs.
 The check compares against the merge base of `HEAD` and the target ref. If the target ref does not
 resolve or shares no history with `HEAD`, `stomme check` reports one `weakened-test` problem and
 fails. That problem names the ref and asks the reader to fetch it. A `git` failure also fails the
-run with its cause. The gate never skips silently.
+run with its cause. The gate never skips.
 
 A folder outside a repository or a repository with no commits has no target, so both gates report
 nothing. In CI, fetch the target branch (`fetch-depth: 0` in `actions/checkout`). A project needs no
@@ -119,6 +119,9 @@ Catch these cases in review:
 instead.
 
 ## Recorded violations
+
+A project that adopts the shared rules may record its existing breaks, and the recorded list may
+only shrink.
 
 `stomme check` reads recorded breaks from `[[violations]]` entries in `stomme.toml`. Each entry has
 the required string fields `path`, `rule`, and `key`. An entry matches one problem when all three

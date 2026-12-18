@@ -46,7 +46,7 @@ Follow the [compatibility guide](../shared/compatibility.md) for saved formats.
   with outside users still counts as published.
 - Follow a project decision that already settles compatibility, such as the
   [saved-format rules](../shared/compatibility.md#version-each-saved-format), without asking.
-- If deleting the old path is outside the task, say so instead of silently keeping both.
+- If deleting the old path is outside the task, say so instead of keeping both.
 
 ## Keep functions small
 
@@ -157,8 +157,8 @@ A layer guide may narrow this rule.
 
 ## Default mechanisms for packages that do not import `effect`
 
-These defaults apply when a package does not import `effect`. When it does, the `effect` layer's
-guide replaces them.
+These defaults apply when a package imports neither `effect` nor an `effect/*` module. When it
+imports either, the `effect` layer's guide replaces them.
 
 - Return a discriminated union of the outcomes a caller branches on.
 - Throw for invalid input and failed operations no caller tells apart. Add an `Error` subclass only
@@ -179,7 +179,7 @@ Apply these rules with the [TypeScript coding guide](../languages/typescript/gui
 package whose source imports `effect` or an `effect/*` module. Other packages keep the default
 mechanisms. Each rule starts with its ID in the [rules table](../shared/rules.md).
 
-In a package that imports `effect`, these rules replace the
+In such a package, these rules replace the
 [default mechanisms](../languages/typescript/guide.md#default-mechanisms-for-packages-that-do-not-import-effect),
 while keeping the principles of [ADR 0005](../shared/adr/0005-results-and-parse-once.md) and
 [ADR 0006](../shared/adr/0006-side-effect-records.md). See
@@ -197,8 +197,8 @@ For example, `effect-test-run` forbids shared `layer()` blocks and whole-service
 - `effect-diagnostics`: Typecheck each Effect package with `effect-tsgo tsc --noEmit` from
   `@effect/tsgo`.
   - Enable `@effect/language-service` in `tsconfig.json`. Turn `unstableApiUsage` off because
-    version pins handle unstable APIs. Set `ignoreEffectSuggestionsInTscExitCode: false` so
-    suggestions fail CI.
+    version pins handle unstable APIs. Set `ignoreEffectSuggestionsInTscExitCode: false`, so
+    errors, warnings, and suggestions all fail CI.
   - Set these diagnostics to `error`: `preferSchemaTaggedError`, `processEnv`, `globalConsole`,
     `globalDate`, `globalFetch`, `globalRandom`, `globalTimers`, and the `InEffect` form of each
     `global` and `processEnv` diagnostic. They are off by default, and `stomme init` sets them.
@@ -212,8 +212,9 @@ For example, `effect-test-run` forbids shared `layer()` blocks and whole-service
 
 - `effect-pure-code`: Keep domain calculations as plain functions that return plain values and run
   without an Effect runtime.
-- `effect-signature`: Write the full return type of every exported function that returns an
-  `Effect`.
+- `effect-signature`: Return an `Effect` from every function that performs I/O or returns a
+  failure a caller branches on. Write the full return type of every exported function that returns
+  an `Effect`.
   - Define generator functions with `Effect.fn("name")`, named after the function, so each call
     carries a named span and stack frame. They return `Effect.fn.Return<Value, Error, Services>`.
   - When a pipe step passed to `Effect.fn`, such as `Effect.catchTag`, changes the success or error
@@ -281,13 +282,13 @@ For example, `effect-test-run` forbids shared `layer()` blocks and whole-service
   - Enable the `vitest` preset from `@sqve/stomme-style` so focused and skipped Effect tests fail
     linting.
 
-Read these topic guides with file_read when the change touches their topic:
+Read these topic guides with file_read:
 
-- [Structure guide](../shared/structure.md): modules, folders, file names, roles, and layers.
-- [Documentation guide](../shared/documentation.md): documents, ADRs, and the ADR index.
-- [Testing guide](../shared/testing.md): test placement, fakes, and fixtures.
-- [Ratchet guide](../shared/ratchet.md): weakened tests and recorded violations.
-- [Compatibility guide](../shared/compatibility.md): saved formats.
+- Read [the structure guide](../shared/structure.md) when you add, move, or name code.
+- Read [the documentation guide](../shared/documentation.md) when you add or change a document or an ADR.
+- Read [the testing guide](../shared/testing.md) when you place or write a test.
+- Read [the ratchet guide](../shared/ratchet.md) for weakened tests and recorded violations.
+- Read [the compatibility guide](../shared/compatibility.md) when a program saves and reads back a file.
 
 If the file path starts with packages/cli/, apply: `cli` is the command line entry point. It depends on `core` and on no UI role.
 

@@ -42,7 +42,7 @@ Follow the [compatibility guide](./compatibility.md) for saved formats.
   with outside users still counts as published.
 - Follow a project decision that already settles compatibility, such as the
   [saved-format rules](./compatibility.md#version-each-saved-format), without asking.
-- If deleting the old path is outside the task, say so instead of silently keeping both.
+- If deleting the old path is outside the task, say so instead of keeping both.
 
 ## Keep functions small
 
