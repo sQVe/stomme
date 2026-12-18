@@ -50,6 +50,17 @@ it.effect('stomme sync can read the OCR rules of stomme itself', () =>
 
 const defaultMechanismsHeading = '## Default mechanisms for packages that do not import `effect`';
 
+// Fixed text, so a rule dropped from the guide fails here.
+const defaultRules = [
+  '- Return a discriminated union of the outcomes a caller branches on.',
+  '- Throw for invalid input and failed operations no caller tells apart.',
+  '- Throw where a bug happens.',
+  '- Pass side effects to a module as a narrow record of functions.',
+  '- An action that needs a lock, a file write, and the clock declares a record',
+  '- The entry point builds the production functions. Tests pass fakes.',
+  '- Do not use service containers or interfaces with one implementation.',
+];
+
 const defaultMechanisms = (guide: string) => {
   const start = guide.indexOf(defaultMechanismsHeading);
   const end = guide.indexOf('\n## ', start + 1);
@@ -92,13 +103,9 @@ it.effect(
 
       const counts = once.map((line) => text.split(line).length - 1);
 
-      expect(defaults).toContain(
-        'Return a discriminated union of the outcomes a caller branches on.',
-      );
-
-      expect(defaults).toContain(
-        'Do not use service containers or interfaces with one implementation.',
-      );
+      for (const rule of defaultRules) {
+        expect(defaults).toContain(rule);
+      }
 
       expect(clauses).toHaveLength(roles.length);
       expect(text).toContain('A unit test sits beside its owner as');
