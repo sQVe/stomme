@@ -51,15 +51,23 @@ it.effect('stomme sync can read the OCR rules of stomme itself', () =>
 const defaultMechanismsHeading = '## Default mechanisms for packages that do not import `effect`';
 
 // Fixed text, so a rule dropped from the guide fails here.
-const defaultRules = [
+const expectedDefaults = [
+  '## Default mechanisms for packages that do not import `effect`',
+  '',
+  'These defaults apply when a package imports neither `effect` nor an `effect/*` module. When it',
+  "imports either, the `effect` layer's guide replaces them.",
+  '',
   '- Return a discriminated union of the outcomes a caller branches on.',
-  '- Throw for invalid input and failed operations no caller tells apart.',
+  '- Throw for invalid input and failed operations no caller tells apart. Add an `Error` subclass only',
+  '  when production code catches that exact condition.',
   '- Throw where a bug happens.',
-  '- Pass side effects to a module as a narrow record of functions.',
-  '- An action that needs a lock, a file write, and the clock declares a record',
+  '- Pass side effects to a module as a narrow record of functions. Each module declares its own record',
+  '  as an object type beside its code.',
+  '- An action that needs a lock, a file write, and the clock declares a record with those three',
+  '  functions and nothing else.',
   '- The entry point builds the production functions. Tests pass fakes.',
   '- Do not use service containers or interfaces with one implementation.',
-];
+].join('\n');
 
 const defaultMechanisms = (guide: string) => {
   const start = guide.indexOf(defaultMechanismsHeading);
@@ -103,9 +111,7 @@ it.effect(
 
       const counts = once.map((line) => text.split(line).length - 1);
 
-      for (const rule of defaultRules) {
-        expect(defaults).toContain(rule);
-      }
+      expect(defaults).toBe(expectedDefaults);
 
       expect(clauses).toHaveLength(roles.length);
       expect(text).toContain('A unit test sits beside its owner as');
