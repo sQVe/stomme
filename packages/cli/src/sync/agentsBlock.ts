@@ -1,5 +1,6 @@
 import { layerLabel } from '../layer.ts';
 import { longestBacktickRun } from '../longestBacktickRun.ts';
+import { topicGuideKey, topicGuideLine, topicGuides } from './topicGuides.ts';
 
 export interface BlockSelection {
   readonly layers: readonly string[];
@@ -78,6 +79,10 @@ export const renderBlock = ({ layers, fullCheck }: BlockSelection): string => {
     '- Document decisions, not features. See [ADR 0001](docs/stomme/shared/adr/0001-documentation-scope.md).',
     '- Read [the general guide](docs/stomme/shared/coding.md).',
     '- Read [the TypeScript guide](docs/stomme/languages/typescript/guide.md).',
+    ...topicGuides.map(({ name, use }) =>
+      topicGuideLine(name, use, `docs/stomme/${topicGuideKey(name)}`),
+    ),
+    "- Never add, change or remove a law test in `tests/laws/` without the owner's approval.",
   ];
 
   for (const layer of layers) {

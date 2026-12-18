@@ -20,6 +20,23 @@ it('renderBlock links the guide of every selected layer', () => {
   expect(text.endsWith('<!-- stomme:end -->\n')).toBe(true);
 });
 
+it('renderBlock links each topic guide once', () => {
+  const text = renderBlock({ layers: [], fullCheck: ['pnpm', 'run', 'check'] });
+
+  for (const topic of ['structure', 'documentation', 'testing', 'ratchet', 'compatibility']) {
+    expect(text.split(`(docs/stomme/shared/${topic}.md)`)).toHaveLength(2);
+  }
+});
+
+it('renderBlock states the law test rule once', () => {
+  const text = renderBlock({ layers: [], fullCheck: ['pnpm', 'run', 'check'] });
+
+  const rule =
+    "- Never add, change or remove a law test in `tests/laws/` without the owner's approval.\n";
+
+  expect(text.split(rule)).toHaveLength(2);
+});
+
 it.each([
   { name: 'a plain argument list', fullCheck: ['pnpm', 'run', 'check'], shown: '`pnpm run check`' },
   { name: 'an empty argument', fullCheck: ['node', '', 'check'], shown: "`node '' check`" },

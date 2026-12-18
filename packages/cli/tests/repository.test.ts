@@ -48,16 +48,45 @@ it.effect('stomme sync can read the OCR rules of stomme itself', () =>
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+const defaultMechanismsHeading = '## Default mechanisms for packages that do not import `effect`';
+
+// Fixed text, so a rule dropped from the guide fails here.
+const expectedDefaults = [
+  '## Default mechanisms for packages that do not import `effect`',
+  '',
+  'These defaults apply when a package imports neither `effect` nor an `effect/*` module. When it',
+  "imports either, the `effect` layer's guide replaces them.",
+  '',
+  '- Return a discriminated union of the outcomes a caller branches on.',
+  '- Throw for invalid input and failed operations no caller tells apart. Add an `Error` subclass only',
+  '  when production code catches that exact condition.',
+  '- Throw where a bug happens.',
+  '- Pass side effects to a module as a narrow record of functions. Each module declares its own record',
+  '  as an object type beside its code.',
+  '- An action that needs a lock, a file write, and the clock declares a record with those three',
+  '  functions and nothing else.',
+  '- The entry point builds the production functions. Tests pass fakes.',
+  '- Do not use service containers or interfaces with one implementation.',
+].join('\n');
+
+const defaultMechanisms = (guide: string) => {
+  const start = guide.indexOf(defaultMechanismsHeading);
+  const end = guide.indexOf('\n## ', start + 1);
+
+  const sectionEnd = end === -1 ? undefined : end;
+
+  return guide.slice(start, sectionEnd).trim();
+};
+
 it.effect(
   'the foundation gives every role a clause and quotes the guides in the OCR rule text',
   () =>
     Effect.gen(function* () {
       const everyRole = Object.fromEntries(roles.map((role) => [role, `packages/${role}`]));
 
-      const files = yield* Effect.map(
-        readFoundation(join(repositoryRoot, 'foundation')),
-        (foundation) => renderOcrRules(foundation, { layers, roles: everyRole }, undefined),
-      );
+      const foundation = yield* readFoundation(join(repositoryRoot, 'foundation'));
+      const files = renderOcrRules(foundation, { layers, roles: everyRole }, undefined);
+      const defaults = defaultMechanisms(foundation.typescriptGuide.content);
 
       const text = files.find((file) => file.key === 'ocr-rules/typescript.md')?.content ?? '';
 
@@ -65,8 +94,29 @@ it.effect(
         .split('\n')
         .filter((line) => line.startsWith('If the file path starts with '));
 
+      const once = [
+        '`core` holds the domain',
+        '`ui` holds the project',
+        '`kit` holds reusable UI',
+        '`app` is the graphical entry point.',
+        '`cli` is the command line entry point.',
+        defaults,
+        ...['structure', 'documentation', 'testing', 'ratchet', 'compatibility'].map(
+          (topic) => `- Read [the ${topic} guide](../shared/${topic}.md) `,
+        ),
+      ];
+
+      const lawRule =
+        "Never add, change or remove a law test in `tests/laws/` without the owner's approval.";
+
+      const counts = once.map((line) => text.split(line).length - 1);
+
+      expect(defaults).toBe(expectedDefaults);
+
       expect(clauses).toHaveLength(roles.length);
       expect(text).toContain('A unit test sits beside its owner as');
+      expect(text).toContain(lawRule);
+      expect(counts).toEqual(once.map(() => 1));
 
       for (const layer of layers) {
         expect(text).toContain(`File: docs/stomme/layers/${layer}/guide.md`);

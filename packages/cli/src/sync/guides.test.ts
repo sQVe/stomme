@@ -29,6 +29,11 @@ const foundationFiles = {
   'shared/rules.md': '# Rules\n',
   'shared/adr/README.md': '# ADRs\n',
   'shared/adr/0001-documentation-scope.md': '# Scope\n',
+  'shared/compatibility.md': '# Compatibility\n',
+  'shared/documentation.md': '# Documentation\n',
+  'shared/ratchet.md': '# Ratchet\n',
+  'shared/structure.md': '# Structure\n',
+  'shared/testing.md': '# Testing\n',
   'languages/typescript/guide.md': '# TypeScript\n',
   'layers/effect/guide.md': '# Effect\n',
   'layers/react/guide.md': '# React\n',
@@ -76,7 +81,12 @@ it.effect('writeGuides writes every guide and a record that matches them', () =>
       'shared/adr/0001-documentation-scope.md',
       'shared/adr/README.md',
       'shared/coding.md',
+      'shared/compatibility.md',
+      'shared/documentation.md',
+      'shared/ratchet.md',
       'shared/rules.md',
+      'shared/structure.md',
+      'shared/testing.md',
     ]);
 
     expect(files['.sync-record.toml']).toContain('"layers/react/guide.md" = "');

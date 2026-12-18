@@ -24,29 +24,10 @@ Each project declares an unordered set of framework layers and paths for its sha
 
 ### Roles
 
-The shared roles are exactly `core`, `ui`, `kit`, `app`, and `cli`. A project maps each role it has
-to one path in the `[roles]` table of `stomme.toml`. A project may have any subset, so the table
-says whether it has an app, a command line tool, both, or neither.
-
-- `core` holds the domain: its types, rules, and the I/O that every entry point shares. It depends on
-  no other role. <!-- role:core -->
-- `ui` holds the project's views and UI state. It depends on `core` and
-  `kit`. <!-- role:ui -->
-- `kit` holds reusable UI building blocks with no domain logic, such as wrapped components. It
-  depends on no other role. <!-- role:kit -->
-- `app` is the graphical entry point. It wires effects and owns the app's lifetime. It may depend
-  on every other role. <!-- role:app -->
-- `cli` is the command line entry point. It depends on `core` and on no UI role. <!-- role:cli -->
-
-Code uses a role's name in the language's normal case. A project names the capability modules inside
-a role itself, as [ADR 0002](./0002-capability-modules.md) says. The role list is closed, so a shared
-rule can rely on it. Adding a role is a change to this ADR.
-
-The import check enforces these directions between role paths, with or without module rows. A
-file belongs to the role whose path holds it. Code outside every role path is not checked by them.
-The check follows relative paths in `import` and `export` statements, `import()` with a literal
-path, and import types. It does not follow `require()`, `import x = require()`, or an import of
-another workspace package by its name. A role's folder may have any name.
+The shared roles are exactly `core`, `ui`, `kit`, `app`, and `cli`. The role list is closed, so a
+shared rule can rely on it. Adding a role is a change to this ADR. The
+[structure guide](../structure.md#roles) holds the rules for each role and for the import check
+between role paths.
 
 ### Language
 
@@ -55,24 +36,10 @@ TypeScript is the only supported language. `stomme.toml` has no `language` field
 ### Layers
 
 A framework layer adds rules for one framework. A project selects its layers as an unordered set.
+The [structure guide](../structure.md#layers) holds the rules for combining layers.
 
-- Layers only add or narrow rules, with two exceptions: one selected layer may replace a marked
-  default mechanism, and a layer may replace another layer's rule where that rule allows it. Each
-  rule has one owner and one ID, so combining layers cannot create competing definitions of a rule.
-- A shared ADR may mark one section as its default mechanism. A selected layer may replace that
-  section, and nothing else in a shared ADR. At most one selected layer replaces a given default,
-  so two layers that replace the same one conflict.
-- A layer's rule may allow a layer that requires it to replace that rule in named roles. A layer
-  replaces another layer's rule only where that rule allows it.
-- Conflicts count in both directions, even when only one layer declares the conflict.
-- A layer that requires another layer does not add it. A missing required layer is an error, so the
-  selection stays under the project's control.
-- Layer order never changes meaning.
-- When the CLI detects a framework whose layer is missing, `layer-declared` reports it. Only layers
-  with a detection signal take part in this check.
-
-An unknown or repeated layer, or a layer without a required layer, is a broken installation.
-Rejecting these choices keeps fallback behavior from hiding invalid shared rules.
+Rejecting an unknown or repeated layer, and a layer without a required layer, keeps fallback
+behavior from hiding invalid shared rules.
 
 ## Consequences
 
@@ -85,8 +52,6 @@ Rejecting these choices keeps fallback behavior from hiding invalid shared rules
 
 ### Negative
 
-- A project whose parts do not fit the five roles must map its paths onto the closest ones, or leave
-  a part outside every role.
 - Project owners must list required layers themselves.
 - Layers cannot override shared rules to fit an incompatible choice, apart from a marked default
   mechanism and a layer rule that allows its replacement.

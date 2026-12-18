@@ -11,6 +11,7 @@ import type { ProjectRules } from './projectRules.ts';
 import { markedBlocks, withoutMarkedBlocks } from './roleBlocks.ts';
 import { rebaseMarkdownLinks } from './syncedLinks.ts';
 import type { SyncedFile } from './syncedLinks.ts';
+import { topicGuideKey, topicGuideLine, topicGuides } from './topicGuides.ts';
 
 interface Entry {
   readonly name: string;
@@ -25,7 +26,12 @@ export const ruleTextFolder = 'ocr-rules';
 export const ruleTextPath = `${syncedFolder}/${ruleTextFolder}`;
 
 const generalGuide = 'shared/coding.md';
-const roleAdr = 'shared/adr/0004-roles-languages-and-layers.md';
+
+// The structure guide marks the role blocks. OCR reads the topic guides on demand.
+const roleGuide = topicGuideKey('structure');
+
+const topicIntro =
+  'Read each topic guide below with file_read when the change under review matches its condition:';
 
 const guideIntro =
   "Apply stomme's coding guides below. Each guide starts with its repository path. Resolve relative links from docs/stomme/ocr-rules/, and read linked files with file_read.";
@@ -60,6 +66,18 @@ const rebaseGuide = (file: SyncedFile): SyncedFile => {
   return { ...file, content };
 };
 
+// The links are relative to the folder of the rule texts, which OCR resolves them from.
+const topicGuideLinks = (foundation: Foundation): string => {
+  const lines = topicGuides.map(({ name, use }) => {
+    const { key } = sharedFile(foundation, topicGuideKey(name));
+    const target = posix.relative(ruleTextPath, `${syncedFolder}/${key}`);
+
+    return topicGuideLine(name, use, target);
+  });
+
+  return `${topicIntro}\n\n${lines.join('\n')}`;
+};
+
 // One clause for each declared role, in the closed role order. The trailing slash keeps `src/ui/`
 // from matching `src/uikit`. A role path that normalizes to nothing gets no clause.
 const roleClauses = (
@@ -68,6 +86,7 @@ const roleClauses = (
   declared: Config['roles'],
 ): string[] => {
   const clauses: string[] = [];
+  const structure = rebaseGuide(sharedFile(foundation, roleGuide));
 
   for (const role of roles) {
     const root = Object.hasOwn(declared, role) ? normalizePath(declared[role] ?? '') : '';
@@ -76,15 +95,11 @@ const roleClauses = (
       continue;
     }
 
-    const adr = rebaseGuide(sharedFile(foundation, roleAdr));
-    const adrBlocks = markedBlocks(adr.content, role);
-
-    if (adrBlocks.length === 0) {
-      throw new Error(`\`${roleAdr}\` marks no block for the role \`${role}\``);
+    if (markedBlocks(structure.content, role).length === 0) {
+      throw new Error(`\`${roleGuide}\` marks no block for the role \`${role}\``);
     }
 
-    const guideBlocks = guides.flatMap((guide) => markedBlocks(guide.content, role));
-    const blocks = [...adrBlocks, ...guideBlocks];
+    const blocks = [structure, ...guides].flatMap((file) => markedBlocks(file.content, role));
 
     clauses.push(`If the file path starts with ${root}/, apply: ${blocks.join('\n\n')}`);
   }
@@ -93,14 +108,18 @@ const roleClauses = (
 };
 
 // A marked rule is read once, in the clause of its role, so it leaves the guide it comes from.
-const guideText = (guides: readonly SyncedFile[], clauses: readonly string[]): string => {
+const guideText = (
+  guides: readonly SyncedFile[],
+  topicLinks: string,
+  clauses: readonly string[],
+): string => {
   const quoted = guides.map(({ key, content }) => {
     const body = withoutMarkedBlocks(content).trimEnd();
 
     return `File: ${syncedFolder}/${key}\n\n${body}`;
   });
 
-  return [guideIntro, ...quoted, ...clauses, guideOutro].join('\n\n');
+  return [guideIntro, ...quoted, topicLinks, ...clauses, guideOutro].join('\n\n');
 };
 
 const ruleFileText = (entries: readonly Entry[], project: ProjectRules | undefined): string => {
@@ -130,7 +149,8 @@ export const renderOcrRules = (
     ...layerGuidesOf(foundation, config.layers),
   ].map(rebaseGuide);
 
-  const text = guideText(guides, roleClauses(foundation, guides, config.roles));
+  const clauses = roleClauses(foundation, guides, config.roles);
+  const text = guideText(guides, topicGuideLinks(foundation), clauses);
 
   const projectEntries = (project?.rules ?? []).map(({ name, path, rule }) => ({
     name,

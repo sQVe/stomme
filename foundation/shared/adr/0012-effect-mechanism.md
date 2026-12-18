@@ -25,41 +25,6 @@ The `effect` layer replaces the default mechanisms of ADRs 0005 and 0006 with Ef
 package that imports `effect` or `effect/*`. The `effect` layer's guide states the detailed rules;
 this ADR records the architectural choices behind them.
 
-### Where Effect applies
-
-Functions that perform I/O or return failures a caller branches on return an `Effect` with explicit
-success, error, and service types. Generator functions use `Effect.fn` so each call carries a named
-span and stack frame. Domain calculations remain plain functions so core logic stays testable
-without an Effect runtime. Only entry points and individual tests run an `Effect`.
-
-### Errors
-
-Typed caller-handled failures use `Schema.TaggedError` so errors can cross serialization boundaries
-such as HTTP APIs or RPCs without a second schema. Platform errors stay unwrapped unless a caller
-branches on a specific wrapped condition. Bugs fail as defects outside the error channel. Untrusted
-inputs are parsed once at entry with Effect Schema (or a checked binary frame decoder that reports
-tagged errors).
-
-### Services
-
-Code yields each side-effect service where it is used so function signatures expose required
-services. Entry points provide layers once, except in `ui` and `app` roles where a dependent layer
-may let components own domain service lifetimes.
-
-### Tests
-
-Tests run Effects through `@effect/vitest` (`it.effect`), giving each test its own scope, test
-clock, and schema-based property testing. Each test provides or builds its own layers inside its
-scope so state never leaks between tests. File tests use the real platform layer per
-[ADR 0007](./0007-test-placement-and-fakes.md), faking only operations the real boundary cannot
-produce.
-
-### Diagnostics
-
-Effect packages typecheck with `effect-tsgo` (`@effect/tsgo`) with errors, warnings, and
-suggestions failing the check. This catches Effect-specific mistakes that plain `tsc` accepts, such
-as unexecuted Effects or incomplete signatures.
-
 ## Consequences
 
 ### Positive
@@ -73,7 +38,6 @@ as unexecuted Effects or incomplete signatures.
 - A reader must know generators and Effect's three type parameters to follow I/O code.
 - Effect is a large dependency, and its major versions rename API.
 - A project with Effect and plain packages follows two mechanisms, one per package.
-- `@effect/tsgo` must support a TypeScript version before a project can upgrade to it.
 - A new `@effect/tsgo` version may add suggestions that fail the check until the code follows them.
 
 ## Alternatives considered

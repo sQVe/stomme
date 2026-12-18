@@ -21,48 +21,18 @@ will merge into.
 
 ## Decision
 
-`stomme check` reads recorded breaks from `[[violations]]` entries in `stomme.toml`. Each entry has
-the required string fields `path`, `rule`, and `key`, and matches one problem when all three are
-equal. An unknown rule ID, a missing or extra field, or two equal entries is a broken installation
-that names the entry. Only keyed problems match an entry.
+`stomme check` reads recorded breaks from `[[violations]]` entries in `stomme.toml`, and compares
+the list with the target branch that the change will merge into. The
+[ratchet guide](../ratchet.md#recorded-violations) holds the entry format and the checks.
 
 ### Stale entries
 
-On a valid installation, the check drops each problem that an entry matches. Each unmatched entry
-produces a `violation-stale` problem at `stomme.toml` naming its `path`, `rule`, and `key`. A fixed
-break therefore fails until its entry is removed. An entry for a rule the CLI does not check (such
-as a plugin-owned or unenforced rule) is never stale, because the CLI reports no problem to match
-it.
+The [ratchet guide](../ratchet.md#stale-entries) holds the rules for stale entries.
 
 ### Growth against the target branch
 
-When the list is not empty, the check reads `stomme.toml` from the target branch with `git` in the
-project root. `check --base <ref>` names the ref. Without the flag, the check uses the
-remote-tracking ref `refs/remotes/origin/<GITHUB_BASE_REF>` when `GITHUB_BASE_REF` is set and not
-empty, and `refs/remotes/origin/main` otherwise. The full ref keeps a tag named `origin/<name>` from
-replacing the fetched target. GitHub Actions sets `GITHUB_BASE_REF` in pull request runs. An empty
-value counts as unset, because GitHub sets it to an empty string on push and schedule runs.
-
-The check reads the file at the merge base of `HEAD` and the target ref, where the change forked.
-Entries added or removed on the target branch after that commit belong to other changes, so a
-branch behind the target or a release tag compares only its own work.
-
-This gate and `weakened-test` share one resolved target. If the ref does not resolve or shares no
-commit with `HEAD`, `stomme check` reports one `weakened-test` problem naming the ref and asking
-the reader to fetch it. A folder outside a repository, or a repository with no commits yet, has no
-target so both gates report nothing. A `git` failure fails the run with its cause and never skips
-this gate. If the target branch has no `stomme.toml`, the project is adopting the rules and the
-gate reports nothing.
-
-The check reads only the target `violations` array as `(path, rule, key)` strings. It ignores every
-other field and does not validate the target installation. Invalid TOML or an entry without three
-strings produces one `violation-growth` problem naming the ref. Each current entry that the target
-list lacks produces one `violation-growth` problem naming the entry. This catches an added entry and
-an entry the target branch removed.
-
-An empty list never reads the target `stomme.toml`. A project's CI must fetch the target branch before it
-runs the check. With `actions/checkout` this means `fetch-depth: 0`. A project needs no flag or
-wrapper to pass the base.
+The [ratchet guide](../ratchet.md#growth-against-the-target-branch) holds the rules for growth
+against the target branch.
 
 ## Consequences
 
@@ -77,7 +47,7 @@ wrapper to pass the base.
 
 ### Negative
 
-- Every recorded break needs a stable key, so a rule without keys cannot have recorded breaks.
+- Every recorded break needs a stable key.
 - The check needs the target branch in the local Git repository, and CI must fetch it.
 - The list does not shrink automatically. Removing a fixed break's entry is a manual edit.
 - The target branch's entries are read without installation validation, so a target file that is

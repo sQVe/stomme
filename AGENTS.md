@@ -32,5 +32,11 @@ A shared foundation for project structure, coding rules, and documentation. Read
 - Document decisions, not features. See [ADR 0001](docs/stomme/shared/adr/0001-documentation-scope.md).
 - Read [the general guide](docs/stomme/shared/coding.md).
 - Read [the TypeScript guide](docs/stomme/languages/typescript/guide.md).
+- Read [the structure guide](docs/stomme/shared/structure.md) when you add, move, or name code, add an import between modules, or edit the module table.
+- Read [the documentation guide](docs/stomme/shared/documentation.md) when you add or change a document or an ADR.
+- Read [the testing guide](docs/stomme/shared/testing.md) when you add, move, rename, or edit a test, fake, or fixture.
+- Read [the ratchet guide](docs/stomme/shared/ratchet.md) for weakened tests and recorded violations.
+- Read [the compatibility guide](docs/stomme/shared/compatibility.md) when a program saves a file and reads it back.
+- Never add, change or remove a law test in `tests/laws/` without the owner's approval.
 - Read [the Effect guide](docs/stomme/layers/effect/guide.md).
 <!-- stomme:end -->

@@ -77,7 +77,7 @@ reviews.
   `If the file path starts with <root>/, apply: <role text>`. Each `<root>` ends with `/` so
   `src/ui/` does not match `src/uikit`.
 - Role clauses come from one source: blocks marked with inline `<!-- role:<role> -->` comments in
-  shared ADR 0004 and selected layer guides. A rule that applies only inside one role moves into
+  the shared structure guide and selected layer guides. A rule that applies only inside one role moves into
   that role's clause. Rules constraining other roles stay in the global guide text.
 
 ### Project rules

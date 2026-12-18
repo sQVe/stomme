@@ -19,29 +19,8 @@ a baseline outside the change, so the change cannot approve its own weakening.
 `stomme check` reports one rule, `weakened-test`, for a change that adds a test skip, adds a lint,
 type-check or mutation-testing suppression, or deletes a test case against the target branch.
 
-The check compares the working tree against the merge base of `HEAD` and the target ref, using the
-same target resolution as [ADR 0010](./0010-recorded-violations.md). A missing target ref fails the
-check so the gate never skips silently. A repository with no commits yet reports nothing; CI always
-has a commit, so the gate runs there.
-
-The check identifies a test case by its file, its name and whether it is a property test. A rename
-therefore counts as a deleted case, while a move to another file does not. Replacing a property test
-with another kind of test, or the other way around, also counts as a deleted case. A deleted case is
-reported at its line in the merge base.
-
-Detection uses bounded text matching on added lines and test declarations in both trees, not a
-framework-specific parser.
-
-The problems carry no key. `[[violations]]` entries require a key, so weakened tests cannot be
-recorded as existing debt and must be fixed in the change.
-
-A test case deleted together with the behavior it covered is a valid change. The approval for it
-lives outside the commit: the pull request label `stomme:deleted-tests`. The check reads the labels
-from the GitHub event payload in `GITHUB_EVENT_PATH`, with no token or network call. With the label,
-the check drops deleted-case problems only. Skips and suppressions stay reported, because a removed
-behavior never needs one. Without a readable pull request event, such as in a local run, a deleted
-case fails. A project's CI must list the `labeled` and `unlabeled` pull request types, so a label
-change reruns the check.
+The [ratchet guide](../ratchet.md) holds the target resolution, the way a test case is identified,
+and the approval of a deleted case.
 
 ## Consequences
 
@@ -56,12 +35,10 @@ change reruns the check.
 ### Negative
 
 - The check needs the target branch in the local Git repository, and CI must fetch it.
-- Text matching misses forms that a real parser would see, such as `it.each` or a name separated
-  from the call line by a comment or blank line.
+- Text matching misses forms that a real parser would see.
 - The check cannot record an accepted skip or suppression, so a project must fix the change.
 - Anyone who can label the pull request can approve a deleted case, the author included.
-- A pull request that edits its own workflow can set `GITHUB_EVENT_PATH` and approve its deletions,
-  as such an edit can bypass any check the workflow runs. Review workflow changes.
+- A pull request that edits its own workflow can approve its deletions.
 
 ## Alternatives considered
 
