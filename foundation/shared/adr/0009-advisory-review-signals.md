@@ -18,27 +18,13 @@ step on its own.
 
 ### Size
 
-- Review test files over 1,000 lines and other files over 500 lines. Review functions over
-  60 lines or with more than four parameters.
-- Split by responsibility, not to meet a count. Do not split an exhaustive `switch` only to meet a
-  limit.
-- No check fails on these limits.
+The [coding guide](../coding.md#keep-functions-small) holds the size limits. No check fails on these
+limits.
 
 ### Structure
 
-- When four or more production files in one folder share a noun, review asks whether they form an
-  owner that needs its own folder. The noun is the first camelCase word of the file name. Tests,
-  fixtures and test support do not count, and a folder that already has the noun's name ends the
-  signal.
-- `stomme signals` lists these families, and `stomme signals --json` prints them for a review tool
-  to read. Review runs it and treats each family as a question, not a finding.
-- A pure decision file beside its owner, such as `verifyDecisions` beside `verify`, never forces a
-  folder.
-- For shared code, review traces each export to its production callers. Code with one production
-  caller moves back to that caller.
-- For running state, such as a timer, a queue, or an open handle, review names the owner that starts
-  and stops it.
-- No check fails on these signals.
+The [structure guide](../structure.md#structure-signals) holds the structure signals. No check fails
+on these signals.
 
 ## Consequences
 

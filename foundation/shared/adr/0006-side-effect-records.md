@@ -20,33 +20,24 @@ one job.
 ## Decision
 
 A module reaches only the side effects it names, code that uses an effect does not build it, and
-tests fake the boundary. The default mechanism below says how plain TypeScript does this. A selected
-layer may replace the default mechanism, as [ADR 0004](./0004-roles-languages-and-layers.md)
-allows.
+tests fake the boundary. The
+[default mechanism](../../languages/typescript/guide.md#default-mechanisms-for-packages-that-do-not-import-effect)
+says how plain TypeScript does this. A selected layer may replace the default mechanism, as
+[ADR 0004](./0004-roles-languages-and-layers.md) allows.
 
 ### Narrow effects
 
-- A module names only the effects it uses. Its signature shows effects its mechanism represents as
-  requirements.
-- Code that uses an effect does not build its production version.
-- Tests replace only the effects a module uses, with fakes and a fake clock.
-- A long-running effect is a network call, a child process, or a wait loop. It accepts a
-  cancellation signal that its owner sets.
-- Reading the environment is an effect that a module names.
+The [structure guide](../structure.md#narrow-effects) holds the rules for narrow effects, and the
+[testing guide](../testing.md#fakes-and-assertions) holds the rule for faking them in tests.
 
 ### Outside tools
 
-Outside tools run as argument lists, never through a shell string. A shell string mixes data with
-syntax, so an argument can change the command.
+The [coding guide](../coding.md#handle-failures) holds the rule for running outside tools.
 
 ### Default mechanism
 
-- Side effects reach a module as a narrow record of functions that the module declares for itself,
-  as an object type of functions beside its own code.
-- An action that needs a lock, a file write, and the clock declares a record with those three
-  functions and nothing else.
-- The entry point builds the production functions. Tests pass fakes.
-- Do not use service containers or interfaces with one implementation.
+The [TypeScript guide](../../languages/typescript/guide.md#default-mechanisms-for-packages-that-do-not-import-effect)
+holds the default mechanism.
 
 ## Consequences
 

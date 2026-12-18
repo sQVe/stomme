@@ -24,35 +24,19 @@ the program reads back.
 
 ### Delete the old path
 
-Keep no deprecated aliases, parameters for the old call shape, branches for old config keys, or
-re-exports of moved symbols. The rule covers the interface the change touches. When deleting the old
-path is outside the task, say so instead of keeping both paths.
+The [coding guide](../coding.md#drop-backwards-compatibility-by-default) holds the rules for deleting
+the old path.
 
 ### Ask when an outside user may exist
 
-Before changing a surface that something outside the repository may use, ask the user. The question
-is who uses the surface, not where the code lives: a published package, API, or command line tool, a
-config file users own, or data an earlier version saved. A package in the repository with outside
-users still counts as published.
-
-A project decision that already settles compatibility, such as the saved-format rules below, applies
-without asking.
+The [coding guide](../coding.md#drop-backwards-compatibility-by-default) holds the rules for asking
+when an outside user may exist.
 
 ### Version each saved format
 
-- A saved file is a record when the program parses it again, in this run or a later one. A write-only
-  diagnostic file that no code reads back needs no version.
-- Each record format has its own version in a `version` field. The version names the format only,
-  never another value the reader can derive.
-- Any change to the saved fields changes the version, including a new optional field.
-- Readers stay strict and reject unknown fields.
-- A reader sorts each record by version as current, previous and supported, retired, or newer. It
-  reads the first two, and skips the others with a notice that names the fix.
-- A record that claims a known version but fails its schema is malformed. The reader reports it, and
-  no unreadable record stops an operation that does not need it.
-- A change to a record writer keeps frozen fixture files for each supported version. Tests read the
-  previous and current fixtures, and check that newer and malformed fixtures are skipped without
-  hiding other records.
+The [compatibility guide](../compatibility.md#version-each-saved-format) holds the rules for
+versioning saved formats, and the [testing guide](../testing.md#fixtures-and-support-files) holds
+the rule for their fixtures.
 
 ## Consequences
 

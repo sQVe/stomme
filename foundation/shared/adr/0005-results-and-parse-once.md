@@ -19,35 +19,28 @@ uses one cannot also return discriminated unions without two styles for one job.
 ## Decision
 
 A caller sees in a function's type each outcome it branches on, a bug fails where it happens, and
-untrusted data is parsed once at the boundary. The default mechanism below says how plain
-TypeScript does this. A selected layer may replace the default mechanism, as
+untrusted data is parsed once at the boundary. The
+[default mechanism](../../languages/typescript/guide.md#default-mechanisms-for-packages-that-do-not-import-effect)
+says how plain TypeScript does this. A selected layer may replace the default mechanism, as
 [ADR 0004](./0004-roles-languages-and-layers.md) allows.
 
 ### Outcomes a caller branches on
 
-- A function's type names each outcome that a caller branches on.
-- A test that tells failures apart counts as a caller that branches.
-- Turn an error into user text once, at the boundary that shows it.
+The [coding guide](../coding.md#handle-failures) holds the rules for outcomes a caller branches on.
 
 ### Bugs
 
-- Fail where the bug happens, and never report a bug as an outcome a caller branches on.
-- Checks for impossible states run in every build. Never use them to check input.
+The [coding guide](../coding.md#handle-failures) holds the rules for bugs.
 
 ### Parse once
 
-- Parse untrusted data once, where it enters, then check its meaning there. Pass trusted types
-  inward, so code inside the boundary needs no defensive checks.
-- Validate every identifier at its boundary and pass the validated value inward. Give it its own
-  type only when a concrete signature shows a real risk of mixing values up. Construct that type
-  only through a validating function at the boundary.
+The [coding guide](../coding.md#write-straightforward-code) and the
+[TypeScript guide](../../languages/typescript/guide.md#types) hold the rules for parsing once.
 
 ### Default mechanism
 
-- A function returns a discriminated union of the outcomes a caller branches on.
-- Throw for invalid input and failed operations that no caller tells apart. Add an `Error` subclass
-  only when production code catches that exact condition.
-- Throw where a bug happens.
+The [TypeScript guide](../../languages/typescript/guide.md#default-mechanisms-for-packages-that-do-not-import-effect)
+holds the default mechanism.
 
 ## Consequences
 

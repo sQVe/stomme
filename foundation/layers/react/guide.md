@@ -10,7 +10,7 @@ in the [rules table](../../shared/rules.md).
   `.ts`.
 - `react-component-file`: Name a file that mainly exports one component after that component, in
   PascalCase, such as `TicketList.tsx`, as
-  [ADR 0003](../../shared/adr/0003-owner-folders-and-file-names.md) allows.
+  [the structure guide](../../shared/structure.md#file-names) allows.
 
 ## Test placement
 

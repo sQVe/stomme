@@ -5,7 +5,7 @@ tests included.
 
 ## Types
 
-Follow [ADR 0005](../../shared/adr/0005-results-and-parse-once.md) for results, errors, and parsing.
+Follow [Handle failures](../../shared/coding.md#handle-failures) for results, errors, and parsing.
 
 - Model variants as a discriminated union, not as a bag of optional fields or a second boolean that
   must stay in sync with the first.
@@ -25,7 +25,23 @@ Follow [ADR 0005](../../shared/adr/0005-results-and-parse-once.md) for results, 
 
 ## Test placement
 
-A unit test sits beside its owner as `<owner>.test.ts` or `<owner><Behavior>.test.ts`, following
-[ADR 0007](../../shared/adr/0007-test-placement-and-fakes.md).
+A unit test sits beside its owner as `<owner>.test.ts` or `<owner><Behavior>.test.ts`, following the
+[testing guide](../../shared/testing.md#placement-and-names).
 
 A layer guide may narrow this rule.
+
+## Default mechanisms for packages that do not import `effect`
+
+These defaults apply to packages that do not import `effect`. In a package that imports it, the
+`effect` layer's guide replaces them.
+
+- A function returns a discriminated union of the outcomes a caller branches on.
+- Throw for invalid input and failed operations that no caller tells apart. Add an `Error` subclass
+  only when production code catches that exact condition.
+- Throw where a bug happens.
+- Side effects reach a module as a narrow record of functions that the module declares for itself,
+  as an object type of functions beside its own code.
+- An action that needs a lock, a file write, and the clock declares a record with those three
+  functions and nothing else.
+- The entry point builds the production functions. Tests pass fakes.
+- Do not use service containers or interfaces with one implementation.

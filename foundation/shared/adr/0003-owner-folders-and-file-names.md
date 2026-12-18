@@ -26,68 +26,21 @@ files named for their job, and no module has a catch-all file.
 
 ### Folders and entry files
 
-- A module stays a flat file until it owns two production source files. Then it becomes a folder
-  whose entry file is named after the folder. Count only the module's own production files. A file
-  claimed by a row with a longer path counts toward that row's module.
-- When you flatten `x/x.ts` to `x.ts`, move or rename the remaining `x/` folder if production files
-  sit directly inside it. The `entry-outside-folder` rule applies regardless of which rows own those
-  files.
-- The entry file for `report/` is `report/report.ts`. Source folders hold no `index` files.
-- Other modules use a closed folder module through its entry file and the public files its row
-  lists in `stomme.toml`. An open module makes every file public, as
-  [ADR 0002](./0002-capability-modules.md) says. Tests may use private files.
-- An entry file may re-export the public API from the module's other files. It is still named after
-  its folder.
-- A folder that only groups modules is not a module and has no entry file.
+The [structure guide](../structure.md#folders-and-entry-files) holds the rules for folders and entry
+files.
 
 ### Owners and coordinators
 
-- An owner is a user-facing noun for behavior that changes on its own, whether an entity or a
-  capability. Use the same noun for it in every module.
-- Infrastructure that belongs to no feature has its own owner noun, such as `lock` or `clock`.
-- An owner may have several files, one per behavior that changes on its own, such as parsing,
-  transitions, and effects. Keep a resource's lifetime or one state machine in one file.
-- An owner's files may stay flat beside other files. When a family grows large, review asks whether
-  it needs its own folder, as [ADR 0009](./0009-advisory-review-signals.md) says.
-- An entry file is the module's coordinator. It holds the public API, dispatch, lifecycle, and the
-  order that must stay central. It holds no owner-specific behavior. A feature edits it only to
-  register a command, an action, or a layout slot, or to change a public contract.
+The [structure guide](../structure.md#owners-and-coordinators) holds the rules for owners and
+coordinators.
 
 ### No catch-all files
 
-- Do not add `types`, `utils`, `helpers`, or `common` files.
-- Do not add a file that only re-exports, except a module's entry file.
-- Do not split a module by kind of code, such as `types`, `handlers`, and `parsers`. Code lives
-  with the owner it serves.
+The [structure guide](../structure.md#no-catch-all-files) holds the rules against catch-all files.
 
 ### File names
 
-Casing:
-
-- Use camelCase for TypeScript files. Use PascalCase only when the file mainly exports one class
-  with the same name, or one component that a selected layer names in PascalCase.
-- Use kebab-case under `docs/`. ADRs use the `NNNN-kebab.md` form.
-- Use uppercase file names only when an outside convention requires them, such as `LICENSE`,
-  `README.md`, and `TEMPLATE.md`.
-
-Naming inside a module:
-
-- Use one noun for one concept inside a module. Flat files about the same concept form one local
-  family that shares its noun, such as `report` and `reportIncomplete`, or `verify` and
-  `verifyDecisions`.
-- Do not repeat a folder's noun in files inside that folder, because the path already states it.
-  Write `feedback/diff.ts`, not `feedback/feedbackDiff.ts`. Only the entry file repeats it.
-- Do not name a file by reversing its module's name, such as `captureReview` beside
-  `reviewCapture`.
-- A singular noun alone names what the file holds, such as `record`. A plural noun alone names a
-  collection.
-- Keep an established domain phrase when it matches a config key or an exported concept, such as
-  `allowedModels`. The owner noun does not need to come first in every name.
-
-Renaming:
-
-- Rename an existing file only for a real ambiguity. Make the rename its own small change, after
-  checking active unlanded work and the file's importers.
+The [structure guide](../structure.md#file-names) holds the rules for file names.
 
 ## Consequences
 
