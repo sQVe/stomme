@@ -33,6 +33,7 @@ const failPaths = {
   'folder-module-entry': 'stomme.toml',
   'required-part': 'LICENSE',
   'synced-files': 'docs/stomme/shared/coding.md',
+  'synced-link': 'AGENTS.md',
   'agents-block': 'AGENTS.md',
   'package-pin': 'package.json',
   'workflow-pin': '.github/workflows/calls.yml',
