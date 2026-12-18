@@ -10,7 +10,7 @@ checks stays only as strong as the next review.
 
 ## Decision
 
-A check refuses each relative import that violates the import table. When the check reports a use,
+A check refuses each relative import that violates the import table. When the check reports one,
 change the table or the module list instead of silencing the check. A project keeps a table only
 when its full check enforces it. A project that adopts the rules with existing violations may record
 them as the [ratchet guide](../ratchet.md#recorded-violations) says. The

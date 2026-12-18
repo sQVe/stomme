@@ -7,12 +7,13 @@ one decision. The ADR template in the shared ADRs and in the starter `docs/adr/`
 sections: Context, Decision, Consequences and Alternatives considered. Its only metadata is Date and
 Status. The index lists the old ADRs in its Retired table.
 
-Links from a project to an old shared ADR file break. `stomme check` reports broken relative links
-into `docs/stomme/` from the project's `.md` files under the `synced-link` rule. It skips folders
+Links from a project to an old shared ADR file break. Under the `synced-link` rule, `stomme check`
+reports broken relative links from the project's `.md` files into `docs/stomme/`. It skips folders
 whose names start with `.` and folders such as `node_modules`, `dist`, and `fixtures`. Point each
-link at the new file in `docs/stomme/shared/adr/`. A link to a heading may need the guide that now
-holds that rule instead. `stomme check` does not check URLs, such as a GitHub link to an old ADR. It
-also does not check prose citations by number, such as "shared ADR 0008". Update them by hand.
+link at the new file in `docs/stomme/shared/adr/`. A link to a heading may need to point at the
+guide that now holds the rule instead. `stomme check` does not check URLs, such as a GitHub link to
+an old ADR. It also does not check prose citations by number, such as "shared ADR 0008". Update them
+by hand.
 
 Each old ADR and the new ADRs that replace it:
 

@@ -6,8 +6,8 @@
 ## Context
 
 A module that reads the clock, the environment, or a file needs a fake or a real resource in its
-tests, and so does every module that uses it. Rules that depend on the outside world are hard to
-test and to reason about.
+tests. So does every module that uses it. Rules that depend on the outside world are hard to test
+and to reason about.
 
 ## Decision
 
