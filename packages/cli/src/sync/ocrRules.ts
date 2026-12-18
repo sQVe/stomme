@@ -11,6 +11,7 @@ import type { ProjectRules } from './projectRules.ts';
 import { markedBlocks, withoutMarkedBlocks } from './roleBlocks.ts';
 import { rebaseMarkdownLinks } from './syncedLinks.ts';
 import type { SyncedFile } from './syncedLinks.ts';
+import { topicGuideKey, topicGuideLine, topicGuides } from './topicGuides.ts';
 
 interface Entry {
   readonly name: string;
@@ -26,34 +27,10 @@ export const ruleTextPath = `${syncedFolder}/${ruleTextFolder}`;
 
 const generalGuide = 'shared/coding.md';
 
-// The structure guide marks the role blocks. OCR reads the other topic guides on demand.
-const roleGuide = 'shared/structure.md';
+// The structure guide marks the role blocks. OCR reads the topic guides on demand.
+const roleGuide = topicGuideKey('structure');
 
-const topicGuides = [
-  {
-    key: roleGuide,
-    label: 'Structure guide',
-    topic: 'modules, folders, file names, roles, and layers',
-  },
-  {
-    key: 'shared/documentation.md',
-    label: 'Documentation guide',
-    topic: 'documents, ADRs, and the ADR index',
-  },
-  {
-    key: 'shared/testing.md',
-    label: 'Testing guide',
-    topic: 'test placement, fakes, and fixtures',
-  },
-  {
-    key: 'shared/ratchet.md',
-    label: 'Ratchet guide',
-    topic: 'weakened tests and recorded violations',
-  },
-  { key: 'shared/compatibility.md', label: 'Compatibility guide', topic: 'saved formats' },
-];
-
-const topicIntro = 'Read these topic guides with file_read when the change touches their topic:';
+const topicIntro = 'Read these topic guides with file_read:';
 
 const guideIntro =
   "Apply stomme's coding guides below. Each guide starts with its repository path. Resolve relative links from docs/stomme/ocr-rules/, and read linked files with file_read.";
@@ -88,28 +65,16 @@ const rebaseGuide = (file: SyncedFile): SyncedFile => {
   return { ...file, content };
 };
 
-const uniqueByKey = (files: readonly SyncedFile[]): SyncedFile[] => [
-  ...new Map(files.map((file) => [file.key, file])).values(),
-];
-
-const presentTopicGuides = (foundation: Foundation) =>
-  topicGuides.filter(({ key }) => foundation.shared.some((file) => file.key === key));
-
 // The links are relative to the folder of the rule texts, which OCR resolves them from.
-const topicGuideLinks = (foundation: Foundation): string[] => {
-  const present = presentTopicGuides(foundation);
-
-  if (present.length === 0) {
-    return [];
-  }
-
-  const lines = present.map(({ key, label, topic }) => {
+const topicGuideLinks = (foundation: Foundation): string => {
+  const lines = topicGuides.map(({ name, use }) => {
+    const { key } = sharedFile(foundation, topicGuideKey(name));
     const target = posix.relative(ruleTextPath, `${syncedFolder}/${key}`);
 
-    return `- [${label}](${target}): ${topic}.`;
+    return topicGuideLine(name, use, target);
   });
 
-  return [`${topicIntro}\n\n${lines.join('\n')}`];
+  return `${topicIntro}\n\n${lines.join('\n')}`;
 };
 
 // One clause for each declared role, in the closed role order. The trailing slash keeps `src/ui/`
@@ -120,6 +85,7 @@ const roleClauses = (
   declared: Config['roles'],
 ): string[] => {
   const clauses: string[] = [];
+  const structure = rebaseGuide(sharedFile(foundation, roleGuide));
 
   for (const role of roles) {
     const root = Object.hasOwn(declared, role) ? normalizePath(declared[role] ?? '') : '';
@@ -128,15 +94,11 @@ const roleClauses = (
       continue;
     }
 
-    const structure = rebaseGuide(sharedFile(foundation, roleGuide));
-
     if (markedBlocks(structure.content, role).length === 0) {
       throw new Error(`\`${roleGuide}\` marks no block for the role \`${role}\``);
     }
 
-    const topics = presentTopicGuides(foundation).map(({ key }) => sharedFile(foundation, key));
-    const sources = uniqueByKey([structure, ...topics.map(rebaseGuide), ...guides]);
-    const blocks = sources.flatMap((file) => markedBlocks(file.content, role));
+    const blocks = [structure, ...guides].flatMap((file) => markedBlocks(file.content, role));
 
     clauses.push(`If the file path starts with ${root}/, apply: ${blocks.join('\n\n')}`);
   }
@@ -147,7 +109,7 @@ const roleClauses = (
 // A marked rule is read once, in the clause of its role, so it leaves the guide it comes from.
 const guideText = (
   guides: readonly SyncedFile[],
-  topicLinks: readonly string[],
+  topicLinks: string,
   clauses: readonly string[],
 ): string => {
   const quoted = guides.map(({ key, content }) => {
@@ -156,7 +118,7 @@ const guideText = (
     return `File: ${syncedFolder}/${key}\n\n${body}`;
   });
 
-  return [guideIntro, ...quoted, ...topicLinks, ...clauses, guideOutro].join('\n\n');
+  return [guideIntro, ...quoted, topicLinks, ...clauses, guideOutro].join('\n\n');
 };
 
 const ruleFileText = (entries: readonly Entry[], project: ProjectRules | undefined): string => {
