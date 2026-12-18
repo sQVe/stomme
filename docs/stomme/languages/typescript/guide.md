@@ -7,12 +7,12 @@ tests included.
 
 Follow [Handle failures](../../shared/coding.md#handle-failures) for results, errors, and parsing.
 
-- Model variants as a discriminated union, not as a bag of optional fields or a second boolean that
-  must stay in sync with the first.
+- Model variants as a discriminated union, not a bag of optional fields or a second boolean
+  that must stay in sync with the first.
 - Use the simplest total type. Make a type stricter, such as `[T, ...T[]]`, only where the loose
   type forces a `!`, a cast, or a "should never happen" throw.
 - Infer types from the repository's schema library, such as TypeBox `Static<typeof Schema>`, before
-  you write a type guard by hand.
+  writing a type guard by hand.
 - A type guard must check every claim its type makes.
 - Brand a non-identifier primitive only when a concrete signature shows a real risk of mixing
   values up.
@@ -21,7 +21,7 @@ Follow [Handle failures](../../shared/coding.md#handle-failures) for results, er
   only through a validating function at the boundary.
 - Use `satisfies` instead of `as` to check a literal without widening it.
 - Let TypeScript infer return types for internal functions. Annotate a return type only when
-  inference fails or when you can point to a caller that needs the annotated type.
+  inference fails or you can name a caller that needs that type.
 
 ## Test placement
 
@@ -32,15 +32,15 @@ A layer guide may narrow this rule.
 
 ## Default mechanisms for packages that do not import `effect`
 
-These defaults apply to packages that do not import `effect`. In a package that imports it, the
-`effect` layer's guide replaces them.
+These defaults apply when a package does not import `effect`. When it does, the `effect` layer's
+guide replaces them.
 
-- A function returns a discriminated union of the outcomes a caller branches on.
-- Throw for invalid input and failed operations that no caller tells apart. Add an `Error` subclass
-  only when production code catches that exact condition.
+- Return a discriminated union of the outcomes a caller branches on.
+- Throw for invalid input and failed operations no caller tells apart. Add an `Error` subclass only
+  when production code catches that exact condition.
 - Throw where a bug happens.
-- Side effects reach a module as a narrow record of functions that the module declares for itself,
-  as an object type of functions beside its own code.
+- Pass side effects to a module as a narrow record of functions. Each module declares its own record
+  as an object type beside its code.
 - An action that needs a lock, a file write, and the clock declares a record with those three
   functions and nothing else.
 - The entry point builds the production functions. Tests pass fakes.

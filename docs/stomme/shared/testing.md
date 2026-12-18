@@ -14,15 +14,15 @@ Apply these rules when you place, name, or write a test, a fake, or a fixture. T
 - Tests that use several modules, or the program from the outside, live in `tests/`. Name them for
   their owner and behavior.
 - Tests that run real outside processes or sessions are integration tests. Use the integration
-  suffix, as in `report.integration.test.ts`, so they can run apart.
-- No test file is named after a campaign or a test technique, such as a mutation round or a fake.
+  suffix, as in `report.integration.test.ts`, so they can run separately.
+- Do not name a test file after a campaign or a test technique, such as a mutation round or a fake.
 - Existing files that break a rule stay until cleanup work moves them.
 
 ## One home per behavior
 
 - A decision table holds every case of one decision.
 - An adapter test holds one case per outcome kind and its side effects.
-- A shared module's behavior is tested once, in that module, not again through its callers.
+- Test a shared module's behavior once, in that module, not again through its callers.
 
 ## Fakes and assertions
 
@@ -33,19 +33,19 @@ Apply these rules when you place, name, or write a test, a fake, or a fixture. T
   [Narrow effects](./structure.md#narrow-effects).
 - Do not fake pure code, and do not add an interface only so a test can fake it.
 - Assert outcomes. Read a list of calls only when the call is the behavior.
-- Assert a refusal and a fake that may throw as the
-  [coding guide](./coding.md#write-tests-that-can-fail) says.
+- Follow the [coding guide](./coding.md#write-tests-that-can-fail) when you assert a refusal or use
+  a fake that may throw.
 
 ## Fixtures and support files
 
 - A fixture used by one folder module lives in that module's `fixtures/`. A flat module uses the
   `fixtures/` folder beside its source file. For example, `report.ts` can use
   `fixtures/reportEmpty.json`. A fixture used by two modules or by `tests/` lives in `tests/`.
-- Setup shared by two or more test files lives in one shared support module in `tests/`. Setup used
-  by one test file stays in it. [Modules and the table](./structure.md#modules-and-the-table)
-  defines the import rule for this support code.
+- Setup shared by two or more test files lives in one support module in `tests/`. Setup used by one
+  test file stays in it. [Modules and the table](./structure.md#modules-and-the-table) defines the
+  import rule for this support code.
 - Tests can read immutable shipped data, including checked-in fixtures, in place. A test writes
   files only in a scoped temporary directory.
-- A change to a record writer keeps frozen fixture files for each supported version. Tests read the
-  previous and current fixtures, and check that newer and malformed fixtures are skipped without
+- When you change a record writer, keep frozen fixture files for each supported version. Tests read
+  the previous and current fixtures and check that newer and malformed fixtures are skipped without
   hiding other records.

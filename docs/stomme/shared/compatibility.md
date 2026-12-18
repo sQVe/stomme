@@ -12,7 +12,7 @@ interface.
   never another value the reader can derive.
 - Any change to the saved fields changes the version, including a new optional field.
 - Readers stay strict and reject unknown fields.
-- A reader sorts each record by version as current, previous and supported, retired, or newer. It
-  reads the first two, and skips the others with a notice that names the fix.
+- A reader classifies each record by version as current, previous and supported, retired, or newer.
+  It reads the first two and skips the others with a notice that names the fix.
 - A record that claims a known version but fails its schema is malformed. The reader reports it, and
   no unreadable record stops an operation that does not need it.
