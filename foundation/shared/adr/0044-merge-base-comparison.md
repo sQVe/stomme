@@ -13,9 +13,9 @@ comparison needs a baseline outside the change, so the change cannot approve its
 
 The recorded-violations check and the `weakened-test` check read their baseline from the target
 branch, at the merge base of `HEAD` and the target ref. Both share one resolved target. A target
-that does not resolve fails the check, so an error never skips the check. A repository with no
-commits has nothing to compare, and both checks report nothing. The
-[ratchet guide](../ratchet.md#target-branch-resolution) holds the rules for the target.
+that does not resolve fails the check, so an error never skips the check. A folder outside a
+repository or a repository with no commits has no target, so both comparisons with the target report
+nothing. The [ratchet guide](../ratchet.md#target-branch-resolution) holds the rules for the target.
 
 ## Consequences
 
