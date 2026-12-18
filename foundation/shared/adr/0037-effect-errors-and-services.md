@@ -20,10 +20,11 @@ The `effect` layer replaces the default mechanisms of [ADR 0028](./0028-discrimi
 [ADR 0033](./0033-records-of-functions.md) with Effect, in those packages. Code that performs I/O or
 returns a failure a caller branches on returns an `Effect`. Generator functions use `Effect.fn`, so
 each call carries a named span and stack frame. Domain calculations stay plain functions, so core
-logic is testable without an Effect runtime. Caller-handled failures use `Schema.TaggedError`, so
-errors cross serialization boundaries such as HTTP APIs and RPCs without a second schema. Tests run
-through `@effect/vitest`, which gives each test its own scope, a test clock, and property tests from
-schemas. The `effect` layer's guide holds the rules.
+logic is testable without an Effect runtime. Failures a caller branches on use `Schema.TaggedError`,
+unless they are failed platform operations, so errors cross serialization boundaries such as HTTP
+APIs and RPCs without a second schema. Tests that run Effects use `@effect/vitest`, which gives each
+test its own scope, a test clock, and property tests from schemas. The `effect` layer's guide holds
+the rules.
 
 ## Consequences
 

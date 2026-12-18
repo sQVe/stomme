@@ -19,8 +19,8 @@ holds the default mechanism.
 
 ## Consequences
 
-A union names each outcome in the type and needs no library. Each call that can fail adds a branch
-at its caller.
+A union names each outcome in the type and needs no library. A caller that tells outcomes apart
+writes a branch for each one.
 
 ## Alternatives considered
 
