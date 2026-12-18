@@ -102,7 +102,7 @@ export const rules = {
   },
   'synced-link': {
     summary:
-      "A link from a project's own Markdown file into `docs/stomme/` names an existing file, and its anchor names a heading there.",
+      "A link from a project's own Markdown file into `docs/stomme/` names an existing file, and an anchor on a Markdown target names a heading there.",
     owner: 'common',
     applies: 'always',
     fields: [],
