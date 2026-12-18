@@ -1,11 +1,11 @@
 schema = 2
 version = "1.2.3"
-agents = "66541a85dcef80a5e31f3f9b1b79000ab1786b521c4ac312152ef70cf8a346e7"
+agents = "78e16ce1174c5bf38a279aa3d6cdccdd0b5f55a826a3a80dd0e927fc4d543683"
 
 [files]
 "languages/typescript/guide.md" = "5323b9db9d9b8f78c14e9d1e634f59f3c7255c20dd0043e2603d96d384b029cd"
 "ocr-rules.json" = "8e1d02b6790f6288a4f0e138da17885668e5879d5bdd722052845dd6e663d5fd"
-"ocr-rules/typescript.md" = "e4fcdf78099da6782c161893fe4f757ee0a927cf22072515159a049484d3d57e"
+"ocr-rules/typescript.md" = "f591e8118d1db948374af5bed093ceedc91a73898336c4af27731503d8212710"
 "shared/adr/0001-documentation-scope.md" = "912583266791a0a44500346c745ed85c17369abf53bb1094f895f0940e26a1f7"
 "shared/adr/README.md" = "f6cbae8743ea0caa3f32e398fc31a1bdf1832a40d9de982f98c4ccfa30732225"
 "shared/coding.md" = "f65582b002a9acb7a5010a98a2584c8facfa640976fe63db3dd5a73cd6e9886b"

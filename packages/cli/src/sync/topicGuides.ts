@@ -7,7 +7,7 @@ export const topicGuides = [
   { name: 'documentation', use: 'when you add or change a document or an ADR' },
   { name: 'testing', use: 'when you add, move, rename, or edit a test, fake, or fixture' },
   { name: 'ratchet', use: 'for weakened tests and recorded violations' },
-  { name: 'compatibility', use: 'when a program saves and reads back a file' },
+  { name: 'compatibility', use: 'when a program saves a file and reads it back' },
 ] as const;
 
 export const topicGuideKey = (name: string): string => `shared/${name}.md`;

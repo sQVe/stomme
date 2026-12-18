@@ -182,7 +182,7 @@ Apply these rules with the [TypeScript coding guide](../languages/typescript/gui
 package whose source imports `effect` or an `effect/*` module. Other packages keep the default
 mechanisms. Each rule starts with its ID in the [rules table](../shared/rules.md).
 
-In such a package, these rules replace the
+In a package whose source imports `effect` or an `effect/*` module, these rules replace the
 [default mechanisms](../languages/typescript/guide.md#default-mechanisms-for-packages-that-do-not-import-effect),
 while keeping the principles of [ADR 0005](../shared/adr/0005-results-and-parse-once.md) and
 [ADR 0006](../shared/adr/0006-side-effect-records.md). See
@@ -292,7 +292,7 @@ Read each topic guide below with file_read when the change under review matches 
 - Read [the documentation guide](../shared/documentation.md) when you add or change a document or an ADR.
 - Read [the testing guide](../shared/testing.md) when you add, move, rename, or edit a test, fake, or fixture.
 - Read [the ratchet guide](../shared/ratchet.md) for weakened tests and recorded violations.
-- Read [the compatibility guide](../shared/compatibility.md) when a program saves and reads back a file.
+- Read [the compatibility guide](../shared/compatibility.md) when a program saves a file and reads it back.
 
 If the file path starts with packages/cli/, apply: `cli` is the command line entry point. It depends on `core` and on no UI role.
 

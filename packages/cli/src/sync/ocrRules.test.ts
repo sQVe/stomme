@@ -62,7 +62,7 @@ const topicLinks = [
   '- Read [the documentation guide](../shared/documentation.md) when you add or change a document or an ADR.',
   '- Read [the testing guide](../shared/testing.md) when you add, move, rename, or edit a test, fake, or fixture.',
   '- Read [the ratchet guide](../shared/ratchet.md) for weakened tests and recorded violations.',
-  '- Read [the compatibility guide](../shared/compatibility.md) when a program saves and reads back a file.',
+  '- Read [the compatibility guide](../shared/compatibility.md) when a program saves a file and reads it back.',
 ].join('\n');
 
 const guideText =

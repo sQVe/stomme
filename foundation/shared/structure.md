@@ -143,9 +143,9 @@ part outside every role.
 - Layers only add or narrow rules, with two exceptions: one selected layer may replace a default
   mechanism, and a layer may replace another layer's rule where that rule allows it. Each rule has
   one owner and one ID, so combining layers cannot create competing definitions of a rule.
-- A language guide may hold default mechanisms under one heading scoped to packages that do not
-  import a layer's package. In a package that imports it, that layer may replace the section, and
-  nothing else in a shared or language guide. At most one selected layer replaces each default, so
+- A language guide may hold default mechanisms under one heading for packages that do not import a
+  layer's package. In a package that imports that layer's package, the layer may replace the
+  section. The layer may replace nothing else in a shared or language guide. At most one selected layer replaces each default, so
   two layers that replace the same one conflict.
 - A layer's rule may allow a layer that requires the rule's layer to replace that rule in named
   roles. A layer replaces another layer's rule only where that rule allows it.

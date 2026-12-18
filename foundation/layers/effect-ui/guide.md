@@ -14,7 +14,7 @@ Effect UI ships in the `effect` package, under `effect/ui`. Its docs ship there 
 `node_modules/effect/ai-docs/src/90_ui/`. Read them at the `effect` version the project pins.
 Where they differ from this guide or a shared ADR, stomme's rule wins. In particular, do not copy
 the folders in `02_composition/70_project-structure.ts`. Name folders and files by
-[the structure guide](../../shared/structure.md#file-names), and declare modules by
+[the structure guide](../../shared/structure.md), and declare modules by
 [the module rules](../../shared/structure.md#modules-and-the-table).
 
 ## Boundaries

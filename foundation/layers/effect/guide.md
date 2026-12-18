@@ -4,7 +4,7 @@ Apply these rules with the [TypeScript coding guide](../../languages/typescript/
 package whose source imports `effect` or an `effect/*` module. Other packages keep the default
 mechanisms. Each rule starts with its ID in the [rules table](../../shared/rules.md).
 
-In such a package, these rules replace the
+In a package whose source imports `effect` or an `effect/*` module, these rules replace the
 [default mechanisms](../../languages/typescript/guide.md#default-mechanisms-for-packages-that-do-not-import-effect),
 while keeping the principles of [ADR 0005](../../shared/adr/0005-results-and-parse-once.md) and
 [ADR 0006](../../shared/adr/0006-side-effect-records.md). See
