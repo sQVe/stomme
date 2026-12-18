@@ -14,7 +14,7 @@ signature.
 ## Decision
 
 Typecheck Effect packages with `effect-tsgo` (`@effect/tsgo`). Its errors, warnings, and suggestions
-all fail the check. The `effect` layer's guide holds the setup.
+all fail the check. The [`effect` layer's guide](../../layers/effect/guide.md) holds the setup.
 
 ## Consequences
 

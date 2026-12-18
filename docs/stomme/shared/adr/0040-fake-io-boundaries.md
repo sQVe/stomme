@@ -16,8 +16,9 @@ service. They assert outcomes, and read a list of calls only when the call is th
 
 ## Consequences
 
-A change inside a module breaks only that module's tests, not the tests of its callers. Shared fakes
-replace private copies of the same boundary. Some tests set up more of the real module.
+A behavior change inside a module breaks only that module's tests. Its callers' tests break only
+when its contract changes. Shared fakes replace private copies of the same boundary. Some tests set
+up more of the real module.
 
 ## Alternatives considered
 

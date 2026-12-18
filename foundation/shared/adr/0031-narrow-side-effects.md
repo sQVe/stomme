@@ -24,7 +24,7 @@ in tests.
 ## Consequences
 
 A function signature shows the effects the function requires. Tests pass only the fakes a module
-uses. A module that needs a new effect must name it in its signature.
+uses. A module that needs a new effect of that kind must add it to its signature.
 
 ## Alternatives considered
 

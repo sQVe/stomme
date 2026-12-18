@@ -13,9 +13,9 @@ problems, because the weakened check no longer runs or no longer exists.
 ## Decision
 
 `stomme check` compares the change with the target branch and reports one rule, `weakened-test`. It
-reports a change that adds a test skip, deletes a test case, or adds a lint, type-check, or
+reports a change that adds a test skip or todo, deletes a test case, or adds a lint, type-check, or
 mutation-testing suppression. `[[violations]]` cannot record these problems. A change must remove
-each skip and suppression it adds. A deleted case passes only with the label that
+each skip, todo, and suppression it adds. A deleted case passes only with the label that
 [ADR 0046](./0046-deleted-tests-label.md) describes. The [ratchet guide](../ratchet.md) explains how
 the check identifies a test case.
 

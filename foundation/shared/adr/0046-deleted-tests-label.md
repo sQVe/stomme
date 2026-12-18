@@ -13,8 +13,8 @@ to grant approval to itself.
 
 A pull request that removes a behavior and its tests carries the `stomme:deleted-tests` label.
 `stomme check` reads the labels from the GitHub event payload, with no token and no network call.
-With the label, the check ignores deleted-case problems only. Added skips and suppressions still
-fail. The [ratchet guide](../ratchet.md#approving-a-deleted-case) holds the rules.
+With the label, the check ignores deleted-case problems only. Added skips, todos, and suppressions
+still fail. The [ratchet guide](../ratchet.md#approving-a-deleted-case) holds the rules.
 
 ## Consequences
 

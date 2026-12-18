@@ -14,8 +14,9 @@ weaken the shared rules.
 
 A layer only adds or narrows rules, with two exceptions. A selected layer may replace the default
 mechanisms of a language guide, in a package that imports that layer's package. A layer may also
-replace another layer's rule where that rule allows it. A replacement changes how a rule is met,
-never what it requires. The [structure guide](../structure.md#layers) holds the rules for layers.
+replace another layer's rule where that rule allows it. A layer that replaces a default mechanism
+changes how a rule is met, never what it requires. The [structure guide](../structure.md#layers)
+holds the rules for layers.
 
 ## Consequences
 
@@ -24,6 +25,10 @@ override a shared rule to fit an incompatible choice. Two layers that replace th
 conflict.
 
 ## Alternatives considered
+
+Making each default the only mechanism would force a project whose library has its own mechanism to
+wrap each of that library's services in a record, or to write its own ADR to override the shared
+one.
 
 Letting a layer replace any shared rule that does not fit it would allow every layer to weaken
 shared rules. Limiting replacement to default mechanisms restricts a layer to changing how a rule is
