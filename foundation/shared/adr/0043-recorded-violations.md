@@ -25,8 +25,8 @@ the [stale entry](../ratchet.md#stale-entries) rules.
 ## Consequences
 
 A project can adopt the shared rules before it fixes every existing break. Because stale entries
-fail the check, the list shrinks as the project fixes breaks. Every recorded break needs a stable
-key, and removing a fixed break's entry is a manual edit.
+fail the check, the list shrinks as the project fixes breaks of rules the CLI checks. Every recorded
+break needs a stable key, and removing a fixed break's entry is a manual edit.
 
 ## Alternatives considered
 
