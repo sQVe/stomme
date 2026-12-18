@@ -11,13 +11,30 @@ export interface MarkdownDocument {
 
 const sectionDepth = 2;
 
-export const parseMarkdown = (source: string, extension?: Extension): MarkdownDocument => ({
+const parse = (source: string, extension: Extension): MarkdownDocument => ({
   source,
   tree: fromMarkdown(source, {
     extensions: [gfmTable()],
-    mdastExtensions: [gfmTableFromMarkdown(), extension ?? {}],
+    mdastExtensions: [gfmTableFromMarkdown(), extension],
   }),
 });
+
+// Sync and check read the same foundation guides many times, so a source is parsed once. Callers
+// share the cached tree and must not change it. A parse with an extension runs its callbacks, so
+// it is never cached.
+const parsed = new Map<string, MarkdownDocument>();
+
+export const parseMarkdown = (source: string, extension?: Extension): MarkdownDocument => {
+  if (extension !== undefined) {
+    return parse(source, extension);
+  }
+
+  const known = parsed.get(source) ?? parse(source, {});
+
+  parsed.set(source, known);
+
+  return known;
+};
 
 // The text as written, markup included, so a caller can compare two nodes or print one as valid
 // Markdown. A line break and the indentation around it read as one space.

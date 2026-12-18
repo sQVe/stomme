@@ -53,3 +53,9 @@ it('parseMarkdown reads a table as rows of cells', () => {
 
   expect(table?.type).toBe('table');
 });
+
+it('parseMarkdown parses a source once and returns the same document for it again', () => {
+  const source = '# Guide\n\n- [Link](./other.md)\n';
+
+  expect(parseMarkdown(source)).toBe(parseMarkdown(source));
+});
