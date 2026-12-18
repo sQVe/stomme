@@ -16,8 +16,9 @@ Run outside tools with argument lists, never through a shell string. The
 ## Consequences
 
 Each argument reaches the program as one value, so data cannot add shell syntax, such as a second
-command. The caller still chooses which program runs. A caller cannot use shell features, such as a
-pipe, in one string, and must combine steps in code.
+command. Argument lists protect only the arguments. Data passed as the program name still picks the
+program. A caller cannot use shell features, such as a pipe, in one string, and must combine steps
+in code.
 
 ## Alternatives considered
 
