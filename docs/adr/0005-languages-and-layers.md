@@ -1,8 +1,7 @@
 # ADR 0005: Separate languages, framework layers, and roles
 
 **Date**: 2026-11-14\
-**Status**: Accepted\
-**Related**: [ADR 0002 (One versioned foundation for every project)](./0002-purpose-and-design.md)
+**Status**: Accepted
 
 ## Context
 

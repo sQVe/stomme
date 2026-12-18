@@ -1,10 +1,7 @@
 # ADR 0018: Use Effect for errors and services in stomme's own code
 
 **Date**: 2026-12-05\
-**Status**: Accepted\
-**Related**:
-[Shared ADR 0037 (Use Effect for errors and services under the `effect` layer)](../stomme/shared/adr/0037-effect-errors-and-services.md),
-[Shared ADR 0033 (Use records of functions as the default effect mechanism)](../stomme/shared/adr/0033-records-of-functions.md)
+**Status**: Accepted
 
 ## Context
 

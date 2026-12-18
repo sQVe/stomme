@@ -1,8 +1,7 @@
 # ADR 0007: Vite Plus, pnpm, and tsc as the toolchain
 
 **Date**: 2026-10-01\
-**Status**: Accepted\
-**Related**: [ADR 0003 (Toolchain and quality gates)](./0003-toolchain-and-quality-gates.md)
+**Status**: Accepted
 
 ## Context
 

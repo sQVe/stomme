@@ -1,8 +1,7 @@
 # ADR 0019: Store the full check in stomme.toml as an argument list
 
 **Date**: 2026-12-06\
-**Status**: Accepted\
-**Related**: [ADR 0014 (Compose new projects from owned starter files)](./0014-starter-files.md)
+**Status**: Accepted
 
 ## Context
 

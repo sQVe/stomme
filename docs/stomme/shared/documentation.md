@@ -25,11 +25,12 @@ Consequences, and Alternatives considered.
 
 ## Keeping ADRs current
 
-- When several ADRs hold parts of one decision, merge them into one ADR that states the whole current
-  rule. Name each merged ADR on its Supersedes line, and delete the merged files.
-- The only status is Accepted. Merging the change approves it, so there is no Proposed stage. Delete
-  a retired ADR.
-- The metadata is Date, Status, and at most one Supersedes line and one Related line.
+- Record one decision per ADR. Give choices that can be reversed on their own separate ADRs, even
+  when they come from one discussion.
+- Edit an ADR in place when its details change. When its choice reverses, write a new ADR that
+  stands on its own. Delete the old file and add it to the Retired table.
+- The only status is Accepted. Merging the change approves it, so there is no Proposed stage.
+- The metadata is Date and Status only.
 - Do not write ticket IDs, benchmark tables, version numbers, or file lists that go stale. Name a
   file only when the decision is about that file, or when it holds the evidence the ADR rests on.
 

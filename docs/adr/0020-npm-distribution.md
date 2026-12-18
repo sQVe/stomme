@@ -1,11 +1,7 @@
 # ADR 0020: Distribute the CLI as an npm package
 
 **Date**: 2026-12-06\
-**Status**: Accepted\
-**Related**:
-[ADR 0010 (Ship built JavaScript)](./0010-built-javascript.md),
-[ADR 0012 (Release every package from one gated tag)](./0012-release-train.md),
-[ADR 0016 (Pin the sync workflow by release commit)](./0016-pin-the-sync-workflow-by-release-commit.md)
+**Status**: Accepted
 
 ## Context
 

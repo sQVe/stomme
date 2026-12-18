@@ -1,11 +1,7 @@
 # ADR 0016: Pin the sync workflow by release commit
 
 **Date**: 2026-11-23\
-**Status**: Accepted\
-**Related**:
-[ADR 0012 (Release every package from one gated tag)](./0012-release-train.md),
-[ADR 0014 (Compose new projects from owned starter files)](./0014-starter-files.md),
-[ADR 0020 (Distribute the CLI as an npm package)](./0020-npm-distribution.md)
+**Status**: Accepted
 
 ## Context
 
