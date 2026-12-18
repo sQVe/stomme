@@ -18,7 +18,7 @@ the rules.
 ## Consequences
 
 A reader finds code by its owner's noun, and parallel slices for different owners conflict less.
-Code with no clear owner needs an owner before the change merges.
+Code that serves no single owner is harder to place.
 
 ## Alternatives considered
 

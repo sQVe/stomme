@@ -16,8 +16,8 @@ keep.
 
 ## Consequences
 
-Internal renames leave no dead paths. A change breaks every user outside the repository unless the
-rule in [ADR 0035](./0035-ask-about-outside-users.md) applies.
+Internal renames leave no dead paths. On a surface that outside users may use, deleting the old path
+would break them. [ADR 0035](./0035-ask-about-outside-users.md) says to ask first.
 
 ## Alternatives considered
 

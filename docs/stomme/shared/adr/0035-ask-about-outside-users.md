@@ -7,7 +7,8 @@
 
 Some surfaces have users the agent cannot see. Users type commands and write config files, other
 programs use published packages, and one version of a program reads data that another version saved.
-Deleting the old path on these surfaces breaks something outside the checkout.
+Deleting the old path on these surfaces breaks something outside the checkout. What matters is who
+uses the surface, not where its code lives.
 
 ## Decision
 
