@@ -4,7 +4,7 @@ import { Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 
 import { syncedFolder } from './config/text.ts';
-import { pathKind } from './pathKind.ts';
+import { pathKind, resolvesInside } from './pathKind.ts';
 import type { Problem } from './problem.ts';
 import { isInsideFolder } from './projectPath.ts';
 import {
@@ -48,6 +48,10 @@ const linkFault = Effect.fn('linkFault')(function* (
 
   if (kind !== 'file') {
     return `links to \`${target}\`, which is not a file`;
+  }
+
+  if (!(yield* resolvesInside(join(root, resolved), root))) {
+    return `links to \`${target}\`, which resolves outside the project`;
   }
 
   if (link.anchor === undefined || !isMarkdown(resolved)) {

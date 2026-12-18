@@ -1,6 +1,8 @@
+import { join } from 'node:path';
+
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, FileSystem } from 'effect';
 
 import { minimalConfigText } from '../tests/completeProject.ts';
 import { fixtureRelease } from '../tests/fixtureRelease.ts';
@@ -118,6 +120,27 @@ it.effect.each([
     });
 
     expect(problems.map(({ key }) => key)).toEqual(keys);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('checkProjectLinks reports a target that a symbolic link puts outside the project', () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const outside = yield* writeProject({ 'coding.md': '# Coding\n\n## Keep functions small\n' });
+    const target = 'docs/stomme/shared/coding.md#keep-functions-small';
+
+    const root = yield* writeProject({
+      'AGENTS.md': `[x](${target})`,
+      'docs/stomme/README.md': '# Synced\n',
+    });
+
+    yield* fileSystem.symlink(outside, join(root, 'docs/stomme/shared'));
+
+    const problems = yield* checkProjectLinks(root, yield* readSourceFiles(root));
+
+    expect(problems.map(({ rule, path, key }) => ({ rule, path, key }))).toEqual([
+      { rule: 'synced-link', path: 'AGENTS.md', key: target },
+    ]);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
