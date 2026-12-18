@@ -1,8 +1,7 @@
 # ADR 0013: Publish a pinned guide bundle for consumers without a project
 
 **Date**: 2026-11-17\
-**Status**: Accepted\
-**Related**: [ADR 0002 (One versioned foundation for every project)](./0002-purpose-and-design.md)
+**Status**: Accepted
 
 ## Context
 

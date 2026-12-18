@@ -1,9 +1,7 @@
 # ADR 0014: Compose new projects from owned starter files
 
 **Date**: 2026-11-17\
-**Status**: Accepted\
-**Related**: [ADR 0002 (One versioned foundation for every project)](./0002-purpose-and-design.md),
-[ADR 0005 (Separate languages, framework layers, and roles)](./0005-languages-and-layers.md)
+**Status**: Accepted
 
 ## Context
 

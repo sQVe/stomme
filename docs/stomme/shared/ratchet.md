@@ -1,12 +1,13 @@
 # Ratchet guide
 
 `stomme check` compares the working tree against the target branch and fails with `weakened-test`
-when a change weakens tests. See [ADR 0011](./adr/0011-weakened-test-ratchet.md) for the design
-reasons.
+when a change weakens tests. See [ADR 0045](./adr/0045-weakened-tests.md),
+[ADR 0046](./adr/0046-deleted-tests-label.md), and
+[ADR 0044](./adr/0044-merge-base-comparison.md) for the design reasons.
 
 `stomme check` also reads recorded breaks from `[[violations]]` entries in `stomme.toml` and
 compares them against the target branch. See [Recorded violations](#recorded-violations) and
-[ADR 0010](./adr/0010-recorded-violations.md) for the design reasons.
+[ADR 0043](./adr/0043-recorded-violations.md) for the design reasons.
 
 ## What the check reports
 

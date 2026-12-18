@@ -1,11 +1,7 @@
 # ADR 0017: Review pull requests with Open Code Review
 
 **Date**: 2026-11-23\
-**Status**: Accepted\
-**Related**:
-[ADR 0002 (One versioned foundation for every project)](./0002-purpose-and-design.md),
-[ADR 0005 (Separate languages, framework layers, and roles)](./0005-languages-and-layers.md),
-[ADR 0020 (Distribute the CLI as an npm package)](./0020-npm-distribution.md)
+**Status**: Accepted
 
 ## Context
 
@@ -120,7 +116,7 @@ OCR configuration.
   when `fallback-model-token` is configured. Setup or classification errors fail at once without
   retrying.
 - Findings stay advisory, matching
-  [shared ADR 0009](../stomme/shared/adr/0009-advisory-review-signals.md).
+  [shared ADR 0042](../stomme/shared/adr/0042-review-signals.md).
 - Before posting, the workflow drops `low` findings and posts all remaining findings as inline
   comments. Unanchored findings and rejected inline posts land in the summary comment with their
   reason. The job summary records the dropped count, and the uploaded artifact keeps all findings.

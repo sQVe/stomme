@@ -1,10 +1,7 @@
 # ADR 0012: Release every package from one gated tag
 
 **Date**: 2026-11-16\
-**Status**: Accepted\
-**Related**:
-[ADR 0016 (Pin the sync workflow by release commit)](./0016-pin-the-sync-workflow-by-release-commit.md),
-[ADR 0020 (Distribute the CLI as an npm package)](./0020-npm-distribution.md)
+**Status**: Accepted
 
 ## Context
 
