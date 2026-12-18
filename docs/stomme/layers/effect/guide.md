@@ -4,9 +4,10 @@ Apply these rules with the [TypeScript coding guide](../../languages/typescript/
 package whose source imports `effect` or an `effect/*` module. Other packages keep the default
 mechanisms. Each rule starts with its ID in the [rules table](../../shared/rules.md).
 
-These rules replace the default mechanisms of
-[ADR 0005](../../shared/adr/0005-results-and-parse-once.md) and
-[ADR 0006](../../shared/adr/0006-side-effect-records.md), while keeping their principles. See
+In a package that imports `effect`, these rules replace the
+[default mechanisms](../../languages/typescript/guide.md#default-mechanisms-for-packages-that-do-not-import-effect),
+while keeping the principles of [ADR 0005](../../shared/adr/0005-results-and-parse-once.md) and
+[ADR 0006](../../shared/adr/0006-side-effect-records.md). See
 [ADR 0012](../../shared/adr/0012-effect-mechanism.md) for the reasons.
 
 Read the version-matched agent docs shipped inside `node_modules/effect/AGENTS.md` and
@@ -38,8 +39,8 @@ fakes).
   without an Effect runtime.
 - `effect-signature`: Write out the full return type of every exported function that returns an
   `Effect`.
-  - Define generator functions with `Effect.fn("name")`, named after the function, returning
-    `Effect.fn.Return<Value, Error, Services>`.
+  - Define generator functions with `Effect.fn("name")`, named after the function, so each call
+    carries a named span and stack frame. They return `Effect.fn.Return<Value, Error, Services>`.
   - When a pipe step passed to `Effect.fn` changes the success or error type (such as
     `Effect.catchTag`), annotate the exported constant with its function type instead.
   - Annotate non-generator Effect functions with `Effect.Effect<Value, Error, Services>`.
@@ -101,7 +102,7 @@ fakes).
     test. Never share a layer between tests, so never use `layer()` without `buildPerTest: true`,
     not even around a per-test block.
   - File tests use the real platform layer and follow
-    [ADR 0007](../../shared/adr/0007-test-placement-and-fakes.md). Fake only operations the real
+    [the testing guide](../../shared/testing.md). Fake only operations the real
     boundary cannot produce, using `Effect.updateService`.
   - Enable the `vitest` preset from `@sqve/stomme-style` so focused and skipped Effect tests fail
     linting.

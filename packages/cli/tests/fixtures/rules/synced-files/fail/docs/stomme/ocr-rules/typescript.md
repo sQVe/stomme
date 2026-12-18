@@ -10,4 +10,8 @@ File: docs/stomme/languages/typescript/guide.md
 
 # TypeScript
 
+Read these topic guides with file_read when the change touches their topic:
+
+- [Structure guide](../shared/structure.md): modules, folders, file names, roles, and layers.
+
 Also apply the rules in the project's AGENTS.md and the decisions in docs/adr/ that cover the change. Read them with file_read.

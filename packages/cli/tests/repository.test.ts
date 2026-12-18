@@ -65,8 +65,28 @@ it.effect(
         .split('\n')
         .filter((line) => line.startsWith('If the file path starts with '));
 
+      const once = [
+        '`core` holds the domain',
+        '`ui` holds the project',
+        '`kit` holds reusable UI',
+        '`app` is the graphical entry point.',
+        '`cli` is the command line entry point.',
+        'Throw where a bug happens.',
+        'Do not use service containers or interfaces with one implementation.',
+        ...['Structure', 'Documentation', 'Testing', 'Ratchet', 'Compatibility'].map(
+          (topic) => `- [${topic} guide](../shared/${topic.toLowerCase()}.md): `,
+        ),
+      ];
+
+      const lawRule =
+        "Never add, change or remove a law test in `tests/laws/` without the owner's approval.";
+
+      const counts = once.map((line) => text.split(line).length - 1);
+
       expect(clauses).toHaveLength(roles.length);
       expect(text).toContain('A unit test sits beside its owner as');
+      expect(text).toContain(lawRule);
+      expect(counts).toEqual(once.map(() => 1));
 
       for (const layer of layers) {
         expect(text).toContain(`File: docs/stomme/layers/${layer}/guide.md`);

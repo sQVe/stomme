@@ -20,7 +20,7 @@ const testPatterns = [
   '**/__tests__/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}',
 ];
 
-const roleAdr = [
+const structureGuide = [
   '# Roles',
   '',
   '- `core` holds the domain. <!-- role:core -->',
@@ -33,7 +33,7 @@ const roleAdr = [
 
 const foundation: Foundation = {
   shared: [
-    { key: 'shared/adr/0004-roles-languages-and-layers.md', content: roleAdr },
+    { key: 'shared/structure.md', content: structureGuide },
     { key: 'shared/coding.md', content: 'Shared rules.\n' },
   ],
   typescriptGuide: { key: 'languages/typescript/guide.md', content: 'TypeScript rules.\n' },
@@ -50,9 +50,15 @@ const foundation: Foundation = {
   },
 };
 
+const topicIntro = 'Read these topic guides with file_read when the change touches their topic:';
+
+const structureLink =
+  '- [Structure guide](../shared/structure.md): modules, folders, file names, roles, and layers.';
+
 const guideText =
   `${intro}\n\nFile: docs/stomme/shared/coding.md\n\nShared rules.\n\n` +
-  `File: docs/stomme/languages/typescript/guide.md\n\nTypeScript rules.\n\n${outro}`;
+  `File: docs/stomme/languages/typescript/guide.md\n\nTypeScript rules.\n\n` +
+  `${topicIntro}\n\n${structureLink}\n\n${outro}`;
 
 const noSelection = { layers: [], roles: {} };
 
@@ -106,15 +112,15 @@ it('renderOcrRules makes copied guide links relative to each rule file', () => {
     content: '- Read the [rules](../../shared/rules.md). <!-- role:app -->\n',
   };
 
-  const adr = {
-    key: 'shared/adr/0004-roles-languages-and-layers.md',
-    content: roleAdr.replace(
+  const structure = {
+    key: 'shared/structure.md',
+    content: structureGuide.replace(
       'point. <!-- role:app -->',
-      'point, see [coding](../coding.md). <!-- role:app -->',
+      'point, see [coding](./coding.md). <!-- role:app -->',
     ),
   };
 
-  const shared = [adr, ...foundation.shared.filter(({ key }) => key !== adr.key)];
+  const shared = [structure, ...foundation.shared.filter(({ key }) => key !== structure.key)];
   const sources = { ...foundation, shared, typescriptGuide, layerGuides: { effect } };
   const selection = { layers: ['effect'], roles: { app: 'src/app' } };
 
@@ -129,6 +135,7 @@ it('renderOcrRules makes copied guide links relative to each rule file', () => {
     'https://example.com/guide',
     '#section',
     '../shared/file with spaces.md#section',
+    '../shared/structure.md',
     '../shared/coding.md',
     '../shared/rules.md',
   ];
@@ -302,11 +309,77 @@ it('renderOcrRules puts the clauses of a project entry after the guides and befo
 });
 
 it('renderOcrRules throws when the role ADR marks no block for a declared role', () => {
-  const adr = { key: 'shared/adr/0004-roles-languages-and-layers.md', content: '# Roles\n' };
-  const unmarked = { ...foundation, shared: [...foundation.shared.slice(1), adr] };
+  const structure = { key: 'shared/structure.md', content: '# Roles\n' };
+  const unmarked = { ...foundation, shared: [...foundation.shared.slice(1), structure] };
 
   const render = () =>
     renderOcrRules(unmarked, { layers: [], roles: { cli: 'src/cli' } }, undefined);
 
   expect(render).toThrow('marks no block');
+});
+
+const topicGuides = [
+  { key: 'shared/structure.md', link: '../shared/structure.md', label: 'Structure guide' },
+  {
+    key: 'shared/documentation.md',
+    link: '../shared/documentation.md',
+    label: 'Documentation guide',
+  },
+  { key: 'shared/testing.md', link: '../shared/testing.md', label: 'Testing guide' },
+  { key: 'shared/ratchet.md', link: '../shared/ratchet.md', label: 'Ratchet guide' },
+  {
+    key: 'shared/compatibility.md',
+    link: '../shared/compatibility.md',
+    label: 'Compatibility guide',
+  },
+];
+
+const withTopicGuides: Foundation = {
+  ...foundation,
+  shared: [
+    ...foundation.shared,
+    ...topicGuides
+      .filter(({ key }) => key !== 'shared/structure.md')
+      .map(({ key, label }) => ({ key, content: `${label} text.\n` })),
+  ],
+};
+
+it('renderOcrRules links each topic guide from the rule file folder and quotes none of them', () => {
+  const text = contentOf(
+    renderOcrRules(withTopicGuides, noSelection, undefined),
+    'ocr-rules/typescript.md',
+  );
+
+  for (const { link, label } of topicGuides) {
+    expect(text.split(`[${label}](${link})`)).toHaveLength(2);
+  }
+
+  expect(text).not.toContain('File: docs/stomme/shared/structure.md');
+  expect(text).not.toContain('Testing guide text.');
+});
+
+it('renderOcrRules puts the topic guide links after the quoted guides and before the outro', () => {
+  const text = contentOf(
+    renderOcrRules(withTopicGuides, { layers: [], roles: { cli: 'src/cli' } }, undefined),
+    'ocr-rules/typescript.md',
+  );
+
+  const positions = [
+    text.indexOf('File: docs/stomme/languages/typescript/guide.md'),
+    text.indexOf('[Structure guide](../shared/structure.md)'),
+    text.indexOf('If the file path starts with src/cli/, apply:'),
+    text.indexOf(outro),
+  ];
+
+  expect(positions[0]).toBeGreaterThan(-1);
+  expect(positions).toEqual(positions.toSorted((a, b) => a - b));
+});
+
+it('renderOcrRules renders a role block once when its guide is also a topic guide', () => {
+  const text = contentOf(
+    renderOcrRules(withTopicGuides, { layers: [], roles: { cli: 'src/cli' } }, undefined),
+    'ocr-rules/typescript.md',
+  );
+
+  expect(text.split('`cli` is the command line entry point.')).toHaveLength(2);
 });

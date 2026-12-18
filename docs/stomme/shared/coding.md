@@ -16,19 +16,33 @@ defaults.
 - Fix a bug once at its root cause, in the function all callers share, not only the caller the
   report names.
 - Parse untrusted values once at the boundary and pass trusted types inward. Follow
-  [ADR 0005](./adr/0005-results-and-parse-once.md) for results and parsing.
+  [Handle failures](#handle-failures) for results.
 - Reject invalid states where they enter the system, and report the error there.
 - Check each reason to reject in its own guard, with its own error message.
 
+## Handle failures
+
+- A function's type names each outcome that a caller branches on. A test that tells failures apart
+  counts as a caller that branches.
+- Turn an error into user text once, at the boundary that shows it.
+- Fail where the bug happens, and never report a bug as an outcome a caller branches on.
+- Checks for impossible states run in every build. Never use them to check input.
+- Outside tools run as argument lists, never through a shell string. A shell string mixes data with
+  syntax, so an argument can change the command.
+
 ## Drop backwards compatibility by default
 
-Follow [ADR 0008](./adr/0008-backwards-compatibility.md) for compatibility and saved formats.
+Follow the [compatibility guide](./compatibility.md) for saved formats.
 
-- On an interface change, update its callers in the repository and delete the old path.
+- On an interface change, update its callers in the repository and delete the old path. The rule
+  covers the interface the change touches.
 - Do not keep deprecated aliases, optional parameters for the old call shape, branches for old
   config keys, or re-exports of moved symbols.
 - Ask before choosing when something outside the repository may use the old surface: a published
-  package, API, or CLI, a user config file, or data an earlier version saved.
+  package, API, or CLI, a user config file, or data an earlier version saved. A package in the
+  repository with outside users still counts as published.
+- A project decision that already settles compatibility, such as the
+  [saved-format rules](./compatibility.md#version-each-saved-format), applies without asking.
 - If deleting the old path is outside the task, say so instead of silently keeping both.
 
 ## Keep functions small
@@ -39,7 +53,8 @@ Follow [ADR 0009](./adr/0009-advisory-review-signals.md) for size review signals
 - Review test files over 1,000 lines and other files over 500 lines.
 - Review functions over 60 lines or with more than 4 parameters.
 - Keep related control flow and state together when splitting hurts traceability.
-- Do not add inheritance or parameter objects only to meet a size threshold.
+- Do not add inheritance or parameter objects, or split an exhaustive `switch`, only to meet a size
+  threshold.
 - Extract a phase or callback when its name and boundary make the caller clearer.
 - Declare a helper before the function that uses it. Do not define one in the middle of unrelated
   steps.
@@ -81,8 +96,8 @@ Follow [ADR 0009](./adr/0009-advisory-review-signals.md) for size review signals
 
 ## Write tests that can fail
 
-Follow [ADR 0007](./adr/0007-test-placement-and-fakes.md) for test placement and fakes, and
-[ADR 0006](./adr/0006-side-effect-records.md) for side effects.
+Follow the [testing guide](./testing.md) for test placement and fakes, and
+[Narrow effects](./structure.md#narrow-effects) for side effects.
 
 - Make each test defend one observable behavior: an output, a state change, or an error. If you
   cannot say what breaks for the caller, do not write it.
@@ -92,6 +107,7 @@ Follow [ADR 0007](./adr/0007-test-placement-and-fakes.md) for test placement and
 - Before refactoring, reuse existing coverage or add a characterization test of observable behavior
   that passes before and after. Do not force a failing test. For a rename, also check strings,
   docs, and serialized names.
+- Never add, change or remove a law test in `tests/laws/` without the owner's approval.
 
 ## Decide when a module gets a property test
 

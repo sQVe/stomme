@@ -20,19 +20,33 @@ defaults.
 - Fix a bug once at its root cause, in the function all callers share, not only the caller the
   report names.
 - Parse untrusted values once at the boundary and pass trusted types inward. Follow
-  [ADR 0005](../shared/adr/0005-results-and-parse-once.md) for results and parsing.
+  [Handle failures](#handle-failures) for results.
 - Reject invalid states where they enter the system, and report the error there.
 - Check each reason to reject in its own guard, with its own error message.
 
+## Handle failures
+
+- A function's type names each outcome that a caller branches on. A test that tells failures apart
+  counts as a caller that branches.
+- Turn an error into user text once, at the boundary that shows it.
+- Fail where the bug happens, and never report a bug as an outcome a caller branches on.
+- Checks for impossible states run in every build. Never use them to check input.
+- Outside tools run as argument lists, never through a shell string. A shell string mixes data with
+  syntax, so an argument can change the command.
+
 ## Drop backwards compatibility by default
 
-Follow [ADR 0008](../shared/adr/0008-backwards-compatibility.md) for compatibility and saved formats.
+Follow the [compatibility guide](../shared/compatibility.md) for saved formats.
 
-- On an interface change, update its callers in the repository and delete the old path.
+- On an interface change, update its callers in the repository and delete the old path. The rule
+  covers the interface the change touches.
 - Do not keep deprecated aliases, optional parameters for the old call shape, branches for old
   config keys, or re-exports of moved symbols.
 - Ask before choosing when something outside the repository may use the old surface: a published
-  package, API, or CLI, a user config file, or data an earlier version saved.
+  package, API, or CLI, a user config file, or data an earlier version saved. A package in the
+  repository with outside users still counts as published.
+- A project decision that already settles compatibility, such as the
+  [saved-format rules](../shared/compatibility.md#version-each-saved-format), applies without asking.
 - If deleting the old path is outside the task, say so instead of silently keeping both.
 
 ## Keep functions small
@@ -43,7 +57,8 @@ Follow [ADR 0009](../shared/adr/0009-advisory-review-signals.md) for size review
 - Review test files over 1,000 lines and other files over 500 lines.
 - Review functions over 60 lines or with more than 4 parameters.
 - Keep related control flow and state together when splitting hurts traceability.
-- Do not add inheritance or parameter objects only to meet a size threshold.
+- Do not add inheritance or parameter objects, or split an exhaustive `switch`, only to meet a size
+  threshold.
 - Extract a phase or callback when its name and boundary make the caller clearer.
 - Declare a helper before the function that uses it. Do not define one in the middle of unrelated
   steps.
@@ -85,8 +100,8 @@ Follow [ADR 0009](../shared/adr/0009-advisory-review-signals.md) for size review
 
 ## Write tests that can fail
 
-Follow [ADR 0007](../shared/adr/0007-test-placement-and-fakes.md) for test placement and fakes, and
-[ADR 0006](../shared/adr/0006-side-effect-records.md) for side effects.
+Follow the [testing guide](../shared/testing.md) for test placement and fakes, and
+[Narrow effects](../shared/structure.md#narrow-effects) for side effects.
 
 - Make each test defend one observable behavior: an output, a state change, or an error. If you
   cannot say what breaks for the caller, do not write it.
@@ -96,6 +111,7 @@ Follow [ADR 0007](../shared/adr/0007-test-placement-and-fakes.md) for test place
 - Before refactoring, reuse existing coverage or add a characterization test of observable behavior
   that passes before and after. Do not force a failing test. For a rename, also check strings,
   docs, and serialized names.
+- Never add, change or remove a law test in `tests/laws/` without the owner's approval.
 
 ## Decide when a module gets a property test
 
@@ -118,7 +134,7 @@ tests included.
 
 ## Types
 
-Follow [ADR 0005](../shared/adr/0005-results-and-parse-once.md) for results, errors, and parsing.
+Follow [Handle failures](../shared/coding.md#handle-failures) for results, errors, and parsing.
 
 - Model variants as a discriminated union, not as a bag of optional fields or a second boolean that
   must stay in sync with the first.
@@ -138,10 +154,26 @@ Follow [ADR 0005](../shared/adr/0005-results-and-parse-once.md) for results, err
 
 ## Test placement
 
-A unit test sits beside its owner as `<owner>.test.ts` or `<owner><Behavior>.test.ts`, following
-[ADR 0007](../shared/adr/0007-test-placement-and-fakes.md).
+A unit test sits beside its owner as `<owner>.test.ts` or `<owner><Behavior>.test.ts`, following the
+[testing guide](../shared/testing.md#placement-and-names).
 
 A layer guide may narrow this rule.
+
+## Default mechanisms for packages that do not import `effect`
+
+These defaults apply to packages that do not import `effect`. In a package that imports it, the
+`effect` layer's guide replaces them.
+
+- A function returns a discriminated union of the outcomes a caller branches on.
+- Throw for invalid input and failed operations that no caller tells apart. Add an `Error` subclass
+  only when production code catches that exact condition.
+- Throw where a bug happens.
+- Side effects reach a module as a narrow record of functions that the module declares for itself,
+  as an object type of functions beside its own code.
+- An action that needs a lock, a file write, and the clock declares a record with those three
+  functions and nothing else.
+- The entry point builds the production functions. Tests pass fakes.
+- Do not use service containers or interfaces with one implementation.
 
 File: docs/stomme/layers/effect/guide.md
 
@@ -151,9 +183,10 @@ Apply these rules with the [TypeScript coding guide](../languages/typescript/gui
 package whose source imports `effect` or an `effect/*` module. Other packages keep the default
 mechanisms. Each rule starts with its ID in the [rules table](../shared/rules.md).
 
-These rules replace the default mechanisms of
-[ADR 0005](../shared/adr/0005-results-and-parse-once.md) and
-[ADR 0006](../shared/adr/0006-side-effect-records.md), while keeping their principles. See
+In a package that imports `effect`, these rules replace the
+[default mechanisms](../languages/typescript/guide.md#default-mechanisms-for-packages-that-do-not-import-effect),
+while keeping the principles of [ADR 0005](../shared/adr/0005-results-and-parse-once.md) and
+[ADR 0006](../shared/adr/0006-side-effect-records.md). See
 [ADR 0012](../shared/adr/0012-effect-mechanism.md) for the reasons.
 
 Read the version-matched agent docs shipped inside `node_modules/effect/AGENTS.md` and
@@ -185,8 +218,8 @@ fakes).
   without an Effect runtime.
 - `effect-signature`: Write out the full return type of every exported function that returns an
   `Effect`.
-  - Define generator functions with `Effect.fn("name")`, named after the function, returning
-    `Effect.fn.Return<Value, Error, Services>`.
+  - Define generator functions with `Effect.fn("name")`, named after the function, so each call
+    carries a named span and stack frame. They return `Effect.fn.Return<Value, Error, Services>`.
   - When a pipe step passed to `Effect.fn` changes the success or error type (such as
     `Effect.catchTag`), annotate the exported constant with its function type instead.
   - Annotate non-generator Effect functions with `Effect.Effect<Value, Error, Services>`.
@@ -248,10 +281,18 @@ fakes).
     test. Never share a layer between tests, so never use `layer()` without `buildPerTest: true`,
     not even around a per-test block.
   - File tests use the real platform layer and follow
-    [ADR 0007](../shared/adr/0007-test-placement-and-fakes.md). Fake only operations the real
+    [the testing guide](../shared/testing.md). Fake only operations the real
     boundary cannot produce, using `Effect.updateService`.
   - Enable the `vitest` preset from `@sqve/stomme-style` so focused and skipped Effect tests fail
     linting.
+
+Read these topic guides with file_read when the change touches their topic:
+
+- [Structure guide](../shared/structure.md): modules, folders, file names, roles, and layers.
+- [Documentation guide](../shared/documentation.md): documents, ADRs, and the ADR index.
+- [Testing guide](../shared/testing.md): test placement, fakes, and fixtures.
+- [Ratchet guide](../shared/ratchet.md): weakened tests and recorded violations.
+- [Compatibility guide](../shared/compatibility.md): saved formats.
 
 If the file path starts with packages/cli/, apply: `cli` is the command line entry point. It depends on `core` and on no UI role.
 

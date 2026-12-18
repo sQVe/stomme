@@ -684,7 +684,7 @@ it.effect('syncProject scopes the role text of the shared role ADR to the declar
 
     const text = yield* inProject(files, (setup) =>
       Effect.gen(function* () {
-        yield* writeText(setup.foundation, 'shared/adr/0004-roles-languages-and-layers.md', adr);
+        yield* writeText(setup.foundation, 'shared/structure.md', adr);
         yield* sync(setup);
 
         return yield* readText(setup.root, 'docs/stomme/ocr-rules/typescript.md');
