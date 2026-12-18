@@ -22,8 +22,9 @@ For example, `effect-test-run` forbids shared `layer()` blocks and whole-service
 - `effect-diagnostics`: Typecheck each Effect package with `effect-tsgo tsc --noEmit` from
   `@effect/tsgo`.
   - Enable `@effect/language-service` in `tsconfig.json`. Turn `unstableApiUsage` off because
-    version pins handle unstable APIs. Set `ignoreEffectSuggestionsInTscExitCode: false`, so
-    errors, warnings, and suggestions all fail CI.
+    version pins handle unstable APIs. Set `ignoreEffectSuggestionsInTscExitCode: false` so
+    suggestions fail CI, and leave `ignoreEffectWarningsInTscExitCode` unset or `false` so warnings
+    fail too.
   - Set these diagnostics to `error`: `preferSchemaTaggedError`, `processEnv`, `globalConsole`,
     `globalDate`, `globalFetch`, `globalRandom`, `globalTimers`, and the `InEffect` form of each
     `global` and `processEnv` diagnostic. They are off by default, and `stomme init` sets them.

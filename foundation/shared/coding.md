@@ -14,7 +14,8 @@ defaults.
 - Use the standard library or an installed dependency before adding one.
 - Fix a bug once at its root cause, in the function all callers share, not only the caller the
   report names.
-- Parse untrusted values once at the boundary and pass trusted types inward. Follow
+- Parse untrusted values once at the boundary, check their meaning there, and pass trusted types
+  inward. Follow
   [Handle failures](#handle-failures) for results.
 - Reject invalid states at system entry and report the error there.
 - Check each reason to reject in its own guard, with its own error message.

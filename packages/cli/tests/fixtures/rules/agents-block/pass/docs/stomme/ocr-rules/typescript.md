@@ -10,12 +10,12 @@ File: docs/stomme/languages/typescript/guide.md
 
 # TypeScript
 
-Read these topic guides with file_read when the change touches their topic:
+Read these topic guides with file_read:
 
-- [Structure guide](../shared/structure.md): modules, folders, file names, roles, and layers.
-- [Documentation guide](../shared/documentation.md): documents, ADRs, and the ADR index.
-- [Testing guide](../shared/testing.md): test placement, fakes, and fixtures.
-- [Ratchet guide](../shared/ratchet.md): weakened tests and recorded violations.
-- [Compatibility guide](../shared/compatibility.md): saved formats.
+- Read [the structure guide](../shared/structure.md) when you add, move, or name code, or add an import between modules.
+- Read [the documentation guide](../shared/documentation.md) when you add or change a document or an ADR.
+- Read [the testing guide](../shared/testing.md) when you place or write a test.
+- Read [the ratchet guide](../shared/ratchet.md) for weakened tests and recorded violations.
+- Read [the compatibility guide](../shared/compatibility.md) when a program saves and reads back a file.
 
 Also apply the rules in the project's AGENTS.md and the decisions in docs/adr/ that cover the change. Read them with file_read.

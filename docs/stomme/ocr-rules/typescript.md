@@ -18,7 +18,8 @@ defaults.
 - Use the standard library or an installed dependency before adding one.
 - Fix a bug once at its root cause, in the function all callers share, not only the caller the
   report names.
-- Parse untrusted values once at the boundary and pass trusted types inward. Follow
+- Parse untrusted values once at the boundary, check their meaning there, and pass trusted types
+  inward. Follow
   [Handle failures](#handle-failures) for results.
 - Reject invalid states at system entry and report the error there.
 - Check each reason to reject in its own guard, with its own error message.
@@ -197,8 +198,9 @@ For example, `effect-test-run` forbids shared `layer()` blocks and whole-service
 - `effect-diagnostics`: Typecheck each Effect package with `effect-tsgo tsc --noEmit` from
   `@effect/tsgo`.
   - Enable `@effect/language-service` in `tsconfig.json`. Turn `unstableApiUsage` off because
-    version pins handle unstable APIs. Set `ignoreEffectSuggestionsInTscExitCode: false`, so
-    errors, warnings, and suggestions all fail CI.
+    version pins handle unstable APIs. Set `ignoreEffectSuggestionsInTscExitCode: false` so
+    suggestions fail CI, and leave `ignoreEffectWarningsInTscExitCode` unset or `false` so warnings
+    fail too.
   - Set these diagnostics to `error`: `preferSchemaTaggedError`, `processEnv`, `globalConsole`,
     `globalDate`, `globalFetch`, `globalRandom`, `globalTimers`, and the `InEffect` form of each
     `global` and `processEnv` diagnostic. They are off by default, and `stomme init` sets them.
@@ -284,7 +286,7 @@ For example, `effect-test-run` forbids shared `layer()` blocks and whole-service
 
 Read these topic guides with file_read:
 
-- Read [the structure guide](../shared/structure.md) when you add, move, or name code.
+- Read [the structure guide](../shared/structure.md) when you add, move, or name code, or add an import between modules.
 - Read [the documentation guide](../shared/documentation.md) when you add or change a document or an ADR.
 - Read [the testing guide](../shared/testing.md) when you place or write a test.
 - Read [the ratchet guide](../shared/ratchet.md) for weakened tests and recorded violations.
