@@ -18,6 +18,7 @@ one layer says so in its first sentence, and may name that layer's library.
 - [0013: Document decisions, not features](./0013-document-decisions.md)
 - [0014: Edit an ADR in place until its choice reverses](./0014-edit-adrs-in-place.md)
 - [0015: Keep shared decisions in stomme and project decisions in the project](./0015-shared-and-project-adrs.md)
+- [0047: Record one decision per ADR](./0047-one-decision-per-adr.md)
 
 ### Structure
 
@@ -78,7 +79,7 @@ Never reuse numbers.
 
 | ADR  | Title                                                    | Replaced by                                                                                                                                                   | Last commit |
 | ---- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| 0001 | Documentation scope and the ADR process                  | [0013](./0013-document-decisions.md), [0014](./0014-edit-adrs-in-place.md), [0015](./0015-shared-and-project-adrs.md)                                         | `92861069`  |
+| 0001 | Documentation scope and the ADR process                  | [0013](./0013-document-decisions.md), [0014](./0014-edit-adrs-in-place.md), [0015](./0015-shared-and-project-adrs.md), [0047](./0047-one-decision-per-adr.md) | `92861069`  |
 | 0002 | Capability modules with a project-owned import table     | [0016](./0016-module-import-table.md), [0017](./0017-check-module-boundaries.md), [0018](./0018-pure-modules.md), [0019](./0019-share-after-two-consumers.md) | `92861069`  |
 | 0003 | Owner folders, entry files, and file names               | [0020](./0020-module-folders.md), [0021](./0021-no-catch-all-files.md), [0022](./0022-owner-noun-file-names.md)                                               | `92861069`  |
 | 0004 | Shared roles, TypeScript, and framework layers           | [0023](./0023-shared-roles.md), [0024](./0024-typescript-only.md), [0025](./0025-unordered-layers.md), [0026](./0026-layer-default-mechanisms.md)             | `92861069`  |

@@ -2,7 +2,7 @@
 "@sqve/stomme": minor
 ---
 
-Replace the shared ADRs 0001 to 0012 with 34 short ADRs, numbered 0013 to 0046. Each new ADR records
+Replace the shared ADRs 0001 to 0012 with 35 short ADRs, numbered 0013 to 0047. Each new ADR records
 one decision. The ADR template in the shared ADRs and in the starter `docs/adr/` now has four
 sections: Context, Decision, Consequences and Alternatives considered. Its only metadata is Date and
 Status. The index lists the old ADRs in its Retired table.
@@ -15,7 +15,7 @@ Each old ADR and the new ADRs that replace it:
 
 | Old ADR | Title                                                    | New ADRs               |
 | ------- | -------------------------------------------------------- | ---------------------- |
-| 0001    | Documentation scope and the ADR process                  | 0013, 0014, 0015       |
+| 0001    | Documentation scope and the ADR process                  | 0013, 0014, 0015, 0047 |
 | 0002    | Capability modules with a project-owned import table     | 0016, 0017, 0018, 0019 |
 | 0003    | Owner folders, entry files, and file names               | 0020, 0021, 0022       |
 | 0004    | Shared roles, TypeScript, and framework layers           | 0023, 0024, 0025, 0026 |
