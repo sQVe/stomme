@@ -14,15 +14,15 @@ shows what a module touches.
 
 ## Decision
 
-A module names only the effects it uses, and its signature shows them. Code that uses an effect does
-not build that effect's production version. The [structure guide](../structure.md#narrow-effects)
-holds the rules for narrow effects, and the [testing guide](../testing.md#fakes-and-assertions)
-holds the rule for faking them in tests.
+A module names only the effects it uses. Its signature shows the effects that its mechanism
+represents as requirements. Code that uses an effect does not build that effect's production
+version. The [structure guide](../structure.md#narrow-effects) holds the rules for narrow effects,
+and the [testing guide](../testing.md#fakes-and-assertions) holds the rule for faking them in tests.
 
 ## Consequences
 
-A function signature shows which effects the function uses. Tests pass only the fakes a module uses.
-A module that needs a new effect must name it in its signature.
+A function signature shows the effects that its mechanism represents as requirements. Tests pass
+only the fakes a module uses. A module that needs a new effect must name it in its signature.
 
 ## Alternatives considered
 

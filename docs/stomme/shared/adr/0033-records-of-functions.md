@@ -5,15 +5,14 @@
 
 ## Context
 
-Some libraries provide side effects through their own typed mechanism. A project that uses one
-cannot also pass hand-written records without two styles for one job. A package that uses no such
-library still needs one plain way to pass effects.
+[ADR 0031](./0031-narrow-side-effects.md) asks that a module name only the side effects it uses.
+Plain TypeScript needs one way to pass those effects in, so that tests can replace them without
+global state.
 
 ## Decision
 
-By default, a module receives its side effects as a narrow record of functions. Each module declares
-its own record as an object type beside its code. The entry point builds the production functions,
-and tests pass fakes. Do not use service containers or interfaces with one implementation. A
+By default, a module receives its side effects as a narrow record of functions that it declares
+beside its own code. The entry point builds the production functions, and tests pass fakes. A
 selected layer may replace this default, as [ADR 0026](./0026-layer-default-mechanisms.md) allows.
 The
 [TypeScript guide](../../languages/typescript/guide.md#default-mechanisms-for-packages-that-do-not-import-effect)
@@ -21,9 +20,8 @@ holds the default mechanism.
 
 ## Consequences
 
-Tests pass only the fakes a module uses, and those fakes record calls for assertions after the
-action. Two consumers of the same effect declare similar records, and the entry point wires every
-record by hand.
+Fakes record calls, so a test asserts after the action. Two consumers of the same effect declare
+similar records, and the entry point wires every record by hand.
 
 ## Alternatives considered
 
@@ -31,7 +29,3 @@ When each effect has one production implementation, using adapter interfaces and
 by default adds an extra type with no choice.
 
 Direct calls with a mocking library make tests depend on global state, and pure modules gain I/O.
-
-Making this default the only mechanism for every project would not fit a library whose effects are
-already services. A project that uses one would have to wrap each service in a record, or write its
-own ADR to override this one.

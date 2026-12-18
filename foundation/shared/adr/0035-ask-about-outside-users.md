@@ -11,11 +11,9 @@ Deleting the old path on these surfaces breaks something outside the checkout.
 
 ## Decision
 
-Ask before choosing when something outside the repository may use the old surface. That covers a
-published package, API, or CLI; a user config file; or data an earlier version saved. A repository
-package with outside users still counts as published. A project decision that already settles
-compatibility needs no question. The
-[coding guide](../coding.md#drop-backwards-compatibility-by-default) holds the rules.
+Ask before choosing when something outside the repository may use the old surface. A project
+decision that already settles compatibility needs no question. The
+[coding guide](../coding.md#drop-backwards-compatibility-by-default) names the surfaces that count.
 
 ## Consequences
 

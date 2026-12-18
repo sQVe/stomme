@@ -12,10 +12,10 @@ current rule.
 ## Decision
 
 An ADR states the current decision. When its details change, edit the ADR in place, in the same
-change as the code. Write a new ADR only when the core choice reverses. The new ADR then states the
-whole current rule, so a reader never has to combine two ADRs. The old entry moves to the Retired
-table. The [documentation guide](../documentation.md#keeping-adrs-current) holds the rules for
-keeping ADRs current.
+change as the code. Replace the ADR only when its core choice reverses. The replacement is a new ADR
+that states the whole current rule, so a reader never has to combine two ADRs. The old entry moves
+to the Retired table. The [documentation guide](../documentation.md#keeping-adrs-current) holds the
+rules for keeping ADRs current.
 
 ## Consequences
 

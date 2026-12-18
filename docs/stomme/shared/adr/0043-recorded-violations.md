@@ -14,8 +14,11 @@ that identity, because one entry would hide every break of that rule in the file
 
 `stomme check` reads recorded breaks from `[[violations]]` entries in `stomme.toml`. Each entry has
 a path, a rule, and a key that names the specific break. The list may only shrink. A fixed break
-leaves a stale entry, and the check fails on it until the entry is removed. An entry added in a
-change fails too, as [ADR 0044](./0044-merge-base-comparison.md) says. The
+leaves a stale entry, and the check fails on it until the entry is removed. An entry that the target
+branch does not record fails too, so a change cannot record its own new break. The check reads the
+target as [ADR 0044](./0044-merge-base-comparison.md) says. It reads only the target's entries and
+does not validate the rest of its installation. When the target branch has no `stomme.toml`, the
+project is adopting the rules and may record its existing breaks. The
 [ratchet guide](../ratchet.md#recorded-violations) holds the entry format and the
 [stale entry](../ratchet.md#stale-entries) rules.
 

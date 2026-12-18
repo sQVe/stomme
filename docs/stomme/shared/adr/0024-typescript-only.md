@@ -15,8 +15,8 @@ may assume TypeScript.
 
 ## Consequences
 
-Shared rules and guides can use TypeScript terms and examples. A project in another language cannot
-use the guides or checks. Adding a language later needs a new decision.
+Shared rules and guides can use TypeScript terms and examples. A project in another language gets no
+language guide and no checks for its source code. Adding a language later needs a new decision.
 
 ## Alternatives considered
 

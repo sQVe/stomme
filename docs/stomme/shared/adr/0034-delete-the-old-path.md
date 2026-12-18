@@ -10,10 +10,9 @@ repository, these paths serve no one, and nobody removes them later.
 
 ## Decision
 
-When an interface changes, update its callers in the repository and delete the old path. Do not keep
-deprecated aliases, optional parameters for the old call shape, branches for old config keys, or
-re-exports of moved symbols. The
-[coding guide](../coding.md#drop-backwards-compatibility-by-default) holds the rules.
+When an interface changes, update its callers in the repository and delete the old path. The
+[coding guide](../coding.md#drop-backwards-compatibility-by-default) lists the old paths not to
+keep.
 
 ## Consequences
 

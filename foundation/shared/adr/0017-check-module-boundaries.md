@@ -12,7 +12,7 @@ checks stays only as strong as the next review.
 
 A check refuses any use that violates the import table. When the check reports a use, change the
 table or the module list instead of silencing the check. A project keeps a table only when its full
-check enforces it. A project that adopts the rules with existing violations records them as the
+check enforces it. A project that adopts the rules with existing violations may record them as the
 [ratchet guide](../ratchet.md#recorded-violations) says. The
 [structure guide](../structure.md#modules-and-the-table) holds the rules for the table.
 

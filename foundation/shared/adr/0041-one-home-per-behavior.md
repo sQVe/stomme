@@ -10,9 +10,9 @@ both. When every caller tests a shared module again, one change breaks many test
 
 ## Decision
 
-Every case of one decision lives in one decision table. An adapter test holds one case per outcome
-kind and its side effects. Test a shared module's behavior once, in that module, and not again
-through its callers. The [testing guide](../testing.md#one-home-per-behavior) holds the rules.
+Each behavior has one home in the tests. Test a shared module's behavior once, in that module, and
+not again through its callers. The [testing guide](../testing.md#one-home-per-behavior) holds the
+rules.
 
 ## Consequences
 

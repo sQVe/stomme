@@ -12,12 +12,10 @@ weaken the shared rules.
 
 ## Decision
 
-A layer only adds or narrows rules, with two exceptions. First, one selected layer may replace the
-default mechanisms of a language guide, in a package that imports that layer's package. Second, a
-layer may replace another layer's rule where that rule allows it. At most one selected layer
-replaces each default, and each rule has one owner and one ID. A replacement changes how a rule is
-met, never what it requires. The [structure guide](../structure.md#layers) holds the rules for
-layers.
+A layer only adds or narrows rules. The one exception is a selected layer that replaces the default
+mechanisms of a language guide, in a package that imports that layer's package. A replacement
+changes how a rule is met, never what it requires. The [structure guide](../structure.md#layers)
+holds the rules for layers, including when one layer may replace another layer's rule.
 
 ## Consequences
 

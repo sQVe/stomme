@@ -11,15 +11,14 @@ in it.
 
 ## Decision
 
-Do not add `types`, `utils`, `helpers`, or `common` files. Do not add a file that only re-exports,
-except a module's entry file. Do not split a module by kind of code, such as `types`, `handlers`,
-and `parsers`. Code lives with the owner it serves. The
-[structure guide](../structure.md#no-catch-all-files) holds the rules.
+Code lives with the owner it serves. Do not add catch-all files such as `types` or `utils`, and do
+not split a module by kind of code. The [structure guide](../structure.md#no-catch-all-files) holds
+the rules.
 
 ## Consequences
 
-A reader finds a feature by its noun, and parallel slices for different owners conflict less. One
-feature spans several small files, so a change opens more files.
+A reader finds code by its owner's noun, and parallel slices for different owners conflict less.
+Code with no clear owner needs one chosen before it lands.
 
 ## Alternatives considered
 
