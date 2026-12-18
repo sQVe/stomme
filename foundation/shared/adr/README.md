@@ -1,10 +1,9 @@
 # Shared architecture decision records
 
 These ADRs record the decisions that every project using stomme shares. Each ADR records one
-decision and why it matters. Give independently reversible choices separate records, even when they
-arise in the same discussion.
+decision and why it matters. Give separate records to choices you can reverse on their own, even when they come from the same discussion.
 
-A project keeps its own decisions in its own `docs/adr/`, numbered on their own. Shared ADR numbers
+A project keeps its decisions in `docs/adr/` with separate numbering. Shared ADR numbers
 do not follow a project's numbers.
 
 A shared ADR never names a project, a package, or a capability. Where a project must fill in a
@@ -72,7 +71,7 @@ one layer says so in its first sentence, and may name that layer's library.
    contains it. To read a retired ADR, run `git show <commit>:foundation/shared/adr/<file>` in the
    stomme repository.
 
-Numbers are never reused.
+Never reuse numbers.
 
 ## Retired
 

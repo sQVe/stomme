@@ -4,7 +4,7 @@
 **Status**: Accepted
 
 <!-- Record one decision per ADR. If you could reverse one choice and keep the
-other, split them. Keep it short enough to understand the choice and why in one reading. -->
+other, split them. Keep each ADR short enough to understand the choice and why in one reading. -->
 
 ## Context
 
@@ -20,4 +20,4 @@ other, split them. Keep it short enough to understand the choice and why in one 
 
 ## Alternatives considered
 
-<!-- What else could have worked? Why did we choose against it? -->
+<!-- What else could have worked? Why did we reject it? -->

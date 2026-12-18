@@ -1,7 +1,6 @@
 # Architecture decision records
 
-Each ADR records one decision and why it matters. Give independently reversible choices separate
-records, even when they arise in the same discussion.
+Each ADR records one decision and why it matters. Give separate records to choices you can reverse on their own, even when they come from the same discussion.
 
 ## Index
 

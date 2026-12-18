@@ -6,8 +6,7 @@
 ## Context
 
 A change that removes a behavior must delete its tests, so a deleted case is sometimes right. Its
-approval must be visible on the pull request and usable by a solo owner. The change must not be able to
-grant it to itself.
+approval must be visible on the pull request and usable by a solo owner. The change must not be able to grant approval to itself.
 
 ## Decision
 
@@ -24,8 +23,6 @@ can approve its deletions.
 
 ## Alternatives considered
 
-An approving pull request review is blocked for a solo owner, because GitHub forbids approving your own
-pull request, and reading reviews needs an API call and a token.
+A solo owner cannot use an approving pull request review, because GitHub forbids authors from approving their own pull requests. Reading reviews also needs an API call and a token.
 
-An approval in a workflow input or environment variable lets the change edit the workflow to approve
-itself, and `workflow_dispatch` inputs do not run on pull requests.
+An approval in a workflow input or environment variable lets the change edit the workflow to approve itself. `workflow_dispatch` workflows do not run on pull requests.
