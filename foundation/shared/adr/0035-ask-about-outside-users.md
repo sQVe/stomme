@@ -11,16 +11,17 @@ Deleting the old path on these surfaces breaks something outside the checkout.
 
 ## Decision
 
-Ask before choosing when something outside the repository may use the old surface: a published package,
-API, or CLI, a user config file, or data an earlier version saved. A repository package with outside
-users still counts as published. A project decision that already settles compatibility needs no
-question. The [coding guide](../coding.md#drop-backwards-compatibility-by-default) holds the rules.
+Ask before choosing when something outside the repository may use the old surface: a published
+package, API, or CLI, a user config file, or data an earlier version saved. A repository package
+with outside users still counts as published. A project decision that already settles compatibility
+needs no question. The [coding guide](../coding.md#drop-backwards-compatibility-by-default) holds
+the rules.
 
 ## Consequences
 
-Outside users are not broken silently, and the agent does not guess in either direction. Agents may ask
-about surfaces that have no outside users, such as internal caches. An instruction cannot stop an agent
-from claiming that an outside user might exist.
+Outside users are not broken silently, and the agent does not guess in either direction. Agents may
+ask about surfaces that have no outside users, such as internal caches. An instruction cannot stop
+an agent from claiming that an outside user might exist.
 
 ## Alternatives considered
 

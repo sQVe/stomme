@@ -15,10 +15,10 @@ Run outside tools with argument lists, never through a shell string. The
 
 ## Consequences
 
-Data cannot change the command. A caller cannot use shell features, such as a pipe, in one string, and
-must combine steps in code.
+Data cannot change the command. A caller cannot use shell features, such as a pipe, in one string,
+and must combine steps in code.
 
 ## Alternatives considered
 
-Building a shell string and escaping each argument works until one escape is missed. Then data changes
-the command.
+Building a shell string and escaping each argument works until one escape is missed. Then data
+changes the command.

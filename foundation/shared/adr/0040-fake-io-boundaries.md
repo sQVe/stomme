@@ -5,8 +5,8 @@
 
 ## Context
 
-A test that fakes a module instead of its boundary breaks when the module's internals change, even when
-its behavior does not. A test that reads a list of calls breaks when the call order changes.
+A test that fakes a module instead of its boundary breaks when the module's internals change, even
+when its behavior does not. A test that reads a list of calls breaks when the call order changes.
 
 ## Decision
 
@@ -16,10 +16,10 @@ service. They assert outcomes, and read a list of calls only when the call is th
 
 ## Consequences
 
-A change inside a module breaks only that module's tests, not the tests of its callers. Shared fakes replace private
-copies of the same boundary. Some tests set up more of the real module.
+A change inside a module breaks only that module's tests, not the tests of its callers. Shared fakes
+replace private copies of the same boundary. Some tests set up more of the real module.
 
 ## Alternatives considered
 
-Mocking each module's collaborators makes tests pin internal calls instead of behavior, so they break
-on every refactor.
+Mocking each module's collaborators makes tests pin internal calls instead of behavior, so they
+break on every refactor.

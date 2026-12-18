@@ -25,7 +25,8 @@ Consequences, and Alternatives considered.
 
 ## Keeping ADRs current
 
-- Record one decision per ADR. Give separate ADRs to choices you can reverse on their own, even when they come from one discussion.
+- Record one decision per ADR. Give separate ADRs to choices you can reverse on their own, even
+  when they come from one discussion.
 - Edit an ADR in place when its details change. When its choice reverses, write a new ADR that
   stands on its own. Delete the old file and add it to the Retired table.
 - The only status is Accepted. Merging the change approves it, so there is no Proposed stage.

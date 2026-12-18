@@ -5,10 +5,10 @@
 
 ## Context
 
-File names that mix word orders inside one module hide which file is the entry and which files belong
-together. A strict rule that puts the owner noun first in every name fixes mixed modules, but it
-makes some established names worse. A name such as `incompleteReport` becomes `reportIncomplete`, and
-a reader can no longer tell the owner from the name.
+File names that mix word orders inside one module hide which file is the entry and which files
+belong together. A strict rule that puts the owner noun first in every name fixes mixed modules, but
+it makes some established names worse. A name such as `incompleteReport` becomes `reportIncomplete`,
+and a reader can no longer tell the owner from the name.
 
 ## Decision
 

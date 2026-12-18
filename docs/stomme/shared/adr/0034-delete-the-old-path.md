@@ -5,9 +5,10 @@
 
 ## Context
 
-Agents add backwards compatibility without being asked: a deprecated alias next to a renamed function,
-an optional parameter for the old call shape, or a branch that still reads an old config key. When
-every caller is in the repository, these paths serve no one, and nobody removes them later.
+Agents add backwards compatibility without being asked: a deprecated alias next to a renamed
+function, an optional parameter for the old call shape, or a branch that still reads an old config
+key. When every caller is in the repository, these paths serve no one, and nobody removes them
+later.
 
 ## Decision
 
@@ -18,8 +19,8 @@ re-exports of moved symbols. The
 
 ## Consequences
 
-Internal renames leave no dead paths. A change breaks every user outside the repository unless the rule
-in [ADR 0035](./0035-ask-about-outside-users.md) applies.
+Internal renames leave no dead paths. A change breaks every user outside the repository unless the
+rule in [ADR 0035](./0035-ask-about-outside-users.md) applies.
 
 ## Alternatives considered
 

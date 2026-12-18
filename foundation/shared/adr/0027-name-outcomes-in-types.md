@@ -5,8 +5,8 @@
 
 ## Context
 
-Agents and scripts call project tools many times at once, and each call must fail in a way the caller
-can read. A hand-edited file can be broken, and the tool must keep running when it is.
+Agents and scripts call project tools many times at once, and each call must fail in a way the
+caller can read. A hand-edited file can be broken, and the tool must keep running when it is.
 
 ## Decision
 
@@ -16,8 +16,8 @@ counts as a branching caller. Turn an error into user text once, at the boundary
 
 ## Consequences
 
-A caller sees each outcome it must handle in the function's type. Results add code at every call that
-can fail.
+A caller sees each outcome it must handle in the function's type. Results add code at every call
+that can fail.
 
 ## Alternatives considered
 

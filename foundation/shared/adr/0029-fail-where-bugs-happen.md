@@ -11,8 +11,8 @@ caller may handle.
 
 ## Decision
 
-Fail where the bug happens, and never report a bug as an outcome that a caller branches on. Run checks
-for impossible states in every build, and never use them to check input. The
+Fail where the bug happens, and never report a bug as an outcome that a caller branches on. Run
+checks for impossible states in every build, and never use them to check input. The
 [coding guide](../coding.md#handle-failures) holds the rules.
 
 ## Consequences
@@ -24,5 +24,5 @@ A bug fails where it happens, in every build. Checks that run in release builds 
 Typed results for every failure, bugs included, spread checks for impossible states through every
 caller, and a bug would read like an expected outcome.
 
-Assertions that run only in debug builds let a broken state in a release build go on silently and fail
-later, far from its cause.
+Assertions that run only in debug builds let a broken state in a release build go on silently and
+fail later, far from its cause.

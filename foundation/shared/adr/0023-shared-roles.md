@@ -20,8 +20,9 @@ rely on it. Adding a role is a change to this ADR. Capability names stay with th
 ## Consequences
 
 Shared rules can say which roles may depend on which, and every project reads them the same way. A
-project with roles and no module rows still has its role directions checked. A project whose parts do
-not fit the five roles must map its paths to the closest ones, or leave a part outside every role.
+project with roles and no module rows still has its role directions checked. A project whose parts
+do not fit the five roles must map its paths to the closest ones, or leave a part outside every
+role.
 
 ## Alternatives considered
 

@@ -5,16 +5,16 @@
 
 ## Context
 
-A check that reads only the current tree cannot tell a new skip or a new recorded break from an old one.
-A baseline stored in the change can be edited in the same commit as the code it hides. The comparison
-needs a baseline outside the change, so the change cannot approve itself.
+A check that reads only the current tree cannot tell a new skip or a new recorded break from an old
+one. A baseline stored in the change can be edited in the same commit as the code it hides. The
+comparison needs a baseline outside the change, so the change cannot approve itself.
 
 ## Decision
 
 Checks that compare a change with a baseline read the baseline from the target branch, at the merge
 base of `HEAD` and the target ref. The recorded-violations check and the `weakened-test` check share
-one resolved target. A target that does not resolve fails the check, so an error never skips the check. The
-[ratchet guide](../ratchet.md#target-branch-resolution) holds the rules for the target.
+one resolved target. A target that does not resolve fails the check, so an error never skips the
+check. The [ratchet guide](../ratchet.md#target-branch-resolution) holds the rules for the target.
 
 ## Consequences
 

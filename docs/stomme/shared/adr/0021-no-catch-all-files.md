@@ -11,8 +11,8 @@ adds to it, so parallel branches conflict there, and a reader cannot tell who ow
 ## Decision
 
 Do not add `types`, `utils`, `helpers`, or `common` files. Do not add a file that only re-exports,
-except a module's entry file. Do not split a module by kind of code, such as `types`, `handlers`, and
-`parsers`. Code lives with the owner it serves. The
+except a module's entry file. Do not split a module by kind of code, such as `types`, `handlers`,
+and `parsers`. Code lives with the owner it serves. The
 [structure guide](../structure.md#no-catch-all-files) holds the rules.
 
 ## Consequences

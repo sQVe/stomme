@@ -18,8 +18,8 @@ check enforces it. A project that adopts the rules with existing violations reco
 
 ## Consequences
 
-The check refuses a wrong use at check time, so the structure does not rely on review. A project with
-existing violations carries a list until it removes them.
+The check refuses a wrong use at check time, so the structure does not rely on review. A project
+with existing violations carries a list until it removes them.
 
 ## Alternatives considered
 

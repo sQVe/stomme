@@ -2,11 +2,14 @@
 "@sqve/stomme": minor
 ---
 
-Replace the shared ADRs 0001 to 0012 with 34 short ADRs, numbered 0013 to 0046. Each new ADR
-records one decision. The ADR template in the shared ADRs and in the starter `docs/adr/` now has four sections: Context, Decision, Consequences and Alternatives considered. Its only metadata is Date and Status. The index lists the old ADRs in its Retired table.
+Replace the shared ADRs 0001 to 0012 with 34 short ADRs, numbered 0013 to 0046. Each new ADR records
+one decision. The ADR template in the shared ADRs and in the starter `docs/adr/` now has four
+sections: Context, Decision, Consequences and Alternatives considered. Its only metadata is Date and
+Status. The index lists the old ADRs in its Retired table.
 
 Links from a project to an old shared ADR file break. `stomme check` reports them under the
-`synced-link` rule. Point each link at the new file in `docs/stomme/shared/adr/`. `stomme check` does not check prose citations by number, such as "shared ADR 0008". Update them by hand.
+`synced-link` rule. Point each link at the new file in `docs/stomme/shared/adr/`. `stomme check`
+does not check prose citations by number, such as "shared ADR 0008". Update them by hand.
 
 Each old ADR and the new ADRs that replace it:
 

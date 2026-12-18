@@ -5,13 +5,13 @@
 
 ## Context
 
-Each language needs its own guide, checks, and examples. A shared rule written for a language that has
-no guide cannot be checked or followed the same way.
+Each language needs its own guide, checks, and examples. A shared rule written for a language that
+has no guide cannot be checked or followed the same way.
 
 ## Decision
 
-TypeScript is the only supported language. `stomme.toml` has no `language` field, and shared rules may
-assume TypeScript.
+TypeScript is the only supported language. `stomme.toml` has no `language` field, and shared rules
+may assume TypeScript.
 
 ## Consequences
 

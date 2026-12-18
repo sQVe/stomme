@@ -9,20 +9,20 @@ Projects run outside tools, read and write files, take locks, and read the clock
 without a network, an account, or a second machine, and a test of a refused action must show that no
 command ran and no file changed.
 
-A broad set of effects that every module can reach couples all modules, and a signature no longer shows
-what a module touches.
+A broad set of effects that every module can reach couples all modules, and a signature no longer
+shows what a module touches.
 
 ## Decision
 
 A module names only the effects it uses, and its signature shows them. Code that uses an effect does
-not build its production version. The [structure guide](../structure.md#narrow-effects) holds the rules
-for narrow effects, and the [testing guide](../testing.md#fakes-and-assertions) holds the rule for
-faking them in tests.
+not build its production version. The [structure guide](../structure.md#narrow-effects) holds the
+rules for narrow effects, and the [testing guide](../testing.md#fakes-and-assertions) holds the rule
+for faking them in tests.
 
 ## Consequences
 
-A function signature shows which effects the function uses. Tests pass only the fakes a module uses. A
-module that needs a new effect must name it in its signature.
+A function signature shows which effects the function uses. Tests pass only the fakes a module uses.
+A module that needs a new effect must name it in its signature.
 
 ## Alternatives considered
 
