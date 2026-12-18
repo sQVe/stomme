@@ -32,7 +32,7 @@ Apply these rules when you place, name, or write a test, a fake, or a fixture. T
   service. Replace only the effects a module uses. Pass fakes through the package's effect
   mechanism: the
   [default mechanisms](../languages/typescript/guide.md#default-mechanisms-for-packages-that-do-not-import-effect),
-  or the `effect` layer's services in a package that imports `effect`.
+  or the `effect` layer's services in a package that imports `effect` or an `effect/*` module.
 - Do not fake pure code, and do not add an interface only so a test can fake it.
 - Assert outcomes. Read a list of calls only when the call is the behavior.
 - Follow the [coding guide](./coding.md#write-tests-that-can-fail) when you assert a refusal or use

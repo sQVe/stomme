@@ -1,6 +1,9 @@
 // The on-demand guides that the managed AGENTS.md block and the OCR rule texts both link.
 export const topicGuides = [
-  { name: 'structure', use: 'when you add, move, or name code, or add an import between modules' },
+  {
+    name: 'structure',
+    use: 'when you add, move, or name code, add an import between modules, or edit the module table',
+  },
   { name: 'documentation', use: 'when you add or change a document or an ADR' },
   { name: 'testing', use: 'when you place or write a test' },
   { name: 'ratchet', use: 'for weakened tests and recorded violations' },

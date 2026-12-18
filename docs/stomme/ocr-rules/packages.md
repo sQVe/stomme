@@ -201,8 +201,8 @@ For example, `effect-test-run` forbids shared `layer()` blocks and whole-service
   `@effect/tsgo`.
   - Enable `@effect/language-service` in `tsconfig.json`. Turn `unstableApiUsage` off because
     version pins handle unstable APIs. Set `ignoreEffectSuggestionsInTscExitCode: false` so
-    suggestions fail CI, and leave `ignoreEffectWarningsInTscExitCode` unset or `false` so warnings
-    fail too.
+    suggestions fail CI. Leave `ignoreEffectErrorsInTscExitCode` and
+    `ignoreEffectWarningsInTscExitCode` unset or `false`, so errors and warnings fail too.
   - Set these diagnostics to `error`: `preferSchemaTaggedError`, `processEnv`, `globalConsole`,
     `globalDate`, `globalFetch`, `globalRandom`, `globalTimers`, and the `InEffect` form of each
     `global` and `processEnv` diagnostic. They are off by default, and `stomme init` sets them.
@@ -288,7 +288,7 @@ For example, `effect-test-run` forbids shared `layer()` blocks and whole-service
 
 Read these topic guides with file_read:
 
-- Read [the structure guide](../shared/structure.md) when you add, move, or name code, or add an import between modules.
+- Read [the structure guide](../shared/structure.md) when you add, move, or name code, add an import between modules, or edit the module table.
 - Read [the documentation guide](../shared/documentation.md) when you add or change a document or an ADR.
 - Read [the testing guide](../shared/testing.md) when you place or write a test.
 - Read [the ratchet guide](../shared/ratchet.md) for weakened tests and recorded violations.

@@ -85,7 +85,7 @@ unset, because GitHub sets it to an empty string on push and schedule runs.
 The check compares against the merge base of `HEAD` and the target ref. If the target ref does not
 resolve or shares no history with `HEAD`, `stomme check` reports one `weakened-test` problem and
 fails. That problem names the ref and asks the reader to fetch it. A `git` failure also fails the
-run with its cause, so the gate never skips on an error.
+run, so the gate never skips on an error.
 
 A folder outside a repository or a repository with no commits has no target, so both gates report
 nothing. In CI, fetch the target branch (`fetch-depth: 0` in `actions/checkout`). A project needs no

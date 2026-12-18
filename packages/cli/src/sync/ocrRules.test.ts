@@ -57,7 +57,7 @@ const foundation: Foundation = {
 const topicIntro = 'Read these topic guides with file_read:';
 
 const topicLinks = [
-  '- Read [the structure guide](../shared/structure.md) when you add, move, or name code, or add an import between modules.',
+  '- Read [the structure guide](../shared/structure.md) when you add, move, or name code, add an import between modules, or edit the module table.',
   '- Read [the documentation guide](../shared/documentation.md) when you add or change a document or an ADR.',
   '- Read [the testing guide](../shared/testing.md) when you place or write a test.',
   '- Read [the ratchet guide](../shared/ratchet.md) for weakened tests and recorded violations.',
