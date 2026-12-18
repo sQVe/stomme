@@ -173,14 +173,23 @@ export const rebaseMarkdownLinks = (source: string, from: string, to: string): s
   return marks + rebaseLinksInText(source.slice(marks.length), from, to);
 };
 
-// Returns undefined for a path that climbs above the folder it starts from.
+const namesFolder = /(?:^|\/)\.?$/u;
+
+// Returns undefined for a path that climbs above the folder it starts from, or that holds a
+// backslash, which Windows reads as a separator although a URL does not.
 export const resolveLink = (base: string, path: string): string | undefined => {
-  const resolved = posix.normalize(posix.join(base, path));
+  if (path.includes('\\')) {
+    return undefined;
+  }
+
+  const joined = posix.normalize(posix.join(base, path));
+  const resolved = namesFolder.test(path) && !joined.endsWith('/') ? `${joined}/` : joined;
 
   return resolved === '..' || resolved.startsWith('../') ? undefined : resolved;
 };
 
-const decodeAnchor = (anchor: string): string | undefined => {
+// An anchor that does not percent-decode names no heading.
+export const decodeAnchor = (anchor: string): string | undefined => {
   try {
     return decodeURIComponent(anchor);
   } catch (error) {
@@ -193,13 +202,6 @@ const decodeAnchor = (anchor: string): string | undefined => {
 };
 
 export const isMarkdown = (key: string): boolean => key.endsWith('.md');
-
-// An anchor that does not percent-decode names no heading.
-export const hasAnchor = (anchors: ReadonlySet<string>, anchor: string): boolean => {
-  const decoded = decodeAnchor(anchor);
-
-  return decoded !== undefined && anchors.has(decoded);
-};
 
 export const brokenLink = (files: readonly SyncedFile[]): BrokenLink | undefined => {
   const contents = new Map(files.map((file) => [file.key, file.content]));
@@ -234,7 +236,9 @@ export const brokenLink = (files: readonly SyncedFile[]): BrokenLink | undefined
         continue;
       }
 
-      if (!hasAnchor(anchorsOf(resolved, content), link.anchor)) {
+      const anchor = decodeAnchor(link.anchor);
+
+      if (anchor === undefined || !anchorsOf(resolved, content).has(anchor)) {
         return { path: file.key, target };
       }
     }

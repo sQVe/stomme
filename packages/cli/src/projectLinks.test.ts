@@ -104,6 +104,11 @@ it.effect.each([
     target: '../stomme/shared',
     keys: ['../stomme/shared'],
   },
+  {
+    name: 'a link that names an existing file as a folder',
+    target: '../stomme/shared/coding.md/.',
+    keys: ['../stomme/shared/coding.md/.'],
+  },
 ])('checkProjectLinks decides $name', ({ target, keys }) =>
   Effect.gen(function* () {
     const problems = yield* check({

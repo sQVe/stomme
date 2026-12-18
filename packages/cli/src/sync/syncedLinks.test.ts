@@ -1,9 +1,20 @@
 import { expect, it } from 'vitest';
 
-import { brokenLink, linkTargets, rebaseMarkdownLinks } from './syncedLinks.ts';
+import { brokenLink, linkTargets, rebaseMarkdownLinks, resolveLink } from './syncedLinks.ts';
 
 const files = (entries: Readonly<Record<string, string>>) =>
   Object.entries(entries).map(([key, content]) => ({ key, content }));
+
+it.each([
+  { name: 'a backslash, which Windows reads as a separator', path: 'docs/stomme/..\\..\\x.md' },
+  { name: 'a climb above its base', path: '../x.md' },
+])('resolveLink rejects a path with $name', ({ path }) => {
+  expect(resolveLink('', path)).toBeUndefined();
+});
+
+it('resolveLink keeps a trailing `/.`, so the path still names a folder', () => {
+  expect(resolveLink('docs', 'stomme/coding.md/.')).toBe('docs/stomme/coding.md/');
+});
 
 it('brokenLink accepts relative links between files in the set', () => {
   const set = files({

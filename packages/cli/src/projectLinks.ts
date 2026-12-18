@@ -8,7 +8,7 @@ import { pathKind } from './pathKind.ts';
 import type { Problem } from './problem.ts';
 import { isInsideFolder } from './projectPath.ts';
 import {
-  hasAnchor,
+  decodeAnchor,
   headingAnchors,
   isMarkdown,
   markdownLinks,
@@ -26,6 +26,7 @@ const linkFault = Effect.fn('linkFault')(function* (
   root: string,
   path: string,
   target: string,
+  anchorsByPath: Map<string, Set<string>>,
 ): Effect.fn.Return<string | undefined, PlatformError.PlatformError, FileSystem.FileSystem> {
   const link = relativeLink(target);
 
@@ -53,14 +54,28 @@ const linkFault = Effect.fn('linkFault')(function* (
     return undefined;
   }
 
-  const fileSystem = yield* FileSystem.FileSystem;
-  const text = yield* fileSystem.readFileString(join(root, resolved));
+  const anchor = decodeAnchor(link.anchor);
+  const fault = `links to \`${link.path}\`, which has no heading for \`#${link.anchor}\``;
 
-  if (hasAnchor(headingAnchors(text), link.anchor)) {
+  if (anchor === undefined) {
+    return fault;
+  }
+
+  let anchors = anchorsByPath.get(resolved);
+
+  if (anchors === undefined) {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const text = yield* fileSystem.readFileString(join(root, resolved));
+
+    anchors = headingAnchors(text);
+    anchorsByPath.set(resolved, anchors);
+  }
+
+  if (anchors.has(anchor)) {
     return undefined;
   }
 
-  return `links to \`${link.path}\`, which has no heading for \`#${link.anchor}\``;
+  return fault;
 });
 
 export const checkProjectLinks = Effect.fn('checkProjectLinks')(function* (
@@ -69,12 +84,13 @@ export const checkProjectLinks = Effect.fn('checkProjectLinks')(function* (
 ): Effect.fn.Return<Problem[], PlatformError.PlatformError, FileSystem.FileSystem> {
   const fileSystem = yield* FileSystem.FileSystem;
   const problems: Problem[] = [];
+  const anchorsByPath = new Map<string, Set<string>>();
 
   for (const path of files.filter((file) => isProjectMarkdown(file))) {
     const text = yield* fileSystem.readFileString(join(root, path));
 
     for (const { target, line } of markdownLinks(text)) {
-      const message = yield* linkFault(root, path, target);
+      const message = yield* linkFault(root, path, target, anchorsByPath);
 
       if (message !== undefined) {
         problems.push({ rule: 'synced-link', path, line, key: target, message });
