@@ -49,7 +49,7 @@ it('parseConfig preserves the full-check command and each argument', () => {
 });
 
 it('parseConfig reads the layers, roles, violations, and extra documents', () => {
-  const config = validConfig(`${minimalConfigText}layers = ["react", "pi"]
+  const config = validConfig(`${minimalConfigText}layers = ["react", "effect"]
 
 [roles]
 core = "src/core"
@@ -78,7 +78,7 @@ open = true
 
   expect(config).toEqual({
     fullCheck: ['pnpm', 'run', 'check'],
-    layers: ['pi', 'react'],
+    layers: ['effect', 'react'],
     roles: { core: 'src/core', cli: 'src/cli' },
     violations: [{ path: 'src', rule: 'role-path', key: 'cli:src' }],
     extraDocs: ['docs/vision.md'],
@@ -293,7 +293,7 @@ it('parseConfig reports a violation that is recorded twice', () => {
 
 it.each([
   { name: 'an unknown layer', layers: '["react", "vue"]', named: '`vue`' },
-  { name: 'a layer listed twice', layers: '["pi", "pi"]', named: '`pi`' },
+  { name: 'a layer listed twice', layers: '["effect", "effect"]', named: '`effect`' },
 ])('parseConfig reports $name, naming the layer', ({ layers, named }) => {
   const found = reasons(`${minimalConfigText}layers = ${layers}\n`);
 

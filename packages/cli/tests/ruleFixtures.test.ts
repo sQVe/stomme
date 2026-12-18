@@ -93,7 +93,7 @@ const usesUnlistedFramework = (root: string) =>
   Effect.flatMap(FileSystem.FileSystem, (fileSystem) =>
     Effect.map(
       fileSystem.readFileString(join(root, 'package.json')),
-      (text) => layerUseProblems([], text, []).length > 0,
+      (text) => layerUseProblems([], text).length > 0,
     ),
   );
 

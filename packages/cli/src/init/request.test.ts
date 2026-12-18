@@ -15,9 +15,9 @@ const refusalOf = (commandArguments: readonly string[]) => {
 };
 
 it('parseInitArguments reads the flags in any order and sorts the layers', () => {
-  const request = requestOf(['--layers', 'react,herdr', '--name', 'demo-2']);
+  const request = requestOf(['--layers', 'react,effect', '--name', 'demo-2']);
 
-  expect(request).toEqual({ name: 'demo-2', layers: ['herdr', 'react'] });
+  expect(request).toEqual({ name: 'demo-2', layers: ['effect', 'react'] });
 });
 
 it.each([
@@ -37,7 +37,7 @@ it.each(['--roles', '--language', 'demo'])(
 );
 
 it('parseInitArguments refuses a flag that is listed twice', () => {
-  const refusal = refusalOf(['--name', 'demo', '--layers', 'pi', '--layers', 'react']);
+  const refusal = refusalOf(['--name', 'demo', '--layers', 'effect', '--layers', 'react']);
 
   expect(refusal).toEqual({ reason: 'repeated-flag', flag: '--layers' });
 });
@@ -49,7 +49,7 @@ it('parseInitArguments refuses a flag without a value', () => {
 });
 
 it('parseInitArguments refuses a request without a name', () => {
-  const refusal = refusalOf(['--layers', 'pi']);
+  const refusal = refusalOf(['--layers', 'effect']);
 
   expect(refusal).toEqual({ reason: 'missing-flag', flag: '--name' });
 });
@@ -70,9 +70,9 @@ it('parseInitArguments accepts a name of 214 characters and refuses a longer one
 });
 
 it.each([
-  { name: 'an unknown layer', layers: 'pi,vue' },
-  { name: 'a layer that is listed twice', layers: 'pi,pi' },
-  { name: 'an empty layer name', layers: 'pi,' },
+  { name: 'an unknown layer', layers: 'effect,vue' },
+  { name: 'a layer that is listed twice', layers: 'effect,effect' },
+  { name: 'an empty layer name', layers: 'effect,' },
 ])('parseInitArguments refuses $name', ({ layers }) => {
   const refusal = refusalOf(['--name', 'demo', '--layers', layers]);
 

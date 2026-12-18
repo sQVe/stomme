@@ -8,7 +8,7 @@ const digest = 'a'.repeat(64);
 const record: SyncRecord = {
   version: '0.3.0',
   agents: 'b'.repeat(64),
-  files: { 'shared/coding.md': digest, 'layers/pi/guide.md': 'c'.repeat(64) },
+  files: { 'shared/coding.md': digest, 'layers/effect/guide.md': 'c'.repeat(64) },
 };
 
 it('parseRecord reads what renderRecord writes', () => {
@@ -19,7 +19,7 @@ it('renderRecord writes the files in path order and leaves out a missing agents 
   const text = renderRecord({ version: '0.3.0', agents: undefined, files: record.files });
 
   expect(text).not.toContain('agents');
-  expect(text.indexOf('layers/pi/guide.md')).toBeLessThan(text.indexOf('shared/coding.md'));
+  expect(text.indexOf('layers/effect/guide.md')).toBeLessThan(text.indexOf('shared/coding.md'));
 });
 
 it('contentHash is the SHA-256 of the text in lowercase hex', () => {

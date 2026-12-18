@@ -69,9 +69,7 @@ const substitute = (text: string, placeholders: Placeholders) =>
   );
 
 const substituteEntries = (entries: Readonly<Record<string, string>>, placeholders: Placeholders) =>
-  Object.entries(entries).map(
-    ([path, text]) => [substitute(path, placeholders), substitute(text, placeholders)] as const,
-  );
+  Object.entries(entries).map(([path, text]) => [path, substitute(text, placeholders)] as const);
 
 const substituteSource = ({ owner, files, merges }: StarterSource, placeholders: Placeholders) => ({
   owner,

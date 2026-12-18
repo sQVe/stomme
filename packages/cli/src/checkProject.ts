@@ -98,8 +98,7 @@ export const checkProject = Effect.fn('checkProject')(function* (
   const files = yield* readSourceFiles(root);
   const fileNameProblems = yield* checkFileNames(root, files, config?.layers ?? []);
 
-  const layerUseProblems =
-    config === undefined ? [] : yield* checkLayerUse(root, files, config.layers);
+  const layerUseProblems = config === undefined ? [] : yield* checkLayerUse(root, config.layers);
 
   const moduleRowProblems = config === undefined ? [] : yield* checkModules(root, config.modules);
 

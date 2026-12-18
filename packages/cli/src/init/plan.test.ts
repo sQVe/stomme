@@ -27,11 +27,11 @@ const refusalOf = (sources: readonly StarterSource[]) => {
 };
 
 it('planInit writes a stomme.toml with the full check and the selected layers', () => {
-  const config = parseConfig(filesOf(['herdr', 'pi'], [])['stomme.toml'] ?? '');
+  const config = parseConfig(filesOf(['effect', 'react'], [])['stomme.toml'] ?? '');
 
   expect(config).toMatchObject({
     kind: 'valid',
-    config: { fullCheck: ['pnpm', 'run', 'check'], layers: ['herdr', 'pi'], roles: {} },
+    config: { fullCheck: ['pnpm', 'run', 'check'], layers: ['effect', 'react'], roles: {} },
   });
 });
 
@@ -42,23 +42,22 @@ it('planInit leaves the layers key out of stomme.toml when no layer is selected'
   expect(parseConfig(text)).toMatchObject({ kind: 'valid', config: { layers: [] } });
 });
 
-it('planInit replaces the name, the version and the commit in every path and text', () => {
+it('planInit replaces the name, the version and the commit in every text', () => {
   const files = filesOf(
     [],
     [
       source(
         'common',
         {
-          'mods/{{name}}/pin.yml':
-            'uses: workflow@{{commit}} # v{{version}} for {{name}}, {{name}}',
+          '.github/pin.yml': 'uses: workflow@{{commit}} # v{{version}} for {{name}}, {{name}}',
         },
-        { '{{name}}.json': '{ "{{name}}": "{{version}}" }' },
+        { 'config.json': '{ "{{name}}": "{{version}}" }' },
       ),
     ],
   );
 
-  expect(files['mods/demo/pin.yml']).toBe(`uses: workflow@${commit} # v1.2.3 for demo, demo`);
-  expect(JSON.parse(files['demo.json'] ?? 'null')).toEqual({ demo: '1.2.3' });
+  expect(files['.github/pin.yml']).toBe(`uses: workflow@${commit} # v1.2.3 for demo, demo`);
+  expect(JSON.parse(files['config.json'] ?? 'null')).toEqual({ demo: '1.2.3' });
 });
 
 it('planInit includes the effectUi preset placeholders only when effect-ui is selected', () => {
@@ -92,14 +91,14 @@ it('planInit merges the fragments that several sources give one target', () => {
 it('planInit refuses two sources that own one file, even with equal text', () => {
   const refusal = refusalOf([
     source('typescript', { 'src/main.ts': 'same' }),
-    source('pi', { 'src/main.ts': 'same' }),
+    source('effect', { 'src/main.ts': 'same' }),
   ]);
 
   expect(refusal).toEqual({
     reason: 'owner-clash',
     path: 'src/main.ts',
     first: 'typescript',
-    second: 'pi',
+    second: 'effect',
   });
 });
 
@@ -126,7 +125,7 @@ it('planInit refuses a merge target that another source owns as a whole file', (
 it('planInit refuses fragments that set one key to different values', () => {
   const refusal = refusalOf([
     source('typescript', {}, { 'package.json': '{ "scripts": { "check": "one" } }' }),
-    source('herdr', {}, { 'package.json': '{ "scripts": { "check": "two" } }' }),
+    source('react', {}, { 'package.json': '{ "scripts": { "check": "two" } }' }),
   ]);
 
   expect(refusal).toEqual({
@@ -134,6 +133,6 @@ it('planInit refuses fragments that set one key to different values', () => {
     path: 'package.json',
     key: 'scripts.check',
     first: 'typescript',
-    second: 'herdr',
+    second: 'react',
   });
 });

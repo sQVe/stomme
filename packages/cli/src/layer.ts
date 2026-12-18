@@ -1,10 +1,4 @@
-// What shows that a project uses a layer's framework.
-export type LayerDetection =
-  | { readonly kind: 'dependency'; readonly name: string }
-  | { readonly kind: 'field'; readonly name: string }
-  | { readonly kind: 'filesTogether'; readonly manifest: string; readonly entry: string };
-
-export const layers = ['effect', 'effect-ui', 'herdr', 'pi', 'react'] as const;
+export const layers = ['effect', 'effect-ui', 'react'] as const;
 
 export type LayerName = (typeof layers)[number];
 
@@ -12,34 +6,27 @@ export type LayerName = (typeof layers)[number];
 export const layerRequires: Readonly<Record<LayerName, readonly LayerName[]>> = {
   effect: [],
   'effect-ui': ['effect'],
-  herdr: [],
-  pi: [],
   react: [],
 };
 
-// `effect-ui` has no detection of its own: it builds on `effect`, which its layer requires.
-export const layerDetections: Readonly<Record<LayerName, LayerDetection | undefined>> = {
-  effect: { kind: 'dependency', name: 'effect' },
+// The dependency that shows a project uses a layer's framework. `effect-ui` has no detection of its
+// own: it builds on `effect`, which its layer requires.
+export const layerDependencies: Readonly<Record<LayerName, string | undefined>> = {
+  effect: 'effect',
   'effect-ui': undefined,
-  herdr: { kind: 'filesTogether', manifest: 'mod.json', entry: 'main.ts' },
-  pi: { kind: 'field', name: 'pi' },
-  react: { kind: 'dependency', name: 'react' },
+  react: 'react',
 };
 
 // A layer that names its components in PascalCase lists the extensions of those component files.
 const pascalComponentExtensions: Readonly<Record<LayerName, readonly string[]>> = {
   effect: [],
   'effect-ui': ['.ts'],
-  herdr: [],
-  pi: [],
   react: ['.tsx'],
 };
 
 const layerLabels: Readonly<Record<LayerName, string>> = {
   effect: 'Effect',
   'effect-ui': 'Effect UI',
-  herdr: 'Herdr',
-  pi: 'Pi',
   react: 'React',
 };
 
@@ -47,8 +34,6 @@ const layerLabels: Readonly<Record<LayerName, string>> = {
 const addedLintPresets: Readonly<Record<LayerName, readonly string[]>> = {
   effect: [],
   'effect-ui': ['effectUi'],
-  herdr: [],
-  pi: [],
   react: [],
 };
 

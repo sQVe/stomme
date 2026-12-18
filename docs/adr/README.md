@@ -35,7 +35,6 @@ the commit in its row.
 - [0005: Separate languages, framework layers, and roles](./0005-languages-and-layers.md)
 - [0013: Publish a pinned guide bundle for consumers without a project](./0013-consumer-guides.md)
 - [0014: Compose new projects from owned starter files](./0014-starter-files.md)
-- [0015: Generate Herdr declarations from a pinned herdr-app](./0015-herdr-declarations-and-pin.md)
 
 ### Project and toolchain
 
@@ -65,3 +64,4 @@ the commit in its row.
 | 0001 | Documentation scope | [Shared ADR 0001](../stomme/shared/adr/0001-documentation-scope.md) | `a9ab5247` |
 | 0004 | A Rust coding guide adapts Tau's coding rules | None | `e327995` |
 | 0006 | Check the shared Rust lint policy as a floor | None | `e327995` |
+| 0015 | Generate Herdr declarations from a pinned herdr-app | None | `2ce19236` |

@@ -38,9 +38,10 @@ const foundation: Foundation = {
   ],
   typescriptGuide: { key: 'languages/typescript/guide.md', content: 'TypeScript rules.\n' },
   layerGuides: {
-    pi: {
-      key: 'layers/pi/guide.md',
-      content: 'Pi rules.\n\n- `pi-session`: Own the session. <!-- role:app -->\n- Keep names.\n',
+    effect: {
+      key: 'layers/effect/guide.md',
+      content:
+        'Effect rules.\n\n- `effect-session`: Own the session. <!-- role:app -->\n- Keep names.\n',
     },
     react: {
       key: 'layers/react/guide.md',
@@ -100,8 +101,8 @@ it('renderOcrRules makes copied guide links relative to each rule file', () => {
     ].join('\n'),
   };
 
-  const pi = {
-    key: 'layers/pi/guide.md',
+  const effect = {
+    key: 'layers/effect/guide.md',
     content: '- Read the [rules](../../shared/rules.md). <!-- role:app -->\n',
   };
 
@@ -114,8 +115,8 @@ it('renderOcrRules makes copied guide links relative to each rule file', () => {
   };
 
   const shared = [adr, ...foundation.shared.filter(({ key }) => key !== adr.key)];
-  const sources = { ...foundation, shared, typescriptGuide, layerGuides: { pi } };
-  const selection = { layers: ['pi'], roles: { app: 'src/app' } };
+  const sources = { ...foundation, shared, typescriptGuide, layerGuides: { effect } };
+  const selection = { layers: ['effect'], roles: { app: 'src/app' } };
 
   const project = projectRules({
     rules: [{ name: 'packages', path: 'packages/**', rule: 'Rule.' }],
@@ -203,23 +204,26 @@ it('renderOcrRules lists each project include pattern once, before the test patt
 
 it('renderOcrRules adds the selected layer guides, in order, to every entry', () => {
   const project = projectRules({ rules: [{ name: 'web', path: 'src/**', rule: 'Own text.' }] });
-  const files = renderOcrRules(foundation, { layers: ['pi', 'react'], roles: {} }, project);
+  const files = renderOcrRules(foundation, { layers: ['effect', 'react'], roles: {} }, project);
 
   for (const key of ['ocr-rules/web.md', 'ocr-rules/typescript.md']) {
     const text = contentOf(files, key);
     const typescript = text.indexOf('File: docs/stomme/languages/typescript/guide.md');
-    const pi = text.indexOf('File: docs/stomme/layers/pi/guide.md\n\nPi rules.');
+    const effect = text.indexOf('File: docs/stomme/layers/effect/guide.md\n\nEffect rules.');
     const react = text.indexOf('File: docs/stomme/layers/react/guide.md\n\nReact rules.');
 
-    expect([typescript, pi, react]).toEqual([typescript, pi, react].toSorted((a, b) => a - b));
+    expect([typescript, effect, react]).toEqual(
+      [typescript, effect, react].toSorted((a, b) => a - b),
+    );
+
     expect(typescript).toBeGreaterThan(-1);
   }
 });
 
 it('renderOcrRules leaves out the guide of a layer the project does not select', () => {
-  const text = languageText(['pi'], {});
+  const text = languageText(['effect'], {});
 
-  expect(text).toContain('File: docs/stomme/layers/pi/guide.md');
+  expect(text).toContain('File: docs/stomme/layers/effect/guide.md');
   expect(text).not.toContain('layers/react');
   expect(text).not.toContain('React rules.');
 });
@@ -251,25 +255,28 @@ it('renderOcrRules adds no clause for a role name outside the closed list', () =
 });
 
 it('renderOcrRules moves a marked layer rule from the guide text into the clause of its role', () => {
-  const text = languageText(['pi', 'react'], { app: 'src/app', kit: 'src/kit' });
+  const text = languageText(['effect', 'react'], { app: 'src/app', kit: 'src/kit' });
 
   expect(clauseOf(text, 'src/app/')).toBe(
-    'src/app/, apply: `app` is the graphical entry point.\n\n`pi-session`: Own the session.',
+    'src/app/, apply: `app` is the graphical entry point.\n\n`effect-session`: Own the session.',
   );
 
   expect(clauseOf(text, 'src/kit/')).toBe(
     'src/kit/, apply: `kit` holds building blocks.\n\n`react-kit`: Wrap components.',
   );
 
-  expect(text.split('`pi-session`')).toHaveLength(2);
-  expect(text).toContain('Pi rules.\n\n- Keep names.\n\nFile: docs/stomme/layers/react/guide.md');
+  expect(text.split('`effect-session`')).toHaveLength(2);
+
+  expect(text).toContain(
+    'Effect rules.\n\n- Keep names.\n\nFile: docs/stomme/layers/react/guide.md',
+  );
 });
 
 it('renderOcrRules leaves a marked layer rule out when its role is not declared', () => {
-  const text = languageText(['pi', 'react'], { kit: 'src/kit' });
+  const text = languageText(['effect', 'react'], { kit: 'src/kit' });
 
   expect(text).toContain('`react-kit`');
-  expect(text).not.toContain('`pi-session`');
+  expect(text).not.toContain('`effect-session`');
 });
 
 it('renderOcrRules takes role text only from the layers the project selects', () => {

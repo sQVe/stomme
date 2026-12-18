@@ -97,11 +97,11 @@ it('mergeFragments merges two equal values at one key', () => {
 it('mergeFragments merges TOML tables and writes the keys sorted', () => {
   const text = textOf('mise.toml', [
     '[tools]\nnode = "24"\n',
-    '[tools]\nbun = "1.4.2"\n\n[tools.herdr]\nos = ["linux"]\nsize = 3\n',
+    '[tools]\nbun = "1.4.2"\n\n[tools.example]\nos = ["linux"]\nsize = 3\n',
   ]);
 
   expect(parseToml(text ?? '')).toEqual({
-    tools: { bun: '1.4.2', herdr: { os: ['linux'], size: 3 }, node: '24' },
+    tools: { bun: '1.4.2', example: { os: ['linux'], size: 3 }, node: '24' },
   });
 
   expect(text?.indexOf('bun =')).toBeLessThan(text?.indexOf('node =') ?? 0);

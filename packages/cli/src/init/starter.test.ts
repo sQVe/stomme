@@ -13,11 +13,11 @@ const smallFoundation = {
   'languages/typescript/guide.md': 'guide',
   'languages/typescript/skeleton/files/src/main.ts': 'main',
   'languages/typescript/skeleton/merge/package.json': '{}',
-  'layers/pi/guide.md': 'pi guide',
-  'layers/pi/skeleton/files/src/piExtension.ts': 'pi',
-  'layers/pi/skeleton/merge/package.json': '{ "pi": {} }',
+  'layers/react/guide.md': 'react guide',
   'layers/react/skeleton/files/src/App.tsx': 'react',
-  'layers/herdr/skeleton/merge/mise.toml': '[tools]',
+  'layers/react/skeleton/merge/package.json': '{ "dependencies": {} }',
+  'layers/effect-ui/skeleton/files/src/view.ts': 'view',
+  'layers/effect/skeleton/merge/tsconfig.json': '{}',
 };
 
 const readSmall = (selected: readonly string[]) =>
@@ -27,7 +27,7 @@ it.effect(
   'readStarters reads the common, TypeScript and selected layer starters in that order',
   () =>
     Effect.gen(function* () {
-      const starters = yield* readSmall(['herdr', 'pi']);
+      const starters = yield* readSmall(['effect', 'react']);
 
       expect(starters).toEqual([
         {
@@ -40,11 +40,11 @@ it.effect(
           files: { 'src/main.ts': 'main' },
           merges: { 'package.json': '{}' },
         },
-        { owner: 'herdr', files: {}, merges: { 'mise.toml': '[tools]' } },
+        { owner: 'effect', files: {}, merges: { 'tsconfig.json': '{}' } },
         {
-          owner: 'pi',
-          files: { 'src/piExtension.ts': 'pi' },
-          merges: { 'package.json': '{ "pi": {} }' },
+          owner: 'react',
+          files: { 'src/App.tsx': 'react' },
+          merges: { 'package.json': '{ "dependencies": {} }' },
         },
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),

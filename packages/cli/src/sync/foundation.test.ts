@@ -21,8 +21,8 @@ const smallFoundation = {
   'shared/coding.md': 'coding',
   'shared/adr/0001-scope.md': 'scope',
   'languages/typescript/guide.md': 'typescript',
-  'layers/pi/guide.md': 'pi',
-  'layers/pi/layer.toml': 'requires = []',
+  'layers/effect/guide.md': 'effect',
+  'layers/effect/layer.toml': 'requires = []',
   'layers/react/guide.md': 'react',
   'layers/react/skeleton/package.json': '{}',
 };
@@ -35,9 +35,9 @@ it.effect(
     Effect.gen(function* () {
       const foundation = yield* readSmall();
 
-      expect(keys(syncedSet(foundation, ['pi']))).toEqual([
+      expect(keys(syncedSet(foundation, ['effect']))).toEqual([
         'languages/typescript/guide.md',
-        'layers/pi/guide.md',
+        'layers/effect/guide.md',
         'shared/adr/0001-scope.md',
         'shared/coding.md',
       ]);
@@ -50,7 +50,7 @@ it.effect('bundleSet holds every layer guide and no other layer file', () =>
 
     expect(keys(bundleSet(foundation))).toEqual([
       'languages/typescript/guide.md',
-      'layers/pi/guide.md',
+      'layers/effect/guide.md',
       'layers/react/guide.md',
       'shared/adr/0001-scope.md',
       'shared/coding.md',

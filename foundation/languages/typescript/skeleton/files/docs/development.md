@@ -49,9 +49,7 @@ The check runs these steps in order and stops at the first step that fails:
 2. `stomme-style`
 3. `vp fmt --check`
 4. `vp test`
-5. `pnpm run --if-present "/^check:layer:/"`: the checks that layers add as `check:layer:<layer>`
-   scripts
-6. `stomme check`
+5. `stomme check`
 
 Once the project has a commit, `stomme check` compares it with a target branch. The default is
 `refs/remotes/origin/main`, or the pull request's base branch on `origin` in GitHub Actions. Without

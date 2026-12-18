@@ -31,7 +31,7 @@ Each source owns one `skeleton/` folder next to the shared material it belongs t
 
 A skeleton holds `files/`, whose files keep their project-relative path, and `merge/`, whose files
 are fragments of a shared target at the same path. `{{name}}`, `{{version}}`, and `{{commit}}` are
-replaced in every path and text, and `{{styleImports}}` and `{{lintPresets}}` append any lint
+replaced in every text, and `{{styleImports}}` and `{{lintPresets}}` append any lint
 presets added by selected layers to TypeScript's single `vite.config.ts`. `{{commit}}` is the
 release commit, so a starter can pin a shared workflow by commit as
 [ADR 0016](./0016-pin-the-sync-workflow-by-release-commit.md) records. A release carries its
@@ -68,11 +68,7 @@ and plans every file before the first write, so an invalid request writes nothin
 
 `stomme init` sets `full_check = ["pnpm", "run", "check"]` in `stomme.toml`, as
 [ADR 0019](./0019-full-check-in-stomme-config.md) describes. The starter's check runs
-`stomme check`, so a new project fails on drift from its first commit. It runs each
-`check:layer:<layer>` script after the tests and before `stomme check`. A layer adds a check this
-way because merge refuses a second value for `scripts.check`, so no layer can extend the
-language's check script itself. Each layer uses its own key, such as `check:layer:herdr`, and pnpm
-runs every matching script, fails when one fails, and passes when none match.
+`stomme check`, so a new project fails on drift from its first commit.
 
 ## Consequences
 
