@@ -48,16 +48,26 @@ it.effect('stomme sync can read the OCR rules of stomme itself', () =>
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+const defaultMechanismsHeading = '## Default mechanisms for packages that do not import `effect`';
+
+const defaultMechanisms = (guide: string) => {
+  const start = guide.indexOf(defaultMechanismsHeading);
+  const end = guide.indexOf('\n## ', start + 1);
+
+  const sectionEnd = end === -1 ? undefined : end;
+
+  return guide.slice(start, sectionEnd).trim();
+};
+
 it.effect(
   'the foundation gives every role a clause and quotes the guides in the OCR rule text',
   () =>
     Effect.gen(function* () {
       const everyRole = Object.fromEntries(roles.map((role) => [role, `packages/${role}`]));
 
-      const files = yield* Effect.map(
-        readFoundation(join(repositoryRoot, 'foundation')),
-        (foundation) => renderOcrRules(foundation, { layers, roles: everyRole }, undefined),
-      );
+      const foundation = yield* readFoundation(join(repositoryRoot, 'foundation'));
+      const files = renderOcrRules(foundation, { layers, roles: everyRole }, undefined);
+      const defaults = defaultMechanisms(foundation.typescriptGuide.content);
 
       const text = files.find((file) => file.key === 'ocr-rules/typescript.md')?.content ?? '';
 
@@ -71,10 +81,9 @@ it.effect(
         '`kit` holds reusable UI',
         '`app` is the graphical entry point.',
         '`cli` is the command line entry point.',
-        'Throw where a bug happens.',
-        'Do not use service containers or interfaces with one implementation.',
-        ...['Structure', 'Documentation', 'Testing', 'Ratchet', 'Compatibility'].map(
-          (topic) => `- [${topic} guide](../shared/${topic.toLowerCase()}.md): `,
+        defaults,
+        ...['structure', 'documentation', 'testing', 'ratchet', 'compatibility'].map(
+          (topic) => `- Read [the ${topic} guide](../shared/${topic}.md) `,
         ),
       ];
 
@@ -82,6 +91,14 @@ it.effect(
         "Never add, change or remove a law test in `tests/laws/` without the owner's approval.";
 
       const counts = once.map((line) => text.split(line).length - 1);
+
+      expect(defaults).toContain(
+        'Return a discriminated union of the outcomes a caller branches on.',
+      );
+
+      expect(defaults).toContain(
+        'Do not use service containers or interfaces with one implementation.',
+      );
 
       expect(clauses).toHaveLength(roles.length);
       expect(text).toContain('A unit test sits beside its owner as');
