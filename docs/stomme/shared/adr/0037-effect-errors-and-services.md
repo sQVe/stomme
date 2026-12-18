@@ -23,9 +23,9 @@ each call carries a named span and stack frame. Domain calculations stay plain f
 logic is testable without an Effect runtime. Failures a caller branches on use `Schema.TaggedError`.
 A failed platform operation keeps the platform's own error, unless a caller branches on a wrapped
 condition. `Schema.TaggedError` lets errors cross serialization boundaries such as HTTP APIs and
-RPCs without a second schema. Tests that run Effects use `@effect/vitest`, which gives each test its
-own scope, a test clock unless the test runs live, and property tests from schemas. The `effect`
-layer's guide holds the rules.
+RPCs without a second schema. Tests that run Effects use `@effect/vitest`. It gives each test its
+own scope and property tests from schemas. It also gives each test a test clock unless the test runs
+live. The `effect` layer's guide holds the rules.
 
 ## Consequences
 
