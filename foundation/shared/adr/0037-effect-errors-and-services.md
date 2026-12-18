@@ -9,7 +9,7 @@ This ADR applies only to a package of a project that selects the `effect` layer,
 source imports `effect` or an `effect/*` module.
 
 Effect carries typed failures in an error channel and provides side effects as services through layers.
-It meets the principles of the shared rules, but not their default mechanisms. A layer is a service
+It meets the principles of the shared rules, but not their default mechanisms. An Effect `Layer` is a service
 container, which the default forbids. Code that used Effect and kept the defaults would have two error
 styles and two ways to pass an effect. A project can also mix packages that use Effect with packages
 that do not.
