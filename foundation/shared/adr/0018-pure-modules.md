@@ -13,7 +13,7 @@ about.
 
 Modules that hold pure rules use no I/O module and do no I/O themselves. The caller reads the clock,
 randomness, and the environment, and passes them in as facts. I/O modules use pure modules, not each
-other. They reach each other through the effect mechanism. The
+other. I/O modules reach each other through the effect mechanism. The
 [structure guide](../structure.md#dependency-direction) holds the rules for dependency direction.
 
 ## Consequences

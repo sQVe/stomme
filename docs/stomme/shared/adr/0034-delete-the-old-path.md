@@ -5,10 +5,8 @@
 
 ## Context
 
-Agents add backwards compatibility without being asked: a deprecated alias next to a renamed
-function, an optional parameter for the old call shape, or a branch that still reads an old config
-key. When every caller is in the repository, these paths serve no one, and nobody removes them
-later.
+Agents add paths for backwards compatibility without being asked. When every caller is in the
+repository, these paths serve no one, and nobody removes them later.
 
 ## Decision
 

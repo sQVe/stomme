@@ -6,7 +6,8 @@
 ## Context
 
 A file such as `types`, `utils`, `helpers`, or `common` collects code that has no owner. Every slice
-adds to it, so parallel branches conflict there, and a reader cannot tell who owns what it holds.
+adds to that file, so parallel branches conflict there. A reader also cannot tell who owns the code
+in it.
 
 ## Decision
 

@@ -10,7 +10,7 @@ checks stays only as strong as the next review.
 
 ## Decision
 
-A check refuses any use that crosses the import table. When the check reports a use, change the
+A check refuses any use that violates the import table. When the check reports a use, change the
 table or the module list instead of silencing the check. A project keeps a table only when its full
 check enforces it. A project that adopts the rules with existing violations records them as the
 [ratchet guide](../ratchet.md#recorded-violations) says. The
@@ -19,7 +19,7 @@ check enforces it. A project that adopts the rules with existing violations reco
 ## Consequences
 
 The check refuses a wrong use at check time, so the structure does not rely on review. A project
-with existing violations carries a list until it removes them.
+with existing violations keeps a list of them until it removes those violations.
 
 ## Alternatives considered
 

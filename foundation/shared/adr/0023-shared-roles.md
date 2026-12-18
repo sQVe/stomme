@@ -19,17 +19,18 @@ rely on it. Adding a role is a change to this ADR. Capability names stay with th
 
 ## Consequences
 
-Shared rules can say which roles may depend on which, and every project reads them the same way. A
-project with roles and no module rows still has its role directions checked. A project whose parts
-do not fit the five roles must map its paths to the closest ones, or leave a part outside every
-role.
+Shared rules can say which roles may depend on which, and every project reads those rules the same
+way. A project with roles and no module rows still has its role directions checked. A project whose
+parts do not fit the five roles must map its paths to the closest ones, or leave a part outside
+every role.
 
 ## Alternatives considered
 
-Free role names per project mean shared rules cannot name the parts they constrain.
+Letting each project pick its own role names means shared rules cannot name the parts they
+constrain.
 
-A rule that a role's folder is named after the role, or ends with `-<role>`, forced a project that
-maps a role to `src` to record an exception. The `[roles]` table already names each role's path.
+Requiring a role's folder to match the role name or end with `-<role>` forced a project that maps a
+role to `src` to record an exception. The `[roles]` table already names each role's path.
 
 Shared names for common capabilities, such as a store or a sync module, would fit some projects and
 mislead others, because capabilities differ.

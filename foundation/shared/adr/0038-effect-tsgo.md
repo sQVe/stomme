@@ -5,16 +5,16 @@
 
 ## Context
 
-This ADR applies only to a package of a project that selects the `effect` layer, where the package's
-source imports `effect` or an `effect/*` module.
+This ADR applies only when a project selects the `effect` layer and a package's source imports
+`effect` or an `effect/*` module.
 
-Plain `tsc` accepts Effect-specific mistakes, such as an Effect that is never executed or a
-signature that is incomplete.
+Plain `tsc` accepts Effect-specific mistakes, such as an Effect that never runs or an incomplete
+signature.
 
 ## Decision
 
-Effect packages typecheck with `effect-tsgo` (`@effect/tsgo`), and its errors, warnings, and
-suggestions all fail the check. The `effect` layer's guide holds the setup.
+Typecheck Effect packages with `effect-tsgo` (`@effect/tsgo`). Its errors, warnings, and suggestions
+all fail the check. The `effect` layer's guide holds the setup.
 
 ## Consequences
 
@@ -24,5 +24,5 @@ fail the check until the code follows them.
 
 ## Alternatives considered
 
-Effect diagnostics in the editor only, with plain `tsc` in the check, stop no change. A diagnostic
-that only an editor shows does not block a change that breaks it.
+Showing Effect diagnostics only in the editor, with plain `tsc` in the check, does not block changes
+with Effect mistakes.

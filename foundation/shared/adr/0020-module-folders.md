@@ -6,9 +6,9 @@
 ## Context
 
 Without a rule, features go into a few central files. Agents write most features as slices that run
-in parallel branches. When every slice edits the same central file, the branches conflict there, and
-a reader must scan one long file to find one feature. The conflicts come from shared editing paths,
-not from size.
+in parallel branches. When every slice edits the same central file, the branches conflict. A reader
+must also scan one long file to find one feature. The conflicts come from editing the same files,
+not from file size.
 
 ## Decision
 
@@ -20,15 +20,17 @@ entry file is the coordinator, and it holds the public API, dispatch, lifecycle,
 
 ## Consequences
 
-Parallel slices for different owners edit different files, so they conflict less. The path shows a
-module's size, and coordinators stay short. One feature spans several small files, so a change opens
-more files. A module's second file moves its first file, which touches every use of it. Each new
-command or layout slot still edits its coordinator once.
+Parallel slices for different owners edit different files, so they conflict less. The path shows
+whether a module is one file or a folder, and coordinators stay short. One feature spans several
+small files, so a change opens more files. Adding a second file to a module moves its first file
+into a folder, so every use of that file changes. Adding a new command or layout slot still edits
+its coordinator once.
 
 ## Alternatives considered
 
 Keeping one file per module and relying on review to keep it readable fails, because every parallel
 slice would edit the same blocks.
 
-One folder per feature across modules, with its store, command line, and UI code together, puts pure
-and UI code in one folder. The import table could then no longer tell them apart.
+Grouping each feature into one folder across modules puts its store, command line, and UI code
+together. Pure and UI code would then share one folder, so the import table could no longer tell
+them apart.

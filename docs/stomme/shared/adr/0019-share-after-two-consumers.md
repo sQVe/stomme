@@ -5,8 +5,8 @@
 
 ## Context
 
-Code in a shared module can be used by every module that the import table allows. Code moved there
-for a need that nobody has shown becomes a dependency that others may start to rely on.
+Every module that the import table allows can use code in a shared module. Code moved there for a
+need that nobody has shown becomes a dependency that others may start to rely on.
 
 ## Decision
 
@@ -16,10 +16,10 @@ need it. Types live in the module that owns them. The
 
 ## Consequences
 
-A shared module holds only code that has two real users. A second consumer may copy a few lines
+A shared module holds only code that has two real consumers. A second consumer may copy a few lines
 before the move, until the second need is clear.
 
 ## Alternatives considered
 
-Moving code to a shared module when it is first written avoids a later move. Rejected because the
-second consumer may never exist, and the shared module then holds code that only one feature uses.
+Moving code to a shared module when it is first written avoids a later move. The second consumer may
+never exist, and the shared module then holds code that only one feature uses.

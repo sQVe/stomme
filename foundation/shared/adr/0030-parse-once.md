@@ -7,7 +7,7 @@
 
 Data enters from files, config, command output, and outside services. None of it can be trusted
 until it is parsed. When each function checks the raw data it receives, the checks repeat, and one
-caller misses one.
+caller misses a check.
 
 ## Decision
 
@@ -23,4 +23,4 @@ affects everything behind it.
 
 ## Alternatives considered
 
-Letting each caller parse its own input repeats the checks, and one caller misses one.
+Letting each caller parse its own input repeats the checks, and one caller misses a check.

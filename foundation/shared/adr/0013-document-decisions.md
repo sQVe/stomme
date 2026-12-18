@@ -25,5 +25,5 @@ of a feature does not get one, and must read the code and tests.
 ## Alternatives considered
 
 A page per feature duplicates behavior that code defines, and it drifts as the code changes. A page
-next to each feature shortens the distance, but every feature change must still update prose that
+next to each feature sits closer to the code, but every feature change must still update prose that
 repeats the code.

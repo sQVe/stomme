@@ -10,17 +10,17 @@ one saved. Without a format version, the reader cannot tell a newer record from 
 
 ## Decision
 
-Each saved record format has its own version in a `version` field, and any change to the saved
-fields changes it. Readers stay strict and reject unknown fields. A reader classifies each record by
-version. It reads the current and the previous supported versions, and skips the others with a
+Each saved record format has its own version in a `version` field. Any change to the saved fields
+changes that version. Readers stay strict and reject unknown fields. A reader classifies each record
+by version. It reads the current and the previous supported versions, and skips the others with a
 notice that names the fix. The [compatibility guide](../compatibility.md#version-each-saved-format)
 holds the rules, and the [testing guide](../testing.md#fixtures-and-support-files) holds the rule
 for their fixtures.
 
 ## Consequences
 
-A newer record cannot break unrelated work in an older program, and its notice names the fix. Every
-format change drops that record type from older programs, even when it only adds a field.
+A newer record cannot break unrelated work in an older program, and the notice names the fix. Every
+format change makes older programs skip that record type, even when it only adds a field.
 
 ## Alternatives considered
 

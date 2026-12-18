@@ -21,16 +21,17 @@ holds the default mechanism.
 
 ## Consequences
 
-Tests pass only the fakes a module uses, and record calls to assert after the action. Two consumers
-of the same effect declare similar records, and the entry point wires every record by hand.
+Tests pass only the fakes a module uses, and those fakes record calls for assertions after the
+action. Two consumers of the same effect declare similar records, and the entry point wires every
+record by hand.
 
 ## Alternatives considered
 
-Adapter interfaces and a service container by default give each effect one production
-implementation, so the extra type adds no choice.
+When each effect has one production implementation, using adapter interfaces and a service container
+by default adds an extra type with no choice.
 
 Direct calls with a mocking library make tests depend on global state, and pure modules gain I/O.
 
-Making this default the only mechanism for every project would make a project that uses a library
-whose effects are already services wrap each one in a record, and write its own ADR to override this
-one.
+Making this default the only mechanism for every project would not fit a library whose effects are
+already services. A project that uses one would have to wrap each service in a record, or write its
+own ADR to override this one.

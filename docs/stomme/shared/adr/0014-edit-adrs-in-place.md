@@ -6,7 +6,8 @@
 ## Context
 
 An ADR that never changes drifts from the code. When each rule change gets a new ADR that partly
-replaces the old one, chains form, and a reader must combine several files to find the current rule.
+replaces the old one, chains of ADRs form. A reader must then combine several files to find the
+current rule.
 
 ## Decision
 
