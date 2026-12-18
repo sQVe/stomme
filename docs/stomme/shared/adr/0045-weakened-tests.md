@@ -7,8 +7,8 @@
 
 A test suite protects a change only while its cases keep running. A change can weaken the suite
 while the code still compiles and the other tests pass. It can skip a test, hide a finding behind a
-lint or type-check suppression, or delete a case. The change's own test run cannot show any of them,
-because the weakened check no longer runs or no longer exists.
+lint or type-check suppression, or delete a case. The change's own test run cannot show these
+problems, because the weakened check no longer runs or no longer exists.
 
 ## Decision
 
@@ -21,10 +21,10 @@ the check identifies a test case.
 
 ## Consequences
 
-One rule holds all forms, so a project cannot keep one form enforced and another recorded. A rename
-shows as a deleted case, and a move stays allowed. The check matches text, so it needs no
-test-framework dependency, but it misses forms that a real parser would see. The check cannot record
-an accepted skip or suppression.
+One rule holds all forms, so a project cannot keep one form enforced and another recorded. Renaming
+a test case shows as a deleted case, and moving a test case stays allowed. The check matches text,
+so it needs no test-framework dependency, but it misses forms that a real parser would see. A
+project cannot record an accepted skip or suppression.
 
 ## Alternatives considered
 
@@ -32,5 +32,5 @@ Keyed `[[violations]]` exceptions for skips, suppressions, and deletions would l
 them. The recorded list is for existing debt. A new skip or deleted test is a choice in the current
 change.
 
-A dedicated parser for each test framework adds a dependency and parser code to maintain for every
-framework. Bounded text matching covers the common declarations, and the guide lists the gaps.
+A dedicated parser for each test framework adds a dependency and parser code to maintain. Bounded
+text matching covers the common declarations, and the guide lists the gaps.

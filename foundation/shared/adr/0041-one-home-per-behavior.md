@@ -16,8 +16,8 @@ rules.
 
 ## Consequences
 
-A behavior change updates tests in one place. A caller test cannot cover a shared module's own
-cases, so those cases need the module's own tests.
+A behavior change needs test updates in one place. A caller test cannot cover a shared module's
+cases, so the module needs its own tests.
 
 ## Alternatives considered
 

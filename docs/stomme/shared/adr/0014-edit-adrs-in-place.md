@@ -25,5 +25,5 @@ lives only in Git history.
 
 ## Alternatives considered
 
-A new ADR for every change keeps each ADR as written. It builds chains of superseded ADRs, and a
+A new ADR for every change keeps each ADR as written. It builds chains of replaced ADRs, and a
 reader must combine several files to find the current rule.

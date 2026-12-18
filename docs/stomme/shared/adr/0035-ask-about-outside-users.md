@@ -17,9 +17,9 @@ decision that already settles compatibility needs no question. The
 
 ## Consequences
 
-Changes do not break outside users silently, and the agent does not guess in either direction.
-Agents may ask about surfaces that have no outside users, such as internal caches. An instruction
-cannot stop an agent from claiming that an outside user might exist.
+Changes do not break outside users silently, and the agent does not guess whether to keep or delete
+the old path. Agents may ask about surfaces that have no outside users, such as internal caches. An
+instruction cannot stop an agent from claiming that an outside user might exist.
 
 ## Alternatives considered
 

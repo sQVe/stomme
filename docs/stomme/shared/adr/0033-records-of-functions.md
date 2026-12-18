@@ -5,9 +5,9 @@
 
 ## Context
 
-[ADR 0031](./0031-narrow-side-effects.md) asks that a module name only the side effects it uses.
-Plain TypeScript needs one way to pass those effects in, so that tests can replace them without
-global state.
+Under [ADR 0031](./0031-narrow-side-effects.md), a module names only the side effects it uses. Plain
+TypeScript needs one way to pass those effects in, so that tests can replace them without global
+state.
 
 ## Decision
 
@@ -26,6 +26,6 @@ similar records, and the entry point wires every record by hand.
 ## Alternatives considered
 
 When each effect has one production implementation, using adapter interfaces and a service container
-by default adds an extra type with no choice.
+by default adds an extra type with no other implementation to select.
 
 Direct calls with a mocking library make tests depend on global state, and pure modules gain I/O.

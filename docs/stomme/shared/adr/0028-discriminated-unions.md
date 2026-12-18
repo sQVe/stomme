@@ -5,7 +5,7 @@
 
 ## Context
 
-[ADR 0027](./0027-name-outcomes-in-types.md) asks that a function's type name each outcome a caller
+Under [ADR 0027](./0027-name-outcomes-in-types.md), a function's type names each outcome a caller
 branches on. Plain TypeScript has no built-in result type, so a package that uses no effect library
 needs one way to do that.
 
@@ -24,7 +24,7 @@ at its caller.
 
 ## Alternatives considered
 
-Throwing for every failure hides from the signature which outcomes a caller must expect.
+If a function throws for every failure, its signature hides which outcomes a caller must expect.
 
 A shared `Result` type for TypeScript code would need a migration. A discriminated union already
-names each outcome, so the migration touches working code with no gain for callers.
+names each outcome, so that migration would touch working code with no gain for callers.

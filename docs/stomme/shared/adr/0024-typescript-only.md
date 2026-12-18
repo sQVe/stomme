@@ -21,5 +21,4 @@ language guide and no checks for its source code. Adding a language later needs 
 ## Alternatives considered
 
 A `language` field in `stomme.toml` would have one valid value, because only TypeScript has a guide.
-Supporting several languages needs a guide and a set of checks for each, and none exists beyond
-TypeScript.
+Supporting several languages needs a guide and checks for each, and only TypeScript has them.

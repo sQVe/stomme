@@ -5,9 +5,9 @@
 
 ## Context
 
-An ADR that holds several choices changes whenever one of them changes. When one choice reverses,
-the whole ADR is replaced, including the choices that still hold. A reader also cannot tell which
-reason supports which choice.
+An ADR that holds several choices changes whenever one of them changes. Reversing one choice
+replaces the whole ADR, including choices that still apply. A reader also cannot tell which reason
+supports which choice.
 
 ## Decision
 
@@ -24,6 +24,6 @@ whole area. The index groups ADRs by area to help.
 
 ## Alternatives considered
 
-Merging the ADRs that hold parts of one decision into one ADR keeps a whole area in one file. Each
-merge bundles choices again, so one reversal replaces choices that still hold. Supersedes and
-Related lines name other ADRs, and those links break when the named ADRs are retired.
+Merging related ADRs into one ADR keeps a whole area in one file. Each merge bundles choices again,
+so one reversal replaces choices that still apply. Supersedes and Related lines name other ADRs, and
+those links break when the named ADRs are retired.

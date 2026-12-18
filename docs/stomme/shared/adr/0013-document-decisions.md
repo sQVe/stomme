@@ -19,10 +19,10 @@ where content lives.
 
 ## Consequences
 
-There are fewer descriptions of behavior to keep in sync with code. A reader who wants a guided tour
-of a feature does not get one, and must read the code and tests. A published package may keep a
-usage reference in its README, because the README ships with the package. That reference repeats
-behavior and can drift, so a reader checks code and tests for details beyond it.
+There are fewer descriptions of behavior to keep in sync with code. A reader gets no feature guide
+and must read the code and tests. A published package may keep a usage reference in its README,
+because the README ships with the package. That reference repeats behavior and can drift, so a
+reader checks code and tests for details not in that reference.
 
 ## Alternatives considered
 

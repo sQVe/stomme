@@ -13,12 +13,12 @@ one saved. Without a format version, the reader cannot tell a newer record from 
 Each saved record format has its own version, and readers stay strict. A reader reads the current
 and the previous supported versions, and skips the others with a notice that names the fix. The
 [compatibility guide](../compatibility.md#version-each-saved-format) holds the rules, and the
-[testing guide](../testing.md#fixtures-and-support-files) holds the rule for their fixtures.
+[testing guide](../testing.md#fixtures-and-support-files) holds the rule for saved-format fixtures.
 
 ## Consequences
 
 A newer record cannot break unrelated work in an older program, and the notice names the fix. Every
-format change makes older programs skip that record type, even when it only adds a field.
+format change makes older programs skip that record type, even when the change only adds a field.
 
 ## Alternatives considered
 

@@ -12,10 +12,10 @@ weaken the shared rules.
 
 ## Decision
 
-A layer only adds or narrows rules. The one exception is a selected layer that replaces the default
-mechanisms of a language guide, in a package that imports that layer's package. A replacement
-changes how a rule is met, never what it requires. The [structure guide](../structure.md#layers)
-holds the rules for layers, including when one layer may replace another layer's rule.
+A layer only adds or narrows rules, with two exceptions. A selected layer may replace the default
+mechanisms of a language guide, in a package that imports that layer's package. A layer may also
+replace another layer's rule where that rule allows it. A replacement changes how a rule is met,
+never what it requires. The [structure guide](../structure.md#layers) holds the rules for layers.
 
 ## Consequences
 
@@ -25,5 +25,6 @@ conflict.
 
 ## Alternatives considered
 
-Letting a layer replace any shared rule it does not fit would let every layer weaken a shared rule.
-A default mechanism section limits a replacement to how a rule is met, not what it requires.
+Letting a layer replace any shared rule that does not fit it would allow every layer to weaken
+shared rules. Limiting replacement to default mechanisms restricts a layer to changing how a rule is
+met, not what it requires.
