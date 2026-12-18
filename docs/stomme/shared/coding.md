@@ -47,7 +47,7 @@ Follow the [compatibility guide](./compatibility.md) for saved formats.
 
 ## Keep functions small
 
-Follow [ADR 0009](./adr/0009-advisory-review-signals.md) for size review signals.
+Follow [ADR 0042](./adr/0042-review-signals.md) for size review signals.
 
 - One function, one job. Split anything that does two.
 - Review test files over 1,000 lines and other files over 500 lines.

@@ -1,0 +1,29 @@
+---
+"@sqve/stomme": minor
+---
+
+Replace the shared ADRs 0001 to 0012 with 34 short ADRs, numbered 0013 to 0046. Each new ADR
+records one decision. The ADR template, the shared ADR index and the starter `docs/adr/` files now
+follow one shape: Context, Decision, Consequences and Alternatives considered, with only Date and
+Status as metadata. The index lists the old ADRs in its Retired table.
+
+Links from a project to an old shared ADR file break. `stomme check` reports them under the
+`synced-link` rule. Point each link at the new file in `docs/stomme/shared/adr/`. A prose citation
+by number, such as "shared ADR 0008", is not checked. Update it by hand.
+
+Each old ADR and the new ADRs that replace it:
+
+| Old ADR | Title                                                    | New ADRs               |
+| ------- | -------------------------------------------------------- | ---------------------- |
+| 0001    | Documentation scope and the ADR process                  | 0013, 0014, 0015       |
+| 0002    | Capability modules with a project-owned import table     | 0016, 0017, 0018, 0019 |
+| 0003    | Owner folders, entry files, and file names               | 0020, 0021, 0022       |
+| 0004    | Shared roles, TypeScript, and framework layers           | 0023, 0024, 0025, 0026 |
+| 0005    | Typed results, throws for bugs, and parsing once         | 0027, 0028, 0029, 0030 |
+| 0006    | Narrow side effects, as records of functions by default  | 0031, 0032, 0033       |
+| 0007    | Test placement, names, and fakes                         | 0039, 0040, 0041       |
+| 0008    | Drop backwards compatibility by default                  | 0034, 0035, 0036       |
+| 0009    | Size and structure as review signals                     | 0042                   |
+| 0010    | Recorded violations with a stale check and a growth gate | 0043, 0044             |
+| 0011    | A weakened-test ratchet against the target branch        | 0044, 0045, 0046       |
+| 0012    | Effect for errors and services under the `effect` layer  | 0037, 0038             |

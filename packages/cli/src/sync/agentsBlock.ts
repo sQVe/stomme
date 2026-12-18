@@ -76,7 +76,7 @@ export const renderBlock = ({ layers, fullCheck }: BlockSelection): string => {
     '- Follow and record project decisions in [docs/adr](docs/adr/README.md). Edit an ADR in place when its details change.',
     '- Follow the shared ADRs in [docs/stomme/shared/adr](docs/stomme/shared/adr/README.md).',
     '- Comment only what the code cannot say. Never describe history.',
-    '- Document decisions, not features. See [ADR 0001](docs/stomme/shared/adr/0001-documentation-scope.md).',
+    '- Document decisions, not features. See [ADR 0013](docs/stomme/shared/adr/0013-document-decisions.md).',
     '- Read [the general guide](docs/stomme/shared/coding.md).',
     '- Read [the TypeScript guide](docs/stomme/languages/typescript/guide.md).',
     ...topicGuides.map(({ name, use }) =>

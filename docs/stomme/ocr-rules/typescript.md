@@ -51,7 +51,7 @@ Follow the [compatibility guide](../shared/compatibility.md) for saved formats.
 
 ## Keep functions small
 
-Follow [ADR 0009](../shared/adr/0009-advisory-review-signals.md) for size review signals.
+Follow [ADR 0042](../shared/adr/0042-review-signals.md) for size review signals.
 
 - One function, one job. Split anything that does two.
 - Review test files over 1,000 lines and other files over 500 lines.
@@ -182,9 +182,10 @@ mechanisms. Each rule starts with its ID in the [rules table](../shared/rules.md
 
 In a package whose source imports `effect` or an `effect/*` module, these rules replace the
 [default mechanisms](../languages/typescript/guide.md#default-mechanisms-for-packages-that-do-not-import-effect),
-while keeping the principles of [ADR 0005](../shared/adr/0005-results-and-parse-once.md) and
-[ADR 0006](../shared/adr/0006-side-effect-records.md). See
-[ADR 0012](../shared/adr/0012-effect-mechanism.md) for the reasons.
+while keeping the principles of [ADR 0027](../shared/adr/0027-name-outcomes-in-types.md) and
+[ADR 0031](../shared/adr/0031-narrow-side-effects.md). See
+[ADR 0037](../shared/adr/0037-effect-errors-and-services.md) and
+[ADR 0038](../shared/adr/0038-effect-tsgo.md) for the reasons.
 
 Read the version-matched agent docs in `node_modules/effect/AGENTS.md` and
 `node_modules/effect/ai-docs/`, not web docs. When they differ from this guide, follow this guide.

@@ -10,5 +10,5 @@
 - [Shared guides and ADRs](../foundation/shared/coding.md): source coding guides and shared ADRs in
   `foundation/`. `docs/stomme/` holds the read-only copy synced into this repository.
 
-[Shared ADR 0001](./stomme/shared/adr/0001-documentation-scope.md) states what belongs in this
+[Shared ADR 0013](./stomme/shared/adr/0013-document-decisions.md) states what belongs in this
 directory.
