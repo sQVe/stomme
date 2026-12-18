@@ -24,6 +24,6 @@ whole area. The index groups ADRs by area to help.
 
 ## Alternatives considered
 
-Merging related ADRs into one ADR keeps a whole area in one file. Each merge bundles choices again,
-so one reversal replaces choices that still apply. A Supersedes line names an ADR that a reader can
-no longer open. A Related link breaks when the named ADR is retired.
+Merging related decisions into one ADR keeps a whole area in one file. Each merge bundles choices
+again, so one reversal replaces choices that still apply. A Supersedes line names an ADR that a
+reader can no longer open. A Related link breaks when the named ADR is retired.

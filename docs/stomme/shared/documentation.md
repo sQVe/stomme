@@ -30,7 +30,8 @@ Consequences, and Alternatives considered.
 - Edit an ADR in place when its details change. Make the edit in the same change as the code. When
   its choice reverses, write a new ADR that stands on its own. Delete the old file and add it to the
   Retired table.
-- When several ADRs hold parts of one decision, merge them into one ADR and retire the others.
+- When several ADRs hold parts of one choice that cannot be reversed alone, merge them into one ADR
+  and retire the others.
 - The only status is Accepted. Merging the change approves it, so there is no Proposed stage.
 - The metadata is Date and Status only.
 - Do not write ticket IDs, benchmark tables, version numbers, or file lists that go stale. Name a

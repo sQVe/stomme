@@ -27,8 +27,9 @@ conflict.
 ## Alternatives considered
 
 A library can have its own mechanism, such as its own services or typed error channel. Making each
-default the only mechanism would force a project that uses such a library to wrap each of its
-services in a record. The project would also need its own ADR to override the shared one.
+default the only mechanism would force a project that uses such a library to adapt it to the
+default, such as by wrapping each of its services in a record. The project would also need its own
+ADR to override the shared one.
 
 Letting a layer replace any shared rule that does not fit it would allow every layer to weaken
 shared rules. Limiting replacement to default mechanisms restricts a layer to changing how a rule is
