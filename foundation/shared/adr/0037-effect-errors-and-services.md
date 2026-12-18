@@ -23,7 +23,7 @@ each call carries a named span and stack frame. Domain calculations stay plain f
 logic is testable without an Effect runtime. Caller-handled failures use `Schema.TaggedError`, so
 errors cross serialization boundaries such as HTTP APIs and RPCs without a second schema. Tests run
 through `@effect/vitest`, which gives each test its own scope, a test clock, and property tests from
-schemas. The [`effect` layer's guide](../../layers/effect/guide.md) holds the rules.
+schemas. The `effect` layer's guide holds the rules.
 
 ## Consequences
 
