@@ -5,7 +5,7 @@ export const topicGuides = [
     use: 'when you add, move, or name code, add an import between modules, or edit the module table',
   },
   { name: 'documentation', use: 'when you add or change a document or an ADR' },
-  { name: 'testing', use: 'when you place or write a test' },
+  { name: 'testing', use: 'when you add, move, rename, or edit a test, fake, or fixture' },
   { name: 'ratchet', use: 'for weakened tests and recorded violations' },
   { name: 'compatibility', use: 'when a program saves and reads back a file' },
 ] as const;

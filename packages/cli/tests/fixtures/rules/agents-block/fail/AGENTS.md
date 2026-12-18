@@ -14,7 +14,7 @@ Own text.
 - Read [the TypeScript guide](docs/stomme/languages/typescript/guide.md).
 - Read [the structure guide](docs/stomme/shared/structure.md) when you add, move, or name code, add an import between modules, or edit the module table.
 - Read [the documentation guide](docs/stomme/shared/documentation.md) when you add or change a document or an ADR.
-- Read [the testing guide](docs/stomme/shared/testing.md) when you place or write a test.
+- Read [the testing guide](docs/stomme/shared/testing.md) when you add, move, rename, or edit a test, fake, or fixture.
 - Read [the ratchet guide](docs/stomme/shared/ratchet.md) for weakened tests and recorded violations.
 - Read [the compatibility guide](docs/stomme/shared/compatibility.md) when a program saves and reads back a file.
 - Never add, change or remove a law test in `tests/laws/` without the owner's approval.

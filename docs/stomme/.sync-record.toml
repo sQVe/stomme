@@ -1,13 +1,13 @@
 schema = 2
 version = "0.9.0"
-agents = "25f5d743b808247ef02f6b174c3d1c2b5845a0dd3fa07411d6c2c85413137d7b"
+agents = "5a5903acd14d73b2c29c9b3fb68abf8a3a51e83d6af102a076e7ee318e18a11e"
 
 [files]
 "languages/typescript/guide.md" = "2a969b59d0b4989e5516ec3d8bdc3bf50f7794a79057912eeb07038d06a6b383"
 "layers/effect/guide.md" = "7be03e87e8a77e68e301b8b00cdd83a198439258948f690595c3912f2a40c73b"
 "ocr-rules.json" = "ee9ae9c19473888dd547a4a9ae011b67d80575db2394a60c6e12be8655ea7fa5"
-"ocr-rules/packages.md" = "b2d6f965834b5bbf9f3ba16677a162f983fb3c8c36d92495d33a9e0e99cefa8a"
-"ocr-rules/typescript.md" = "2c6202a0cea403786e526520405ce9f2d571c21a811ec6499cd60371e3c2d62e"
+"ocr-rules/packages.md" = "f4d5bbe5a4abb031d5f440ab3c061b56a84c2d28ac35434ee6d4b9511d745f9b"
+"ocr-rules/typescript.md" = "37fc1d90e62ab2080693c425f8b02ccc3ee36bb69844767bd253ee87f40f5f36"
 "shared/adr/0001-documentation-scope.md" = "d7a985643d68234055d64c1b592b43d44b7b4c335cee3657a4865e6da172096c"
 "shared/adr/0002-capability-modules.md" = "ef2f3cd8d89c50c671615d824b338b86a2c865d77894262f0c00aca31d93dadb"
 "shared/adr/0003-owner-folders-and-file-names.md" = "c563b587e71e4cbc7c5da29bc5ca477ebc65ab57141c27b02df29d2fbb53c2f8"

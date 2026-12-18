@@ -54,12 +54,13 @@ const foundation: Foundation = {
   },
 };
 
-const topicIntro = 'Read these topic guides with file_read:';
+const topicIntro =
+  'Read each topic guide below with file_read when the change under review matches its condition:';
 
 const topicLinks = [
   '- Read [the structure guide](../shared/structure.md) when you add, move, or name code, add an import between modules, or edit the module table.',
   '- Read [the documentation guide](../shared/documentation.md) when you add or change a document or an ADR.',
-  '- Read [the testing guide](../shared/testing.md) when you place or write a test.',
+  '- Read [the testing guide](../shared/testing.md) when you add, move, rename, or edit a test, fake, or fixture.',
   '- Read [the ratchet guide](../shared/ratchet.md) for weakened tests and recorded violations.',
   '- Read [the compatibility guide](../shared/compatibility.md) when a program saves and reads back a file.',
 ].join('\n');

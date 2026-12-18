@@ -30,7 +30,8 @@ const generalGuide = 'shared/coding.md';
 // The structure guide marks the role blocks. OCR reads the topic guides on demand.
 const roleGuide = topicGuideKey('structure');
 
-const topicIntro = 'Read these topic guides with file_read:';
+const topicIntro =
+  'Read each topic guide below with file_read when the change under review matches its condition:';
 
 const guideIntro =
   "Apply stomme's coding guides below. Each guide starts with its repository path. Resolve relative links from docs/stomme/ocr-rules/, and read linked files with file_read.";
