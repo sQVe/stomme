@@ -1,5 +1,22 @@
 # @sqve/stomme-style
 
+## 5.0.4
+
+### Patch Changes
+
+- [#206](https://github.com/sQVe/stomme/pull/206)
+  [`25bc0b9`](https://github.com/sQVe/stomme/commit/25bc0b9d167d97fa1725f7bddc0ecb9d5e71a0f8) Thanks
+  [@sQVe](https://github.com/sQVe)! - Stop exporting the internal `isOwnValueBinding` helper in
+  `@sqve/stomme-style` after enabling Knip dead-code checks across the workspace.
+
+- [#207](https://github.com/sQVe/stomme/pull/207)
+  [`de147bc`](https://github.com/sQVe/stomme/commit/de147bcb94ced8fb611fe73579036813c072613c) Thanks
+  [@sQVe](https://github.com/sQVe)! - Report focused and skipped Effect tests inside `layer()`
+  blocks from `@effect/vitest`. Also report a `layer()` block that is not called at once with an
+  inline callback whose parameter is named `it`, a copy of `layer`, a use of that `it`, or of a
+  tester it returns such as `it.runIf(condition)`, through a copy or a helper, and a member of that
+  `it` chosen by a variable.
+
 ## 5.0.3
 
 ### Patch Changes
