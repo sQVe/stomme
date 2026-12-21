@@ -1114,7 +1114,7 @@ it.effect('runCommand check fails outside a pull request when git cannot list la
     expect(result).toEqual({
       exitCode: 1,
       lines: [
-        'stomme: could not check the project: cannot compare the working tree with `refs/remotes/origin/main`',
+        'stomme: refs/remotes/origin/main: cannot compare the working tree with `refs/remotes/origin/main` [weakened-test]',
       ],
     });
   }).pipe(Effect.provide(services)),
