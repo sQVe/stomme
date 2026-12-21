@@ -18,12 +18,16 @@ import { repositoryRoot } from './repositoryRoot.ts';
 const services = Layer.merge(NodeServices.layer, directoryEntriesLayer);
 
 // Runs the command itself, so a labeled or stacked pull request gets the same result in this test
-// as in `check:stomme`.
+// as in `check:stomme`. A local law change passes with a notice, as it does there.
 it.effect('stomme passes its own check', () =>
   Effect.gen(function* () {
     const result = yield* runCommand(['check'], repositoryRoot);
 
-    expect(result).toEqual({ exitCode: 0, lines: [] });
+    const problems = result.lines.filter(
+      (line) => !(line.startsWith('stomme: notice: ') && line.endsWith('[law-change]')),
+    );
+
+    expect({ exitCode: result.exitCode, problems }).toEqual({ exitCode: 0, problems: [] });
   }).pipe(Effect.provide(services)),
 );
 

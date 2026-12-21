@@ -88,9 +88,9 @@ resolve or shares no history with `HEAD`, `stomme check` reports one `weakened-t
 fails. That problem names the ref and asks the reader to fetch it. A `git` failure also fails the
 run, so the check never skips the gate on an error.
 
-A folder outside a repository or a repository with no commits has no target, so both gates report
-nothing. In CI, fetch the target branch (`fetch-depth: 0` in `actions/checkout`). A project needs no
-flag or wrapper to pass the base.
+A folder outside a repository or a repository with no commits has no target, so the three gates
+report nothing. In CI, fetch the target branch (`fetch-depth: 0` in `actions/checkout`). A project
+needs no flag or wrapper to pass the base.
 
 ## Oxlint overrides and unused directives
 

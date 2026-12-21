@@ -37,15 +37,18 @@ placing and writing tests.
 
 `stomme check` reports each added, edited, or deleted file in `verification/laws/` or in a
 `tests/laws/` folder at any depth, against the merge base with the target branch. A rename out of a
-law folder counts as a deletion, and a rename into one as an addition.
+law folder counts as a deletion, and a rename or copy into one as an addition.
 
 After the owner approves the change, add the `stomme:law-change` label to the pull request. The
 check reads labels from the GitHub event payload in `GITHUB_EVENT_PATH`, as it does for
 [deleted test cases](./ratchet.md#approving-a-deleted-case). `stomme:deleted-tests` does not approve
 a law change, and `stomme:law-change` does not approve a deleted test case.
 
-Without a readable pull request event, such as in a local run or a pre-commit hook, the check
-prints each law change as a notice and does not fail on it. The pull request still needs the label.
+Outside a pull request run, such as in a local run, a pre-commit hook or a merge queue run, the
+check prints each law change as a notice and does not fail on it. The pull request still needs the
+label. A run counts as a pull request run when `GITHUB_EVENT_NAME` is `pull_request` or
+`pull_request_target`. If such a run cannot read its event file, no label approves a change and the
+check fails on each law change. If Git cannot list the changes, the check fails in any run.
 
 The label records approval. It does not show who gave it: anyone who can label the pull request can
 add it. Ask the owner before you change a law, then add the label.

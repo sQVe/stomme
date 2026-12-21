@@ -26,8 +26,18 @@ export const parsePullRequest = (eventText: string): PullRequest | undefined => 
   });
 };
 
-// GitHub sets `GITHUB_EVENT_PATH` in every workflow run. Without a readable event file, the check
-// runs outside a pull request, as in a local run.
+// A pull request whose event file cannot be read. No label approves its changes.
+export const unlabeledPullRequest: PullRequest = { labels: new Set() };
+
+const pullRequestEvents: ReadonlySet<string> = new Set(['pull_request', 'pull_request_target']);
+
+// GitHub names the event in `GITHUB_EVENT_NAME`, so it marks a pull request run even when the event
+// file is unreadable. `GITHUB_BASE_REF` does not, because a local run may set it to pick a target.
+export const isPullRequestRun = (eventName: string | undefined): boolean =>
+  eventName !== undefined && pullRequestEvents.has(eventName);
+
+// GitHub sets `GITHUB_EVENT_PATH` in every workflow run. Without a readable pull request event, the
+// check runs outside a pull request, as in a local run.
 export const readPullRequest = (
   eventPath: string | undefined,
 ): Effect.Effect<PullRequest | undefined, never, FileSystem.FileSystem> => {

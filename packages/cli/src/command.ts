@@ -24,7 +24,7 @@ import {
 } from './ocrCoverage.ts';
 import { pathFrom } from './pathKind.ts';
 import type { Problem } from './problem.ts';
-import { readPullRequest } from './pullRequest.ts';
+import { isPullRequestRun, readPullRequest, unlabeledPullRequest } from './pullRequest.ts';
 import { readRelease } from './sync/foundation.ts';
 import type { InvalidPackagePins } from './sync/foundation.ts';
 import { writeGuides } from './sync/guides.ts';
@@ -105,19 +105,35 @@ const githubBaseRef = Config.option(Config.String('GITHUB_BASE_REF'));
 
 const githubEventPath = Config.option(Config.String('GITHUB_EVENT_PATH'));
 
-const check = (root: string, base: string | undefined) =>
-  Effect.all([readRelease, githubBaseRef, githubEventPath]).pipe(
-    Effect.flatMap(([release, githubBase, eventPath]) =>
-      Effect.flatMap(readPullRequest(Option.getOrUndefined(eventPath)), (pullRequest) => {
-        const target = targetBranch(base, Option.getOrUndefined(githubBase));
+const githubEventName = Config.option(Config.String('GITHUB_EVENT_NAME'));
 
-        return Effect.map(checkProject(root, release, target, pullRequest), (problems) =>
-          splitLawNotices(problems, pullRequest),
-        );
+const unreadableEventLine =
+  'stomme: notice: cannot read the pull request event in `GITHUB_EVENT_PATH`, so no label approves a change';
+
+// A pull request run whose event file cannot be read still fails on a change that needs a label,
+// so a missing or malformed event never passes as a local run.
+const check = (root: string, base: string | undefined) =>
+  Effect.all([readRelease, githubBaseRef, githubEventPath, githubEventName]).pipe(
+    Effect.flatMap(([release, githubBase, eventPath, eventName]) =>
+      Effect.flatMap(readPullRequest(Option.getOrUndefined(eventPath)), (read) => {
+        const baseRef = Option.getOrUndefined(githubBase);
+        const unreadable = read === undefined && isPullRequestRun(Option.getOrUndefined(eventName));
+
+        const pullRequest = unreadable ? unlabeledPullRequest : read;
+        const target = targetBranch(base, baseRef);
+
+        return Effect.map(checkProject(root, release, target, pullRequest), (problems) => ({
+          ...splitLawNotices(problems, pullRequest),
+          unreadable,
+        }));
       }),
     ),
-    Effect.map(({ failing, notices }): CommandResult => {
-      const lines = [...formatProblems(failing), ...formatNotices(notices)];
+    Effect.map(({ failing, notices, unreadable }): CommandResult => {
+      const lines = [
+        ...formatProblems(failing),
+        ...formatNotices(notices),
+        ...(unreadable ? [unreadableEventLine] : []),
+      ];
 
       return { exitCode: failing.length === 0 ? 0 : 1, lines };
     }),

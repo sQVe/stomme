@@ -13,7 +13,8 @@ locally or in a pre-commit hook, before any pull request exists.
 `stomme check` reports each added, edited, or deleted file in `verification/laws/` or a
 `tests/laws/` folder against the merge base with the target branch. The `stomme:law-change` label on
 the pull request approves them, read from the GitHub event payload like `stomme:deleted-tests`.
-Without a pull request event the check prints each law change as a notice and does not fail. The
+Outside a pull request run the check prints each law change as a notice and does not fail. A pull
+request run that cannot read its event has no label, so its law changes fail. The
 [verification guide](../verification.md#approving-a-law-change) holds the rules.
 
 ## Consequences

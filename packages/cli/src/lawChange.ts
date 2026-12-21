@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
 
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import type { PlatformError } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process';
 
@@ -16,6 +16,12 @@ interface LawChange {
 }
 
 export const lawChangeLabel = 'stomme:law-change';
+
+// Git cannot list the changes, so the check cannot tell whether a law changed.
+export class LawComparisonFailed extends Schema.TaggedError<
+  LawComparisonFailed,
+  { readonly brand: unique symbol }
+>()('LawComparisonFailed', { message: Schema.String }) {}
 
 // Written guarantees live in the root `verification/laws/`. The checks that run them live in a
 // `tests/laws/` folder at any depth, so a workspace package can keep its own.
@@ -106,7 +112,7 @@ export const checkLawChanges = Effect.fn('checkLawChanges')(function* (
   approved: boolean,
 ): Effect.fn.Return<
   Problem[],
-  PlatformError.PlatformError,
+  LawComparisonFailed | PlatformError.PlatformError,
   ChildProcessSpawner.ChildProcessSpawner
 > {
   if (approved) {
@@ -116,13 +122,9 @@ export const checkLawChanges = Effect.fn('checkLawChanges')(function* (
   const listed = yield* runGit(root, [...diffArguments, commit]);
 
   if (listed.exitCode !== 0) {
-    return [
-      {
-        rule: 'law-change',
-        path: reference,
-        message: `cannot compare the working tree with \`${reference}\``,
-      },
-    ];
+    return yield* new LawComparisonFailed({
+      message: `cannot compare the working tree with \`${reference}\``,
+    });
   }
 
   return lawChanges(listed.stdout).map((change) => problemOf(change, reference));

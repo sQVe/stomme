@@ -7,6 +7,7 @@ import { configFile, installationProblems, readInstallation } from './config/con
 import type { Violation } from './config/text.ts';
 import { checkFileNames, readSourceFiles } from './fileName/fileName.ts';
 import { checkLawChanges, lawChangeLabel } from './lawChange.ts';
+import type { LawComparisonFailed } from './lawChange.ts';
 import { checkLayerUse } from './layerUse.ts';
 import { checkModuleRowPaths } from './moduleRowPath.ts';
 import type { ModuleRow } from './moduleTable.ts';
@@ -44,6 +45,18 @@ const checkGrowth = Effect.fn('checkGrowth')(function* (
   return growthProblems(violations, targetConfig, reference);
 });
 
+// A law comparison Git cannot run fails even outside a pull request, so it is a `weakened-test`
+// problem rather than a `law-change` notice. The test comparison runs the same diff, so it has
+// usually reported the failure already.
+const lawComparisonProblems = (
+  weakened: readonly Problem[],
+  reference: string,
+  { message }: LawComparisonFailed,
+): Problem[] =>
+  weakened.some((problem) => problem.message === message)
+    ? []
+    : [{ rule: 'weakened-test', path: reference, message }];
+
 // The checks against the target branch compare with one resolved commit, so a target that does
 // not resolve is one `weakened-test` problem, and a project with no history yet passes them all.
 const checkTarget = Effect.fn('checkTarget')(
@@ -58,7 +71,13 @@ const checkTarget = Effect.fn('checkTarget')(
     const deletionsApproved = hasLabel(pullRequest, deletedTestsLabel);
     const weakened = yield* checkWeakenedTests(root, commit, reference, deletionsApproved);
     const lawsApproved = hasLabel(pullRequest, lawChangeLabel);
-    const laws = yield* checkLawChanges(root, commit, reference, lawsApproved);
+
+    const laws = yield* checkLawChanges(root, commit, reference, lawsApproved).pipe(
+      Effect.catchTag('LawComparisonFailed', (failed) =>
+        Effect.succeed(lawComparisonProblems(weakened, reference, failed)),
+      ),
+    );
+
     const growth = yield* checkGrowth(root, violations, commit, reference);
 
     return { weakened, laws, growth };

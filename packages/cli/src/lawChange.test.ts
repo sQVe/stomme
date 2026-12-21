@@ -6,7 +6,13 @@ import { Effect, FileSystem } from 'effect';
 
 import { commitAll, git, initRepository } from '../tests/gitRepository.ts';
 import { writeProject } from '../tests/writeProject.ts';
-import { checkLawChanges, isLawPath, lawChanges, splitLawNotices } from './lawChange.ts';
+import {
+  checkLawChanges,
+  isLawPath,
+  LawComparisonFailed,
+  lawChanges,
+  splitLawNotices,
+} from './lawChange.ts';
 import type { Problem } from './problem.ts';
 
 const nameStatus = (...entries: readonly string[]) => `${entries.join('\0')}\0`;
@@ -165,15 +171,16 @@ describe('checkLawChanges', () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect('reports a commit it cannot compare with at the reference', () =>
+  it.effect('fails when it cannot compare with the commit', () =>
     Effect.gen(function* () {
       const { root } = yield* changedRepository(base, {});
 
-      const problems = yield* checkLawChanges(root, 'f'.repeat(40), 'origin/main', false);
+      const failure = yield* Effect.flip(
+        checkLawChanges(root, 'f'.repeat(40), 'origin/main', false),
+      );
 
-      expect(problems.map(({ path, rule }) => [path, rule])).toEqual([
-        ['origin/main', 'law-change'],
-      ]);
+      expect(failure).toBeInstanceOf(LawComparisonFailed);
+      expect(failure.message).toBe('cannot compare the working tree with `origin/main`');
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

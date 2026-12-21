@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { hasLabel, parsePullRequest } from './pullRequest.ts';
+import { hasLabel, isPullRequestRun, parsePullRequest } from './pullRequest.ts';
 import { deletedTestsLabel } from './weakenedTest/problems.ts';
 
 const event = (labels: unknown) => JSON.stringify({ pull_request: { labels } });
@@ -41,5 +41,22 @@ describe('hasLabel', () => {
     ['text that is not JSON', '{'],
   ])('does not approve %s', (_name, text) => {
     expect(approvesDeletedTests(text)).toBe(false);
+  });
+});
+
+describe('isPullRequestRun', () => {
+  it.each(['pull_request', 'pull_request_target'])(
+    'marks a %s event as a pull request run',
+    (name) => {
+      expect(isPullRequestRun(name)).toBe(true);
+    },
+  );
+
+  it.each([
+    ['a local run', undefined],
+    ['a push', 'push'],
+    ['a merge queue run', 'merge_group'],
+  ])('does not mark %s as a pull request run', (_name, eventName) => {
+    expect(isPullRequestRun(eventName)).toBe(false);
   });
 });
