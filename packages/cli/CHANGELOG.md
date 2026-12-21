@@ -1,5 +1,174 @@
 # @sqve/stomme
 
+## 0.10.0
+
+### Minor Changes
+
+- [#212](https://github.com/sQVe/stomme/pull/212)
+  [`7471b4b`](https://github.com/sQVe/stomme/commit/7471b4bd070469f1967b369db7968a5c9d914761) Thanks
+  [@sQVe](https://github.com/sQVe)! - `stomme check` now reports broken links into `docs/stomme/`
+  from a project's own Markdown files, under the new `synced-link` rule. Existing projects may fail
+  after updating. Point each reported link at an existing file and heading in `docs/stomme/`, or
+  remove it.
+
+- [#202](https://github.com/sQVe/stomme/pull/202)
+  [`677bdd2`](https://github.com/sQVe/stomme/commit/677bdd2c6c1277bbb30e3cd9baaa3de39c288c6a) Thanks
+  [@sQVe](https://github.com/sQVe)! - Close four gaps where `stomme check` passed silently. Existing
+  projects may fail after updating:
+
+  - `weakened-test` now detects deleted test cases whose quoted name wraps onto the line after `(`
+    (such as formatted `it.effect(\n  '...',\n)` calls). Keep the test case, or label the pull
+    request `stomme:deleted-tests` when removing its behavior.
+  - `package-pin` now reports `@sqve/stomme` in the root `package.json` when it is declared under
+    `dependencies` or when its `devDependencies` version is not the exact running version (such as
+    `"^0.9.0"`). Pin `@sqve/stomme` to the exact version under `devDependencies` in `package.json`.
+  - `package-pin` now checks `vite-plus` against the release pin (`1.8.0`), `stomme sync` updates a
+    declared `vite-plus` to that pin, and the shared Renovate preset disables standalone `vite-plus`
+    updates. Run `stomme sync` and reinstall dependencies if `vite-plus` differs.
+  - `typescript-file-case` now checks `.tsx` files even when the `react` layer is selected.
+    PascalCase component files (and their tests) and camelCase `.tsx` files still pass; rename
+    invalid `.tsx` files such as snake_case or kebab-case names to camelCase, or PascalCase for a
+    component or class file.
+
+- [#211](https://github.com/sQVe/stomme/pull/211)
+  [`effbfbe`](https://github.com/sQVe/stomme/commit/effbfbe677d7e4e355685d1bc035c06ec95cd97d) Thanks
+  [@sQVe](https://github.com/sQVe)! - Remove the `herdr` and `pi` layers. `stomme init` and
+  `stomme check` now refuse them as unknown layers, and `stomme check` no longer reports a project
+  that uses Herdr or Pi without listing the layer. Before you update a project whose `stomme.toml`
+  names Herdr or Pi:
+
+  1. Remove `herdr` and `pi` from `layers`.
+  2. Remove each `[[violations]]` entry whose `rule` is `layer-declared` and whose `key` is `herdr`
+     or `pi`, and each entry whose `rule` starts with `herdr-` or `pi-`.
+  3. In a Herdr project, remove the `postinstall`, `build`, `mod:install` and `check:layer:herdr`
+     scripts from `package.json`, and the `http:herdr-app` tool from `mise.toml`, unless the project
+     still needs them.
+
+- [#210](https://github.com/sQVe/stomme/pull/210)
+  [`2ce1923`](https://github.com/sQVe/stomme/commit/2ce192366c060e1ae97a626e198ce731471ef913) Thanks
+  [@sQVe](https://github.com/sQVe)! - Drop mutation testing from the shared foundation. Shared ADR
+  0042 covers only the size and structure review signals. The release no longer pins
+  `@sqve/mutation`, so `stomme sync` leaves that package alone. Remove `@sqve/mutation` and its
+  Stryker setup from projects that still use it.
+
+- [#213](https://github.com/sQVe/stomme/pull/213)
+  [`9286106`](https://github.com/sQVe/stomme/commit/928610699491c6c726bfffade0e117f98627c1bc) Thanks
+  [@sQVe](https://github.com/sQVe)! - Move the shared rule lists out of ADRs 0001 to 0012 into the
+  coding, TypeScript and Effect guides and five on-demand topic guides. The topic guides are
+  structure, documentation, testing, ratchet and compatibility. The ADRs keep their decisions and
+  link the guide sections that hold their rules. The OCR rules read role blocks from the structure
+  guide and link the topic guides. The managed `AGENTS.md` block links them too and states the law
+  test rule.
+
+- [#217](https://github.com/sQVe/stomme/pull/217)
+  [`02a9828`](https://github.com/sQVe/stomme/commit/02a9828dace5c2d317b3530cad56bd40ae268717) Thanks
+  [@sQVe](https://github.com/sQVe)! - Give projects a shared verification layout. A new verification
+  guide and shared ADRs 0048–0057 say where journeys and laws live and how to choose a check.
+  `stomme init` adds `verification/README.md`.
+
+  - `law-change` reports each added, edited, or deleted file in `verification/laws/` or a
+    `tests/laws/` folder against the target branch. Label the pull request `stomme:law-change` after
+    the owner approves. Outside a pull request, such as in a pre-commit hook, the check prints a
+    notice and does not fail. A pull request run that cannot read its event file still fails.
+  - `stomme init` now runs and type-checks tests under `tests/`, where law checks live. Existing
+    projects can add `tests/**/*.test.ts` and `tests/**/*.test.tsx` to the Vitest `include`, and
+    `tests/**/*.ts` and `tests/**/*.tsx` to the `tsconfig.json` `include`.
+  - `required-part` requires `verification/README.md` once `verification/` exists. A project without
+    `verification/` keeps passing.
+  - Add `labeled` and `unlabeled` to the pull request triggers of the workflow that runs
+    `stomme check`, if they are missing, so the new label reruns it.
+
+  To adopt, add `verification/README.md` from a new project's starter files, and move any written
+  law into `verification/laws/`.
+
+- [#214](https://github.com/sQVe/stomme/pull/214)
+  [`581a466`](https://github.com/sQVe/stomme/commit/581a4667e6734b819fa769d1b3479d990ddee0e4) Thanks
+  [@sQVe](https://github.com/sQVe)! - Replace the shared ADRs 0001 to 0012 with 35 short ADRs,
+  numbered 0013 to 0047. Each new ADR records one decision. The ADR template in the shared ADRs and
+  in the starter `docs/adr/` now has four sections: Context, Decision, Consequences and Alternatives
+  considered. Its only metadata is Date and Status. The index lists the old ADRs in its Retired
+  table.
+
+  Links from a project to an old shared ADR file break. Under the `synced-link` rule, `stomme check`
+  reports broken relative links from the project's `.md` files into `docs/stomme/`. It skips folders
+  whose names start with `.` and folders such as `node_modules`, `dist`, and `fixtures`. Point each
+  link at the new file in `docs/stomme/shared/adr/`. A link to a heading may need to point at the
+  guide that now holds the rule instead. `stomme check` does not check URLs, such as a GitHub link
+  to an old ADR. It also does not check prose citations by number, such as "shared ADR 0008". Update
+  them by hand.
+
+  Each old ADR and the new ADRs that replace it:
+
+  | Old ADR | Title                                                    | New ADRs               |
+  | ------- | -------------------------------------------------------- | ---------------------- |
+  | 0001    | Documentation scope and the ADR process                  | 0013, 0014, 0015, 0047 |
+  | 0002    | Capability modules with a project-owned import table     | 0016, 0017, 0018, 0019 |
+  | 0003    | Owner folders, entry files, and file names               | 0020, 0021, 0022       |
+  | 0004    | Shared roles, TypeScript, and framework layers           | 0023, 0024, 0025, 0026 |
+  | 0005    | Typed results, throws for bugs, and parsing once         | 0027, 0028, 0029, 0030 |
+  | 0006    | Narrow side effects, as records of functions by default  | 0031, 0032, 0033       |
+  | 0007    | Test placement, names, and fakes                         | 0039, 0040, 0041       |
+  | 0008    | Drop backwards compatibility by default                  | 0034, 0035, 0036       |
+  | 0009    | Size and structure as review signals                     | 0042                   |
+  | 0010    | Recorded violations with a stale check and a growth gate | 0043, 0044             |
+  | 0011    | A weakened-test ratchet against the target branch        | 0044, 0045, 0046       |
+  | 0012    | Effect for errors and services under the `effect` layer  | 0037, 0038             |
+
+- [#208](https://github.com/sQVe/stomme/pull/208)
+  [`a87fedd`](https://github.com/sQVe/stomme/commit/a87feddd4e0195813478b3945f6cf39aeb455315) Thanks
+  [@sQVe](https://github.com/sQVe)! - Extend `weakened-test` in `stomme check` to catch three more
+  ways tests are weakened. Existing projects may fail after updating:
+
+  - Deleted property test declarations (`prop(`, `it.prop(`, `test.prop(`, `it.effect.prop(`,
+    `it.live.prop(`, `it.scoped.prop(`, `it.scopedLive.prop(`, and their `.skip`/`.only` variants)
+    are now reported, and added `.skip` property forms fail as test skips. Forms without `it` or
+    `test`, such as `prop(` and `effect.prop(`, count only in a `.test` or `.spec` file or a file
+    that names `@effect/vitest`. Replacing a property test with another kind of test, or the other
+    way around, counts as a deletion even when the name stays.
+  - Added `.todo(` calls (`it.todo(`, `test.todo(`, `describe.todo(`, `suite.todo(`, and Effect
+    `.todo(` variants), and chains such as `it.concurrent.todo(`, now fail as test skips.
+  - Added `// Stryker disable` and `/* Stryker disable` comments now fail as suppressions.
+
+### Patch Changes
+
+- [#200](https://github.com/sQVe/stomme/pull/200)
+  [`7cc1263`](https://github.com/sQVe/stomme/commit/7cc12638da9cf495b4b6638f9b893433d5b3366c) Thanks
+  [@sQVe](https://github.com/sQVe)! - Clarify the synced file-naming ADR, general coding guide, and
+  Effect guide without changing their rules. Document the `refs/remotes/origin/main` requirement for
+  `stomme check` in the starter `docs/development.md` and list ordered adoption steps in the CLI
+  README.
+
+- [#207](https://github.com/sQVe/stomme/pull/207)
+  [`de147bc`](https://github.com/sQVe/stomme/commit/de147bcb94ced8fb611fe73579036813c072613c) Thanks
+  [@sQVe](https://github.com/sQVe)! - Turn on the Effect diagnostics for environment, console,
+  clock, fetch, random and timer globals and for `Data.TaggedError` in the `effect` starter. Allow
+  `layer()` with `buildPerTest: true` in the Effect guide, and state that stomme's layout rules win
+  over Effect UI's docs.
+
+- [#204](https://github.com/sQVe/stomme/pull/204)
+  [`1b0b6af`](https://github.com/sQVe/stomme/commit/1b0b6af9e0db42d1fe4760b6193742f5912df0aa) Thanks
+  [@sQVe](https://github.com/sQVe)! - Include the `effectUi` preset from `@sqve/stomme-style` in the
+  generated `vite.config.ts` when `stomme init` selects the `effect-ui` layer, and update the Effect
+  UI guide to say `stomme init` adds the preset for `effect-ui` projects while projects lacking it
+  must add it manually.
+
+- [#206](https://github.com/sQVe/stomme/pull/206)
+  [`25bc0b9`](https://github.com/sQVe/stomme/commit/25bc0b9d167d97fa1725f7bddc0ecb9d5e71a0f8) Thanks
+  [@sQVe](https://github.com/sQVe)! - Stop exporting the internal `isOwnValueBinding` helper in
+  `@sqve/stomme-style` after enabling Knip dead-code checks across the workspace.
+
+- [#203](https://github.com/sQVe/stomme/pull/203)
+  [`3d67f32`](https://github.com/sQVe/stomme/commit/3d67f323f1906bca9530c415a030a39ab62fe85b) Thanks
+  [@sQVe](https://github.com/sQVe)! - Refuse `stomme guides` when the target folder is owned by a
+  project's `stomme sync`, leaving the project's synced files unchanged. Give an edited `AGENTS.md`
+  managed block its own `stomme sync` refusal message advising the user to undo the edit or remove
+  only the marked block.
+
+- [#207](https://github.com/sQVe/stomme/pull/207)
+  [`de147bc`](https://github.com/sQVe/stomme/commit/de147bcb94ced8fb611fe73579036813c072613c) Thanks
+  [@sQVe](https://github.com/sQVe)! - Add a table to the starter `docs/development.md` that names
+  the smallest checks for each kind of change.
+
 ## 0.9.0
 
 ### Minor Changes
