@@ -8,7 +8,9 @@ import { fixtureRelease } from '../tests/fixtureRelease.ts';
 import { commitAll, git, initRepository } from '../tests/gitRepository.ts';
 import { pathsAndRules } from '../tests/pathsAndRules.ts';
 import { writeProject } from '../tests/writeProject.ts';
-import { checkProject } from './checkProject.ts';
+import { checkProject, lawComparisonProblems } from './checkProject.ts';
+import { LawComparisonFailed } from './lawChange.ts';
+import type { Problem } from './problem.ts';
 import { readRelease } from './sync/foundation.ts';
 import type { Release } from './sync/foundation.ts';
 import { syncProject } from './sync/sync.ts';
@@ -30,7 +32,7 @@ const checkedProblems = Effect.fn('checkedProblems')(function* (
     yield* writeText(root, path, text);
   }
 
-  return yield* checkProject(root, release, targetBranch(undefined, undefined), false);
+  return yield* checkProject(root, release, targetBranch(undefined, undefined), undefined);
 });
 
 // Checks the project in a repository whose target branch holds the same files, so recorded
@@ -46,7 +48,7 @@ const checkedAgainstItself = Effect.fn('checkedAgainstItself')(function* (
   const commit = yield* commitAll(root, 'target');
   yield* git(root, ['update-ref', 'refs/remotes/origin/main', commit]);
 
-  return yield* checkProject(root, release, targetBranch(undefined, undefined), false);
+  return yield* checkProject(root, release, targetBranch(undefined, undefined), undefined);
 });
 
 const check = Effect.fn('check')(function* (
@@ -406,7 +408,12 @@ it.effect('checkProject reports a target that does not resolve once', () =>
     yield* initRepository(root);
     yield* commitAll(root, 'local');
 
-    const problems = yield* checkProject(root, release, targetBranch(undefined, undefined), false);
+    const problems = yield* checkProject(
+      root,
+      release,
+      targetBranch(undefined, undefined),
+      undefined,
+    );
 
     expect(pathsAndRules(problems)).toEqual([['refs/remotes/origin/main', 'weakened-test']]);
   }).pipe(Effect.provide(NodeServices.layer)),
@@ -425,3 +432,21 @@ it.effect('checkProject compares nothing with a target in a project with no hist
     expect(problems).toEqual([]);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+const comparisonMessage = 'cannot compare the working tree with `origin/main`';
+
+const comparisonFailed = new LawComparisonFailed({ message: comparisonMessage });
+
+const comparisonProblem: Problem = {
+  rule: 'weakened-test',
+  path: 'origin/main',
+  message: comparisonMessage,
+};
+
+it('lawComparisonProblems reports a failed law comparison the test comparison did not', () => {
+  expect(lawComparisonProblems([], 'origin/main', comparisonFailed)).toEqual([comparisonProblem]);
+});
+
+it('lawComparisonProblems reports nothing more when the test comparison reported the failure', () => {
+  expect(lawComparisonProblems([comparisonProblem], 'origin/main', comparisonFailed)).toEqual([]);
+});

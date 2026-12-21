@@ -965,6 +965,161 @@ it.effect('runCommand check reports a deleted test case when the event file is m
   }).pipe(Effect.provide(services)),
 );
 
+// A synced project whose staged change edits a law, against a target branch.
+const lawRepository = Effect.fn('lawRepository')(function* () {
+  const fileSystem = yield* FileSystem.FileSystem;
+
+  const root = yield* writeProject({
+    ...completeProject,
+    'verification/README.md': '# Verification\n',
+    'verification/laws/keep-files.md': 'Never delete user files.\n',
+  });
+
+  yield* runCommand(['sync'], root);
+  yield* initRepository(root);
+  const commit = yield* commitAll(root, 'target');
+  yield* git(root, ['update-ref', 'refs/remotes/origin/main', commit]);
+
+  yield* fileSystem.writeFileString(
+    join(root, 'verification/laws/keep-files.md'),
+    'Sometimes delete user files.\n',
+  );
+
+  yield* git(root, ['add', '--all']);
+
+  return root;
+});
+
+const lawLine =
+  'verification/laws/keep-files.md: changes a law where the change forked from `refs/remotes/origin/main`; ask the owner first, then label the pull request `stomme:law-change` [law-change]';
+
+const checkLaw = Effect.fn('checkLaw')(function* (labels: readonly string[] | undefined) {
+  const root = yield* lawRepository();
+
+  const eventFolder = yield* writeProject({
+    'event.json': JSON.stringify({
+      pull_request: { labels: (labels ?? []).map((name) => ({ name })) },
+    }),
+  });
+
+  const environment =
+    labels === undefined ? {} : { GITHUB_EVENT_PATH: join(eventFolder, 'event.json') };
+
+  const variables = ConfigProvider.fromEnvRecord(environment);
+
+  const check = runCommand(['check'], root);
+  const result = yield* Effect.provideService(check, ConfigProvider.ConfigProvider, variables);
+
+  return {
+    exitCode: result.exitCode,
+    lines: result.lines.filter((line) => line.endsWith('[law-change]')),
+  };
+});
+
+it.effect('runCommand check fails on a law change in a pull request without the label', () =>
+  Effect.gen(function* () {
+    expect(yield* checkLaw(['stomme:deleted-tests'])).toEqual({
+      exitCode: 1,
+      lines: [`stomme: ${lawLine}`],
+    });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand check accepts a law change in a pull request with the label', () =>
+  Effect.gen(function* () {
+    expect(yield* checkLaw(['stomme:law-change'])).toEqual({ exitCode: 0, lines: [] });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand check reports a law change outside a pull request as a notice', () =>
+  Effect.gen(function* () {
+    expect(yield* checkLaw(undefined)).toEqual({
+      exitCode: 0,
+      lines: [`stomme: notice: ${lawLine}`],
+    });
+  }).pipe(Effect.provide(services)),
+);
+
+const unreadableLine =
+  'stomme: notice: cannot read the pull request event in `GITHUB_EVENT_PATH`, so no label approves a change';
+
+const checkLawInRun = Effect.fn('checkLawInRun')(function* (
+  environment: (root: string) => Readonly<Record<string, string>>,
+) {
+  const root = yield* lawRepository();
+  const variables = ConfigProvider.fromEnvRecord(environment(root));
+  const check = runCommand(['check'], root);
+
+  return yield* Effect.provideService(check, ConfigProvider.ConfigProvider, variables);
+});
+
+it.effect('runCommand check fails on a law change in a pull request run with no event file', () =>
+  Effect.gen(function* () {
+    const result = yield* checkLawInRun((root) => ({
+      GITHUB_EVENT_NAME: 'pull_request',
+      GITHUB_EVENT_PATH: join(root, 'missing.json'),
+    }));
+
+    expect(result).toEqual({ exitCode: 1, lines: [`stomme: ${lawLine}`, unreadableLine] });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand check fails on a law change in a pull request run with no event path', () =>
+  Effect.gen(function* () {
+    const result = yield* checkLawInRun(() => ({ GITHUB_EVENT_NAME: 'pull_request' }));
+
+    expect(result).toEqual({ exitCode: 1, lines: [`stomme: ${lawLine}`, unreadableLine] });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect(
+  'runCommand check reports a law change as a notice when only GITHUB_BASE_REF is set',
+  () =>
+    Effect.gen(function* () {
+      const result = yield* checkLawInRun(() => ({ GITHUB_BASE_REF: 'main' }));
+
+      expect(result).toEqual({ exitCode: 0, lines: [`stomme: notice: ${lawLine}`] });
+    }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand check fails on a law change in a pull request event with bad labels', () =>
+  Effect.gen(function* () {
+    const eventFolder = yield* writeProject({
+      'event.json': JSON.stringify({ pull_request: { labels: ['stomme:law-change'] } }),
+    });
+
+    const result = yield* checkLawInRun(() => ({
+      GITHUB_EVENT_NAME: 'pull_request',
+      GITHUB_EVENT_PATH: join(eventFolder, 'event.json'),
+    }));
+
+    expect(result).toEqual({ exitCode: 1, lines: [`stomme: ${lawLine}`, unreadableLine] });
+  }).pipe(Effect.provide(services)),
+);
+
+// Git resolves the merge base from commit objects alone, so a target whose root tree is missing
+// still resolves, but no diff against it can run.
+it.effect('runCommand check fails outside a pull request when git cannot list law changes', () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const root = yield* lawRepository();
+    const tree = yield* git(root, ['rev-parse', 'refs/remotes/origin/main^{tree}']);
+
+    yield* fileSystem.remove(join(root, '.git/objects', tree.slice(0, 2), tree.slice(2)));
+
+    const variables = ConfigProvider.fromEnvRecord({});
+    const check = runCommand(['check'], root);
+    const result = yield* Effect.provideService(check, ConfigProvider.ConfigProvider, variables);
+
+    expect(result).toEqual({
+      exitCode: 1,
+      lines: [
+        'stomme: refs/remotes/origin/main: cannot compare the working tree with `refs/remotes/origin/main` [weakened-test]',
+      ],
+    });
+  }).pipe(Effect.provide(services)),
+);
+
 it.effect('runCommand usage lists every supported layer for init', () =>
   Effect.gen(function* () {
     const result = yield* runCommand([], repositoryRoot);

@@ -13,6 +13,7 @@ import { initProject } from './init/init.ts';
 import { initRefusalMessage, initRefusalPath } from './init/refusal.ts';
 import type { InitRefusal, InitRefusalDetail } from './init/refusal.ts';
 import { parseInitArguments } from './init/request.ts';
+import { splitLawNotices } from './lawChange.ts';
 import { layers } from './layer.ts';
 import {
   coverageExitCode,
@@ -23,6 +24,7 @@ import {
 } from './ocrCoverage.ts';
 import { pathFrom } from './pathKind.ts';
 import type { Problem } from './problem.ts';
+import { isPullRequestRun, readPullRequest, unlabeledPullRequest } from './pullRequest.ts';
 import { readRelease } from './sync/foundation.ts';
 import type { InvalidPackagePins } from './sync/foundation.ts';
 import { writeGuides } from './sync/guides.ts';
@@ -30,7 +32,6 @@ import { refusalMessage } from './sync/refusal.ts';
 import type { InstallationRefusal, SyncRefusal } from './sync/refusal.ts';
 import { syncProject } from './sync/sync.ts';
 import { targetBranch } from './targetBranch.ts';
-import { readDeletionApproval } from './weakenedTest/approval.ts';
 
 export interface CommandResult {
   readonly exitCode: number;
@@ -83,6 +84,9 @@ export const formatProblem = (problem: Problem): string => {
 const formatProblems = (problems: readonly Problem[]): string[] =>
   problems.map((problem) => `stomme: ${formatProblem(problem)}`);
 
+const formatNotices = (notices: readonly Problem[]): string[] =>
+  notices.map((notice) => `stomme: notice: ${formatProblem(notice)}`);
+
 const formatRefusal = ({ refusal }: SyncRefusal): string =>
   `stomme: ${escapedText(`${refusal.path}: ${refusalMessage(refusal)} [${refusal.reason}]`)}`;
 
@@ -101,19 +105,37 @@ const githubBaseRef = Config.option(Config.String('GITHUB_BASE_REF'));
 
 const githubEventPath = Config.option(Config.String('GITHUB_EVENT_PATH'));
 
-const check = (root: string, base: string | undefined) =>
-  Effect.all([readRelease, githubBaseRef, githubEventPath]).pipe(
-    Effect.flatMap(([release, githubBase, eventPath]) =>
-      Effect.flatMap(readDeletionApproval(Option.getOrUndefined(eventPath)), (approved) => {
-        const target = targetBranch(base, Option.getOrUndefined(githubBase));
+const githubEventName = Config.option(Config.String('GITHUB_EVENT_NAME'));
 
-        return checkProject(root, release, target, approved);
+const unreadableEventLine =
+  'stomme: notice: cannot read the pull request event in `GITHUB_EVENT_PATH`, so no label approves a change';
+
+// A pull request run whose event file cannot be read still fails on a change that needs a label,
+// so a missing or malformed event never passes as a local run.
+const check = (root: string, base: string | undefined) =>
+  Effect.all([readRelease, githubBaseRef, githubEventPath, githubEventName]).pipe(
+    Effect.flatMap(([release, githubBase, eventPath, eventName]) =>
+      Effect.flatMap(readPullRequest(Option.getOrUndefined(eventPath)), (read) => {
+        const baseRef = Option.getOrUndefined(githubBase);
+        const unreadable = read === undefined && isPullRequestRun(Option.getOrUndefined(eventName));
+
+        const pullRequest = unreadable ? unlabeledPullRequest : read;
+        const target = targetBranch(base, baseRef);
+
+        return Effect.map(checkProject(root, release, target, pullRequest), (problems) => ({
+          ...splitLawNotices(problems, pullRequest),
+          unreadable,
+        }));
       }),
     ),
-    Effect.map((problems): CommandResult => {
-      const lines = formatProblems(problems);
+    Effect.map(({ failing, notices, unreadable }): CommandResult => {
+      const lines = [
+        ...formatProblems(failing),
+        ...formatNotices(notices),
+        ...(unreadable ? [unreadableEventLine] : []),
+      ];
 
-      return { exitCode: problems.length === 0 ? 0 : 1, lines };
+      return { exitCode: failing.length === 0 ? 0 : 1, lines };
     }),
     Effect.catch((error) =>
       Effect.succeed(

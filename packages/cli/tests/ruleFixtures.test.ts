@@ -55,6 +55,7 @@ const failPaths = {
   'violation-growth': 'stomme.toml',
   'layer-declared': 'package.json',
   'weakened-test': 'src/lib.test.ts',
+  'law-change': 'verification/laws/keep-files.md',
 } satisfies Record<CheckedRule, string>;
 
 // A pass fixture proves nothing when the rule does not apply to it, so each condition a checked
@@ -98,7 +99,8 @@ const usesUnlistedFramework = (root: string) =>
     ),
   );
 
-// Outside a repository `weakened-test` compares nothing, so its pass fixture needs a target branch.
+// Outside a repository `weakened-test` and `law-change` compare nothing, so their pass fixtures need
+// a target branch.
 const hasTargetBranch = (root: string) =>
   Effect.flatMap(FileSystem.FileSystem, (fileSystem) => fileSystem.exists(join(root, '.git-base')));
 
@@ -114,6 +116,7 @@ const meetsCondition: Partial<
   'module-table-order': hasModuleTable,
   'layer-declared': usesUnlistedFramework,
   'weakened-test': hasTargetBranch,
+  'law-change': hasTargetBranch,
 };
 
 const fixture = (rule: Rule, kind: 'fail' | 'pass') =>
@@ -124,7 +127,7 @@ const target = targetBranch(undefined, undefined);
 const checkFixture = Effect.fn('checkFixture')(function* (fixturePath: string) {
   const root = yield* fixtureRepository(fixturePath);
 
-  return yield* checkProject(root, fixtureRelease, target, false);
+  return yield* checkProject(root, fixtureRelease, target, undefined);
 });
 
 const reported = (fixturePath: string) => Effect.map(checkFixture(fixturePath), pathsAndRules);

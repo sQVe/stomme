@@ -18,12 +18,16 @@ import { repositoryRoot } from './repositoryRoot.ts';
 const services = Layer.merge(NodeServices.layer, directoryEntriesLayer);
 
 // Runs the command itself, so a labeled or stacked pull request gets the same result in this test
-// as in `check:stomme`.
+// as in `check:stomme`. A local law change passes with a notice, as it does there.
 it.effect('stomme passes its own check', () =>
   Effect.gen(function* () {
     const result = yield* runCommand(['check'], repositoryRoot);
 
-    expect(result).toEqual({ exitCode: 0, lines: [] });
+    const problems = result.lines.filter(
+      (line) => !(line.startsWith('stomme: notice: ') && line.endsWith('[law-change]')),
+    );
+
+    expect({ exitCode: result.exitCode, problems }).toEqual({ exitCode: 0, problems: [] });
   }).pipe(Effect.provide(services)),
 );
 
@@ -101,13 +105,18 @@ it.effect(
         '`app` is the graphical entry point.',
         '`cli` is the command line entry point.',
         defaults,
-        ...['structure', 'documentation', 'testing', 'ratchet', 'compatibility'].map(
-          (topic) => `- Read [the ${topic} guide](../shared/${topic}.md) `,
-        ),
+        ...[
+          'structure',
+          'documentation',
+          'testing',
+          'ratchet',
+          'compatibility',
+          'verification',
+        ].map((topic) => `- Read [the ${topic} guide](../shared/${topic}.md) `),
       ];
 
       const lawRule =
-        "Never add, change or remove a law test in `tests/laws/` without the owner's approval.";
+        "Never add, change or remove a law in `verification/laws/` or `tests/laws/` without the owner's approval.";
 
       const counts = once.map((line) => text.split(line).length - 1);
 

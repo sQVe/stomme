@@ -63,6 +63,19 @@ one layer says so in its first sentence, and may name that layer's library.
 - [0045: Fail a change that weakens tests](./0045-weakened-tests.md)
 - [0046: Approve deleted tests with a pull request label](./0046-deleted-tests-label.md)
 
+### Verification
+
+- [0048: Keep verification guidance in the project](./0048-project-owned-verification.md)
+- [0049: Group journeys and laws under `verification/`](./0049-verification-folder.md)
+- [0050: Describe a journey as a repeatable user scenario](./0050-repeatable-journeys.md)
+- [0051: Reserve changes to laws for the owner](./0051-owner-approved-laws.md)
+- [0052: Approve law changes with a pull request label](./0052-law-change-label.md)
+- [0053: Use six complementary forms of verification](./0053-forms-of-verification.md)
+- [0054: State what to prove before choosing how to check it](./0054-promise-before-check.md)
+- [0055: Add the cheapest check that reliably catches a missed failure](./0055-cheapest-reliable-check.md)
+- [0056: Show that important checks detect violations](./0056-show-checks-can-fail.md)
+- [0057: Reserve formal verification for hard-to-test guarantees](./0057-targeted-formal-verification.md)
+
 ## Maintaining the records
 
 1. Copy the [ADR template](./TEMPLATE.md) to `NNNN-short-name.md` using the next unused number.

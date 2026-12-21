@@ -34,6 +34,7 @@ const foundationFiles = {
   'shared/ratchet.md': '# Ratchet\n',
   'shared/structure.md': '# Structure\n',
   'shared/testing.md': '# Testing\n',
+  'shared/verification.md': '# Verification\n',
   'languages/typescript/guide.md': '# TypeScript\n',
   'layers/effect/guide.md': '# Effect\n',
   'layers/react/guide.md': '# React\n',
@@ -108,6 +109,7 @@ it.effect('syncProject writes the synced set, the record and the managed block',
       'shared/rules.md',
       'shared/structure.md',
       'shared/testing.md',
+      'shared/verification.md',
     ]);
 
     expect(result.agents).toMatch(/^# Project\n\nOwn text\.\n<!-- stomme:start -->\n/u);

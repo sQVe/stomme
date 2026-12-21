@@ -57,3 +57,9 @@ that ref, the check fails with "the ref `refs/remotes/origin/main` does not reso
 `origin` first, or run `stomme check --base <ref>` with a local ref that shares history with `HEAD`.
 
 Fix style and format problems with `pnpm run style:fix`.
+
+## Verify a change
+
+The full check covers static checks and tests. Read
+[the verification index](../verification/README.md) for the journeys and laws a change can affect,
+how to check them, and what evidence to keep.

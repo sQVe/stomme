@@ -155,3 +155,31 @@ it.effect('checkRequiredParts fails when an existing required file cannot be rea
     expect(failure).toEqual(denied);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+it.effect('checkRequiredParts does not require a verification index without `verification/`', () =>
+  Effect.gen(function* () {
+    const problems = yield* check(completeProject);
+
+    expect(problems).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('checkRequiredParts requires the verification index once `verification/` exists', () =>
+  Effect.gen(function* () {
+    const problems = yield* check({
+      ...completeProject,
+      'verification/journeys/login.md': '',
+    });
+
+    expect(pathsAndRules(problems)).toEqual([['verification/README.md', 'required-part']]);
+    expect(problems[0]?.message).toContain('a project with `verification/`');
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect('checkRequiredParts accepts `verification/` with its index', () =>
+  Effect.gen(function* () {
+    const problems = yield* check({ ...completeProject, 'verification/README.md': '' });
+
+    expect(problems).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);

@@ -1,8 +1,17 @@
-import { basename } from 'node:path';
+import { basename, matchesGlob } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
-import { ConfigProvider, Effect, FileSystem, Layer, PlatformError, Result, Stream } from 'effect';
+import {
+  ConfigProvider,
+  Effect,
+  FileSystem,
+  Layer,
+  PlatformError,
+  Result,
+  Schema,
+  Stream,
+} from 'effect';
 import type { Scope } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process';
 
@@ -76,7 +85,12 @@ it.effect.each(selections)(
           yield* initProject(root, { name: 'demo', layers: selected }, release);
 
           return {
-            problems: yield* checkProject(root, release, targetBranch(undefined, undefined), false),
+            problems: yield* checkProject(
+              root,
+              release,
+              targetBranch(undefined, undefined),
+              undefined,
+            ),
             files: yield* textsIn(root),
           };
         }),
@@ -111,6 +125,37 @@ it.effect('initProject with the effect layer makes Effect suggestions fail the t
         }),
       ]),
     );
+  }).pipe(Effect.provide(services)),
+);
+
+const quoted = (text: string): string[] =>
+  [...text.matchAll(/'([^']+)'/gu)].map(([, glob]) => glob ?? '');
+
+const testGlobs = (viteConfig: string): string[] =>
+  quoted(/test: \{\s*include: \[([^\]]*)\]/u.exec(viteConfig)?.[1] ?? '');
+
+const decodeTsconfig = Schema.decodeUnknownSync(
+  Schema.Struct({ include: Schema.Array(Schema.String) }),
+);
+
+const matchesAny = (path: string, globs: readonly string[]): boolean =>
+  globs.some((glob) => matchesGlob(path, glob));
+
+it.effect('initProject runs and type-checks a law check in tests/laws', () =>
+  Effect.gen(function* () {
+    const files = yield* inFolder({}, (root, release) =>
+      Effect.gen(function* () {
+        yield* initProject(root, { name: 'demo', layers: [] }, release);
+
+        return yield* textsIn(root);
+      }),
+    );
+
+    const lawCheck = 'tests/laws/keepFiles.test.ts';
+    const tsconfig = decodeTsconfig(JSON.parse(files['tsconfig.json'] ?? '{}'));
+
+    expect(matchesAny(lawCheck, testGlobs(files['vite.config.ts'] ?? ''))).toBe(true);
+    expect(matchesAny(lawCheck, tsconfig.include)).toBe(true);
   }).pipe(Effect.provide(services)),
 );
 
