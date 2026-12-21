@@ -34,6 +34,7 @@ const foundationFiles = {
   'shared/ratchet.md': '# Ratchet\n',
   'shared/structure.md': '# Structure\n',
   'shared/testing.md': '# Testing\n',
+  'shared/verification.md': '# Verification\n',
   'languages/typescript/guide.md': '# TypeScript\n',
   'layers/effect/guide.md': '# Effect\n',
   'layers/react/guide.md': '# React\n',
@@ -87,6 +88,7 @@ it.effect('writeGuides writes every guide and a record that matches them', () =>
       'shared/rules.md',
       'shared/structure.md',
       'shared/testing.md',
+      'shared/verification.md',
     ]);
 
     expect(files['.sync-record.toml']).toContain('"layers/react/guide.md" = "');

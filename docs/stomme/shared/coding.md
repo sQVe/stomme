@@ -104,7 +104,7 @@ Follow the [testing guide](./testing.md) for test placement and fakes, and
 - Before refactoring, reuse existing coverage or add a characterization test of observable behavior
   that passes before and after. Do not force a failing test. For a rename, also check strings,
   docs, and serialized names.
-- Never add, change or remove a law test in `tests/laws/` without the owner's approval.
+- Never add, change or remove a law in `verification/laws/` or `tests/laws/` without the owner's approval.
 
 ## Decide when a module gets a property test
 

@@ -175,7 +175,7 @@ it.effect('checkProject drops a synced-link problem that [[violations]] records'
       root,
       fixtureRelease,
       targetBranch(undefined, undefined),
-      false,
+      undefined,
     );
 
     const linkProblems = problems.filter(({ rule }) =>

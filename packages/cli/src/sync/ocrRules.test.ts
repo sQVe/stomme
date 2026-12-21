@@ -39,6 +39,7 @@ const foundation: Foundation = {
     { key: 'shared/testing.md', content: 'Testing guide text.\n' },
     { key: 'shared/ratchet.md', content: 'Ratchet guide text.\n' },
     { key: 'shared/compatibility.md', content: 'Compatibility guide text.\n' },
+    { key: 'shared/verification.md', content: 'Verification guide text.\n' },
   ],
   typescriptGuide: { key: 'languages/typescript/guide.md', content: 'TypeScript rules.\n' },
   layerGuides: {
@@ -63,6 +64,7 @@ const topicLinks = [
   '- Read [the testing guide](../shared/testing.md) when you add, move, rename, or edit a test, fake, or fixture.',
   '- Read [the ratchet guide](../shared/ratchet.md) for weakened tests and recorded violations.',
   '- Read [the compatibility guide](../shared/compatibility.md) when a program saves a file and reads it back.',
+  '- Read [the verification guide](../shared/verification.md) when you add or change a journey or a law, or choose how to check a change.',
 ].join('\n');
 
 const guideText =
@@ -150,6 +152,7 @@ it('renderOcrRules makes copied guide links relative to each rule file', () => {
     '../shared/testing.md',
     '../shared/ratchet.md',
     '../shared/compatibility.md',
+    '../shared/verification.md',
     '../shared/coding.md',
     '../shared/rules.md',
   ];
@@ -332,7 +335,14 @@ it('renderOcrRules throws when the role ADR marks no block for a declared role',
   expect(render).toThrow('marks no block');
 });
 
-const topicGuideNames = ['structure', 'documentation', 'testing', 'ratchet', 'compatibility'];
+const topicGuideNames = [
+  'structure',
+  'documentation',
+  'testing',
+  'ratchet',
+  'compatibility',
+  'verification',
+];
 
 it('renderOcrRules throws when the foundation lacks a topic guide', () => {
   const shared = foundation.shared.filter(({ key }) => key !== 'shared/testing.md');

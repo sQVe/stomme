@@ -76,8 +76,8 @@ Such an edit can bypass any check the workflow runs. Review workflow changes.
 
 ## Target branch resolution
 
-The recorded-violations gate and `weakened-test` share one resolved target. `check --base <ref>`
-sets the target ref. Without `--base`, the check uses the remote-tracking ref
+The recorded-violations gate, `weakened-test`, and `law-change` share one resolved target. `check
+--base <ref>` sets the target ref. Without `--base`, the check uses the remote-tracking ref
 `refs/remotes/origin/<GITHUB_BASE_REF>` when `GITHUB_BASE_REF` is set and not empty. Otherwise it
 uses `refs/remotes/origin/main`. The full ref keeps a tag named `origin/<name>` from replacing the
 fetched target. GitHub Actions sets `GITHUB_BASE_REF` in pull request runs. An empty value counts as

@@ -82,7 +82,7 @@ export const renderBlock = ({ layers, fullCheck }: BlockSelection): string => {
     ...topicGuides.map(({ name, use }) =>
       topicGuideLine(name, use, `docs/stomme/${topicGuideKey(name)}`),
     ),
-    "- Never add, change or remove a law test in `tests/laws/` without the owner's approval.",
+    "- Never add, change or remove a law in `verification/laws/` or `tests/laws/` without the owner's approval.",
   ];
 
   for (const layer of layers) {

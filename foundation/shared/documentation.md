@@ -10,8 +10,9 @@ Apply these rules when you add or change a document, an ADR, or the ADR index.
   synced guides in `docs/stomme/`, and the ADRs. List any extra documents in `extra_docs` under
   `[exceptions]` in `stomme.toml`. Use project-relative paths under `docs/` outside `docs/stomme/`,
   with no `..` segments. `stomme check` checks each listed path. Extra documents cover checks,
-  settings, or local changes and their reasons, such as an agent QA guide or a record of changes to
-  vendored code.
+  settings, or local changes and their reasons, such as a record of changes to vendored code.
+- `verification/` holds how to check the project: its journeys, laws, and evidence instructions.
+  The [verification guide](./verification.md#what-the-project-owns) holds the rules.
 - The root README introduces the project and links to the rest. Put topic details in `docs/` and
   link them from the documentation index.
 - A published package may keep a usage reference for its public interface in its README. The README

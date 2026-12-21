@@ -101,13 +101,18 @@ it.effect(
         '`app` is the graphical entry point.',
         '`cli` is the command line entry point.',
         defaults,
-        ...['structure', 'documentation', 'testing', 'ratchet', 'compatibility'].map(
-          (topic) => `- Read [the ${topic} guide](../shared/${topic}.md) `,
-        ),
+        ...[
+          'structure',
+          'documentation',
+          'testing',
+          'ratchet',
+          'compatibility',
+          'verification',
+        ].map((topic) => `- Read [the ${topic} guide](../shared/${topic}.md) `),
       ];
 
       const lawRule =
-        "Never add, change or remove a law test in `tests/laws/` without the owner's approval.";
+        "Never add, change or remove a law in `verification/laws/` or `tests/laws/` without the owner's approval.";
 
       const counts = once.map((line) => text.split(line).length - 1);
 

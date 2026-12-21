@@ -17,5 +17,5 @@ Own text.
 - Read [the testing guide](docs/stomme/shared/testing.md) when you add, move, rename, or edit a test, fake, or fixture.
 - Read [the ratchet guide](docs/stomme/shared/ratchet.md) for weakened tests and recorded violations.
 - Read [the compatibility guide](docs/stomme/shared/compatibility.md) when a program saves a file and reads it back.
-- Never add, change or remove a law test in `tests/laws/` without the owner's approval.
+- Never add, change or remove a law in `verification/laws/` or `tests/laws/` without the owner's approval.
 <!-- stomme:end -->

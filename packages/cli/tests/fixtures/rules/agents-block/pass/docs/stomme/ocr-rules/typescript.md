@@ -17,5 +17,6 @@ Read each topic guide below with file_read when the change under review matches 
 - Read [the testing guide](../shared/testing.md) when you add, move, rename, or edit a test, fake, or fixture.
 - Read [the ratchet guide](../shared/ratchet.md) for weakened tests and recorded violations.
 - Read [the compatibility guide](../shared/compatibility.md) when a program saves a file and reads it back.
+- Read [the verification guide](../shared/verification.md) when you add or change a journey or a law, or choose how to check a change.
 
 Also apply the rules in the project's AGENTS.md and the decisions in docs/adr/ that cover the change. Read them with file_read.

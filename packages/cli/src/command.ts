@@ -13,6 +13,7 @@ import { initProject } from './init/init.ts';
 import { initRefusalMessage, initRefusalPath } from './init/refusal.ts';
 import type { InitRefusal, InitRefusalDetail } from './init/refusal.ts';
 import { parseInitArguments } from './init/request.ts';
+import { splitLawNotices } from './lawChange.ts';
 import { layers } from './layer.ts';
 import {
   coverageExitCode,
@@ -23,6 +24,7 @@ import {
 } from './ocrCoverage.ts';
 import { pathFrom } from './pathKind.ts';
 import type { Problem } from './problem.ts';
+import { readPullRequest } from './pullRequest.ts';
 import { readRelease } from './sync/foundation.ts';
 import type { InvalidPackagePins } from './sync/foundation.ts';
 import { writeGuides } from './sync/guides.ts';
@@ -30,7 +32,6 @@ import { refusalMessage } from './sync/refusal.ts';
 import type { InstallationRefusal, SyncRefusal } from './sync/refusal.ts';
 import { syncProject } from './sync/sync.ts';
 import { targetBranch } from './targetBranch.ts';
-import { readDeletionApproval } from './weakenedTest/approval.ts';
 
 export interface CommandResult {
   readonly exitCode: number;
@@ -83,6 +84,9 @@ export const formatProblem = (problem: Problem): string => {
 const formatProblems = (problems: readonly Problem[]): string[] =>
   problems.map((problem) => `stomme: ${formatProblem(problem)}`);
 
+const formatNotices = (notices: readonly Problem[]): string[] =>
+  notices.map((notice) => `stomme: notice: ${formatProblem(notice)}`);
+
 const formatRefusal = ({ refusal }: SyncRefusal): string =>
   `stomme: ${escapedText(`${refusal.path}: ${refusalMessage(refusal)} [${refusal.reason}]`)}`;
 
@@ -104,16 +108,18 @@ const githubEventPath = Config.option(Config.String('GITHUB_EVENT_PATH'));
 const check = (root: string, base: string | undefined) =>
   Effect.all([readRelease, githubBaseRef, githubEventPath]).pipe(
     Effect.flatMap(([release, githubBase, eventPath]) =>
-      Effect.flatMap(readDeletionApproval(Option.getOrUndefined(eventPath)), (approved) => {
+      Effect.flatMap(readPullRequest(Option.getOrUndefined(eventPath)), (pullRequest) => {
         const target = targetBranch(base, Option.getOrUndefined(githubBase));
 
-        return checkProject(root, release, target, approved);
+        return Effect.map(checkProject(root, release, target, pullRequest), (problems) =>
+          splitLawNotices(problems, pullRequest),
+        );
       }),
     ),
-    Effect.map((problems): CommandResult => {
-      const lines = formatProblems(problems);
+    Effect.map(({ failing, notices }): CommandResult => {
+      const lines = [...formatProblems(failing), ...formatNotices(notices)];
 
-      return { exitCode: problems.length === 0 ? 0 : 1, lines };
+      return { exitCode: failing.length === 0 ? 0 : 1, lines };
     }),
     Effect.catch((error) =>
       Effect.succeed(

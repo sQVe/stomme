@@ -30,7 +30,7 @@ const checkedProblems = Effect.fn('checkedProblems')(function* (
     yield* writeText(root, path, text);
   }
 
-  return yield* checkProject(root, release, targetBranch(undefined, undefined), false);
+  return yield* checkProject(root, release, targetBranch(undefined, undefined), undefined);
 });
 
 // Checks the project in a repository whose target branch holds the same files, so recorded
@@ -46,7 +46,7 @@ const checkedAgainstItself = Effect.fn('checkedAgainstItself')(function* (
   const commit = yield* commitAll(root, 'target');
   yield* git(root, ['update-ref', 'refs/remotes/origin/main', commit]);
 
-  return yield* checkProject(root, release, targetBranch(undefined, undefined), false);
+  return yield* checkProject(root, release, targetBranch(undefined, undefined), undefined);
 });
 
 const check = Effect.fn('check')(function* (
@@ -406,7 +406,12 @@ it.effect('checkProject reports a target that does not resolve once', () =>
     yield* initRepository(root);
     yield* commitAll(root, 'local');
 
-    const problems = yield* checkProject(root, release, targetBranch(undefined, undefined), false);
+    const problems = yield* checkProject(
+      root,
+      release,
+      targetBranch(undefined, undefined),
+      undefined,
+    );
 
     expect(pathsAndRules(problems)).toEqual([['refs/remotes/origin/main', 'weakened-test']]);
   }).pipe(Effect.provide(NodeServices.layer)),

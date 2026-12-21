@@ -84,9 +84,17 @@ export const rules = {
     fields: [],
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/weakenedTest/weakenedTest.ts' },
   },
+  'law-change': {
+    summary:
+      'A change adds, edits, or deletes no file in `verification/laws/` or a `tests/laws/` folder against the target branch, unless the pull request carries `stomme:law-change`. Outside a pull request it is a notice.',
+    owner: 'common',
+    applies: '`stomme.toml` is valid',
+    fields: [],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/lawChange.ts' },
+  },
   'required-part': {
     summary:
-      'Every required file exists. A root `package.json` with `"private": true` makes `LICENSE` optional.',
+      'Every required file exists. A root `package.json` with `"private": true` makes `LICENSE` optional, and `verification/README.md` is required once `verification/` exists.',
     owner: 'common',
     applies: 'always',
     fields: [],

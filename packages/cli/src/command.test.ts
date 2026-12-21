@@ -965,6 +965,81 @@ it.effect('runCommand check reports a deleted test case when the event file is m
   }).pipe(Effect.provide(services)),
 );
 
+// A synced project whose staged change edits a law, against a target branch.
+const lawRepository = Effect.fn('lawRepository')(function* () {
+  const fileSystem = yield* FileSystem.FileSystem;
+
+  const root = yield* writeProject({
+    ...completeProject,
+    'verification/README.md': '# Verification\n',
+    'verification/laws/keep-files.md': 'Never delete user files.\n',
+  });
+
+  yield* runCommand(['sync'], root);
+  yield* initRepository(root);
+  const commit = yield* commitAll(root, 'target');
+  yield* git(root, ['update-ref', 'refs/remotes/origin/main', commit]);
+
+  yield* fileSystem.writeFileString(
+    join(root, 'verification/laws/keep-files.md'),
+    'Sometimes delete user files.\n',
+  );
+
+  yield* git(root, ['add', '--all']);
+
+  return root;
+});
+
+const lawLine =
+  'verification/laws/keep-files.md: changes a law where the change forked from `refs/remotes/origin/main`; ask the owner first, then label the pull request `stomme:law-change` [law-change]';
+
+const checkLaw = Effect.fn('checkLaw')(function* (labels: readonly string[] | undefined) {
+  const root = yield* lawRepository();
+
+  const eventFolder = yield* writeProject({
+    'event.json': JSON.stringify({
+      pull_request: { labels: (labels ?? []).map((name) => ({ name })) },
+    }),
+  });
+
+  const environment =
+    labels === undefined ? {} : { GITHUB_EVENT_PATH: join(eventFolder, 'event.json') };
+
+  const variables = ConfigProvider.fromEnvRecord(environment);
+
+  const check = runCommand(['check'], root);
+  const result = yield* Effect.provideService(check, ConfigProvider.ConfigProvider, variables);
+
+  return {
+    exitCode: result.exitCode,
+    lines: result.lines.filter((line) => line.endsWith('[law-change]')),
+  };
+});
+
+it.effect('runCommand check fails on a law change in a pull request without the label', () =>
+  Effect.gen(function* () {
+    expect(yield* checkLaw(['stomme:deleted-tests'])).toEqual({
+      exitCode: 1,
+      lines: [`stomme: ${lawLine}`],
+    });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand check accepts a law change in a pull request with the label', () =>
+  Effect.gen(function* () {
+    expect(yield* checkLaw(['stomme:law-change'])).toEqual({ exitCode: 0, lines: [] });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand check reports a law change outside a pull request as a notice', () =>
+  Effect.gen(function* () {
+    expect(yield* checkLaw(undefined)).toEqual({
+      exitCode: 0,
+      lines: [`stomme: notice: ${lawLine}`],
+    });
+  }).pipe(Effect.provide(services)),
+);
+
 it.effect('runCommand usage lists every supported layer for init', () =>
   Effect.gen(function* () {
     const result = yield* runCommand([], repositoryRoot);
