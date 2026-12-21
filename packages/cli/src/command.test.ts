@@ -876,6 +876,8 @@ const deletingRepository = Effect.fn('deletingRepository')(function* (
 
   const root = yield* writeProject({
     ...completeProject,
+    'src/a.ts': '',
+    'src/b.ts': '',
     'src/a.test.ts': "it('gone', f);\n",
     'src/b.test.ts': "it('kept', f);\n",
     'src/c.ts': 'export const c = 1;\n',
@@ -900,6 +902,74 @@ const markerLines = [
 const weakenedLines = (lines: readonly string[]) =>
   lines.filter((line) => line.endsWith('[weakened-test]'));
 
+const checkDeletion = Effect.fn('checkDeletion')(function* (environment: Record<string, string>) {
+  const root = yield* deletingRepository();
+
+  yield* git(root, ['restore', 'src/b.test.ts', 'src/c.ts']);
+  yield* git(root, ['add', 'src/a.test.ts']);
+
+  const variables = ConfigProvider.fromEnvRecord(environment);
+  const check = runCommand(['check'], root);
+
+  return yield* Effect.provideService(check, ConfigProvider.ConfigProvider, variables);
+});
+
+const unreadableLine =
+  'stomme: notice: cannot read the pull request event in `GITHUB_EVENT_PATH`, so no label approves a change';
+
+const deletionLine =
+  'src/a.test.ts: deletes the test case `gone` declared on line 1 where the change forked from `refs/remotes/origin/main`; keep the case, or label the pull request `stomme:deleted-tests` when its behavior is gone [weakened-test]';
+
+it.effect('runCommand check allows a staged deletion locally with a notice', () =>
+  Effect.gen(function* () {
+    expect(yield* checkDeletion({})).toEqual({
+      exitCode: 0,
+      lines: [`stomme: notice: ${deletionLine}`],
+    });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand check requires the deletion label in a pull request', () =>
+  Effect.gen(function* () {
+    const folder = yield* writeProject({ 'event.json': '{"pull_request":{"labels":[]}}' });
+
+    const result = yield* checkDeletion({
+      GITHUB_EVENT_NAME: 'pull_request',
+      GITHUB_EVENT_PATH: join(folder, 'event.json'),
+    });
+
+    expect(result).toEqual({ exitCode: 1, lines: [`stomme: ${deletionLine}`] });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand check passes a deletion with the pull request label', () =>
+  Effect.gen(function* () {
+    const folder = yield* writeProject({
+      'event.json': '{"pull_request":{"labels":[{"name":"stomme:deleted-tests"}]}}',
+    });
+
+    const result = yield* checkDeletion({
+      GITHUB_EVENT_NAME: 'pull_request',
+      GITHUB_EVENT_PATH: join(folder, 'event.json'),
+    });
+
+    expect(result).toEqual({ exitCode: 0, lines: [] });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect('runCommand check fails on a deletion when the pull request payload is malformed', () =>
+  Effect.gen(function* () {
+    const folder = yield* writeProject({ 'event.json': '{' });
+
+    const result = yield* checkDeletion({
+      GITHUB_EVENT_NAME: 'pull_request_target',
+      GITHUB_EVENT_PATH: join(folder, 'event.json'),
+    });
+
+    expect(result).toEqual({ exitCode: 1, lines: [`stomme: ${deletionLine}`, unreadableLine] });
+  }).pipe(Effect.provide(services)),
+);
+
 const checkWithEvent = Effect.fn('checkWithEvent')(function* (labels: readonly string[]) {
   const root = yield* deletingRepository();
   const names = labels.map((name) => ({ name }));
@@ -918,10 +988,7 @@ const checkWithEvent = Effect.fn('checkWithEvent')(function* (labels: readonly s
 
 it.effect('runCommand check reports a deleted test case in a pull request without the label', () =>
   Effect.gen(function* () {
-    expect(yield* checkWithEvent(['bug'])).toEqual([
-      ...markerLines,
-      'stomme: src/a.test.ts: deletes the test case `gone` declared on line 1 where the change forked from `refs/remotes/origin/main`; keep the case, or label the pull request `stomme:deleted-tests` when its behavior is gone [weakened-test]',
-    ]);
+    expect(yield* checkWithEvent(['bug'])).toEqual([...markerLines, `stomme: ${deletionLine}`]);
   }).pipe(Effect.provide(services)),
 );
 
@@ -940,9 +1007,11 @@ it.effect('runCommand check --base compares the test cases with that revision', 
     const check = runCommand(['check', '--base', 'target'], root);
     const result = yield* Effect.provideService(check, ConfigProvider.ConfigProvider, variables);
 
+    expect(result.exitCode).toBe(1);
+
     expect(weakenedLines(result.lines)).toEqual([
       ...markerLines,
-      'stomme: src/a.test.ts: deletes the test case `gone` declared on line 1 where the change forked from `target`; keep the case, or label the pull request `stomme:deleted-tests` when its behavior is gone [weakened-test]',
+      'stomme: notice: src/a.test.ts: deletes the test case `gone` declared on line 1 where the change forked from `target`; keep the case, or label the pull request `stomme:deleted-tests` when its behavior is gone [weakened-test]',
     ]);
   }).pipe(Effect.provide(services)),
 );
@@ -952,16 +1021,14 @@ it.effect('runCommand check reports a deleted test case when the event file is m
     const root = yield* deletingRepository();
 
     const variables = ConfigProvider.fromEnvRecord({
+      GITHUB_EVENT_NAME: 'pull_request',
       GITHUB_EVENT_PATH: join(root, 'missing.json'),
     });
 
     const check = runCommand(['check'], root);
     const result = yield* Effect.provideService(check, ConfigProvider.ConfigProvider, variables);
 
-    expect(weakenedLines(result.lines)).toEqual([
-      ...markerLines,
-      'stomme: src/a.test.ts: deletes the test case `gone` declared on line 1 where the change forked from `refs/remotes/origin/main`; keep the case, or label the pull request `stomme:deleted-tests` when its behavior is gone [weakened-test]',
-    ]);
+    expect(weakenedLines(result.lines)).toEqual([...markerLines, `stomme: ${deletionLine}`]);
   }).pipe(Effect.provide(services)),
 );
 
@@ -1039,9 +1106,6 @@ it.effect('runCommand check reports a law change outside a pull request as a not
     });
   }).pipe(Effect.provide(services)),
 );
-
-const unreadableLine =
-  'stomme: notice: cannot read the pull request event in `GITHUB_EVENT_PATH`, so no label approves a change';
 
 const checkLawInRun = Effect.fn('checkLawInRun')(function* (
   environment: (root: string) => Readonly<Record<string, string>>,

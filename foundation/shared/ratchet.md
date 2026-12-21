@@ -1,7 +1,7 @@
 # Ratchet guide
 
-`stomme check` compares the working tree against the target branch and fails with `weakened-test`
-when a change weakens tests. See [ADR 0045](./adr/0045-weakened-tests.md),
+`stomme check` compares the working tree against the target branch and reports changes that
+weaken tests under `weakened-test`. See [ADR 0045](./adr/0045-weakened-tests.md),
 [ADR 0046](./adr/0046-deleted-tests-label.md), and
 [ADR 0044](./adr/0044-merge-base-comparison.md) for the design reasons.
 
@@ -56,11 +56,16 @@ even when the name stays the same.
 
 ## Approving a deleted case
 
+Outside a pull request, including in a pre-commit hook, `stomme check` prints a notice for each
+deleted case. You can commit the change and open a pull request. Added skips, todos, suppressions,
+and comparison errors still fail the check.
+
 When a pull request removes a behavior and its tests, add the `stomme:deleted-tests` label to the
 pull request. `stomme check` reads pull request labels from the GitHub event payload in
 `GITHUB_EVENT_PATH` with no token or network call. With that label, the check ignores deleted-case
-problems only. Added skips, todos, and suppressions still fail. Without a readable pull request
-event, such as in a local run, deleted cases still fail.
+problems only. Without the label, deleted cases fail the pull request check. When
+`GITHUB_EVENT_NAME` is `pull_request` or `pull_request_target`, a missing, unreadable, or malformed
+event counts as a pull request without labels.
 
 Add `labeled` and `unlabeled` triggers to pull request workflows that run `stomme check` so label
 changes re-run the check:

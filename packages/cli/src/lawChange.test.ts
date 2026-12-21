@@ -6,14 +6,7 @@ import { Effect, FileSystem } from 'effect';
 
 import { commitAll, git, initRepository } from '../tests/gitRepository.ts';
 import { writeProject } from '../tests/writeProject.ts';
-import {
-  checkLawChanges,
-  isLawPath,
-  LawComparisonFailed,
-  lawChanges,
-  splitLawNotices,
-} from './lawChange.ts';
-import type { Problem } from './problem.ts';
+import { checkLawChanges, isLawPath, LawComparisonFailed, lawChanges } from './lawChange.ts';
 
 const nameStatus = (...entries: readonly string[]) => `${entries.join('\0')}\0`;
 
@@ -85,25 +78,6 @@ describe('lawChanges', () => {
 
   it('reads nothing from empty output', () => {
     expect(lawChanges('')).toEqual([]);
-  });
-});
-
-describe('splitLawNotices', () => {
-  const law: Problem = { rule: 'law-change', path: 'verification/laws/a.md', message: 'changes' };
-  const other: Problem = { rule: 'required-part', path: 'LICENSE', message: 'missing' };
-
-  it('fails on law changes in a pull request', () => {
-    expect(splitLawNotices([law, other], { labels: new Set() })).toEqual({
-      failing: [law, other],
-      notices: [],
-    });
-  });
-
-  it('turns law changes into notices outside a pull request', () => {
-    expect(splitLawNotices([law, other], undefined)).toEqual({
-      failing: [other],
-      notices: [law],
-    });
   });
 });
 

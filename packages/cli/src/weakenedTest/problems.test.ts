@@ -71,7 +71,12 @@ describe('weakenedTestProblems', () => {
     ];
 
     expect(weakenedTestProblems(files, reference, false)).toEqual([
-      { rule: 'weakened-test', path: 'src/a.test.ts', message: deletedMessage('gone', 3) },
+      {
+        rule: 'weakened-test',
+        path: 'src/a.test.ts',
+        pullRequestOnly: true,
+        message: deletedMessage('gone', 3),
+      },
     ]);
   });
 
@@ -87,6 +92,7 @@ describe('weakenedTestProblems', () => {
       {
         rule: 'weakened-test',
         path: 'src/a.test.ts',
+        pullRequestOnly: true,
         message: deletedMessage('wrapped gone', 3),
       },
     ]);
@@ -184,7 +190,12 @@ describe('weakenedTestProblems', () => {
     const files = [file({ baseText: "it('gone', f);\n", currentText: undefined })];
 
     expect(weakenedTestProblems(files, reference, false)).toEqual([
-      { rule: 'weakened-test', path: 'src/a.test.ts', message: deletedMessage('gone', 1) },
+      {
+        rule: 'weakened-test',
+        path: 'src/a.test.ts',
+        pullRequestOnly: true,
+        message: deletedMessage('gone', 1),
+      },
     ]);
   });
 
@@ -192,7 +203,12 @@ describe('weakenedTestProblems', () => {
     const files = [file({ baseText: "it('old', f);\n", currentText: "it('new', f);\n" })];
 
     expect(weakenedTestProblems(files, reference, false)).toEqual([
-      { rule: 'weakened-test', path: 'src/a.test.ts', message: deletedMessage('old', 1) },
+      {
+        rule: 'weakened-test',
+        path: 'src/a.test.ts',
+        pullRequestOnly: true,
+        message: deletedMessage('old', 1),
+      },
     ]);
   });
 
@@ -212,7 +228,12 @@ describe('weakenedTestProblems', () => {
     ];
 
     expect(weakenedTestProblems(files, reference, false)).toEqual([
-      { rule: 'weakened-test', path: 'src/a.test.ts', message: deletedMessage('twin', 2) },
+      {
+        rule: 'weakened-test',
+        path: 'src/a.test.ts',
+        pullRequestOnly: true,
+        message: deletedMessage('twin', 2),
+      },
     ]);
   });
 
