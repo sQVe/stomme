@@ -13,7 +13,6 @@ import { initProject } from './init/init.ts';
 import { initRefusalMessage, initRefusalPath } from './init/refusal.ts';
 import type { InitRefusal, InitRefusalDetail } from './init/refusal.ts';
 import { parseInitArguments } from './init/request.ts';
-import { splitLawNotices } from './lawChange.ts';
 import { layers } from './layer.ts';
 import {
   coverageExitCode,
@@ -23,6 +22,7 @@ import {
   parseCoverage,
 } from './ocrCoverage.ts';
 import { pathFrom } from './pathKind.ts';
+import { splitNotices } from './problem.ts';
 import type { Problem } from './problem.ts';
 import { isPullRequestRun, readPullRequest, unlabeledPullRequest } from './pullRequest.ts';
 import { readRelease } from './sync/foundation.ts';
@@ -123,7 +123,7 @@ const check = (root: string, base: string | undefined) =>
         const target = targetBranch(base, baseRef);
 
         return Effect.map(checkProject(root, release, target, pullRequest), (problems) => ({
-          ...splitLawNotices(problems, pullRequest),
+          ...splitNotices(problems, pullRequest),
           unreadable,
         }));
       }),

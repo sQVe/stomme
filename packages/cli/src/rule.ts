@@ -78,7 +78,7 @@ export const rules = {
   },
   'weakened-test': {
     summary:
-      'A change adds no test skip or lint suppression and deletes no test case against the target branch.',
+      'A change adds no skip, todo, or suppression against the target branch. Deleted test cases require `stomme:deleted-tests` on a pull request. Outside a pull request they are notices.',
     owner: 'common',
     applies: '`stomme.toml` is valid',
     fields: [],

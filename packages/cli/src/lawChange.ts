@@ -6,7 +6,6 @@ import type { ChildProcessSpawner } from 'effect/process';
 
 import { runGit } from './git.ts';
 import type { Problem } from './problem.ts';
-import type { PullRequest } from './pullRequest.ts';
 
 type LawAction = 'adds' | 'changes' | 'deletes';
 
@@ -89,6 +88,7 @@ export const lawChanges = (output: string): LawChange[] => {
 
 const problemOf = ({ path, action }: LawChange, reference: string): Problem => ({
   rule: 'law-change',
+  pullRequestOnly: true,
   path,
   message: `${action} a law where the change forked from \`${reference}\`; ask the owner first, then label the pull request \`${lawChangeLabel}\``,
 });
@@ -129,19 +129,3 @@ export const checkLawChanges = Effect.fn('checkLawChanges')(function* (
 
   return lawChanges(listed.stdout).map((change) => problemOf(change, reference));
 });
-
-// Approval belongs to the pull request. Outside one, as in a pre-commit hook, a law change is a
-// notice, so an approved change can be committed before its pull request exists.
-export const splitLawNotices = (
-  problems: readonly Problem[],
-  pullRequest: PullRequest | undefined,
-): { readonly failing: Problem[]; readonly notices: Problem[] } => {
-  if (pullRequest !== undefined) {
-    return { failing: [...problems], notices: [] };
-  }
-
-  return {
-    failing: problems.filter(({ rule }) => rule !== 'law-change'),
-    notices: problems.filter(({ rule }) => rule === 'law-change'),
-  };
-};
