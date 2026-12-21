@@ -8,7 +8,9 @@ import { fixtureRelease } from '../tests/fixtureRelease.ts';
 import { commitAll, git, initRepository } from '../tests/gitRepository.ts';
 import { pathsAndRules } from '../tests/pathsAndRules.ts';
 import { writeProject } from '../tests/writeProject.ts';
-import { checkProject } from './checkProject.ts';
+import { checkProject, lawComparisonProblems } from './checkProject.ts';
+import { LawComparisonFailed } from './lawChange.ts';
+import type { Problem } from './problem.ts';
 import { readRelease } from './sync/foundation.ts';
 import type { Release } from './sync/foundation.ts';
 import { syncProject } from './sync/sync.ts';
@@ -430,3 +432,21 @@ it.effect('checkProject compares nothing with a target in a project with no hist
     expect(problems).toEqual([]);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+const comparisonMessage = 'cannot compare the working tree with `origin/main`';
+
+const comparisonFailed = new LawComparisonFailed({ message: comparisonMessage });
+
+const comparisonProblem: Problem = {
+  rule: 'weakened-test',
+  path: 'origin/main',
+  message: comparisonMessage,
+};
+
+it('lawComparisonProblems reports a failed law comparison the test comparison did not', () => {
+  expect(lawComparisonProblems([], 'origin/main', comparisonFailed)).toEqual([comparisonProblem]);
+});
+
+it('lawComparisonProblems reports nothing more when the test comparison reported the failure', () => {
+  expect(lawComparisonProblems([comparisonProblem], 'origin/main', comparisonFailed)).toEqual([]);
+});

@@ -48,7 +48,7 @@ const checkGrowth = Effect.fn('checkGrowth')(function* (
 // A law comparison Git cannot run fails even outside a pull request, so it is a `weakened-test`
 // problem rather than a `law-change` notice. The test comparison runs the same diff, so it has
 // usually reported the failure already.
-const lawComparisonProblems = (
+export const lawComparisonProblems = (
   weakened: readonly Problem[],
   reference: string,
   { message }: LawComparisonFailed,
