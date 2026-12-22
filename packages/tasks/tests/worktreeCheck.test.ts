@@ -153,7 +153,7 @@ it.effect('the tool check points to repository setup when a pin is missing', () 
     const mise = yield* fakeTool(
       `case "$*" in
   'which typos') printf '%s\\n' "$PINNED_TYPOS" ;;
-  'which taplo'|'which actionlint') printf '/pinned/tool\\n' ;;
+  'which actionlint') printf '/pinned/tool\\n' ;;
   'which shellcheck') exit 23 ;;
   *) exit 25 ;;
 esac`,
@@ -181,7 +181,6 @@ it.effect('the tool check uses the mise binaries when PATH contains other versio
     const manifest = yield* readText(repositoryRoot, 'package.json');
     const { scripts } = yield* Schema.decodeEffect(packageScriptsSchema)(manifest);
     const typos = yield* fakeTool("printf 'pinned typos\\n'", 'typos');
-    const taplo = yield* fakeTool("printf 'pinned taplo\\n'", 'taplo');
 
     const actionlint = yield* fakeTool(
       'printf "pinned actionlint %s %s\\n" "$1" "$2"',
@@ -195,7 +194,6 @@ it.effect('the tool check uses the mise binaries when PATH contains other versio
     const mise = yield* fakeTool(
       `case "$*" in
   'which typos') printf '%s\\n' "$PINNED_TYPOS" ;;
-  'which taplo') printf '%s\\n' "$PINNED_TAPLO" ;;
   'which actionlint') printf '%s\\n' "$PINNED_ACTIONLINT" ;;
   'which shellcheck') printf '%s\\n' "$PINNED_SHELLCHECK" ;;
   *) exit 1 ;;
@@ -212,7 +210,6 @@ esac`,
       env: {
         PATH: toolPath,
         PINNED_TYPOS: typos,
-        PINNED_TAPLO: taplo,
         PINNED_ACTIONLINT: actionlint,
         PINNED_SHELLCHECK: shellcheck,
       },
@@ -220,8 +217,6 @@ esac`,
 
     expect(result.exitCode).toBe(0);
 
-    expect(result.output).toBe(
-      `pinned typos\npinned taplo\npinned actionlint -shellcheck ${shellcheck}\n`,
-    );
+    expect(result.output).toBe(`pinned typos\npinned actionlint -shellcheck ${shellcheck}\n`);
   }).pipe(Effect.provide(NodeServices.layer)),
 );

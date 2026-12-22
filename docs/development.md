@@ -11,10 +11,10 @@
    sh scripts/setup-checks.sh
    ```
 
-   mise installs Node, pnpm, Bun, typos, Taplo, jq, prek, ShellCheck, and Go from the tool
-   lockfile. It builds actionlint from the pinned commit with the pinned Go compiler. Bun runs the
-   packed style tests, and jq runs in the workflow tests. The T3 worktree setup and CI use this
-   same script.
+   mise installs Node, pnpm, Bun, typos, jq, prek, ShellCheck, and Go from the tool lockfile.
+   It builds actionlint from the pinned commit with the pinned Go compiler. Bun runs the packed
+   style tests, and jq runs in the workflow tests. The T3 worktree setup and CI use this same
+   script.
 3. Run `mise exec -- prek install` if you want the Git hooks.
 
 ### Platforms and tool pins
@@ -57,15 +57,16 @@ anything. It fails when a pin is missing.
 
 ### Full check stages
 
-`pnpm run check` runs four stages in order:
+`pnpm run check` runs five stages in order:
 
-1. `pnpm run check:tools`: runs typos, Taplo formatting, and actionlint with ShellCheck. It
-   resolves all four executables with `mise which`.
-2. `pnpm run check:knip`: runs Knip across the workspace to catch unused files, exports, and
+1. `pnpm run check:tools`: runs typos and actionlint with ShellCheck. It resolves all three
+   executables with `mise which`.
+2. `pnpm run check:toml`: checks the format of every TOML file with Oxfmt.
+3. `pnpm run check:knip`: runs Knip across the workspace to catch unused files, exports, and
    dependencies.
-3. `pnpm run check:packages`: runs typechecking, linting, formatting, building, and tests in each
+4. `pnpm run check:packages`: runs typechecking, linting, formatting, building, and tests in each
    package, including packed package tests on Node and Bun.
-4. `pnpm run check:stomme`: runs the CLI in `packages/cli` (`stomme check`) on the repository root.
+5. `pnpm run check:stomme`: runs the CLI in `packages/cli` (`stomme check`) on the repository root.
    Keep enough Git history to find the merge base with `origin/main`.
 
 Run `pnpm task ocr-smoke` to check OCR file admission and rule precedence directly against the
@@ -77,7 +78,7 @@ Run these commands in a shell with mise activated, or prefix them with `mise exe
 
 | Problem | Command |
 |---|---|
-| TOML formatting | `taplo fmt` |
+| TOML formatting | `pnpm exec vp fmt '**/*.toml'` |
 | Spelling | `typos --write-changes` |
 | TypeScript style | `pnpm --filter @sqve/stomme-style run style:fix` |
 | TypeScript formatting | `pnpm --filter @sqve/stomme-style run format` |
@@ -95,7 +96,8 @@ The pre-commit hook runs typos and checks TOML formatting.
 install the pinned tools and workspace dependencies with `sh scripts/setup-checks.sh`, using the
 same lockfiles as local development.
 
-- `Check` runs `pnpm run check:tools`, `pnpm run check:knip`, and `pnpm run check:stomme` on Linux.
+- `Check` runs `pnpm run check:tools`, `pnpm run check:toml`, `pnpm run check:knip`, and
+  `pnpm run check:stomme` on Linux.
 - `Test (Linux)` runs `pnpm run check:packages` on Linux, including packed tests on Node and Bun.
 - `review / OCR review` runs the [reusable OCR workflow](../.github/workflows/ocr-review.yml). It
   reads the checked-in [OCR rules](./stomme/ocr-rules.json). stomme's callers set `workspace-cli`,
