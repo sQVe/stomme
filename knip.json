@@ -3,8 +3,8 @@
   "ignoreFiles": ["foundation/**/skeleton/files/**", "packages/cli/tests/fixtures/**"],
   "workspaces": {
     ".": {
-      "ignoreBinaries": ["mise"],
-      "ignoreDependencies": ["@effect/tsgo"]
+      "ignoreDependencies": ["@effect/tsgo"],
+      "vitest": false
     },
     "packages/cli": {
       "ignoreDependencies": ["@effect/language-service", "toml-eslint-parser"]

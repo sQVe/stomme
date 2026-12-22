@@ -26,21 +26,23 @@ stomme pins its tools, runs one full check through pnpm, and checks its dependen
 
 ### The full check
 
-- `pnpm run check` is the full repository check. It runs typos, Taplo, actionlint, Knip, each
-  package's `check` script, and `stomme check` on the repository itself. The checks of the
-  published packages include packed package tests on Node and Bun.
+- `pnpm run check` is the full repository check. It runs typos, actionlint, the TOML format
+  check, Knip, each package's `check` script, and `stomme check` on the repository itself. The
+  checks of the published packages include packed package tests on Node and Bun.
 - `stomme check` runs from the source in `packages/cli`, so the repository is checked by the code
   in the same commit.
 - A lint warning fails a package's check.
-- The tools check runs the typos, Taplo, and actionlint executables that `mise which` resolves
-  from the root `mise.toml`. It passes the resolved ShellCheck executable to actionlint.
+- Oxfmt formats every TOML file. The root installs it through the same Vite Plus version as the
+  packages.
+- The tools check runs the typos and actionlint executables that `mise which` resolves from the
+  root `mise.toml`. It passes the resolved ShellCheck executable to actionlint.
 - The check changes no tracked files, but may rebuild ignored package output. Dependency
   installation stays separate so checks cannot silently change the lockfile.
-- prek runs the typos and Taplo checks before commits, without changing files.
+- prek runs the typos and TOML format checks before commits, without changing files.
 - CI keeps jobs named `Check` and `Test (Linux)` so branch rules can require them. `Check` runs
-  `pnpm run check:tools`, `pnpm run check:knip`, and `pnpm run check:stomme`, and `Test (Linux)`
-  runs `pnpm run check:packages`. Both jobs and the tagged release check use the same tool and
-  workspace lockfiles as local development.
+  `pnpm run check:tools`, `pnpm run check:toml`, `pnpm run check:knip`, and
+  `pnpm run check:stomme`, and `Test (Linux)` runs `pnpm run check:packages`. Both jobs
+  and the tagged release check use the same tool and workspace lockfiles as local development.
 
 ### Dependencies
 

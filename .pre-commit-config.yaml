@@ -6,8 +6,8 @@ repos:
         entry: sh -ec 'typos=$(mise which typos) && exec "$typos" --force-exclude "$@"' sh
         language: system
         types: [text]
-      - id: taplo
-        name: taplo
-        entry: sh -ec 'taplo=$(mise which taplo) && exec "$taplo" fmt --check "$@"' sh
+      - id: toml-format
+        name: TOML format
+        entry: mise exec -- pnpm exec vp fmt --check
         language: system
         types: [toml]

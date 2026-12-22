@@ -3,12 +3,13 @@
   "private": true,
   "packageManager": "pnpm@12.3.4",
   "scripts": {
-    "check": "pnpm run check:tools && pnpm run check:knip && pnpm run check:packages && pnpm run check:stomme",
+    "check": "pnpm run check:tools && pnpm run check:toml && pnpm run check:knip && pnpm run check:packages && pnpm run check:stomme",
     "check:tools": "sh scripts/check-tools.sh",
+    "check:toml": "vp fmt --check '**/*.toml'",
     "check:knip": "knip",
     "check:packages": "pnpm -r run check",
     "check:stomme": "node packages/cli/src/main.ts check",
-    "format": "taplo=$(mise which taplo) && RUST_LOG=warn \"$taplo\" fmt && pnpm -r run format",
+    "format": "vp fmt '**/*.toml' && pnpm -r run format",
     "changeset": "changeset",
     "changeset:check": "changeset status --since=origin/main",
     "changeset:version": "changeset version && pnpm task package-pins && node packages/cli/src/main.ts sync && pnpm -r --if-present run format",
@@ -20,6 +21,7 @@
     "@changesets/cli": "3.0.2",
     "@effect/tsgo": "0.74.1",
     "knip": "6.56.0",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vite-plus": "1.8.0"
   }
 }

@@ -11,10 +11,8 @@ resolve_tool() {
 }
 
 typos=$(resolve_tool typos)
-taplo=$(resolve_tool taplo)
 actionlint=$(resolve_tool actionlint)
 shellcheck=$(resolve_tool shellcheck)
 
 "${typos}"
-RUST_LOG=warn "${taplo}" fmt --check
 "${actionlint}" -shellcheck "${shellcheck}"
