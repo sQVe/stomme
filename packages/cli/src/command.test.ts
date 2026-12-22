@@ -1058,7 +1058,7 @@ const lawRepository = Effect.fn('lawRepository')(function* () {
 });
 
 const lawLine =
-  'verification/laws/keep-files.md: changes a law where the change forked from `refs/remotes/origin/main`; ask the owner first, then label the pull request `stomme:law-change` [law-change]';
+  'verification/laws/keep-files.md: changes a law where the change forked from `refs/remotes/origin/main`; get approval from the owner first, then label the pull request `stomme:law-change` [law-change]';
 
 const checkLaw = Effect.fn('checkLaw')(function* (labels: readonly string[] | undefined) {
   const root = yield* lawRepository();

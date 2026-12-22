@@ -90,7 +90,7 @@ const problemOf = ({ path, action }: LawChange, reference: string): Problem => (
   rule: 'law-change',
   pullRequestOnly: true,
   path,
-  message: `${action} a law where the change forked from \`${reference}\`; ask the owner first, then label the pull request \`${lawChangeLabel}\``,
+  message: `${action} a law where the change forked from \`${reference}\`; get approval from the owner first, then label the pull request \`${lawChangeLabel}\``,
 });
 
 const diffArguments = [
