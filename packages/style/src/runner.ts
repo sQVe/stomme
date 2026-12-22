@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export interface ChildResult {
@@ -97,7 +98,10 @@ const parseArguments = (argumentsList: readonly string[]) => {
   };
 };
 
-const isCssFile = (path: string) => path.endsWith('.css');
+const isFolder = (path: string) =>
+  statSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
+
+const isCssFile = (path: string) => path.endsWith('.css') && !isFolder(path);
 
 // Stylelint reads every argument that names no file as a glob.
 const cssFilesInside = (path: string): string => {
@@ -118,7 +122,7 @@ const stylelintArguments = (paths: readonly string[], fixing: boolean): string[]
     '--ignore-path=.gitignore',
     ...(fixing ? ['--fix'] : []),
     // A source file or a folder without CSS is not a mistake, but a missing CSS file is.
-    ...(otherPaths.length === 0 ? [] : ['--allow-empty-input']),
+    ...(paths.length === 0 || cssFiles.length > 0 ? [] : ['--allow-empty-input']),
     '--',
     ...(paths.length === 0 ? ['**/*.css'] : patterns),
   ];
@@ -141,12 +145,21 @@ export const runStyle = async (
   };
 
   const lintPaths = checksCss ? paths.filter((path) => !isCssFile(path)) : paths;
-  // Lint without paths covers the whole project, and lint fails when its paths hold no source file.
+  // Lint without paths covers the whole project.
   const onlyCssPaths = paths.length > 0 && lintPaths.length === 0;
 
   if (!onlyCssPaths) {
-    const lintArguments = ['lint', '--deny-warnings', ...(fixing ? ['--fix'] : [])];
-    const lintCommandArguments = [...lintArguments, ...pathArguments(lintPaths)];
+    // A folder may hold only CSS. Other paths keep the error, so a mistyped path still fails.
+    const allowsNoSource = checksCss && lintPaths.length > 0 && lintPaths.every(isFolder);
+
+    const lintCommandArguments = [
+      'lint',
+      '--deny-warnings',
+      ...(fixing ? ['--fix'] : []),
+      ...(allowsNoSource ? ['--no-error-on-unmatched-pattern'] : []),
+      ...pathArguments(lintPaths),
+    ];
+
     const lintResult = await tools.vitePlus(lintCommandArguments, true, signal, environment);
 
     statuses.push(statusOf(lintResult));

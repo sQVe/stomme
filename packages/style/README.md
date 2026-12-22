@@ -130,9 +130,10 @@ neither package below.
    ```
 
 With `--css`, the command also runs Stylelint on every `.css` file, or on those in the paths it is
-given. `--fix` fixes what Stylelint can fix. The command skips files that the `.gitignore` or
+given. `--fix` fixes what Stylelint can fix. Stylelint skips files that the `.gitignore` or
 `.stylelintignore` in the current folder ignores, and fails when that leaves none of the CSS files
-it is given.
+it is given. The formatter does not read `.stylelintignore`, so also list files it must leave alone
+under `ignorePatterns` in `fmt`.
 
 The config extends `stylelint-config-standard`, limits nesting to one level, and writes imports as
 strings. Every `stylelint-disable` comment needs a reason after `--` and must be in use. Class

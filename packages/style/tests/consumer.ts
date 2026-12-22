@@ -212,6 +212,8 @@ const consumerFiles = (tarball: string) => ({
   }),
 });
 
+export const builtCss = '.a{colr:red}';
+
 // A project of its own, because the shared consumer proves that a project without CSS needs neither
 // Stylelint package.
 const cssConsumerFiles = (tarball: string) => ({
@@ -239,8 +241,8 @@ const cssConsumerFiles = (tarball: string) => ({
     '',
   ].join('\n'),
   // Without this, a fix of the whole project rewrites installed files that share pnpm's store.
-  '.gitignore': 'node_modules/\ndist/\n',
-  'dist/built.css': '.a{colr:red}',
+  '.gitignore': 'node_modules/\ngenerated/\n',
+  'generated/built.css': builtCss,
 });
 
 const installPackage = async (

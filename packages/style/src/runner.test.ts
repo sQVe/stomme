@@ -1,3 +1,7 @@
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import type { ChildResult, RunStylelint, RunVitePlus } from './runner.ts';
@@ -258,7 +262,7 @@ describe('runStyle --css', () => {
   it('checks the CSS files inside other paths, which may hold none', async () => {
     const { calls, tools } = recordingTools();
 
-    await styleWith(['--css', 'src/[id]/', 'src/a.css'], tools);
+    await styleWith(['--css', 'src/[id]/'], tools);
 
     expect(calls).toEqual([
       ['vp', 'lint', '--deny-warnings', '--', 'src/[id]/'],
@@ -267,9 +271,36 @@ describe('runStyle --css', () => {
         ...stylelintOptions,
         '--allow-empty-input',
         '--',
-        'src/a.css',
         String.raw`src/\[id\]/**/*.css`,
       ],
+    ]);
+  });
+
+  it('fails on a named CSS file that is missing, whatever paths come with it', async () => {
+    const { calls, tools } = recordingTools();
+
+    await styleWith(['--css', 'src/a.ts', 'src/missing.css'], tools);
+
+    expect(calls).toEqual([
+      ['vp', 'lint', '--deny-warnings', '--', 'src/a.ts'],
+      ['stylelint', ...stylelintOptions, '--', 'src/missing.css', 'src/a.ts/**/*.css'],
+    ]);
+  });
+
+  it('lints a folder, even one named like a CSS file, and lets it hold no source file', async ({
+    onTestFinished,
+  }) => {
+    const { calls, tools } = recordingTools();
+    const directory = await mkdtemp(join(tmpdir(), 'style-runner-'));
+    const folder = join(directory, 'themes.css');
+
+    onTestFinished(() => rm(directory, { recursive: true, force: true }));
+    await mkdir(folder);
+    await styleWith(['--css', folder], tools);
+
+    expect(calls).toEqual([
+      ['vp', 'lint', '--deny-warnings', '--no-error-on-unmatched-pattern', '--', folder],
+      ['stylelint', ...stylelintOptions, '--allow-empty-input', '--', `${folder}/**/*.css`],
     ]);
   });
 

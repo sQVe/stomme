@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { inject, it } from 'vitest';
 
-import { installCssConsumer, writeFiles } from './consumer.ts';
+import { builtCss, installCssConsumer, writeFiles } from './consumer.ts';
 import type { PackageTests } from './packageHarness.ts';
 
 const broken = '.a {\n  margin: 0;\n}\n.b {\n  color: #ffffff;\n}\n';
@@ -44,6 +44,16 @@ export const cssLoadingTests: PackageTests = (context) => {
     expect(fixed.status).toBe(0);
     expect(fixedText).toBe(spaced);
     expect(passed.status).toBe(0);
+    expect(await readFile(join(directory, 'generated/built.css'), 'utf8')).toBe(builtCss);
+
+    await writeFiles(directory, { 'styles/a.css': spaced });
+
+    const cssFolder = await consumer.styleLint(['--css', 'styles']);
+    const missingFile = await consumer.styleLint(['--css', 'src/a.ts', 'src/missing.css']);
+
+    expect(cssFolder.status).toBe(0);
+    expect(missingFile.status).not.toBe(0);
+    expect(missingFile.stderr).toContain('src/missing.css');
   });
 
   it('ignores CSS and needs no Stylelint without --css', async ({ expect, onTestFinished }) => {
