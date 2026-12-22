@@ -3,10 +3,11 @@
 stomme-style is a zero-config Oxlint house style for TypeScript projects. It runs through
 [Vite Plus](https://viteplus.dev) on Node 24 and Bun 1.4.
 
-It ships three parts:
+It ships four parts:
 
 - `lint`: the rule set for `defineConfig({ lint })`. Every rule in it is on.
 - `format`: the Oxfmt settings for `defineConfig({ fmt })`.
+- `@sqve/stomme-style/stylelint`: the Stylelint config for projects that write their own CSS.
 - `stomme-style`: the command that runs lint with the house rules, and formats in fix mode.
 
 ## Install
@@ -47,9 +48,9 @@ Add scripts to `package.json`:
 }
 ```
 
-`stomme-style [--fix] [paths...]` runs `vp lint --deny-warnings` with the house rules on. Warnings
-fail the check. With `--fix` as the first argument, it fixes what it can and then runs `vp fmt` on
-the same paths, even when lint errors remain. Paths default to the whole project.
+`stomme-style [--css] [--fix] [paths...]` runs `vp lint --deny-warnings` with the house rules on.
+Warnings fail the check. Flags come before paths. With `--fix`, it fixes what it can and then runs
+`vp fmt` on the same paths, even when lint errors remain. Paths default to the whole project.
 
 The command runs Vite Plus with the runtime that started it. Under Bun, run
 `bun run --bun style:check` so Vite Plus also runs on Bun.
@@ -93,6 +94,49 @@ export default defineConfig({
   forms.
 
 There is no Bun test preset. Oxlint's test rules do not recognize imports from `bun:test`.
+
+### CSS
+
+A project that writes its own CSS can opt in to the shared Stylelint rules. Other projects need
+neither package below.
+
+1. Install Stylelint and its standard rules:
+
+   ```sh
+   pnpm add --save-dev --save-exact stylelint@18.2.0 stylelint-config-standard@41.1.0
+   ```
+
+2. Add `stylelint.config.ts`:
+
+   ```ts
+   import type { Config } from 'stylelint';
+
+   const config: Config = {
+     extends: ['@sqve/stomme-style/stylelint'],
+   };
+
+   export default config;
+   ```
+
+3. Pass `--css` in both style scripts:
+
+   ```json
+   {
+     "scripts": {
+       "style:check": "stomme-style --css",
+       "style:fix": "stomme-style --css --fix"
+     }
+   }
+   ```
+
+With `--css`, the command also runs Stylelint on every `.css` file, or on those in the paths it is
+given. `--fix` fixes what Stylelint can fix. The command skips files that the `.gitignore` or
+`.stylelintignore` in the current folder ignores.
+
+The config extends `stylelint-config-standard`, limits nesting to one level, and writes imports as
+strings. Every `stylelint-disable` comment needs a reason after `--` and must be in use. Class
+names, hex color length, and blank lines between custom properties stay with the project. Add
+project rules, such as rules for design tokens, under `rules` in `stylelint.config.ts`.
 
 ### Project settings
 

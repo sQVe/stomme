@@ -27,6 +27,7 @@ it('renderBlock links each topic guide once', () => {
     'structure',
     'documentation',
     'testing',
+    'stylesheet',
     'ratchet',
     'compatibility',
     'verification',

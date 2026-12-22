@@ -14,6 +14,7 @@ type CaseFolder = (
 ) => Promise<{ folder: string; directory: string }>;
 
 interface PackageContext {
+  readonly runtime: Runtime;
   readonly consumer: Consumer;
   caseFolder: CaseFolder;
 }
@@ -57,6 +58,7 @@ export const describePackage = (runtime: Runtime, groups: PackageTests[]): void 
       };
 
       const context: PackageContext = {
+        runtime,
         get consumer() {
           return consumer;
         },

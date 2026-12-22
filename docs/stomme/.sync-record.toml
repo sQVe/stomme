@@ -1,13 +1,13 @@
 schema = 2
 version = "0.10.0"
-agents = "fafcdb82106e264d327328a5260a93763d10bff2241235188d4a6e9803cc7db2"
+agents = "a80530cf2c1ced7d75b48b388da36e312c097893e495eaf0f0a4893e4d824486"
 
 [files]
 "languages/typescript/guide.md" = "2a969b59d0b4989e5516ec3d8bdc3bf50f7794a79057912eeb07038d06a6b383"
 "layers/effect/guide.md" = "bceab0fb9f2a570bbdf786f02b0c9dbdd9d51b7f406c3ee19fa0df5cf53dd721"
 "ocr-rules.json" = "ee9ae9c19473888dd547a4a9ae011b67d80575db2394a60c6e12be8655ea7fa5"
-"ocr-rules/packages.md" = "8d42837f30f7b682f091e2e4559713e32e3467f8ef34a9b34e2ac35f5652f483"
-"ocr-rules/typescript.md" = "7c9212d68b3d6641bf7f2d635c1ec3d1e7ba2e82439b8870c8c73ec1fc6c8e15"
+"ocr-rules/packages.md" = "85005b317f54d4fe98bd95b372674b334384e01a49d2a000b5cdceaceca50025"
+"ocr-rules/typescript.md" = "5d158d2c5d6ab31827ca3d35db2b58d883b4cdcce63dc88964951bca2b568868"
 "shared/adr/0013-document-decisions.md" = "36d7b861b07fb6560f6b9491f9cdaead297aa81894a9fa5a03e22e7e2c60572b"
 "shared/adr/0014-edit-adrs-in-place.md" = "405b91acec3efd82f2ca58647b3d76167e6b90db7b55e9d8c2189a79937f0105"
 "shared/adr/0015-shared-and-project-adrs.md" = "5152a9faffc66d5e8c49f68de23df0360e20981ec2407d4dfd0a95939c935063"
@@ -61,5 +61,6 @@ agents = "fafcdb82106e264d327328a5260a93763d10bff2241235188d4a6e9803cc7db2"
 "shared/ratchet.md" = "ab36f8a7ba4f52acee2d30a67480cdda1655a9f21ece72c044be9ffc4a153b9a"
 "shared/rules.md" = "55816038d981740f2f414235f09ba88f5e2df1740eedb3436daa7374585db45b"
 "shared/structure.md" = "b34b3a7000252082f43f7fe0f4cab007622c139ca10176b50ce1abe815f8608e"
+"shared/stylesheet.md" = "3e6caf2d6d336844d082ed1f25cb8dc7b138160d3f3a818c32c6c9158d5fead3"
 "shared/testing.md" = "18990b55f21584f33cc6c99efc6b0fbfee840d9bad388dbb19c005c93bdbc92b"
 "shared/verification.md" = "f750b0b14534e359e7cfd659cefff312622886de85132cfe47b17630dbcb6b8e"
