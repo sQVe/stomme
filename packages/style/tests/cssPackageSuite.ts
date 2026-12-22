@@ -34,7 +34,8 @@ export const cssLoadingTests: PackageTests = (context) => {
     expect(failed.stderr).toContain('Use a color token.');
     expect(failed.stderr).not.toContain('built.css');
 
-    await writeFiles(directory, { 'src/a.css': spaced.replace('\n\n', '\n') });
+    // The formatter expands these blocks, and only then do they need a blank line between them.
+    await writeFiles(directory, { 'src/a.css': '.a { margin: 0; }\n.b { margin: 0; }\n' });
 
     const fixed = await consumer.styleLint(['--css', '--fix']);
     const fixedText = await readFile(cssFile, 'utf8');

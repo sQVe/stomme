@@ -132,6 +132,14 @@ export const runStyle = async (
 ): Promise<number> => {
   const { checksCss, fixing, paths } = parseArguments(argumentsList);
   const statuses: number[] = [];
+
+  const format = async () => {
+    const formatArguments = ['fmt', ...pathArguments(paths)];
+    const formatResult = await tools.vitePlus(formatArguments, false, signal, environment);
+
+    statuses.push(statusOf(formatResult));
+  };
+
   const lintPaths = checksCss ? paths.filter((path) => !isCssFile(path)) : paths;
   // Lint without paths covers the whole project, and lint fails when its paths hold no source file.
   const onlyCssPaths = paths.length > 0 && lintPaths.length === 0;
@@ -145,6 +153,11 @@ export const runStyle = async (
   }
 
   if (checksCss) {
+    // Stylelint asks for blank lines only between blocks that the formatter has already expanded.
+    if (fixing) {
+      await format();
+    }
+
     const cssArguments = stylelintArguments(paths, fixing);
     const cssResult = await tools.stylelint(cssArguments, signal, environment);
 
@@ -153,10 +166,7 @@ export const runStyle = async (
 
   // Format even when a manual rename or helper move is still needed.
   if (fixing) {
-    const formatArguments = ['fmt', ...pathArguments(paths)];
-    const formatResult = await tools.vitePlus(formatArguments, false, signal, environment);
-
-    statuses.push(statusOf(formatResult));
+    await format();
   }
 
   return statuses.find((status) => status !== 0) ?? 0;

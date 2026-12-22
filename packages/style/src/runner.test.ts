@@ -228,7 +228,7 @@ describe('runStyle --css', () => {
   });
 
   it.each([[['--css', '--fix']], [['--fix', '--css']]])(
-    'fixes CSS between lint and format for %s',
+    'formats before and after it fixes CSS for %s',
     async (argumentsList) => {
       const { calls, tools } = recordingTools();
 
@@ -236,6 +236,7 @@ describe('runStyle --css', () => {
 
       expect(calls).toEqual([
         ['vp', 'lint', '--deny-warnings', '--fix'],
+        ['vp', 'fmt'],
         ['stylelint', ...stylelintOptions, '--fix', '--', '**/*.css'],
         ['vp', 'fmt'],
       ]);
@@ -248,6 +249,7 @@ describe('runStyle --css', () => {
     await styleWith(['--css', '--fix', 'src/a.css'], tools);
 
     expect(calls).toEqual([
+      ['vp', 'fmt', '--', 'src/a.css'],
       ['stylelint', ...stylelintOptions, '--fix', '--', 'src/a.css'],
       ['vp', 'fmt', '--', 'src/a.css'],
     ]);
