@@ -109,6 +109,7 @@ it.effect(
           'structure',
           'documentation',
           'testing',
+          'stylesheet',
           'ratchet',
           'compatibility',
           'verification',

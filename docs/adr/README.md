@@ -27,6 +27,7 @@ adding and changing ADRs.
 - [0009: One environment switch for house rules](./0009-house-rule-switch.md)
 - [0010: Ship built JavaScript](./0010-built-javascript.md)
 - [0011: Exact tool pins and dependency kinds](./0011-exact-pins.md)
+- [0021: Share CSS rules as an opt-in Stylelint config](./0021-shared-css-rules.md)
 
 ### Releases
 

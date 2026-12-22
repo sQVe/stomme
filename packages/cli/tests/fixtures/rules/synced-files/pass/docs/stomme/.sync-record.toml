@@ -1,11 +1,11 @@
 schema = 2
 version = "1.2.3"
-agents = "35551cbfd94d09e0b953b3f45977182a02c00ca989db886a327fa46679bf44de"
+agents = "a733351e7aaa6b7087473c17ec24cf1bcc42cc57d0d55dca19a7b1b76b5098eb"
 
 [files]
 "languages/typescript/guide.md" = "5323b9db9d9b8f78c14e9d1e634f59f3c7255c20dd0043e2603d96d384b029cd"
 "ocr-rules.json" = "8e1d02b6790f6288a4f0e138da17885668e5879d5bdd722052845dd6e663d5fd"
-"ocr-rules/typescript.md" = "ae8541e9a749ec9468b60ad7ad486e6236b8e093fbbf161b51badfc7da6b9606"
+"ocr-rules/typescript.md" = "3b4e0701835be0a8da27ee2848a0ede7a211b495360f265a63ff1289e48f7923"
 "shared/adr/0013-document-decisions.md" = "78be061fa05d66ef8bb742dca316c83613103b6e85b69bbc462e3654c5bde868"
 "shared/adr/README.md" = "f6cbae8743ea0caa3f32e398fc31a1bdf1832a40d9de982f98c4ccfa30732225"
 "shared/coding.md" = "f65582b002a9acb7a5010a98a2584c8facfa640976fe63db3dd5a73cd6e9886b"
@@ -14,5 +14,6 @@ agents = "35551cbfd94d09e0b953b3f45977182a02c00ca989db886a327fa46679bf44de"
 "shared/ratchet.md" = "43df98e7b03b65cfd04e5cbe5acdb5a71a3b0f5945975bbe33b239c388af593c"
 "shared/rules.md" = "a3af2177809b3c009bfec4d1c507c6ee32757385e856bce9ae5ac3aec41a791b"
 "shared/structure.md" = "ea9a7b457d0195e9f0c0fc9aa8379fb14ba90f3ace8f300e22486a887fb157c5"
+"shared/stylesheet.md" = "59ba21dd7e7d363a5ac1ee5a622673060f087291898c6bf87b84680d3af77cd4"
 "shared/testing.md" = "fc4d37a91334bce20185870eeafdfd09e2e341573b8031fa09de25688cf5fdc7"
 "shared/verification.md" = "ee4c291f8dc81db9686ba2a5e8af82927b6f34b1b6be41aae1273844b61e0ea1"

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { env } from 'node:process';
 
-import { runStyle, runVitePlus } from './runner.ts';
+import { runStyle, runStylelint, runVitePlus } from './runner.ts';
 
 const controller = new AbortController();
 
@@ -18,7 +18,7 @@ process.once('SIGTERM', abort);
 try {
   process.exitCode = await runStyle(
     process.argv.slice(2),
-    runVitePlus,
+    { vitePlus: runVitePlus, stylelint: runStylelint },
     controller.signal,
     environment,
   );

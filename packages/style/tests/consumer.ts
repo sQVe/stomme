@@ -104,7 +104,8 @@ const succeed = async (command: string, argumentsList: string[], cwd: string) =>
 
 // The style switch must come from the runner alone, never from the test's own environment.
 const agentEnvironment = (agentName: string): NodeJS.ProcessEnv => {
-  const { STOMME_STYLE: _styleSwitch, ...environment } = process.env;
+  // pnpm sets `NODE_PATH` for the tests, and Bun would resolve this repository's packages through it.
+  const { STOMME_STYLE: _styleSwitch, NODE_PATH: _nodePath, ...environment } = process.env;
 
   // Oxlint prints one line per diagnostic only when it detects an agent; otherwise the format
   // depends on the shell that runs the tests.
@@ -211,6 +212,39 @@ const consumerFiles = (tarball: string) => ({
   }),
 });
 
+export const builtCss = '.a{colr:red}';
+
+// A project of its own, because the shared consumer proves that a project without CSS needs neither
+// Stylelint package.
+const cssConsumerFiles = (tarball: string) => ({
+  ...consumerFiles(tarball),
+  'package.json': JSON.stringify({
+    name: 'css-consumer',
+    private: true,
+    type: 'module',
+    devDependencies: {
+      '@sqve/stomme-style': `file:${tarball}`,
+      stylelint: '18.2.0',
+      'stylelint-config-standard': '41.1.0',
+      'vite-plus': '1.8.0',
+    },
+  }),
+  'stylelint.config.ts': [
+    "import type { Config } from 'stylelint';",
+    '',
+    'const config: Config = {',
+    "  extends: ['@sqve/stomme-style/stylelint'],",
+    "  rules: { 'color-no-hex': [true, { message: 'Use a color token.' }] },",
+    '};',
+    '',
+    'export default config;',
+    '',
+  ].join('\n'),
+  // Without this, a fix of the whole project rewrites installed files that share pnpm's store.
+  '.gitignore': 'node_modules/\ngenerated/\n',
+  'generated/built.css': builtCss,
+});
+
 const installPackage = async (
   runtime: Runtime,
   directory: string,
@@ -223,12 +257,12 @@ const installPackage = async (
   await succeed(installer, installArguments, directory);
 };
 
-export const installConsumer = async (
+const installProject = async (
   runtime: Runtime,
-  tarball: string,
   directory: string,
+  files: Record<string, string>,
 ): Promise<Consumer> => {
-  await installPackage(runtime, directory, consumerFiles(tarball));
+  await installPackage(runtime, directory, files);
 
   const cli = join(directory, 'node_modules/@sqve/stomme-style/dist/cli.js');
   const vitePlus = join(directory, 'node_modules/vite-plus/dist/bin.js');
@@ -247,6 +281,18 @@ export const installConsumer = async (
     typecheck: (project) => run(process.execPath, [typescriptCompiler, '-p', project], directory),
   };
 };
+
+export const installConsumer = (
+  runtime: Runtime,
+  tarball: string,
+  directory: string,
+): Promise<Consumer> => installProject(runtime, directory, consumerFiles(tarball));
+
+export const installCssConsumer = (
+  runtime: Runtime,
+  tarball: string,
+  directory: string,
+): Promise<Consumer> => installProject(runtime, directory, cssConsumerFiles(tarball));
 
 const ancestorsOf = (path: string): string[] => {
   const parent = dirname(path);

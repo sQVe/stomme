@@ -33,6 +33,7 @@ const foundationFiles = {
   'shared/documentation.md': '# Documentation\n',
   'shared/ratchet.md': '# Ratchet\n',
   'shared/structure.md': '# Structure\n',
+  'shared/stylesheet.md': '# Stylesheet\n',
   'shared/testing.md': '# Testing\n',
   'shared/verification.md': '# Verification\n',
   'languages/typescript/guide.md': '# TypeScript\n',
@@ -87,6 +88,7 @@ it.effect('writeGuides writes every guide and a record that matches them', () =>
       'shared/ratchet.md',
       'shared/rules.md',
       'shared/structure.md',
+      'shared/stylesheet.md',
       'shared/testing.md',
       'shared/verification.md',
     ]);

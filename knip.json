@@ -10,7 +10,7 @@
       "ignoreDependencies": ["@effect/language-service", "toml-eslint-parser"]
     },
     "packages/style": {
-      "entry": ["src/style.ts", "src/plugin.ts"]
+      "entry": ["src/style.ts", "src/plugin.ts", "src/stylelint.ts"]
     },
     "packages/tasks": {
       "ignoreDependencies": ["@effect/language-service"]
