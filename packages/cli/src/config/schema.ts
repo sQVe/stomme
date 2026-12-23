@@ -24,6 +24,16 @@ const exceptionsSchema = tomlTable.pipe(
   Schema.decodeTo(Schema.Struct({ extra_docs: Schema.optionalKey(Schema.Array(fileSystemPath)) })),
 );
 
+const largeFileSchema = Schema.Struct({
+  path: fileSystemPath,
+  lines: Schema.BigInt.check(
+    Schema.makeFilter((lines) => lines > 0n, { expected: 'a line count' }),
+  ),
+  reason: Schema.String.check(
+    Schema.makeFilter((reason) => reason.trim() !== '', { expected: 'a reason' }),
+  ),
+});
+
 const commandArgument = Schema.String.check(
   Schema.makeFilter((argument) => !/[\n\v\f\r\u0085\u2028\u2029]/u.test(argument), {
     expected: 'an argument without line breaks',
@@ -44,6 +54,7 @@ const configSchema = Schema.Struct({
   layers: Schema.optionalKey(Schema.Array(Schema.String)),
   roles: Schema.optionalKey(rolesSchema),
   violations: Schema.optionalKey(Schema.Array(violationSchema)),
+  large_files: Schema.optionalKey(Schema.Array(largeFileSchema)),
   exceptions: Schema.optionalKey(exceptionsSchema),
   modules: Schema.optionalKey(Schema.Unknown),
 });

@@ -57,6 +57,7 @@ const failPaths = {
   'weakened-test': 'src/lib.test.ts',
   'law-change': 'verification/laws/keep-files.md',
   'crowded-folder': 'src',
+  'large-file': 'src/long.ts',
 } satisfies Record<CheckedRule, string>;
 
 // A pass fixture proves nothing when the rule does not apply to it, so each condition a checked
@@ -119,6 +120,7 @@ const meetsCondition: Partial<
   'weakened-test': hasTargetBranch,
   'law-change': hasTargetBranch,
   'crowded-folder': hasTargetBranch,
+  'large-file': hasTargetBranch,
 };
 
 const fixture = (rule: Rule, kind: 'fail' | 'pass') =>

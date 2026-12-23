@@ -4,7 +4,7 @@ import type { ChildProcessSpawner } from 'effect/process';
 
 import { checkAdrs } from './adr/adr.ts';
 import { configFile, installationProblems, readInstallation } from './config/config.ts';
-import type { Violation } from './config/text.ts';
+import type { Config, Violation } from './config/text.ts';
 import { checkFileNames, readSourceFiles } from './fileName/fileName.ts';
 import { checkLawChanges, lawChangeLabel } from './lawChange.ts';
 import { checkLayerUse } from './layerUse.ts';
@@ -60,7 +60,7 @@ const checkTarget = Effect.fn('checkTarget')(
     root: string,
     target: TargetBranch,
     files: readonly string[],
-    violations: readonly Violation[],
+    { violations, largeFiles }: Config,
     pullRequest: PullRequest | undefined,
   ) {
     const { reference } = target;
@@ -78,7 +78,7 @@ const checkTarget = Effect.fn('checkTarget')(
 
     const growth = yield* checkGrowth(root, violations, commit, reference);
 
-    const sizes = yield* checkSizeLimits(root, files, commit, reference);
+    const sizes = yield* checkSizeLimits(root, files, largeFiles, commit, reference);
 
     return {
       weakened,
@@ -142,7 +142,7 @@ export const checkProject = Effect.fn('checkProject')(function* (
   const { weakened, laws, growth, sizes } =
     config === undefined
       ? { weakened: [], laws: [], growth: [], sizes: [] }
-      : yield* checkTarget(root, target, files, violations, pullRequest);
+      : yield* checkTarget(root, target, files, config, pullRequest);
 
   const problems = [
     ...installationProblems(installation),

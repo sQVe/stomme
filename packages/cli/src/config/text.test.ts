@@ -9,6 +9,7 @@ const minimalConfig: Config = {
   layers: [],
   roles: {},
   violations: [],
+  largeFiles: [],
   extraDocs: [],
   modules: [],
 };
@@ -81,6 +82,7 @@ open = true
     layers: ['effect', 'react'],
     roles: { core: 'src/core', cli: 'src/cli' },
     violations: [{ path: 'src', rule: 'role-path', key: 'cli:src' }],
+    largeFiles: [],
     extraDocs: ['docs/vision.md'],
     modules: [
       { kind: 'file', name: 'errors', path: 'src/errors.ts', imports: [] },
@@ -346,4 +348,32 @@ it.each([
 
   expect(found).toHaveLength(1);
   expect(found?.[0]).toContain(`\`${path}\``);
+});
+
+const largeFile = (path: string, lines = '900', reason = 'One state machine') =>
+  `[[large_files]]\npath = "${path}"\nlines = ${lines}\nreason = "${reason}"\n`;
+
+it('parseConfig reads a large file with its number of lines', () => {
+  const text = `${minimalConfigText}${largeFile('src/view.ts')}`;
+  const parsed = parseConfig(text);
+
+  expect(parsed).toMatchObject({
+    kind: 'valid',
+    config: { largeFiles: [{ path: 'src/view.ts', lines: 900 }] },
+  });
+});
+
+it.each([
+  { name: 'an empty path', entries: largeFile('') },
+  { name: 'an absolute path', entries: largeFile('/src/view.ts') },
+  { name: 'a parent part', entries: largeFile('../view.ts') },
+  { name: 'another spelling', entries: largeFile('./src/view.ts') },
+  { name: 'one path twice', entries: `${largeFile('src/view.ts')}${largeFile('src/view.ts')}` },
+  { name: 'no lines', entries: largeFile('src/view.ts', '0') },
+  { name: 'a blank reason', entries: largeFile('src/view.ts', '900', ' ') },
+])('parseConfig refuses a large file with $name', ({ entries }) => {
+  const found = reasons(`${minimalConfigText}${entries}`);
+
+  expect(found).toHaveLength(1);
+  expect(found?.[0]).toContain('large_files');
 });

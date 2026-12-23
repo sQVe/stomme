@@ -18,7 +18,7 @@ import {
 import { isSkippedError } from './sourceFiles.ts';
 
 export { nounFamilies } from './nounFamilies.ts';
-export { isInSkippedFolder, isTypeScript, readSourceFiles } from './sourceFiles.ts';
+export { isInSkippedFolder, isProduction, isTypeScript, readSourceFiles } from './sourceFiles.ts';
 
 const readClassFiles = Effect.fn('readClassFiles')(function* (
   root: string,
