@@ -32,7 +32,7 @@ one layer says so in its first sentence, and may name that layer's library.
 - [0023: Name five shared roles](./0023-shared-roles.md)
 - [0024: Support TypeScript only](./0024-typescript-only.md)
 - [0025: Select framework layers as an unordered set](./0025-unordered-layers.md)
-- [0026: Let a layer replace only the default mechanisms](./0026-layer-default-mechanisms.md)
+- [0026: Let a layer replace only default mechanisms and rules that allow it](./0026-layer-default-mechanisms.md)
 
 ### Code
 

@@ -14,7 +14,7 @@ and layers. A project keeps its module table, role paths, and layers in `stomme.
   nearest `src/` ancestor as its source root.
 - An edge that keeps the table's directions is a table edit. An edge that reverses a listed direction
   needs a project ADR.
-- When the check reports a use, change the table or the module list instead of silencing the check.
+- When the check reports a use, fix the import or update the table instead of silencing the check.
 - A project keeps a table only when its full check enforces it. The table lives in `stomme.toml`
   alone. Do not copy it into an ADR or another file.
 
@@ -57,8 +57,7 @@ and layers. A project keeps its module table, role paths, and layers in `stomme.
   files.
 - The entry file for `report/` is `report/report.ts`. Source folders hold no `index` files.
 - Other modules use a folder module as [Rows](#rows) says. Tests may use private files.
-- An entry file may re-export the public API from the module's other files. Keep it named after its
-  folder.
+- An entry file may re-export the public API from the module's other files.
 - A folder that only groups modules is not a module and has no entry file.
 
 ## Owners and coordinators
@@ -148,7 +147,7 @@ part outside every role.
   section. The layer may replace nothing else in a shared or language guide. At most one selected layer replaces each default, so
   two layers that replace the same one conflict.
 - A layer's rule may allow a layer that requires the rule's layer to replace that rule in named
-  roles. A layer replaces another layer's rule only where that rule allows it.
+  roles.
 - Conflicts count in both directions, even when only one layer declares the conflict.
 - A layer that requires another layer does not add it. A missing required layer is an error, so the
   project controls the selection.
