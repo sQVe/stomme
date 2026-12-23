@@ -1,26 +1,40 @@
-# ADR 0042: Treat size and structure as review signals
+# ADR 0042: Stop crowded folders from growing, and leave file size to review
 
 **Date**: 2026-12-18\
 **Status**: Accepted
 
 ## Context
 
-A hard line limit does not show ownership. It forces splits of cohesive files, while a file under
-the limit can still hold every feature. Structure has the same problem: a check that matches file
-names cannot tell a family that needs a folder from two files that share a word.
+Agents add files one change at a time, in parallel branches, and copy the files next to them. No
+single change looks wrong, so review does not see a folder fill up. A signal that only gives advice
+does not stop it. A check that matches file names cannot tell a family that needs a folder from two
+files that share a word. A hard line limit has a similar fault: it does not show ownership.
 
 ## Decision
 
-Size limits and structure signals are review signals. Neither fails a check, a merge, or a review
-step on its own. The [coding guide](../coding.md#keep-functions-small) holds the size limits, and
-the [structure guide](../structure.md#structure-signals) holds the structure signals.
+`stomme check` fails a change that raises the number of names over the folder limit, summed over the
+project, against the target branch. Projects record no old breaks, because the target branch already
+holds them. File and function size stay review signals, and none of them fails a check, a merge, or
+a review step on its own. The [structure guide](../structure.md#crowded-folders) holds the folder
+rules, and the [coding guide](../coding.md#keep-functions-small) holds the size limits.
 
 ## Consequences
 
-Cohesive files stay whole, and size still prompts a review. Without a failing check, the signals
-depend on review and can drift.
+A folder cannot fill up unnoticed, and an old crowded folder does not block unrelated work. Two
+branches that each add a file can together pass the limit, and the next change that adds one fails.
+Because the check sums over the project, a cleanup in one folder can hide growth in another. The
+check cannot tell whether a folder has a good name or holds the right code, so review still judges
+that.
 
 ## Alternatives considered
 
-A hard line limit in the check, such as refusing files over 500 lines, does not show ownership. It
-forces splits of cohesive files.
+A failing check on files that share a first word flagged files that do not belong together.
+
+A failing check on helpers that only one module imports flagged entry files and coordinators, and
+one new import could change its result.
+
+A fixed limit that also fails old folders would need a recorded exception for each, and two branches
+that pass alone could break the target branch together.
+
+A hard line limit of 500 lines in the check does not show ownership. It forces splits of cohesive
+files.

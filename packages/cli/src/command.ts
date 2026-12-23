@@ -1,13 +1,9 @@
-import { posix } from 'node:path';
-
 import { Config, Effect, FileSystem, Option } from 'effect';
 import type { PlatformError, Schema } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process';
 
 import { checkProject } from './checkProject.ts';
 import { decodeUtf8 } from './decodeUtf8.ts';
-import { findNounFamilies } from './fileName/fileName.ts';
-import type { NounFamily } from './fileName/fileName.ts';
 import type { DirectoryEntries } from './init/directoryEntries.ts';
 import { initProject } from './init/init.ts';
 import { initRefusalMessage, initRefusalPath } from './init/refusal.ts';
@@ -53,15 +49,12 @@ type Command = (
 const layerList = `${layers.slice(0, -1).join(', ')}, and ${layers.at(-1)}`;
 
 const usage = [
-  'Usage: stomme <check [--base <ref>]|signals [--json]|sync|guides <dir>|init --name <name> [--layers <layers>]|ocr-coverage <result-file>>',
+  'Usage: stomme <check [--base <ref>]|sync|guides <dir>|init --name <name> [--layers <layers>]|ocr-coverage <result-file>>',
   '',
   'stomme check [--base <ref>]       Check the project in the current directory. Recorded',
-  '                                  violations and tests compare with the merge base of HEAD',
-  '                                  and <ref>, or by default origin/$GITHUB_BASE_REF or',
-  '                                  origin/main.',
-  'stomme signals [--json]           List structure signals for review, such as four files in',
-  '                                  one folder that share a noun. Exits 0 when it can read the',
-  '                                  project, even with signals.',
+  '                                  violations, tests and folder sizes compare with the merge',
+  '                                  base of HEAD and <ref>, or by default',
+  '                                  origin/$GITHUB_BASE_REF or origin/main.',
   'stomme sync                       Write the shared guides, the OCR rule files and the',
   '                                  managed AGENTS.md block.',
   'stomme guides <dir>               Write every guide to a folder, with no project needed.',
@@ -143,46 +136,6 @@ const check = (root: string, base: string | undefined) =>
       ),
     ),
   );
-
-const familyLine = ({ folder, noun, files }: NounFamily): string => {
-  const names = files.map((path) => posix.relative(folder, path)).join(', ');
-
-  return escapedText(
-    `${folder}: ${files.length} files share the noun \`${noun}\`: ${names} [noun-family]`,
-  );
-};
-
-const familyJson = (families: readonly NounFamily[]): string =>
-  JSON.stringify({
-    signals: families.map((family) => ({ signal: 'noun-family', ...family })),
-  });
-
-// Signals are advice for review, so finding one never fails the command.
-const listSignals = (root: string, json: boolean) =>
-  findNounFamilies(root).pipe(
-    Effect.map((families): CommandResult => {
-      const outputLines = json ? [familyJson(families)] : families.map(familyLine);
-
-      return { exitCode: 0, lines: [], outputLines };
-    }),
-    Effect.catch((error) =>
-      Effect.succeed(failed([`stomme: could not read the project: ${escapedText(error.message)}`])),
-    ),
-  );
-
-const signals = (root: string, commandArguments: readonly string[]) => {
-  const [flag] = commandArguments;
-
-  if (commandArguments.length === 0) {
-    return listSignals(root, false);
-  }
-
-  if (commandArguments.length === 1 && flag === '--json') {
-    return listSignals(root, true);
-  }
-
-  return showUsage;
-};
 
 const write = <Services>(
   action: string,
@@ -301,7 +254,6 @@ const checkCommand: Command = (root, commandArguments) => {
 
 const commands = new Map<string | undefined, Command>([
   ['check', checkCommand],
-  ['signals', signals],
   ['sync', withoutArguments(sync)],
   ['guides', withOneOperand((root, operand) => guides(pathFrom(root, operand)))],
   ['init', init],

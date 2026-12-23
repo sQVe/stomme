@@ -5,8 +5,6 @@ import type { PlatformError } from 'effect';
 
 import { componentExtensions } from '../layer.ts';
 import type { Problem } from '../problem.ts';
-import { nounFamilies } from './nounFamilies.ts';
-import type { NounFamily } from './nounFamilies.ts';
 import {
   catchAllNameProblems,
   classCandidates,
@@ -17,9 +15,9 @@ import {
   indexFileProblems,
   testFileNameProblems,
 } from './problems.ts';
-import { isSkippedError, readSourceFiles } from './sourceFiles.ts';
+import { isSkippedError } from './sourceFiles.ts';
 
-export type { NounFamily } from './nounFamilies.ts';
+export { nounFamilies } from './nounFamilies.ts';
 export { isSkippedFolder, isTypeScript, readSourceFiles } from './sourceFiles.ts';
 
 const readClassFiles = Effect.fn('readClassFiles')(function* (
@@ -63,8 +61,3 @@ export const checkFileNames = Effect.fn('checkFileNames')(function* (
     ...fileCaseProblems(files, classFiles, extensions),
   ];
 });
-
-export const findNounFamilies = (
-  root: string,
-): Effect.Effect<NounFamily[], PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.map(readSourceFiles(root), nounFamilies);

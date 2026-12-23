@@ -18,6 +18,7 @@ import { hasLabel } from './pullRequest.ts';
 import type { PullRequest } from './pullRequest.ts';
 import { checkRequiredParts } from './requiredParts.ts';
 import { checkRoles } from './role.ts';
+import { checkSizeLimits } from './sizeLimit/sizeLimit.ts';
 import { checkPackageManifest, checkSynced } from './sync/check.ts';
 import type { Release } from './sync/foundation.ts';
 import { readFileAt, resolveTarget } from './targetBranch.ts';
@@ -63,6 +64,7 @@ const checkTarget = Effect.fn('checkTarget')(
   function* (
     root: string,
     target: TargetBranch,
+    files: readonly string[],
     violations: readonly Violation[],
     pullRequest: PullRequest | undefined,
   ) {
@@ -80,7 +82,14 @@ const checkTarget = Effect.fn('checkTarget')(
 
     const growth = yield* checkGrowth(root, violations, commit, reference);
 
-    return { weakened, laws, growth };
+    const sizes = yield* checkSizeLimits(root, files, commit, reference);
+
+    // A comparison Git cannot run is one problem, which the test comparison has usually reported.
+    const newSizes = sizes.filter(({ message }) =>
+      weakened.every((problem) => problem.message !== message),
+    );
+
+    return { weakened, laws, growth, sizes: newSizes };
   },
   (effect, root, target) =>
     Effect.catchTag(effect, 'TargetUnresolved', (unresolved) =>
@@ -88,6 +97,7 @@ const checkTarget = Effect.fn('checkTarget')(
         weakened,
         laws: [],
         growth: [],
+        sizes: [],
       })),
     ),
 );
@@ -133,10 +143,10 @@ export const checkProject = Effect.fn('checkProject')(function* (
 
   const violations = config?.violations ?? [];
 
-  const { weakened, laws, growth } =
+  const { weakened, laws, growth, sizes } =
     config === undefined
-      ? { weakened: [], laws: [], growth: [] }
-      : yield* checkTarget(root, target, violations, pullRequest);
+      ? { weakened: [], laws: [], growth: [], sizes: [] }
+      : yield* checkTarget(root, target, files, violations, pullRequest);
 
   const problems = [
     ...installationProblems(installation),
@@ -152,6 +162,7 @@ export const checkProject = Effect.fn('checkProject')(function* (
     ...layerUseProblems,
     ...weakened,
     ...laws,
+    ...sizes,
   ];
 
   return [...applyViolations(problems, violations), ...growth];

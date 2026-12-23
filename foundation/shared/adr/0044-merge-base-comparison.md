@@ -11,10 +11,10 @@ comparison needs a baseline outside the change, so the change cannot approve its
 
 ## Decision
 
-The recorded-violations, `weakened-test`, and `law-change` checks read their baseline from the
-target branch, at the merge base of `HEAD` and the target ref. All three share one resolved target.
+Checks that need a baseline, such as `weakened-test` and `crowded-folder`, read it from the target
+branch, at the merge base of `HEAD` and the target ref. They share one resolved target.
 A target that does not resolve fails the check, so an error never skips the check. A folder outside
-a repository or a repository with no commits has no target, so all three comparisons with the target
+a repository or a repository with no commits has no target, so the comparisons with the target
 report nothing. The [ratchet guide](../ratchet.md#target-branch-resolution) holds the rules for the
 target.
 

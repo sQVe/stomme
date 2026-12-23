@@ -57,7 +57,7 @@ one layer says so in its first sentence, and may name that layer's library.
 
 ### Review
 
-- [0042: Treat size and structure as review signals](./0042-review-signals.md)
+- [0042: Stop crowded folders from growing, and leave file size to review](./0042-review-signals.md)
 - [0043: Record existing violations in a list that only shrinks](./0043-recorded-violations.md)
 - [0044: Compare against the target branch's merge base](./0044-merge-base-comparison.md)
 - [0045: Fail a change that weakens tests](./0045-weakened-tests.md)
