@@ -15,5 +15,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
     exclude: ['tests/fixtures/**'],
+    // Many tests start several Git processes, which passes the default 5 seconds on a busy runner.
+    testTimeout: 20_000,
   },
 });
