@@ -16,11 +16,18 @@ export interface Violation {
   readonly key: string;
 }
 
+// A file that may be longer than the shared limit, up to its own number of lines.
+export interface LargeFile {
+  readonly path: string;
+  readonly lines: number;
+}
+
 export interface Config {
   readonly fullCheck: ConfigFile['full_check'];
   readonly layers: readonly string[];
   readonly roles: Readonly<Record<string, string>>;
   readonly violations: readonly Violation[];
+  readonly largeFiles: readonly LargeFile[];
   readonly extraDocs: readonly string[];
   readonly modules: readonly ModuleRow[];
 }
@@ -82,6 +89,28 @@ const extraDocProblem = (path: string) => {
   return undefined;
 };
 
+// A path in another spelling would never match a file, so the entry would look stale.
+const largeFileProblems = (paths: readonly string[]): string[] => {
+  const seen = new Set<string>();
+  const problems: string[] = [];
+
+  for (const path of paths) {
+    const isPlain = path !== '' && normalizePath(path) === path;
+
+    if (!isPlain || hasParentPart(path)) {
+      problems.push(
+        `has a \`large_files\` path \`${path}\` that is not a plain path from the project root`,
+      );
+    } else if (seen.has(path)) {
+      problems.push(`has the \`large_files\` path \`${path}\` twice`);
+    }
+
+    seen.add(path);
+  }
+
+  return problems;
+};
+
 const violationsOf = (violations: NonNullable<ConfigFile['violations']>): Violation[] =>
   violations.flatMap(({ path, rule, key }) => (isRule(rule) ? [{ path, rule, key }] : []));
 
@@ -103,11 +132,13 @@ export const parseConfig = (text: string): ParsedConfig => {
 
   const { layers: listedLayers = [], roles = {}, violations = [] } = decoded.file;
   const extraDocs = decoded.file.exceptions?.extra_docs ?? [];
+  const largeFiles = decoded.file.large_files ?? [];
   const extraDocProblems = extraDocs.map((path) => extraDocProblem(path));
 
   const reasons = [
     ...layerSetProblems(listedLayers),
     ...violationProblems(violations),
+    ...largeFileProblems(largeFiles.map(({ path }) => path)),
     ...extraDocProblems.filter((problem) => problem !== undefined),
   ];
 
@@ -126,6 +157,7 @@ export const parseConfig = (text: string): ParsedConfig => {
       layers: listedLayers.toSorted(),
       roles: { ...roles },
       violations: violationsOf(violations),
+      largeFiles: largeFiles.map(({ path, lines }) => ({ path, lines: Number(lines) })),
       extraDocs: extraDocs.map((path) => normalizePath(path)),
       modules: [...modules.modules.values()],
     },

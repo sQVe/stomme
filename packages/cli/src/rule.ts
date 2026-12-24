@@ -32,7 +32,16 @@ export const rules = {
       '`stomme.toml` is a regular file of valid TOML that matches the schema, selects a valid layer set, and has a closed module table.',
     owner: 'common',
     applies: '`stomme.toml` exists',
-    fields: ['schema', 'full_check', 'layers', 'roles', 'violations', 'exceptions', 'modules'],
+    fields: [
+      'schema',
+      'full_check',
+      'layers',
+      'roles',
+      'violations',
+      'large_files',
+      'exceptions',
+      'modules',
+    ],
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/config/config.ts' },
   },
   'role-name': {
@@ -99,6 +108,14 @@ export const rules = {
     applies: '`stomme.toml` is valid',
     fields: [],
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/sizeLimit/crowdedFolder.ts' },
+  },
+  'large-file': {
+    summary:
+      'A change does not raise the number of TypeScript lines over 800 in a production file, or over 1,000 in any other file, summed over the project, against the target branch. A file in `large_files` has its own limit, and the change that brings the file back under the shared one removes its entry.',
+    owner: 'common',
+    applies: '`stomme.toml` is valid',
+    fields: ['large_files'],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/sizeLimit/largeFile.ts' },
   },
   'required-part': {
     summary:

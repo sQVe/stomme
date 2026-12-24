@@ -213,6 +213,7 @@ it('installationProblems reports nothing for a valid stomme.toml', () => {
     layers: [],
     roles: {},
     violations: [],
+    largeFiles: [],
     extraDocs: [],
     modules: [],
   } satisfies Config;
