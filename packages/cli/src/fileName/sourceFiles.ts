@@ -35,8 +35,14 @@ const skippedFolders = new Set([
   'skeleton',
 ]);
 
-export const isSkippedFolder = (name: string): boolean =>
-  name.startsWith('.') || skippedFolders.has(name);
+const isSkippedFolder = (name: string): boolean => name.startsWith('.') || skippedFolders.has(name);
+
+// Whether the walk below leaves the file out.
+export const isInSkippedFolder = (path: string): boolean =>
+  posix
+    .dirname(path)
+    .split('/')
+    .some((name) => name !== '.' && isSkippedFolder(name));
 
 // A folder below the root that the user cannot read or search holds no source this check could
 // read, such as a database volume another user owns. A folder that another process removes during

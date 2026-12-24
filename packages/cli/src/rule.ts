@@ -92,6 +92,14 @@ export const rules = {
     fields: [],
     enforcement: { kind: 'enforced', checker: 'packages/cli/src/lawChange.ts' },
   },
+  'crowded-folder': {
+    summary:
+      'A change does not raise the number of names over 20 in the folders that hold code, summed over the project, against the target branch.',
+    owner: 'common',
+    applies: '`stomme.toml` is valid',
+    fields: [],
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/sizeLimit/crowdedFolder.ts' },
+  },
   'required-part': {
     summary:
       'Every required file exists. A root `package.json` with `"private": true` makes `LICENSE` optional, and `verification/README.md` is required once `verification/` exists.',

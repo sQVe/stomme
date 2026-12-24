@@ -55,7 +55,6 @@ To adopt stomme in an existing project:
 | Command                                         | Purpose                                                                                                 |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `stomme check [--base <ref>]`                   | Check the project in the current directory. `--base` names the target branch.                           |
-| `stomme signals [--json]`                       | List structure signals for review. Signals never fail the command.                                      |
 | `stomme sync`                                   | Write `docs/stomme/`, OCR rule files, the managed `AGENTS.md` block, and declared release package pins. |
 | `stomme guides <dir>`                           | Write every guide to `<dir>`, with no project needed.                                                   |
 | `stomme init --name <name> [--layers <layers>]` | Create a project in the current empty directory.                                                        |

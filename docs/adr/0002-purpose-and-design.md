@@ -51,7 +51,7 @@ personal TypeScript projects. Each project pins a version, and its full check fa
 
 ### Distribution and enforcement
 
-- The CLI provides `init`, `sync`, `guides`, `check`, `signals`, and `ocr-coverage`. The
+- The CLI provides `init`, `sync`, `guides`, `check`, and `ocr-coverage`. The
   `stomme-imports` plugin in `@sqve/stomme-style` supplies the import rules. The CLI and the plugin
   read the same project configuration.
 - A consumer loads coding guides from the project's synced text and uses its bundled guides only

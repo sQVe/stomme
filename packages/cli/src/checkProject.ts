@@ -7,7 +7,6 @@ import { configFile, installationProblems, readInstallation } from './config/con
 import type { Violation } from './config/text.ts';
 import { checkFileNames, readSourceFiles } from './fileName/fileName.ts';
 import { checkLawChanges, lawChangeLabel } from './lawChange.ts';
-import type { LawComparisonFailed } from './lawChange.ts';
 import { checkLayerUse } from './layerUse.ts';
 import { checkModuleRowPaths } from './moduleRowPath.ts';
 import type { ModuleRow } from './moduleTable.ts';
@@ -18,6 +17,7 @@ import { hasLabel } from './pullRequest.ts';
 import type { PullRequest } from './pullRequest.ts';
 import { checkRequiredParts } from './requiredParts.ts';
 import { checkRoles } from './role.ts';
+import { checkSizeLimits } from './sizeLimit/sizeLimit.ts';
 import { checkPackageManifest, checkSynced } from './sync/check.ts';
 import type { Release } from './sync/foundation.ts';
 import { readFileAt, resolveTarget } from './targetBranch.ts';
@@ -45,17 +45,13 @@ const checkGrowth = Effect.fn('checkGrowth')(function* (
   return growthProblems(violations, targetConfig, reference);
 });
 
-// A law comparison Git cannot run fails even outside a pull request, so it is a `weakened-test`
-// problem rather than a `law-change` notice. The test comparison runs the same diff, so it has
-// usually reported the failure already.
-export const lawComparisonProblems = (
+// The test comparison usually reports a comparison Git cannot run, and the others then fail with the
+// same message. One problem is enough.
+export const unreportedProblems = (
   weakened: readonly Problem[],
-  reference: string,
-  { message }: LawComparisonFailed,
+  problems: readonly Problem[],
 ): Problem[] =>
-  weakened.some((problem) => problem.message === message)
-    ? []
-    : [{ rule: 'weakened-test', path: reference, message }];
+  problems.filter(({ message }) => weakened.every((problem) => problem.message !== message));
 
 // The checks against the target branch compare with one resolved commit, so a target that does
 // not resolve is one `weakened-test` problem, and a project with no history yet passes them all.
@@ -63,6 +59,7 @@ const checkTarget = Effect.fn('checkTarget')(
   function* (
     root: string,
     target: TargetBranch,
+    files: readonly string[],
     violations: readonly Violation[],
     pullRequest: PullRequest | undefined,
   ) {
@@ -72,15 +69,23 @@ const checkTarget = Effect.fn('checkTarget')(
     const weakened = yield* checkWeakenedTests(root, commit, reference, deletionsApproved);
     const lawsApproved = hasLabel(pullRequest, lawChangeLabel);
 
+    // A failed law comparison fails even outside a pull request, so it is not a `law-change` notice.
     const laws = yield* checkLawChanges(root, commit, reference, lawsApproved).pipe(
-      Effect.catchTag('LawComparisonFailed', (failed) =>
-        Effect.succeed(lawComparisonProblems(weakened, reference, failed)),
+      Effect.catchTag('LawComparisonFailed', ({ message }) =>
+        Effect.succeed<Problem[]>([{ rule: 'weakened-test', path: reference, message }]),
       ),
     );
 
     const growth = yield* checkGrowth(root, violations, commit, reference);
 
-    return { weakened, laws, growth };
+    const sizes = yield* checkSizeLimits(root, files, commit, reference);
+
+    return {
+      weakened,
+      laws: unreportedProblems(weakened, laws),
+      growth,
+      sizes: unreportedProblems(weakened, sizes),
+    };
   },
   (effect, root, target) =>
     Effect.catchTag(effect, 'TargetUnresolved', (unresolved) =>
@@ -88,6 +93,7 @@ const checkTarget = Effect.fn('checkTarget')(
         weakened,
         laws: [],
         growth: [],
+        sizes: [],
       })),
     ),
 );
@@ -133,10 +139,10 @@ export const checkProject = Effect.fn('checkProject')(function* (
 
   const violations = config?.violations ?? [];
 
-  const { weakened, laws, growth } =
+  const { weakened, laws, growth, sizes } =
     config === undefined
-      ? { weakened: [], laws: [], growth: [] }
-      : yield* checkTarget(root, target, violations, pullRequest);
+      ? { weakened: [], laws: [], growth: [], sizes: [] }
+      : yield* checkTarget(root, target, files, violations, pullRequest);
 
   const problems = [
     ...installationProblems(installation),
@@ -152,6 +158,7 @@ export const checkProject = Effect.fn('checkProject')(function* (
     ...layerUseProblems,
     ...weakened,
     ...laws,
+    ...sizes,
   ];
 
   return [...applyViolations(problems, violations), ...growth];

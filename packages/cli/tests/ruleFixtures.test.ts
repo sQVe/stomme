@@ -56,6 +56,7 @@ const failPaths = {
   'layer-declared': 'package.json',
   'weakened-test': 'src/lib.test.ts',
   'law-change': 'verification/laws/keep-files.md',
+  'crowded-folder': 'src',
 } satisfies Record<CheckedRule, string>;
 
 // A pass fixture proves nothing when the rule does not apply to it, so each condition a checked
@@ -99,8 +100,8 @@ const usesUnlistedFramework = (root: string) =>
     ),
   );
 
-// Outside a repository `weakened-test` and `law-change` compare nothing, so their pass fixtures need
-// a target branch.
+// Outside a repository the rules that compare with a target branch report nothing, so their pass
+// fixtures need one.
 const hasTargetBranch = (root: string) =>
   Effect.flatMap(FileSystem.FileSystem, (fileSystem) => fileSystem.exists(join(root, '.git-base')));
 
@@ -117,6 +118,7 @@ const meetsCondition: Partial<
   'layer-declared': usesUnlistedFramework,
   'weakened-test': hasTargetBranch,
   'law-change': hasTargetBranch,
+  'crowded-folder': hasTargetBranch,
 };
 
 const fixture = (rule: Rule, kind: 'fail' | 'pass') =>

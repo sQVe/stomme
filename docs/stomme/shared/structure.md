@@ -67,8 +67,8 @@ and layers. A project keeps its module table, role paths, and layers in `stomme.
 - Infrastructure that belongs to no feature has its own owner noun, such as `lock` or `clock`.
 - An owner may have several files, one per behavior that changes on its own, such as parsing,
   transitions, and effects. Keep a resource's lifetime or one state machine in one file.
-- An owner's files may stay flat beside other files. When a family grows large, review asks whether
-  it needs its own folder, as [Structure signals](#structure-signals) says.
+- An owner's files may stay flat beside other files. Group them when the folder gets
+  crowded, as [Crowded folders](#crowded-folders) says.
 - An entry file is the module's coordinator. It holds the public API, dispatch, lifecycle, and the
   order that must stay central. It holds no owner-specific behavior. A feature edits it only to
   register a command, action, or layout slot, or to change a public contract.
@@ -166,16 +166,21 @@ An unknown or repeated layer, or a layer without a required layer, is a broken i
   cancellation signal that its owner sets.
 - Reading the environment is an effect that a module names.
 
-## Structure signals
+## Crowded folders
 
-- When four or more production files in one folder share a noun, review asks whether they form an
-  owner that needs its own folder. The noun is the first camelCase word of the file name. Tests,
-  fixtures, and test support do not count. A folder that already has the noun's name ends the
-  signal.
-- `stomme signals` lists these families, and `stomme signals --json` prints them for a review tool.
-  Review runs it and treats each family as a question, not a finding.
-- A pure decision file beside its owner, such as `verifyDecisions` beside `verify`, never forces a
-  folder.
+- Before you add a file, name its owner and the folder that owner belongs in. Do not follow the
+  neighbouring files.
+- A folder holds at most 20 names. A name is the part of a file name before the first dot, in any
+  case, so `menu.ts`, `menu.test.ts`, and `menu.css` are one name. TypeScript, JavaScript, and CSS files count, also in test
+  folders. Declaration files and skipped folders, such as `fixtures/` and `dist/`, do not.
+- `stomme check` adds up the names over 20 in every folder and fails when a change raises that total
+  against the target branch. A project that the target branch does not hold passes. A folder that was already crowded passes until it grows. Moving or
+  splitting it passes too.
+- To make room, move files that only one module uses into that module's folder. Group the rest by
+  purpose, such as `controls/` and `overlays/`, in a folder that needs no entry file. Do not make a
+  folder only to pass the check.
+- The check counts names. Review asks whether code sits in the right role and whether a folder's
+  name says what it holds.
 - For shared code, review traces each export to its production callers. Move code with one
   production caller back to that caller.
 - For running state, such as a timer, a queue, or an open handle, review names the owner that starts
