@@ -1,5 +1,55 @@
 # @sqve/stomme
 
+## 0.11.0
+
+### Minor Changes
+
+- [#223](https://github.com/sQVe/stomme/pull/223)
+  [`df370ff`](https://github.com/sQVe/stomme/commit/df370ff97faca6c98e4dd3c3a1665928d0e1fbae) Thanks
+  [@sQVe](https://github.com/sQVe)! - `stomme check` now fails a change that adds names to a folder
+  with more than 20. A file, its tests, and its CSS count as one name, and test folders count too.
+  The check compares with the target branch, so folders that are already crowded need no entry in
+  `stomme.toml` and pass until they grow. The failure lists files in the folder that share a first
+  word.
+
+  The `stomme signals` command is gone. Remove any call to it.
+
+- [#224](https://github.com/sQVe/stomme/pull/224)
+  [`0dcfc40`](https://github.com/sQVe/stomme/commit/0dcfc405bc0c1230c1ccdaaefbee12a75ce14dd5) Thanks
+  [@sQVe](https://github.com/sQVe)! - `stomme check` now fails a change that adds lines to a
+  TypeScript file over its limit: 800 lines for production files and 1,000 for tests and other
+  files. The check compares with the target branch, so files that are already large pass until they
+  grow.
+
+  A project can give a file its own limit in `stomme.toml`, with a `[[large_files]]` entry that
+  holds a `path`, a number of `lines`, and a `reason`. A change that removes a listed file, or
+  brings it back under the shared limit, must remove the entry too.
+
+- [#220](https://github.com/sQVe/stomme/pull/220)
+  [`6727443`](https://github.com/sQVe/stomme/commit/6727443666192e6cd5b9c44f049dc80bbd23ef8e) Thanks
+  [@sQVe](https://github.com/sQVe)! - Projects that write their own CSS can opt in to shared
+  Stylelint rules. Extend `@sqve/stomme-style/stylelint` in `stylelint.config.ts`, install
+  `stylelint` and `stylelint-config-standard`, and pass `--css` to `stomme-style`. The style check
+  then covers CSS, and `--fix` fixes what Stylelint can fix. Projects that do not pass `--css` need
+  no change.
+
+  `stomme sync` adds a stylesheet guide, which agents read when they add or edit CSS.
+
+### Patch Changes
+
+- [#222](https://github.com/sQVe/stomme/pull/222)
+  [`d8f5ea9`](https://github.com/sQVe/stomme/commit/d8f5ea9f0210eaafffd40bd33f08bfed4a1904ff) Thanks
+  [@sQVe](https://github.com/sQVe)! - Correct the shared guides and ADRs that `stomme sync` writes.
+  When the module-table check reports a use, fix the import or update the table. A law change needs
+  the owner's approval, not only a question to the owner. The `law-change` message now says so too.
+  ADRs 0022, 0026, and 0044 now match the guides.
+
+- [#218](https://github.com/sQVe/stomme/pull/218)
+  [`b2430c0`](https://github.com/sQVe/stomme/commit/b2430c0b836c136aff97115278c73a27d6897fb8) Thanks
+  [@sQVe](https://github.com/sQVe)! - Report deleted tests as notices outside pull requests so
+  pre-commit hooks can pass. Pull request checks still require the `stomme:deleted-tests` label for
+  deletions.
+
 ## 0.10.0
 
 ### Minor Changes

@@ -1,5 +1,19 @@
 # @sqve/stomme-style
 
+## 5.1.0
+
+### Minor Changes
+
+- [#220](https://github.com/sQVe/stomme/pull/220)
+  [`6727443`](https://github.com/sQVe/stomme/commit/6727443666192e6cd5b9c44f049dc80bbd23ef8e) Thanks
+  [@sQVe](https://github.com/sQVe)! - Projects that write their own CSS can opt in to shared
+  Stylelint rules. Extend `@sqve/stomme-style/stylelint` in `stylelint.config.ts`, install
+  `stylelint` and `stylelint-config-standard`, and pass `--css` to `stomme-style`. The style check
+  then covers CSS, and `--fix` fixes what Stylelint can fix. Projects that do not pass `--css` need
+  no change.
+
+  `stomme sync` adds a stylesheet guide, which agents read when they add or edit CSS.
+
 ## 5.0.4
 
 ### Patch Changes
