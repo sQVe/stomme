@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { deletedTestsLabel } from '../weakenedTest/problems.ts';
 import { hasLabel, isPullRequestRun, parsePullRequest } from './pullRequest.ts';
-import { deletedTestsLabel } from './weakenedTest/problems.ts';
 
 const event = (labels: unknown) => JSON.stringify({ pull_request: { labels } });
 

@@ -1,4 +1,4 @@
-import type { Problem } from '../problem.ts';
+import type { Problem } from '../rule/problem.ts';
 import { hasKebabSlug, headingTitle } from './file.ts';
 import type { AdrEntry, AdrFile } from './file.ts';
 import { readAdrIndex } from './indexEntries.ts';

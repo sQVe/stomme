@@ -1,7 +1,7 @@
 import { Effect, Schema } from 'effect';
 
-import { rules } from '../rule.ts';
-import type { Rule } from '../rule.ts';
+import { rules } from '../rule/rule.ts';
+import type { Rule } from '../rule/rule.ts';
 
 const isRule = (input: unknown): input is Rule =>
   typeof input === 'string' && Object.hasOwn(rules, input);

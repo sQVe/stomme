@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { pathsAndRules as found } from '../../tests/pathsAndRules.ts';
-import type { Problem } from '../problem.ts';
+import type { Problem } from '../rule/problem.ts';
 import type { AdrFile, MisnamedAdr } from './file.ts';
 import { findAdrProblems } from './problems.ts';
 

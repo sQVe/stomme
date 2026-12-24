@@ -1,4 +1,4 @@
-import type { PullRequest } from './pullRequest.ts';
+import type { PullRequest } from '../git/pullRequest.ts';
 import type { Rule } from './rule.ts';
 
 export interface Problem {

@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import { Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 
-import { isCommit } from './commit.ts';
+import { isCommit } from './git/commit.ts';
 import { entryKind } from './pathKind.ts';
-import type { Problem } from './problem.ts';
+import type { Problem } from './rule/problem.ts';
 
 interface Call {
   readonly workflow: string;

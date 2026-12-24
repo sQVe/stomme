@@ -3,11 +3,11 @@ import { posix } from 'node:path';
 import { Effect, FileSystem, Predicate, Result } from 'effect';
 import type { PlatformError } from 'effect';
 
+import { entryKind } from '../pathKind.ts';
+import { readJson } from '../readJson.ts';
+import type { Problem } from '../rule/problem.ts';
 import { layerDependencies, layers } from './layer.ts';
 import type { LayerName } from './layer.ts';
-import { entryKind } from './pathKind.ts';
-import type { Problem } from './problem.ts';
-import { readJson } from './readJson.ts';
 
 type Manifest = Readonly<Record<string, unknown>>;
 

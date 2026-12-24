@@ -5,8 +5,8 @@ import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem, PlatformError } from 'effect';
 
 import { writeProject } from '../tests/writeProject.ts';
-import type { Problem } from './problem.ts';
 import { checkRoles } from './role.ts';
+import type { Problem } from './rule/problem.ts';
 
 const found = (problems: readonly Problem[]) =>
   problems.map(({ path, rule, key }) => [path, rule, key]);

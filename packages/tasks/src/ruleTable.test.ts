@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
-import { ruleIds } from '../../cli/src/rule.ts';
-import type { RuleMetadata } from '../../cli/src/rule.ts';
+import { ruleIds } from '../../cli/src/rule/rule.ts';
+import type { RuleMetadata } from '../../cli/src/rule/rule.ts';
 import { renderRuleTable, ruleTableRow } from './ruleTable.ts';
 
 const metadata = (changes: Partial<RuleMetadata>): RuleMetadata => ({

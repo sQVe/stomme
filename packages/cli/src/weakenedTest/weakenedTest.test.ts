@@ -9,8 +9,8 @@ import { fixtureRepository } from '../../tests/fixtureRepository.ts';
 import { commitAll, git, initRepository } from '../../tests/gitRepository.ts';
 import { repositoryRoot } from '../../tests/repositoryRoot.ts';
 import { writeProject } from '../../tests/writeProject.ts';
-import { resolveTarget, targetBranch } from '../targetBranch.ts';
-import type { TargetBranch } from '../targetBranch.ts';
+import { resolveTarget, targetBranch } from '../git/targetBranch.ts';
+import type { TargetBranch } from '../git/targetBranch.ts';
 import { checkWeakenedTests, unresolvedTargetProblems } from './weakenedTest.ts';
 
 const target = targetBranch(undefined, undefined);

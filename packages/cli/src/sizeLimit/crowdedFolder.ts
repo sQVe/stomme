@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 
 import { nounFamilies } from '../fileName/fileName.ts';
-import type { Problem } from '../problem.ts';
+import type { Problem } from '../rule/problem.ts';
 import { growthOverLimit } from './growth.ts';
 
 export const folderLimit = 20;

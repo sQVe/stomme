@@ -1,13 +1,13 @@
 import { Result, Schema } from 'effect';
 
-import { violationSchema } from './config/schema.ts';
-import { violationIdentity } from './config/text.ts';
-import type { Violation } from './config/text.ts';
+import { violationSchema } from '../config/schema.ts';
+import { violationIdentity } from '../config/text.ts';
+import type { Violation } from '../config/text.ts';
+import type { TargetFile } from '../git/targetBranch.ts';
+import { readStommeToml } from '../stommeToml.ts';
 import type { Problem } from './problem.ts';
 import { rules } from './rule.ts';
 import type { Rule } from './rule.ts';
-import { readStommeToml } from './stommeToml.ts';
-import type { TargetFile } from './targetBranch.ts';
 
 const records = (violation: Violation, problem: Problem): boolean =>
   violation.path === problem.path &&

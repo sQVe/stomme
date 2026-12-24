@@ -4,8 +4,8 @@ import { NodeServices } from '@effect/platform-node';
 import { describe, expect, it } from '@effect/vitest';
 import { Effect, FileSystem } from 'effect';
 
-import { commitAll, git, initRepository } from '../tests/gitRepository.ts';
-import { writeProject } from '../tests/writeProject.ts';
+import { commitAll, git, initRepository } from '../../tests/gitRepository.ts';
+import { writeProject } from '../../tests/writeProject.ts';
 import { readFileAt, resolveTarget, targetBranch } from './targetBranch.ts';
 import type { TargetBranch, TargetFile } from './targetBranch.ts';
 

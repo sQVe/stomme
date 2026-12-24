@@ -2,12 +2,12 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 
-import { minimalConfigText } from '../tests/completeProject.ts';
-import { writeProject } from '../tests/writeProject.ts';
-import { parseConfig } from './config/text.ts';
-import { checkModuleRowPaths } from './moduleRowPath.ts';
+import { minimalConfigText } from '../../tests/completeProject.ts';
+import { writeProject } from '../../tests/writeProject.ts';
+import { parseConfig } from '../config/text.ts';
+import type { Problem } from '../rule/problem.ts';
 import type { ModuleRow } from './moduleTable.ts';
-import type { Problem } from './problem.ts';
+import { checkModuleRowPaths } from './rowPath.ts';
 
 const found = (problems: readonly Problem[]) =>
   problems.map(({ path, rule, key }) => [path, rule, key]);

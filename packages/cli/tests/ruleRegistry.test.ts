@@ -5,11 +5,11 @@ import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem } from 'effect';
 import { parse as parseToml } from 'smol-toml';
 
-import { isLayerName, layerRequires, layers } from '../src/layer.ts';
+import { isLayerName, layerRequires, layers } from '../src/layer/layer.ts';
 import { pathKind } from '../src/pathKind.ts';
 import type { PathKind } from '../src/pathKind.ts';
-import { ruleFixtures, ruleIds, rules } from '../src/rule.ts';
-import type { Enforcement } from '../src/rule.ts';
+import { ruleFixtures, ruleIds, rules } from '../src/rule/rule.ts';
+import type { Enforcement } from '../src/rule/rule.ts';
 import { repositoryRoot } from './repositoryRoot.ts';
 
 const guideRuleId = /^- `(?<id>[^`]+)`:/gmu;

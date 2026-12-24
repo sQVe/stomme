@@ -5,7 +5,7 @@ import type { FileSystem } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
 import type { CommandResult } from '../../../cli/src/command.ts';
-import { isCommit } from '../../../cli/src/commit.ts';
+import { isCommit } from '../../../cli/src/git/commit.ts';
 import { isLossyPath, parseFlagged } from './arguments.ts';
 import { gateProject } from './gate.ts';
 import { exitCodeOf, reportLines } from './outcome.ts';

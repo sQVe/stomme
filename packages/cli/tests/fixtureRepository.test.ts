@@ -4,7 +4,7 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem } from 'effect';
 
-import { runGit } from '../src/git.ts';
+import { runGit } from '../src/git/git.ts';
 import { fixtureRepository } from './fixtureRepository.ts';
 import { repositoryRoot } from './repositoryRoot.ts';
 

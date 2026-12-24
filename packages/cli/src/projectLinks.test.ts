@@ -9,8 +9,8 @@ import { fixtureRelease } from '../tests/fixtureRelease.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import { checkProject } from './checkProject.ts';
 import { readSourceFiles } from './fileName/fileName.ts';
+import { targetBranch } from './git/targetBranch.ts';
 import { checkProjectLinks } from './projectLinks.ts';
-import { targetBranch } from './targetBranch.ts';
 
 const check = Effect.fn('check')(function* (files: Readonly<Record<string, string>>) {
   const root = yield* writeProject(files);

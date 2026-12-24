@@ -3,12 +3,12 @@ import { posix } from 'node:path';
 import { Effect } from 'effect';
 import type { FileSystem, PlatformError } from 'effect';
 
-import { configFile } from './config/config.ts';
+import { configFile } from '../config/config.ts';
+import { pathKind } from '../pathKind.ts';
+import type { PathKind } from '../pathKind.ts';
+import type { Problem } from '../rule/problem.ts';
 import { sourceExtensions } from './moduleTable.ts';
 import type { ModuleRow } from './moduleTable.ts';
-import { pathKind } from './pathKind.ts';
-import type { PathKind } from './pathKind.ts';
-import type { Problem } from './problem.ts';
 
 interface ExpectedPath {
   path: string;

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { Config, Effect, FileSystem, Option, Schema } from 'effect';
 import type { PlatformError } from 'effect';
 
-import { isCommit } from '../commit.ts';
+import { isCommit } from '../git/commit.ts';
 import { pathKind } from '../pathKind.ts';
 import { refused, refuseInit } from './refusal.ts';
 import type { InitRefusal, Refused } from './refusal.ts';

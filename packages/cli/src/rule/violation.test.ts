@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Violation } from './config/text.ts';
+import type { Violation } from '../config/text.ts';
 import type { Problem } from './problem.ts';
 import { applyViolations, growthProblems } from './violation.ts';
 

@@ -1,4 +1,4 @@
-import type { Problem } from '../problem.ts';
+import type { Problem } from '../rule/problem.ts';
 import type { AddedLine } from './changes.ts';
 import { addedMarker, caseDeclarations } from './forms.ts';
 import type { CaseDeclaration } from './forms.ts';

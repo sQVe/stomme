@@ -3,7 +3,7 @@ import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 
 import { writeProject } from '../../tests/writeProject.ts';
-import { layers } from '../layer.ts';
+import { layers } from '../layer/layer.ts';
 import { readRelease } from '../sync/foundation.ts';
 import { readStarters } from './starter.ts';
 

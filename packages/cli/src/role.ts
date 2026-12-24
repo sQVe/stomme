@@ -5,8 +5,8 @@ import type { FileSystem, PlatformError } from 'effect';
 
 import { configFile } from './config/config.ts';
 import { pathKind, resolvesInside } from './pathKind.ts';
-import type { Problem } from './problem.ts';
 import { hasParentPart, normalizePath } from './projectPath.ts';
+import type { Problem } from './rule/problem.ts';
 
 export const roles = ['core', 'ui', 'kit', 'app', 'cli'] as const;
 

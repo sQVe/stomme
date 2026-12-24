@@ -4,12 +4,14 @@ import type { ChildProcessSpawner } from 'effect/process';
 
 import { checkProject } from './checkProject.ts';
 import { decodeUtf8 } from './decodeUtf8.ts';
+import { isPullRequestRun, readPullRequest, unlabeledPullRequest } from './git/pullRequest.ts';
+import { targetBranch } from './git/targetBranch.ts';
 import type { DirectoryEntries } from './init/directoryEntries.ts';
 import { initProject } from './init/init.ts';
 import { initRefusalMessage, initRefusalPath } from './init/refusal.ts';
 import type { InitRefusal, InitRefusalDetail } from './init/refusal.ts';
 import { parseInitArguments } from './init/request.ts';
-import { layers } from './layer.ts';
+import { layers } from './layer/layer.ts';
 import {
   coverageExitCode,
   coverageFragment,
@@ -18,16 +20,14 @@ import {
   parseCoverage,
 } from './ocrCoverage.ts';
 import { pathFrom } from './pathKind.ts';
-import { splitNotices } from './problem.ts';
-import type { Problem } from './problem.ts';
-import { isPullRequestRun, readPullRequest, unlabeledPullRequest } from './pullRequest.ts';
+import { splitNotices } from './rule/problem.ts';
+import type { Problem } from './rule/problem.ts';
 import { readRelease } from './sync/foundation.ts';
 import type { InvalidPackagePins } from './sync/foundation.ts';
 import { writeGuides } from './sync/guides.ts';
 import { refusalMessage } from './sync/refusal.ts';
 import type { InstallationRefusal, SyncRefusal } from './sync/refusal.ts';
 import { syncProject } from './sync/sync.ts';
-import { targetBranch } from './targetBranch.ts';
 
 export interface CommandResult {
   readonly exitCode: number;

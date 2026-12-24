@@ -5,8 +5,8 @@ import type { PlatformError } from 'effect';
 
 import { syncedFolder } from './config/text.ts';
 import { pathKind, resolvesInside } from './pathKind.ts';
-import type { Problem } from './problem.ts';
 import { isInsideFolder } from './projectPath.ts';
+import type { Problem } from './rule/problem.ts';
 import {
   decodeAnchor,
   headingAnchors,

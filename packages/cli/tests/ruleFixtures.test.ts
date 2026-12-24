@@ -7,11 +7,11 @@ import type { PlatformError } from 'effect';
 
 import { checkProject } from '../src/checkProject.ts';
 import { readInstallation } from '../src/config/config.ts';
-import { layerUseProblems } from '../src/layerUse.ts';
+import { targetBranch } from '../src/git/targetBranch.ts';
+import { layerUseProblems } from '../src/layer/use.ts';
 import { pathKind } from '../src/pathKind.ts';
-import { ruleFixtures, ruleIds, rules } from '../src/rule.ts';
-import type { CheckedRule, Rule } from '../src/rule.ts';
-import { targetBranch } from '../src/targetBranch.ts';
+import { ruleFixtures, ruleIds, rules } from '../src/rule/rule.ts';
+import type { CheckedRule, Rule } from '../src/rule/rule.ts';
 import { fixtureRelease } from './fixtureRelease.ts';
 import { fixtureRepository } from './fixtureRepository.ts';
 import { pathsAndRules } from './pathsAndRules.ts';

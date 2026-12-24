@@ -1,6 +1,6 @@
-import { configFile } from './config/config.ts';
+import { configFile } from '../config/config.ts';
+import type { Problem } from '../rule/problem.ts';
 import type { ModuleRow } from './moduleTable.ts';
-import type { Problem } from './problem.ts';
 
 const listProblem = (
   name: string,

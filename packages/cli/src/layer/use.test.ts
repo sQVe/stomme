@@ -4,9 +4,9 @@ import { NodeServices } from '@effect/platform-node';
 import { describe, expect, it } from '@effect/vitest';
 import { Effect, FileSystem } from 'effect';
 
-import { writeProject } from '../tests/writeProject.ts';
-import { checkLayerUse, layerUseProblems } from './layerUse.ts';
-import type { Problem } from './problem.ts';
+import { writeProject } from '../../tests/writeProject.ts';
+import type { Problem } from '../rule/problem.ts';
+import { checkLayerUse, layerUseProblems } from './use.ts';
 
 const found = (problems: readonly Problem[]) =>
   problems.map(({ path, rule, key, message }) => [path, rule, key, message]);
