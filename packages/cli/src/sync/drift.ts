@@ -1,4 +1,4 @@
-import type { Problem } from '../problem.ts';
+import type { Problem } from '../rule/problem.ts';
 import { agentsFile, findBlock } from './agentsBlock.ts';
 import { contentHash, recordFile, syncedPath } from './record.ts';
 import type { SyncRecord } from './record.ts';

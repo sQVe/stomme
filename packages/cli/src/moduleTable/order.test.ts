@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { checkModuleTableOrder } from './moduleTableOrder.ts';
+import { checkModuleTableOrder } from './order.ts';
 
 it('reports an unsorted imports list at its module row', () => {
   const problems = checkModuleTableOrder([

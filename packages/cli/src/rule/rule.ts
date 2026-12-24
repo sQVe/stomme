@@ -1,5 +1,5 @@
-import type { ConfigFile } from './config/schema.ts';
-import type { LayerName } from './layer.ts';
+import type { ConfigFile } from '../config/schema.ts';
+import type { LayerName } from '../layer/layer.ts';
 
 export type RuleOwner = 'common' | 'typescript' | { readonly layer: LayerName };
 
@@ -76,14 +76,14 @@ export const rules = {
     owner: 'common',
     applies: '`stomme.toml` is valid',
     fields: ['violations'],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/violation.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/rule/violation.ts' },
   },
   'violation-growth': {
     summary: '`[[violations]]` does not grow against the target branch.',
     owner: 'common',
     applies: '`stomme.toml` is valid and has entries',
     fields: ['violations'],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/violation.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/rule/violation.ts' },
   },
   'weakened-test': {
     summary:
@@ -170,7 +170,7 @@ export const rules = {
     owner: 'common',
     applies: 'the CLI detects a framework that has a layer',
     fields: ['layers'],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/layerUse.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/layer/use.ts' },
   },
   'adr-file-name': {
     summary: 'An ADR file is named `NNNN-slug.md` with a kebab-case slug.',
@@ -258,7 +258,7 @@ export const rules = {
     owner: 'common',
     applies: '`stomme.toml` is valid',
     fields: ['modules'],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/moduleRowPath.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/moduleTable/rowPath.ts' },
   },
   'module-table-order': {
     summary:
@@ -266,7 +266,7 @@ export const rules = {
     owner: 'typescript',
     applies: 'the project has a module table',
     fields: ['modules'],
-    enforcement: { kind: 'enforced', checker: 'packages/cli/src/moduleTableOrder.ts' },
+    enforcement: { kind: 'enforced', checker: 'packages/cli/src/moduleTable/order.ts' },
   },
   'module-private-file': {
     summary: 'Other modules use a closed folder module through its entry or public files only.',
@@ -373,7 +373,7 @@ export const rules = {
     fields: ['modules'],
     enforcement: {
       kind: 'enforced',
-      checker: 'packages/cli/src/moduleRowPath.ts',
+      checker: 'packages/cli/src/moduleTable/rowPath.ts',
       unenforced: 'a folder module without a row, and an open row',
     },
   },

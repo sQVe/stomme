@@ -5,8 +5,8 @@ import type { ChildProcessSpawner } from 'effect/process';
 import { configFile } from '../config/config.ts';
 import type { LargeFile } from '../config/text.ts';
 import { isInSkippedFolder, isTypeScript } from '../fileName/fileName.ts';
-import { runGit } from '../git.ts';
-import type { Problem } from '../problem.ts';
+import { runGit } from '../git/git.ts';
+import type { Problem } from '../rule/problem.ts';
 import { crowdedFolderProblems } from './crowdedFolder.ts';
 import { largeFileProblems } from './largeFile.ts';
 

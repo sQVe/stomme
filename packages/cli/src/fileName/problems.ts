@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 
-import { sourceExtensions } from '../moduleTable.ts';
-import type { Problem } from '../problem.ts';
+import { sourceExtensions } from '../moduleTable/moduleTable.ts';
+import type { Problem } from '../rule/problem.ts';
 import { isInTestsFolder, isProduction, isTypeScript, stemOf } from './sourceFiles.ts';
 
 const startsWithCapital = /^[A-Z]/u;

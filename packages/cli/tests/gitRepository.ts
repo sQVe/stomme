@@ -2,7 +2,7 @@ import { Effect } from 'effect';
 import type { PlatformError } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process';
 
-import { runGit } from '../src/git.ts';
+import { runGit } from '../src/git/git.ts';
 
 type Git<Value> = Effect.fn.Return<
   Value,

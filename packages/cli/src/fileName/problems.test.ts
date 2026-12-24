@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Problem } from '../problem.ts';
+import type { Problem } from '../rule/problem.ts';
 import {
   catchAllNameProblems,
   classCandidates,

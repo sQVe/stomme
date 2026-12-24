@@ -4,11 +4,11 @@ import { Effect, FileSystem, Schema } from 'effect';
 import type { PlatformError } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process';
 
-import { runGit } from '../git.ts';
+import { runGit } from '../git/git.ts';
+import { readFileAt } from '../git/targetBranch.ts';
+import type { TargetUnresolved } from '../git/targetBranch.ts';
 import { entryKind } from '../pathKind.ts';
-import type { Problem } from '../problem.ts';
-import { readFileAt } from '../targetBranch.ts';
-import type { TargetUnresolved } from '../targetBranch.ts';
+import type { Problem } from '../rule/problem.ts';
 import { addedLines, changedPaths } from './changes.ts';
 import type { ChangedPath } from './changes.ts';
 import { weakenedTestProblems } from './problems.ts';

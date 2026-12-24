@@ -5,7 +5,7 @@ import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 
 import { writeProject } from '../../tests/writeProject.ts';
-import { layerRequires, layers } from '../layer.ts';
+import { layerRequires, layers } from '../layer/layer.ts';
 import {
   bundleSet,
   readFoundation,

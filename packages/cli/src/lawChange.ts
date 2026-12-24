@@ -4,8 +4,8 @@ import { Effect, Schema } from 'effect';
 import type { PlatformError } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process';
 
-import { runGit } from './git.ts';
-import type { Problem } from './problem.ts';
+import { runGit } from './git/git.ts';
+import type { Problem } from './rule/problem.ts';
 
 type LawAction = 'adds' | 'changes' | 'deletes';
 

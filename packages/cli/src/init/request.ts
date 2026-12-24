@@ -1,4 +1,4 @@
-import { layerSetProblems } from '../layer.ts';
+import { layerSetProblems } from '../layer/layer.ts';
 import { refused } from './refusal.ts';
 import type { InitRefusalDetail, Refused } from './refusal.ts';
 

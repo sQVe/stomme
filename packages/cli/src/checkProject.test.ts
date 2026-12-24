@@ -9,11 +9,11 @@ import { commitAll, git, initRepository } from '../tests/gitRepository.ts';
 import { pathsAndRules } from '../tests/pathsAndRules.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import { checkProject, unreportedProblems } from './checkProject.ts';
-import type { Problem } from './problem.ts';
+import { targetBranch } from './git/targetBranch.ts';
+import type { Problem } from './rule/problem.ts';
 import { readRelease } from './sync/foundation.ts';
 import type { Release } from './sync/foundation.ts';
 import { syncProject } from './sync/sync.ts';
-import { targetBranch } from './targetBranch.ts';
 
 type Files = Readonly<Record<string, string>>;
 

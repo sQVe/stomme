@@ -11,7 +11,7 @@ import { repositoryRoot } from '../tests/repositoryRoot.ts';
 import { writeProject } from '../tests/writeProject.ts';
 import { formatProblem, runCommand } from './command.ts';
 import { directoryEntriesLayer } from './init/directoryEntries.ts';
-import { layers } from './layer.ts';
+import { layers } from './layer/layer.ts';
 import { readRelease } from './sync/foundation.ts';
 
 const services = Layer.merge(NodeServices.layer, directoryEntriesLayer);

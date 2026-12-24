@@ -8,7 +8,7 @@ import { Effect, Layer } from 'effect';
 import { checkAdrs, hasAdrIndex } from '../src/adr/adr.ts';
 import { runCommand } from '../src/command.ts';
 import { directoryEntriesLayer } from '../src/init/directoryEntries.ts';
-import { layers } from '../src/layer.ts';
+import { layers } from '../src/layer/layer.ts';
 import { roles } from '../src/role.ts';
 import { readFoundation } from '../src/sync/foundation.ts';
 import { renderOcrRules } from '../src/sync/ocrRules.ts';

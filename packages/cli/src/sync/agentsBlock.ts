@@ -1,4 +1,4 @@
-import { layerLabel } from '../layer.ts';
+import { layerLabel } from '../layer/layer.ts';
 import { longestBacktickRun } from '../longestBacktickRun.ts';
 import { topicGuideKey, topicGuideLine, topicGuides } from './topicGuides.ts';
 

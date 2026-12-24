@@ -4,7 +4,7 @@ import { Effect } from 'effect';
 
 import { linkTo, removeFolder } from '../tests/fileTree.ts';
 import { writeProject } from '../tests/writeProject.ts';
-import type { Problem } from './problem.ts';
+import type { Problem } from './rule/problem.ts';
 import { checkWorkflowPins, findWorkflowPinProblems } from './workflowPin.ts';
 
 const commit = '0123456789abcdef0123456789abcdef01234567';

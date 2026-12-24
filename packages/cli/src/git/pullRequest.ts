@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Result, Schema } from 'effect';
 
-import { readJson } from './readJson.ts';
+import { readJson } from '../readJson.ts';
 
 export interface PullRequest {
   readonly labels: ReadonlySet<string>;

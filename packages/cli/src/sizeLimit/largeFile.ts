@@ -1,7 +1,7 @@
 import { configFile } from '../config/config.ts';
 import type { LargeFile } from '../config/text.ts';
 import { isProduction } from '../fileName/fileName.ts';
-import type { Problem } from '../problem.ts';
+import type { Problem } from '../rule/problem.ts';
 import { growthOverLimit } from './growth.ts';
 
 export const productionLimit = 800;

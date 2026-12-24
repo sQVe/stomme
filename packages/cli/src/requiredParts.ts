@@ -4,7 +4,7 @@ import { Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 
 import { pathKind } from './pathKind.ts';
-import type { Problem } from './problem.ts';
+import type { Problem } from './rule/problem.ts';
 
 const requiredParts = [
   'docs/README.md',

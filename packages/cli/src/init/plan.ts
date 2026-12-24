@@ -1,6 +1,6 @@
 import { configFile } from '../config/config.ts';
 import { schemaVersion } from '../config/schema.ts';
-import { layerLintPresets } from '../layer.ts';
+import { layerLintPresets } from '../layer/layer.ts';
 import { mergeFragments } from './mergeFragments.ts';
 import type { Fragment } from './mergeFragments.ts';
 import { refused } from './refusal.ts';

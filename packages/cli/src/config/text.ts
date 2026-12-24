@@ -1,11 +1,11 @@
 import { isAbsolute } from 'node:path';
 
-import { layerSetProblems } from '../layer.ts';
-import { parseModules } from '../moduleTable.ts';
-import type { ModuleRow } from '../moduleTable.ts';
+import { layerSetProblems } from '../layer/layer.ts';
+import { parseModules } from '../moduleTable/moduleTable.ts';
+import type { ModuleRow } from '../moduleTable/moduleTable.ts';
 import { hasParentPart, isInsideFolder, normalizePath } from '../projectPath.ts';
-import { isRule } from '../rule.ts';
-import type { Rule } from '../rule.ts';
+import { isRule } from '../rule/rule.ts';
+import type { Rule } from '../rule/rule.ts';
 import { readStommeToml } from '../stommeToml.ts';
 import { decodeConfigFile } from './schema.ts';
 import type { ConfigFile } from './schema.ts';

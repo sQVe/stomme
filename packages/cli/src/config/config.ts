@@ -5,7 +5,7 @@ import type { PlatformError } from 'effect';
 
 import { decodeUtf8 } from '../decodeUtf8.ts';
 import { isSymbolicLink, pathKind, resolvesInside } from '../pathKind.ts';
-import type { Problem } from '../problem.ts';
+import type { Problem } from '../rule/problem.ts';
 import { docsFolder, parseConfig, syncedFolder } from './text.ts';
 import type { Config, ParsedConfig } from './text.ts';
 

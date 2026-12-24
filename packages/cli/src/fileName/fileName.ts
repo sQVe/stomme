@@ -3,8 +3,8 @@ import { posix } from 'node:path';
 import { Effect, FileSystem } from 'effect';
 import type { PlatformError } from 'effect';
 
-import { componentExtensions } from '../layer.ts';
-import type { Problem } from '../problem.ts';
+import { componentExtensions } from '../layer/layer.ts';
+import type { Problem } from '../rule/problem.ts';
 import {
   catchAllNameProblems,
   classCandidates,
