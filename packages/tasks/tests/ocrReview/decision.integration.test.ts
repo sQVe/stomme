@@ -2,9 +2,9 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 
-import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
-import { head, mergeBase, otherHead } from './ocrReviewPostingHelper.ts';
-import { runGithubStep } from './ocrReviewRunner.ts';
+import { spawnedTestTimeout } from '../../../cli/tests/spawnedTestTimeout.ts';
+import { head, mergeBase, otherHead } from './postingHelper.ts';
+import { runGithubStep } from './runner.ts';
 
 const decide = (variables: Readonly<Record<string, string>>) =>
   runGithubStep('Decide whether to review', { variables });

@@ -4,7 +4,7 @@ import { Effect, FileSystem, Schema } from 'effect';
 import type { PlatformError } from 'effect';
 import { parse } from 'yaml';
 
-import { repositoryRoot } from '../src/repositoryRoot.ts';
+import { repositoryRoot } from '../../src/repositoryRoot.ts';
 
 type BashShell = readonly ['bash', ...string[]];
 

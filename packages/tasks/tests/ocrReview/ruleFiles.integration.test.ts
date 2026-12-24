@@ -2,8 +2,8 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 
-import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
-import { runGithubStep } from './ocrReviewRunner.ts';
+import { spawnedTestTimeout } from '../../../cli/tests/spawnedTestTimeout.ts';
+import { runGithubStep } from './runner.ts';
 
 const rulesPath = 'docs/stomme/ocr-rules.json';
 const packageRule = 'ocr-rules/packages.md';

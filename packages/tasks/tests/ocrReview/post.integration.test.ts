@@ -4,15 +4,10 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem, Schema } from 'effect';
 
-import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
-import { repositoryRoot } from '../src/repositoryRoot.ts';
-import {
-  mergeBase,
-  otherHead,
-  postingHelperPath,
-  summaryMarker,
-} from './ocrReviewPostingHelper.ts';
-import { readOutput, runGithubStep } from './ocrReviewRunner.ts';
+import { spawnedTestTimeout } from '../../../cli/tests/spawnedTestTimeout.ts';
+import { repositoryRoot } from '../../src/repositoryRoot.ts';
+import { mergeBase, otherHead, postingHelperPath, summaryMarker } from './postingHelper.ts';
+import { readOutput, runGithubStep } from './runner.ts';
 
 interface PostRun {
   readonly contents?: string;

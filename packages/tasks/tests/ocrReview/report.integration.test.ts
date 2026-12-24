@@ -2,9 +2,9 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 
-import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
-import { writeProject } from '../../cli/tests/writeProject.ts';
-import { runShell, shellScript } from './ocrReviewRunner.ts';
+import { spawnedTestTimeout } from '../../../cli/tests/spawnedTestTimeout.ts';
+import { writeProject } from '../../../cli/tests/writeProject.ts';
+import { runShell, shellScript } from './runner.ts';
 
 const report = Effect.fn('report')(function* (
   final: string,
