@@ -1,6 +1,4 @@
-import { posix } from 'node:path';
-
-import { isSkippedFolder, isTypeScript } from '../fileName/fileName.ts';
+import { isInSkippedFolder, isTypeScript } from '../fileName/fileName.ts';
 
 export interface ChangedPath {
   readonly base: string;
@@ -13,12 +11,7 @@ export interface AddedLine {
 }
 
 // The check reads TypeScript sources outside the folders the source walk skips.
-const isChecked = (path: string): boolean => {
-  const folders = posix.dirname(path).split('/');
-  const inSkippedFolder = folders.some((folder) => folder !== '.' && isSkippedFolder(folder));
-
-  return isTypeScript(path) && !inSkippedFolder;
-};
+const isChecked = (path: string): boolean => isTypeScript(path) && !isInSkippedFolder(path);
 
 // Reads `git diff --name-status -z` output. A rename keeps its base path, so its deleted cases
 // compare with the target's file. A checked file renamed to an unchecked name is compared as

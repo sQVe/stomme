@@ -1,24 +1,15 @@
-import { posix } from 'node:path';
-
 import { Effect } from 'effect';
 import type { PlatformError } from 'effect';
 import type { ChildProcessSpawner } from 'effect/process';
 
 import { configFile } from '../config/config.ts';
-import { isSkippedFolder } from '../fileName/fileName.ts';
+import { isInSkippedFolder } from '../fileName/fileName.ts';
 import { runGit } from '../git.ts';
 import type { Problem } from '../problem.ts';
 import { crowdedFolderProblems } from './crowdedFolder.ts';
 
 // One `ls-tree -z` entry of a regular file. Links and submodules have other modes.
 const treeFile = /^100\d{3} blob [\da-f]+\t(?<path>.*)$/su;
-
-// `readSourceFiles` skips these folders in the working tree.
-const isInSkippedFolder = (path: string): boolean =>
-  posix
-    .dirname(path)
-    .split('/')
-    .some((name) => name !== '.' && isSkippedFolder(name));
 
 const treePaths = (output: string): string[] => {
   const paths = output.split('\0').flatMap((entry) => treeFile.exec(entry)?.groups?.path ?? []);

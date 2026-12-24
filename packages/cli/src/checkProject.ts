@@ -7,7 +7,6 @@ import { configFile, installationProblems, readInstallation } from './config/con
 import type { Violation } from './config/text.ts';
 import { checkFileNames, readSourceFiles } from './fileName/fileName.ts';
 import { checkLawChanges, lawChangeLabel } from './lawChange.ts';
-import type { LawComparisonFailed } from './lawChange.ts';
 import { checkLayerUse } from './layerUse.ts';
 import { checkModuleRowPaths } from './moduleRowPath.ts';
 import type { ModuleRow } from './moduleTable.ts';
@@ -46,17 +45,13 @@ const checkGrowth = Effect.fn('checkGrowth')(function* (
   return growthProblems(violations, targetConfig, reference);
 });
 
-// A law comparison Git cannot run fails even outside a pull request, so it is a `weakened-test`
-// problem rather than a `law-change` notice. The test comparison runs the same diff, so it has
-// usually reported the failure already.
-export const lawComparisonProblems = (
+// The test comparison usually reports a comparison Git cannot run, and the others then fail with the
+// same message. One problem is enough.
+export const unreportedProblems = (
   weakened: readonly Problem[],
-  reference: string,
-  { message }: LawComparisonFailed,
+  problems: readonly Problem[],
 ): Problem[] =>
-  weakened.some((problem) => problem.message === message)
-    ? []
-    : [{ rule: 'weakened-test', path: reference, message }];
+  problems.filter(({ message }) => weakened.every((problem) => problem.message !== message));
 
 // The checks against the target branch compare with one resolved commit, so a target that does
 // not resolve is one `weakened-test` problem, and a project with no history yet passes them all.
@@ -74,9 +69,10 @@ const checkTarget = Effect.fn('checkTarget')(
     const weakened = yield* checkWeakenedTests(root, commit, reference, deletionsApproved);
     const lawsApproved = hasLabel(pullRequest, lawChangeLabel);
 
+    // A failed law comparison fails even outside a pull request, so it is not a `law-change` notice.
     const laws = yield* checkLawChanges(root, commit, reference, lawsApproved).pipe(
-      Effect.catchTag('LawComparisonFailed', (failed) =>
-        Effect.succeed(lawComparisonProblems(weakened, reference, failed)),
+      Effect.catchTag('LawComparisonFailed', ({ message }) =>
+        Effect.succeed<Problem[]>([{ rule: 'weakened-test', path: reference, message }]),
       ),
     );
 
@@ -84,12 +80,12 @@ const checkTarget = Effect.fn('checkTarget')(
 
     const sizes = yield* checkSizeLimits(root, files, commit, reference);
 
-    // A comparison Git cannot run is one problem, which the test comparison has usually reported.
-    const newSizes = sizes.filter(({ message }) =>
-      weakened.every((problem) => problem.message !== message),
-    );
-
-    return { weakened, laws, growth, sizes: newSizes };
+    return {
+      weakened,
+      laws: unreportedProblems(weakened, laws),
+      growth,
+      sizes: unreportedProblems(weakened, sizes),
+    };
   },
   (effect, root, target) =>
     Effect.catchTag(effect, 'TargetUnresolved', (unresolved) =>
