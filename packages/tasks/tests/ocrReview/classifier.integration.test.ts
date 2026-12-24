@@ -4,10 +4,10 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 
-import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
-import { writeProject } from '../../cli/tests/writeProject.ts';
-import { githubOutputs, readOutput, runShell, shellScript } from './ocrReviewRunner.ts';
-import { writeExecutable } from './writeExecutable.ts';
+import { spawnedTestTimeout } from '../../../cli/tests/spawnedTestTimeout.ts';
+import { writeProject } from '../../../cli/tests/writeProject.ts';
+import { writeExecutable } from '../writeExecutable.ts';
+import { githubOutputs, readOutput, runShell, shellScript } from './runner.ts';
 
 interface ClassifierRun {
   readonly first?: string;

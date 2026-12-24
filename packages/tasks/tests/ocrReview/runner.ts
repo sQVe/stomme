@@ -5,12 +5,12 @@ import type { PlatformError, Scope } from 'effect';
 import * as ChildProcess from 'effect/process/ChildProcess';
 import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
 
-import { writeProject } from '../../cli/tests/writeProject.ts';
-import { isolatedGitEnvironment } from '../src/ocrSmoke/process.ts';
-import { runProcess } from '../src/runProcess.ts';
-import type { ProcessOutput } from '../src/runProcess.ts';
-import { searchPath } from '../src/searchPath.ts';
-import { loadWorkflow, stepShell, workflowJob, workflowStep } from './ocrReviewWorkflow.ts';
+import { writeProject } from '../../../cli/tests/writeProject.ts';
+import { isolatedGitEnvironment } from '../../src/ocrSmoke/process.ts';
+import { runProcess } from '../../src/runProcess.ts';
+import type { ProcessOutput } from '../../src/runProcess.ts';
+import { searchPath } from '../../src/searchPath.ts';
+import { loadWorkflow, stepShell, workflowJob, workflowStep } from './workflow.ts';
 
 type TestServices = FileSystem.FileSystem | ChildProcessSpawner | Scope.Scope;
 type Environment = Readonly<Record<string, string>>;

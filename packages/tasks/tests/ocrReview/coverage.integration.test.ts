@@ -2,15 +2,15 @@ import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 
-import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
+import { spawnedTestTimeout } from '../../../cli/tests/spawnedTestTimeout.ts';
 import {
   head,
   otherHead,
   postingHelperPath,
   readPinnedHelper,
   summaryMarker,
-} from './ocrReviewPostingHelper.ts';
-import { runGithubStep } from './ocrReviewRunner.ts';
+} from './postingHelper.ts';
+import { runGithubStep } from './runner.ts';
 
 interface CoverageRun {
   readonly coverage?: string | null;

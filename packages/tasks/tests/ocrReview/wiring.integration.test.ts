@@ -5,11 +5,13 @@ import { expect, it } from '@effect/vitest';
 import { Effect, Schema } from 'effect';
 import * as ChildProcess from 'effect/process/ChildProcess';
 
-import { spawnedTestTimeout } from '../../cli/tests/spawnedTestTimeout.ts';
-import { writeProject } from '../../cli/tests/writeProject.ts';
-import { runProcess } from '../src/runProcess.ts';
-import { readPinnedHelper, summaryMarker } from './ocrReviewPostingHelper.ts';
-import { readOutput, reviewJob, runShell, shellScript } from './ocrReviewRunner.ts';
+import { spawnedTestTimeout } from '../../../cli/tests/spawnedTestTimeout.ts';
+import { writeProject } from '../../../cli/tests/writeProject.ts';
+import { runProcess } from '../../src/runProcess.ts';
+import { packageCommands, readSyncWorkflow, stepScript } from '../syncUpdateWorkflow.ts';
+import { writeExecutable } from '../writeExecutable.ts';
+import { readPinnedHelper, summaryMarker } from './postingHelper.ts';
+import { readOutput, reviewJob, runShell, shellScript } from './runner.ts';
 import {
   callInput,
   callSecret,
@@ -17,9 +19,7 @@ import {
   readRepositoryFile,
   workflowJob,
   workflowStep,
-} from './ocrReviewWorkflow.ts';
-import { packageCommands, readSyncWorkflow, stepScript } from './syncUpdateWorkflow.ts';
-import { writeExecutable } from './writeExecutable.ts';
+} from './workflow.ts';
 
 const decisionGuard = "steps.decision.outputs.review == 'true'";
 const reviewGuard = "inputs.pull-request != '' || !github.event.pull_request.draft";
