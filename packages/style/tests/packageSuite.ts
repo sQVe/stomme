@@ -420,7 +420,7 @@ export const loadingTests: PackageTests = (context) => {
     onTestFinished,
   }) => {
     // Type-aware rules need typed `effect` and `effect/ui/html` imports, and the consumer installs
-    // neither. Only `model.ts`, `view.ts`, `constant.ts` and `chain.ts` are linted.
+    // neither. Every file is linted but `effect.d.ts`.
     const files = {
       'effect.d.ts': lines(
         "declare module 'effect' {",
@@ -428,7 +428,9 @@ export const loadingTests: PackageTests = (context) => {
         '}',
         '',
         "declare module 'effect/ui/html' {",
-        '  export const Html: { component: (definition: object) => { pipe: (step: object) => object } };',
+        '  export interface ComponentValue { pipe: (step: object) => object }',
+        '  export interface Definition { make: (parts: object) => ComponentValue }',
+        '  export const Html: { component: (definition: object) => ComponentValue & Definition };',
         '  export const Component: { provide: (layers: object) => object };',
         '  export interface Element {',
         '    class: (name: string) => Element;',
@@ -457,6 +459,16 @@ export const loadingTests: PackageTests = (context) => {
         '',
         'export const Counter = CounterNoDeps.pipe(Component.provide({}));',
       ),
+      'definition.ts': lines(
+        "import { Html } from 'effect/ui/html';",
+        '',
+        "export const TimerDefinition = Html.component({ name: 'Timer' });",
+      ),
+      'made.ts': lines(
+        "import { TimerDefinition } from './definition.ts';",
+        '',
+        'export const TimerNoDeps = TimerDefinition.make({});',
+      ),
       'constant.ts': lines('export const MaxItems = 3;'),
       'chain.ts': lines(
         'export const joined = (names: string[]): string =>',
@@ -468,7 +480,7 @@ export const loadingTests: PackageTests = (context) => {
     const project = join(context.consumer.directory, 'effect-ui');
 
     const withPreset = await context.consumer.styleLint(
-      [join(folder, 'model.ts'), join(folder, 'view.ts')],
+      ['model.ts', 'view.ts', 'definition.ts', 'made.ts'].map((file) => join(folder, file)),
       project,
     );
 
