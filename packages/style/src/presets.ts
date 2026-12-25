@@ -57,7 +57,7 @@ export const createEffectUiPreset = (houseStyleEnabled: boolean): OxlintConfig =
     ? {
         'stomme-style/naming-convention': [
           'error',
-          { pascalCaseCallModules: ['effect'], pascalCaseMethods: ['pipe'] },
+          { pascalCaseCallModules: ['effect'], pascalCaseMethods: ['pipe', 'make'] },
         ],
         'stomme-style/no-unnamed-arguments': ['error', { chainRoots: ['h'] }],
       }
