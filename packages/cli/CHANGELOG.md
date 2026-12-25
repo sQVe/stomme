@@ -1,5 +1,14 @@
 # @sqve/stomme
 
+## 0.11.1
+
+### Patch Changes
+
+- [#227](https://github.com/sQVe/stomme/pull/227)
+  [`031781a`](https://github.com/sQVe/stomme/commit/031781ad75bf9e62be66ed7ddf02ba0eb9932caa) Thanks
+  [@sQVe](https://github.com/sQVe)! - Point the synced rule catalog at the new paths of the checks
+  it names.
+
 ## 0.11.0
 
 ### Minor Changes

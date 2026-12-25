@@ -1,5 +1,14 @@
 # @sqve/stomme-style
 
+## 5.1.1
+
+### Patch Changes
+
+- [#230](https://github.com/sQVe/stomme/pull/230)
+  [`acf228e`](https://github.com/sQVe/stomme/commit/acf228e2fce3822bebb59f316f4169ead3884dd3) Thanks
+  [@sQVe](https://github.com/sQVe)! - Accept a PascalCase name for a component that `.make(…)`
+  finishes from a definition in another file.
+
 ## 5.1.0
 
 ### Minor Changes
