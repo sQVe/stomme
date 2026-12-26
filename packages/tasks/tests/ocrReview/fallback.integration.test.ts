@@ -143,7 +143,7 @@ const completeResult = JSON.stringify({
 });
 
 const fakeCoverageScript = `#!/bin/sh
-printf 'coverage|%s|%s|%s\\n' "\${MODEL_TOKEN-unset}\${FALLBACK_MODEL_TOKEN-unset}" "\${SECOND_FALLBACK_MODEL_TOKEN-unset}\${THIRD_FALLBACK_MODEL_TOKEN-unset}" "\${OCR_LLM_TOKEN-unset}" >> child-env
+printf 'coverage|%s|%s|%s|%s|%s\\n' "\${MODEL_TOKEN-unset}" "\${FALLBACK_MODEL_TOKEN-unset}" "\${SECOND_FALLBACK_MODEL_TOKEN-unset}" "\${THIRD_FALLBACK_MODEL_TOKEN-unset}" "\${OCR_LLM_TOKEN-unset}" >> child-env
 case "$2" in
   *ocr-resume.json) code="$RESUME_COVERAGE"; usable="$RESUME_USABLE" ;;
   *) code="$FIRST_COVERAGE"; usable="$FIRST_USABLE" ;;
@@ -162,12 +162,12 @@ const fakeOcrScript = `#!/bin/sh
 state_dir="ocr-state"
 mkdir -p "$state_dir"
 if [ "$1" = "config" ] && [ "$2" = "set" ]; then
-  printf 'config|%s|%s|%s\\n' "\${MODEL_TOKEN-unset}\${FALLBACK_MODEL_TOKEN-unset}" "\${SECOND_FALLBACK_MODEL_TOKEN-unset}\${THIRD_FALLBACK_MODEL_TOKEN-unset}" "\${OCR_LLM_TOKEN-unset}" >> child-env
+  printf 'config|%s|%s|%s|%s|%s\\n' "\${MODEL_TOKEN-unset}" "\${FALLBACK_MODEL_TOKEN-unset}" "\${SECOND_FALLBACK_MODEL_TOKEN-unset}" "\${THIRD_FALLBACK_MODEL_TOKEN-unset}" "\${OCR_LLM_TOKEN-unset}" >> child-env
   printf '%s' "$4" > "$state_dir/$3"
   printf '%s\\n' "$*" >> config-commands
   exit 0
 fi
-printf 'review|%s|%s|%s\\n' "\${MODEL_TOKEN-unset}\${FALLBACK_MODEL_TOKEN-unset}" "\${SECOND_FALLBACK_MODEL_TOKEN-unset}\${THIRD_FALLBACK_MODEL_TOKEN-unset}" "\${OCR_LLM_TOKEN-unset}" >> child-env
+printf 'review|%s|%s|%s|%s|%s\\n' "\${MODEL_TOKEN-unset}" "\${FALLBACK_MODEL_TOKEN-unset}" "\${SECOND_FALLBACK_MODEL_TOKEN-unset}" "\${THIRD_FALLBACK_MODEL_TOKEN-unset}" "\${OCR_LLM_TOKEN-unset}" >> child-env
 url="$(cat "$state_dir/llm.url" 2>/dev/null || printf 'initial')"
 model="$(cat "$state_dir/llm.model" 2>/dev/null || printf 'initial')"
 protocol="$(cat "$state_dir/llm.protocol" 2>/dev/null || printf 'initial')"
@@ -270,6 +270,20 @@ it.effect.each([
     providers: '[{"url": "https://api.example.test", "protocol": "openai"}]',
   },
   { name: 'is not JSON', providers: 'openai' },
+  {
+    name: 'names an unknown protocol',
+    providers: '[{"url": "https://api.example.test", "model": "a", "protocol": "opnai"}]',
+  },
+  {
+    name: 'passes a list as extra body',
+    providers:
+      '[{"url": "https://api.example.test", "model": "a", "protocol": "openai", "extra_body": []}]',
+  },
+  {
+    name: 'passes a number as auth header',
+    providers:
+      '[{"url": "https://api.example.test", "model": "a", "protocol": "openai", "auth_header": 1}]',
+  },
 ])(
   'rejects a providers input that $name',
   ({ providers }) =>
@@ -285,9 +299,7 @@ it.effect.each([
 
       expect(result.exitCode).toBe(1);
 
-      expect(result.stdout).toContain(
-        'The providers input has no url, model and protocol for token 1',
-      );
+      expect(result.stdout).toContain('The providers input has no valid entry for token 1');
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
@@ -399,14 +411,14 @@ it.effect(
       ]);
 
       expect(childEnv).toEqual([
-        'coverage|unsetunset|unsetunset|unset',
-        'config|unsetunset|unsetunset|unset',
-        'config|unsetunset|unsetunset|unset',
-        'config|unsetunset|unsetunset|unset',
-        'config|unsetunset|unsetunset|unset',
-        'config|unsetunset|unsetunset|unset',
-        'review|unsetunset|unsetunset|anthropic-key',
-        'coverage|unsetunset|unsetunset|unset',
+        'coverage|unset|unset|unset|unset|unset',
+        'config|unset|unset|unset|unset|unset',
+        'config|unset|unset|unset|unset|unset',
+        'config|unset|unset|unset|unset|unset',
+        'config|unset|unset|unset|unset|unset',
+        'config|unset|unset|unset|unset|unset',
+        'review|unset|unset|unset|unset|anthropic-key',
+        'coverage|unset|unset|unset|unset|unset',
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,

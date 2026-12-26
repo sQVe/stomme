@@ -53,7 +53,7 @@ jobs:
   review:
     name: OCR review
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     if: ${{ inputs.pull-request != '' || !github.event.pull_request.draft }}
     # Full reviews inherit write access to resolve outdated threads. Targeted
     # reviews inherit read-only contents access from their caller.
@@ -159,9 +159,13 @@ jobs:
               continue
             fi
             if ! jq -e --argjson index "$index" \
-              '.[$index] | [.url, .model, .protocol] | all(type == "string" and length > 0)' \
+              '.[$index]
+                | ([.url, .model] | all(type == "string" and length > 0))
+                  and (.protocol | IN("openai-responses", "openai", "anthropic"))
+                  and (.auth_header | type | IN("null", "string"))
+                  and (.extra_body | type | IN("null", "object"))' \
               <<< "$OCR_PROVIDERS" > /dev/null; then
-              echo "::error::The providers input has no url, model and protocol for token $((index + 1))"
+              echo "::error::The providers input has no valid entry for token $((index + 1))"
               exit 1
             fi
             provider="${provider:-$index}"
