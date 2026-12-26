@@ -94,15 +94,16 @@ reviews.
 
 ### Provider configuration
 
-The reusable workflow defaults to OpenAI as the primary provider (with `model-token`) and Anthropic
-Claude as the optional fallback provider (with `fallback-model-token`). Callers may override
-`llm-*` or `fallback-llm-*` inputs to choose other models or providers. See
+The reusable workflow tries up to four providers in order: OpenAI, Anthropic Claude, Google Gemini,
+then Claude again with a key from a second account. One provider running out of usage blocks every
+merge that needs a review, so the order alternates vendors and accounts. Callers may pass the
+`providers` input to choose other models, providers or another order. See
 [the CLI README](../../packages/cli/README.md#review-pull-requests-with-ocr) for the default
-values and input list.
+values and fields.
 
-The workflow switches to the fallback provider when the primary token is unset, or when every
+The workflow skips a provider whose token is unset. It moves to the next provider when every
 unreviewed file fails with a provider error. It passes `--model` when resuming a session so
-completed files are reused. Both secrets supply tokens at request time without storing them in the
+completed files are reused. The secrets supply tokens at request time without storing them in the
 OCR configuration.
 
 ### The check
@@ -112,8 +113,8 @@ OCR configuration.
   while excluded files leave no gap. Pushes after `ocr-reviewed` skip OCR and pass without a new
   review.
 - A budget-only partial review resumes once with no token budget, covering only unreviewed files.
-  Provider failures retry up to three total attempts, switching to the optional fallback provider
-  when `fallback-model-token` is configured. Setup or classification errors fail at once without
+  Each provider with a token gets one attempt on a provider failure, and the last one gets one retry.
+  A run always allows at least three attempts. Setup or classification errors fail at once without
   retrying.
 - Findings stay advisory, matching
   [shared ADR 0042](../stomme/shared/adr/0042-review-signals.md).
@@ -139,8 +140,8 @@ OCR configuration.
 ### Negative
 
 - Editing `.opencodereview/rule.json` fails `stomme check` until `stomme sync` runs.
-- Each repository sets at least one provider secret (`model-token`, `fallback-model-token`, or
-  both) and branch protection by hand, and manages provider billing separately.
+- Each repository sets at least one provider secret and branch protection by hand, and manages
+  provider billing separately.
 - An OCR or provider outage blocks merges until the review succeeds.
 - Pushes after a complete review are skipped unless someone re-runs the job or removes
   `ocr-reviewed`.

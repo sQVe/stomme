@@ -8,34 +8,42 @@ import { spawnedTestTimeout } from '../../../cli/tests/spawnedTestTimeout.ts';
 import { writeProject } from '../../../cli/tests/writeProject.ts';
 import { writeExecutable } from '../writeExecutable.ts';
 import { githubOutputs, readOutput, runShell, shellScript } from './runner.ts';
+import { defaultProviders, loadWorkflow } from './workflow.ts';
+
+type Tokens = readonly [openai: string, claude: string, gemini: string, secondClaude: string];
 
 interface FallbackClassifyOptions {
   readonly first: string;
   readonly ocrExit: string;
   readonly firstCoverage: string;
-  readonly activeProvider?: 'primary' | 'fallback';
-  readonly modelToken?: string;
-  readonly fallbackToken?: string;
-  readonly fallbackExtraBody?: string;
+  readonly activeProvider?: string;
+  readonly tokens?: Tokens;
+  readonly providers?: string;
   readonly firstUsable?: string;
   readonly resumeBody?: string;
   readonly resumeCoverage?: string;
   readonly resumeCode?: string;
 }
 
-const fallbackDefaults = {
-  OCR_LLM_URL: 'https://api.openai.com/v1',
-  OCR_LLM_MODEL: 'gpt-6.2-sol',
-  OCR_LLM_PROTOCOL: 'openai-responses',
-  OCR_LLM_AUTH_HEADER: '',
-  OCR_EXTRA_BODY: '',
-  OCR_FALLBACK_LLM_URL: 'https://api.anthropic.com',
-  OCR_FALLBACK_LLM_MODEL: 'claude-sonnet-5-5',
-  OCR_FALLBACK_LLM_PROTOCOL: 'anthropic',
-  OCR_FALLBACK_LLM_AUTH_HEADER: 'x-api-key',
-  OCR_FALLBACK_EXTRA_BODY: '',
-  OCR_NO_UPDATE: '1',
-};
+const tokenEnvironment = ([openai, claude, gemini, secondClaude]: Tokens) => ({
+  MODEL_TOKEN: openai,
+  FALLBACK_MODEL_TOKEN: claude,
+  SECOND_FALLBACK_MODEL_TOKEN: gemini,
+  THIRD_FALLBACK_MODEL_TOKEN: secondClaude,
+});
+
+const loadDefaultProviders = loadWorkflow().pipe(Effect.map(defaultProviders));
+
+const claudeWithExtraBody = JSON.stringify([
+  { url: 'https://api.openai.com/v1', model: 'gpt-6.2-sol', protocol: 'openai-responses' },
+  {
+    url: 'https://api.anthropic.com',
+    model: 'claude-sonnet-5-5',
+    protocol: 'anthropic',
+    auth_header: 'x-api-key',
+    extra_body: { thinking: { type: 'disabled' } },
+  },
+]);
 
 const providerFailureResult = JSON.stringify({
   status: 'partial',
@@ -135,7 +143,7 @@ const completeResult = JSON.stringify({
 });
 
 const fakeCoverageScript = `#!/bin/sh
-printf 'coverage|%s|%s|%s\\n' "\${MODEL_TOKEN-unset}" "\${FALLBACK_MODEL_TOKEN-unset}" "\${OCR_LLM_TOKEN-unset}" >> child-env
+printf 'coverage|%s|%s|%s|%s|%s\\n' "\${MODEL_TOKEN-unset}" "\${FALLBACK_MODEL_TOKEN-unset}" "\${SECOND_FALLBACK_MODEL_TOKEN-unset}" "\${THIRD_FALLBACK_MODEL_TOKEN-unset}" "\${OCR_LLM_TOKEN-unset}" >> child-env
 case "$2" in
   *ocr-resume.json) code="$RESUME_COVERAGE"; usable="$RESUME_USABLE" ;;
   *) code="$FIRST_COVERAGE"; usable="$FIRST_USABLE" ;;
@@ -154,12 +162,12 @@ const fakeOcrScript = `#!/bin/sh
 state_dir="ocr-state"
 mkdir -p "$state_dir"
 if [ "$1" = "config" ] && [ "$2" = "set" ]; then
-  printf 'config|%s|%s|%s\\n' "\${MODEL_TOKEN-unset}" "\${FALLBACK_MODEL_TOKEN-unset}" "\${OCR_LLM_TOKEN-unset}" >> child-env
+  printf 'config|%s|%s|%s|%s|%s\\n' "\${MODEL_TOKEN-unset}" "\${FALLBACK_MODEL_TOKEN-unset}" "\${SECOND_FALLBACK_MODEL_TOKEN-unset}" "\${THIRD_FALLBACK_MODEL_TOKEN-unset}" "\${OCR_LLM_TOKEN-unset}" >> child-env
   printf '%s' "$4" > "$state_dir/$3"
   printf '%s\\n' "$*" >> config-commands
   exit 0
 fi
-printf 'review|%s|%s|%s\\n' "\${MODEL_TOKEN-unset}" "\${FALLBACK_MODEL_TOKEN-unset}" "\${OCR_LLM_TOKEN-unset}" >> child-env
+printf 'review|%s|%s|%s|%s|%s\\n' "\${MODEL_TOKEN-unset}" "\${FALLBACK_MODEL_TOKEN-unset}" "\${SECOND_FALLBACK_MODEL_TOKEN-unset}" "\${THIRD_FALLBACK_MODEL_TOKEN-unset}" "\${OCR_LLM_TOKEN-unset}" >> child-env
 url="$(cat "$state_dir/llm.url" 2>/dev/null || printf 'initial')"
 model="$(cat "$state_dir/llm.model" 2>/dev/null || printf 'initial')"
 protocol="$(cat "$state_dir/llm.protocol" 2>/dev/null || printf 'initial')"
@@ -181,13 +189,11 @@ const runFallbackClassify = Effect.fn('runFallbackClassify')(function* (
   yield* writeExecutable(join(root, 'bin/ocr'), fakeOcrScript);
 
   const result = yield* runShell(root, script, {
-    ...fallbackDefaults,
-    OCR_FALLBACK_EXTRA_BODY: options.fallbackExtraBody ?? '',
+    ...tokenEnvironment(options.tokens ?? ['openai-key', 'anthropic-key', '', '']),
+    OCR_PROVIDERS: options.providers ?? (yield* loadDefaultProviders),
     GITHUB_OUTPUT: 'output',
     STOMME: join(root, 'bin/stomme'),
-    ACTIVE_PROVIDER: options.activeProvider ?? 'primary',
-    MODEL_TOKEN: options.modelToken ?? 'openai-key',
-    FALLBACK_MODEL_TOKEN: options.fallbackToken ?? 'anthropic-key',
+    ACTIVE_PROVIDER: options.activeProvider ?? '0',
     MERGE_BASE: 'merge-base',
     HEAD_SHA: 'head-sha',
     OCR_RULE: 'docs/stomme/ocr-rules.json',
@@ -216,39 +222,36 @@ const runFallbackClassify = Effect.fn('runFallbackClassify')(function* (
   };
 });
 
-it.effect.each([
+it.effect.each<{ name: string; tokens: Tokens; exitCode: number; provider: string | undefined }>([
   {
-    name: 'primary when both secrets are set',
-    modelToken: 'openai-key',
-    fallbackToken: 'anthropic-key',
+    name: 'the first provider when every secret is set',
+    tokens: ['openai-key', 'anthropic-key', 'gemini-key', 'anthropic-key-2'],
     exitCode: 0,
-    provider: 'primary',
+    provider: '0',
   },
   {
-    name: 'fallback when only the fallback secret is set',
-    modelToken: '',
-    fallbackToken: 'anthropic-key',
+    name: 'the first provider that has a secret',
+    tokens: ['', '', 'gemini-key', 'anthropic-key-2'],
     exitCode: 0,
-    provider: 'fallback',
+    provider: '2',
   },
   {
-    name: 'error when neither secret is set',
-    modelToken: '',
-    fallbackToken: '',
+    name: 'no provider when no secret is set',
+    tokens: ['', '', '', ''],
     exitCode: 1,
     provider: undefined,
   },
 ])(
   'selects $name in Check the model token',
-  ({ modelToken, fallbackToken, exitCode, provider }) =>
+  ({ tokens, exitCode, provider }) =>
     Effect.gen(function* () {
       const root = yield* writeProject({});
       const script = yield* shellScript('Check the model token');
 
       const result = yield* runShell(root, script, {
         GITHUB_OUTPUT: 'output',
-        MODEL_TOKEN: modelToken,
-        FALLBACK_MODEL_TOKEN: fallbackToken,
+        OCR_PROVIDERS: yield* loadDefaultProviders,
+        ...tokenEnvironment(tokens),
       });
 
       const output = yield* readOutput(root, 'output');
@@ -256,6 +259,57 @@ it.effect.each([
 
       expect(result.exitCode, result.stderr).toBe(exitCode);
       expect(outputs.get('provider')).toBe(provider);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect.each<{ name: string; providers: string; tokens?: Tokens; rejected?: number }>([
+  { name: 'has no entry for a token', providers: '[]' },
+  {
+    name: 'has no entry for a later token',
+    providers: '[{"url": "https://api.example.test", "model": "a", "protocol": "openai"}]',
+    tokens: ['openai-key', '', 'gemini-key', ''],
+    rejected: 3,
+  },
+  {
+    name: 'leaves out a model',
+    providers: '[{"url": "https://api.example.test", "protocol": "openai"}]',
+  },
+  { name: 'is not JSON', providers: 'openai' },
+  {
+    name: 'names an unknown protocol',
+    providers: '[{"url": "https://api.example.test", "model": "a", "protocol": "opnai"}]',
+  },
+  {
+    name: 'passes a list as extra body',
+    providers:
+      '[{"url": "https://api.example.test", "model": "a", "protocol": "openai", "extra_body": []}]',
+  },
+  {
+    name: 'passes a number as auth header',
+    providers:
+      '[{"url": "https://api.example.test", "model": "a", "protocol": "openai", "auth_header": 1}]',
+  },
+])(
+  'rejects a providers input that $name',
+  ({ providers, tokens = ['openai-key', '', '', ''], rejected = 1 }) =>
+    Effect.gen(function* () {
+      const root = yield* writeProject({});
+      const script = yield* shellScript('Check the model token');
+
+      const result = yield* runShell(root, script, {
+        GITHUB_OUTPUT: 'output',
+        OCR_PROVIDERS: providers,
+        ...tokenEnvironment(tokens),
+      });
+
+      expect(result.exitCode).toBe(1);
+
+      expect(result.stdout).toContain(
+        `The providers input has no valid entry for token ${rejected}`,
+      );
+
+      expect(yield* readOutput(root, 'output')).toBeUndefined();
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
@@ -270,8 +324,8 @@ it.effect(
       yield* writeExecutable(join(root, 'bin/ocr'), '#!/bin/sh\nprintf "%s\\n" "$*" >> commands\n');
 
       const result = yield* runShell(root, script, {
-        ...fallbackDefaults,
-        ACTIVE_PROVIDER: 'fallback',
+        ACTIVE_PROVIDER: '1',
+        OCR_PROVIDERS: yield* loadDefaultProviders,
       });
 
       const output = yield* readOutput(root, 'commands');
@@ -297,16 +351,15 @@ it.effect(
       yield* writeExecutable(join(root, 'bin/ocr'), '#!/bin/sh\nprintf "%s\\n" "$*" >> commands\n');
 
       const result = yield* runShell(root, script, {
-        ...fallbackDefaults,
-        ACTIVE_PROVIDER: 'fallback',
-        OCR_FALLBACK_EXTRA_BODY: '{"thinking": {"type": "disabled"}}',
+        ACTIVE_PROVIDER: '1',
+        OCR_PROVIDERS: claudeWithExtraBody,
       });
 
       const output = yield* readOutput(root, 'commands');
       const commands = (output ?? '').trim().split('\n');
 
       expect(result.exitCode, result.stderr).toBe(0);
-      expect(commands).toContain('config set llm.extra_body {"thinking": {"type": "disabled"}}');
+      expect(commands).toContain('config set llm.extra_body {"thinking":{"type":"disabled"}}');
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
@@ -327,7 +380,6 @@ printf "{}"
       );
 
       const result = yield* runShell(root, script, {
-        ...fallbackDefaults,
         OCR_LLM_TOKEN: 'selected-key',
         MERGE_BASE: 'base-sha',
         HEAD_SHA: 'head-sha',
@@ -369,14 +421,14 @@ it.effect(
       ]);
 
       expect(childEnv).toEqual([
-        'coverage|unset|unset|unset',
-        'config|unset|unset|unset',
-        'config|unset|unset|unset',
-        'config|unset|unset|unset',
-        'config|unset|unset|unset',
-        'config|unset|unset|unset',
-        'review|unset|unset|anthropic-key',
-        'coverage|unset|unset|unset',
+        'coverage|unset|unset|unset|unset|unset',
+        'config|unset|unset|unset|unset|unset',
+        'config|unset|unset|unset|unset|unset',
+        'config|unset|unset|unset|unset|unset',
+        'config|unset|unset|unset|unset|unset',
+        'config|unset|unset|unset|unset|unset',
+        'review|unset|unset|unset|unset|anthropic-key',
+        'coverage|unset|unset|unset|unset|unset',
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
@@ -390,18 +442,18 @@ it.effect(
         first: providerFailureResult,
         ocrExit: '1',
         firstCoverage: '2',
-        fallbackExtraBody: '{"thinking": {"type": "disabled"}}',
+        providers: claudeWithExtraBody,
       });
 
       expect(result.exitCode, result.stderr).toBe(0);
       expect(outputs.get('final')).toBe('0');
 
       expect(configCommands).toContain(
-        'config set llm.extra_body {"thinking": {"type": "disabled"}}',
+        'config set llm.extra_body {"thinking":{"type":"disabled"}}',
       );
 
       expect(reviewState).toEqual([
-        'anthropic-key|https://api.anthropic.com|claude-sonnet-5-5|anthropic|x-api-key|{"thinking": {"type": "disabled"}}',
+        'anthropic-key|https://api.anthropic.com|claude-sonnet-5-5|anthropic|x-api-key|{"thinking":{"type":"disabled"}}',
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
@@ -416,8 +468,8 @@ it.effect(
           first: providerFailureResult,
           ocrExit: '1',
           firstCoverage: '2',
-          activeProvider: 'fallback',
-          modelToken: '',
+          activeProvider: '1',
+          tokens: ['', 'anthropic-key', '', ''],
         });
 
       expect(result.exitCode, result.stderr).toBe(0);
@@ -490,7 +542,7 @@ it.effect(
         ocrExit: '1',
         firstCoverage: '2',
         firstUsable: 'true',
-        fallbackToken: '',
+        tokens: ['openai-key', '', '', ''],
       });
 
       expect(result.exitCode, result.stderr).toBe(0);
@@ -550,6 +602,59 @@ it.effect(
         'anthropic-key|https://api.anthropic.com|claude-sonnet-5-5|anthropic|x-api-key|{}',
         'anthropic-key|https://api.anthropic.com|claude-sonnet-5-5|anthropic|x-api-key|{}',
       ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+const claudeUrl = 'https://api.anthropic.com|claude-sonnet-5-5|anthropic|x-api-key|{}';
+
+const geminiUrl =
+  'https://generativelanguage.googleapis.com/v1beta/openai|gemini-helium|openai||{}';
+
+it.effect.each<{ name: string; tokens: Tokens; attempts: string; states: string[] }>([
+  {
+    name: 'tries each provider in order and retries the last one',
+    tokens: ['openai-key', 'anthropic-key', 'gemini-key', 'anthropic-key-2'],
+    attempts: '5',
+    states: [
+      `anthropic-key|${claudeUrl}`,
+      `gemini-key|${geminiUrl}`,
+      `anthropic-key-2|${claudeUrl}`,
+      `anthropic-key-2|${claudeUrl}`,
+    ],
+  },
+  {
+    name: 'skips a provider without a secret',
+    tokens: ['openai-key', '', 'gemini-key', 'anthropic-key-2'],
+    attempts: '4',
+    states: [
+      `gemini-key|${geminiUrl}`,
+      `anthropic-key-2|${claudeUrl}`,
+      `anthropic-key-2|${claudeUrl}`,
+    ],
+  },
+])(
+  '$name when every provider fails',
+  ({ tokens, attempts, states }) =>
+    Effect.gen(function* () {
+      const { result, outputs, reviewState } = yield* runFallbackClassify({
+        first: providerFailureResult,
+        ocrExit: '1',
+        firstCoverage: '2',
+        tokens,
+        resumeBody: providerFailureResult,
+        resumeCoverage: '2',
+        resumeCode: '1',
+      });
+
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(outputs.get('final')).toBe('1');
+      expect(outputs.get('reason')).toContain(`after ${attempts} attempts`);
+      expect(reviewState).toEqual(states);
+
+      expect(result.stdout).toContain(
+        '(gemini-helium) failed; switching to provider 4 (claude-sonnet-5-5)',
+      );
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );

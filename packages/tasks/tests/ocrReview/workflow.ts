@@ -75,6 +75,12 @@ export const loadWorkflow = (
 export const callInput = (workflow: Workflow, name: string): unknown =>
   typeof workflow.on === 'string' ? undefined : workflow.on?.workflow_call?.inputs?.[name];
 
+export const defaultProviders = (workflow: Workflow): string => {
+  const input = callInput(workflow, 'providers');
+
+  return Schema.decodeUnknownSync(Schema.Struct({ default: Schema.String }))(input).default;
+};
+
 export const callSecret = (workflow: Workflow, name: string): unknown =>
   typeof workflow.on === 'string' ? undefined : workflow.on?.workflow_call?.secrets?.[name];
 

@@ -10,47 +10,50 @@ on:
       workspace-cli:
         type: boolean
         default: false
-      llm-url:
+      # The providers in the order the review tries them. The entry at each
+      # position uses the secret at the same position below.
+      providers:
         type: string
-        default: https://api.openai.com/v1
-      llm-model:
-        type: string
-        default: gpt-6.2-sol
-      llm-protocol:
-        type: string
-        default: openai-responses
-      llm-auth-header:
-        type: string
-        default: ''
-      llm-extra-body:
-        type: string
-        default: ''
-      fallback-llm-url:
-        type: string
-        default: https://api.anthropic.com
-      fallback-llm-model:
-        type: string
-        default: claude-sonnet-5-5
-      fallback-llm-protocol:
-        type: string
-        default: anthropic
-      fallback-llm-auth-header:
-        type: string
-        default: x-api-key
-      fallback-llm-extra-body:
-        type: string
-        default: ''
+        default: |
+          [
+            {
+              "url": "https://api.openai.com/v1",
+              "model": "gpt-6.2-sol",
+              "protocol": "openai-responses"
+            },
+            {
+              "url": "https://api.anthropic.com",
+              "model": "claude-sonnet-5-5",
+              "protocol": "anthropic",
+              "auth_header": "x-api-key"
+            },
+            {
+              "url": "https://generativelanguage.googleapis.com/v1beta/openai",
+              "model": "gemini-helium",
+              "protocol": "openai"
+            },
+            {
+              "url": "https://api.anthropic.com",
+              "model": "claude-sonnet-5-5",
+              "protocol": "anthropic",
+              "auth_header": "x-api-key"
+            }
+          ]
     secrets:
       model-token:
         required: false
       fallback-model-token:
+        required: false
+      second-fallback-model-token:
+        required: false
+      third-fallback-model-token:
         required: false
 
 jobs:
   review:
     name: OCR review
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     if: ${{ inputs.pull-request != '' || !github.event.pull_request.draft }}
     # Full reviews inherit write access to resolve outdated threads. Targeted
     # reviews inherit read-only contents access from their caller.
@@ -63,17 +66,8 @@ jobs:
       OCR_INCREMENTAL: 'true'
       OCR_STICKY_SUMMARY: 'true'
       OCR_VERSION: '1.14.2'
-      OCR_LLM_URL: ${{ inputs.llm-url }}
-      OCR_LLM_MODEL: ${{ inputs.llm-model }}
-      OCR_LLM_PROTOCOL: ${{ inputs.llm-protocol }}
-      OCR_LLM_AUTH_HEADER: ${{ inputs.llm-auth-header }}
+      OCR_PROVIDERS: ${{ inputs.providers }}
       OCR_RULE: docs/stomme/ocr-rules.json
-      OCR_EXTRA_BODY: ${{ inputs.llm-extra-body }}
-      OCR_FALLBACK_LLM_URL: ${{ inputs.fallback-llm-url }}
-      OCR_FALLBACK_LLM_MODEL: ${{ inputs.fallback-llm-model }}
-      OCR_FALLBACK_LLM_PROTOCOL: ${{ inputs.fallback-llm-protocol }}
-      OCR_FALLBACK_LLM_AUTH_HEADER: ${{ inputs.fallback-llm-auth-header }}
-      OCR_FALLBACK_EXTRA_BODY: ${{ inputs.fallback-llm-extra-body }}
       RESOLVE_OUTDATED: 'true'
     steps:
       - name: Decide whether to review
@@ -150,17 +144,37 @@ jobs:
         env:
           MODEL_TOKEN: ${{ secrets.model-token }}
           FALLBACK_MODEL_TOKEN: ${{ secrets.fallback-model-token }}
+          SECOND_FALLBACK_MODEL_TOKEN: ${{ secrets.second-fallback-model-token }}
+          THIRD_FALLBACK_MODEL_TOKEN: ${{ secrets.third-fallback-model-token }}
         run: |
-          if [ -z "$MODEL_TOKEN" ]; then
-            if [ -n "$FALLBACK_MODEL_TOKEN" ]; then
-              echo "::notice::Primary OCR model-token secret is not set; using fallback provider"
-              echo "provider=fallback" >> "$GITHUB_OUTPUT"
-              exit 0
+          tokens=(
+            "$MODEL_TOKEN"
+            "$FALLBACK_MODEL_TOKEN"
+            "$SECOND_FALLBACK_MODEL_TOKEN"
+            "$THIRD_FALLBACK_MODEL_TOKEN"
+          )
+          provider=""
+          for index in "${!tokens[@]}"; do
+            if [ -z "${tokens[$index]}" ]; then
+              continue
             fi
-            echo "::error::OCR model-token secret is not set"
+            if ! jq -e --argjson index "$index" \
+              '.[$index]
+                | ([.url, .model] | all(type == "string" and length > 0))
+                  and (.protocol | IN("openai-responses", "openai", "anthropic"))
+                  and (.auth_header | type | IN("null", "string"))
+                  and (.extra_body | type | IN("null", "object"))' \
+              <<< "$OCR_PROVIDERS" > /dev/null; then
+              echo "::error::The providers input has no valid entry for token $((index + 1))"
+              exit 1
+            fi
+            provider="${provider:-$index}"
+          done
+          if [ -z "$provider" ]; then
+            echo "::error::No OCR model token secret is set"
             exit 1
           fi
-          echo "provider=primary" >> "$GITHUB_OUTPUT"
+          echo "provider=$provider" >> "$GITHUB_OUTPUT"
 
       - name: Check out the pull request
         if: steps.decision.outputs.review == 'true'
@@ -404,19 +418,15 @@ jobs:
           ACTIVE_PROVIDER: ${{ steps.token.outputs.provider }}
           OCR_NO_UPDATE: '1'
         run: |
-          if [ "${ACTIVE_PROVIDER:-primary}" = "fallback" ]; then
-            url="$OCR_FALLBACK_LLM_URL"
-            model="$OCR_FALLBACK_LLM_MODEL"
-            protocol="$OCR_FALLBACK_LLM_PROTOCOL"
-            auth_header="${OCR_FALLBACK_LLM_AUTH_HEADER:-}"
-            extra_body="${OCR_FALLBACK_EXTRA_BODY:-}"
-          else
-            url="$OCR_LLM_URL"
-            model="$OCR_LLM_MODEL"
-            protocol="$OCR_LLM_PROTOCOL"
-            auth_header="${OCR_LLM_AUTH_HEADER:-}"
-            extra_body="${OCR_EXTRA_BODY:-}"
-          fi
+          setting() {
+            jq -r --argjson index "$ACTIVE_PROVIDER" --arg name "$1" \
+              '.[$index][$name] // "" | if type == "string" then . else tojson end' <<< "$OCR_PROVIDERS"
+          }
+          url="$(setting url)"
+          model="$(setting model)"
+          protocol="$(setting protocol)"
+          auth_header="$(setting auth_header)"
+          extra_body="$(setting extra_body)"
           ocr config unset provider
           ocr config set llm.auth_token ""
           ocr config set llm.extra_headers ""
@@ -438,7 +448,7 @@ jobs:
         if: steps.decision.outputs.review == 'true'
         id: review
         env:
-          OCR_LLM_TOKEN: ${{ steps.token.outputs.provider == 'fallback' && secrets.fallback-model-token || secrets.model-token }}
+          OCR_LLM_TOKEN: ${{ secrets.model-token || secrets.fallback-model-token || secrets.second-fallback-model-token || secrets.third-fallback-model-token }}
         run: |
           # Keep the selected key shell-local and export it only for ocr review.
           token="${OCR_LLM_TOKEN:-}"
@@ -471,22 +481,50 @@ jobs:
           STOMME: stomme
           MODEL_TOKEN: ${{ secrets.model-token }}
           FALLBACK_MODEL_TOKEN: ${{ secrets.fallback-model-token }}
+          SECOND_FALLBACK_MODEL_TOKEN: ${{ secrets.second-fallback-model-token }}
+          THIRD_FALLBACK_MODEL_TOKEN: ${{ secrets.third-fallback-model-token }}
           ACTIVE_PROVIDER: ${{ steps.token.outputs.provider }}
           OCR_EXIT_CODE: ${{ env.OCR_EXIT_CODE }}
         run: |
-          active_provider="${ACTIVE_PROVIDER:-primary}"
-          primary_token="${MODEL_TOKEN:-}"
-          fallback_token="${FALLBACK_MODEL_TOKEN:-}"
-          export -n MODEL_TOKEN FALLBACK_MODEL_TOKEN OCR_LLM_TOKEN
-          token="$primary_token"
-          if [ "$active_provider" = "fallback" ]; then
-            token="$fallback_token"
-          fi
+          active_provider="$ACTIVE_PROVIDER"
+          tokens=(
+            "${MODEL_TOKEN:-}"
+            "${FALLBACK_MODEL_TOKEN:-}"
+            "${SECOND_FALLBACK_MODEL_TOKEN:-}"
+            "${THIRD_FALLBACK_MODEL_TOKEN:-}"
+          )
+          export -n MODEL_TOKEN FALLBACK_MODEL_TOKEN SECOND_FALLBACK_MODEL_TOKEN \
+            THIRD_FALLBACK_MODEL_TOKEN OCR_LLM_TOKEN
           trap 'echo "final=1" >> "$GITHUB_OUTPUT"' ERR
 
           # The first review and its retries. A provider error says nothing
           # about the change, so the review is retried before the check fails.
-          MAX_ATTEMPTS=3
+          # Every provider with a token gets a turn, plus one retry.
+          MAX_ATTEMPTS=1
+          for token in "${tokens[@]}"; do
+            if [ -n "$token" ]; then
+              MAX_ATTEMPTS=$((MAX_ATTEMPTS + 1))
+            fi
+          done
+          if [ "$MAX_ATTEMPTS" -lt 3 ]; then
+            MAX_ATTEMPTS=3
+          fi
+
+          setting() {
+            jq -r --argjson index "$active_provider" --arg name "$1" \
+              '.[$index][$name] // "" | if type == "string" then . else tojson end' <<< "$OCR_PROVIDERS"
+          }
+
+          # The next provider with a token, or nothing after the last one.
+          next_provider() {
+            local index
+            for ((index = active_provider + 1; index < ${#tokens[@]}; index++)); do
+              if [ -n "${tokens[$index]}" ]; then
+                echo "$index"
+                return
+              fi
+            done
+          }
 
           failure_reason() {
             local result="$1" errors="${2:-}" reason="" parsed=0 hint=""
@@ -621,17 +659,17 @@ jobs:
             exit 0
           fi
 
-          # Decide the next action once per iteration: switch to fallback on a
-          # recorded primary provider failure (resuming when a session exists,
-          # or starting fresh otherwise), retry a resumable provider failure,
-          # resume a budget partial once, or stop.
+          # Decide the next action once per iteration: switch to the next
+          # provider on a recorded provider failure (resuming when a session
+          # exists, or starting fresh otherwise), retry a resumable failure of
+          # the last provider, resume a budget partial once, or stop.
           next_action() {
             if [ "$attempts" -ge "$MAX_ATTEMPTS" ] || [ "$classified" != "1" ]; then
               echo stop
               return
             fi
             if provider_failure "$result"; then
-              if [ "$active_provider" = "primary" ] && [ -n "$fallback_token" ]; then
+              if [ -n "$(next_provider)" ]; then
                 echo switch
                 return
               fi
@@ -653,19 +691,17 @@ jobs:
             attempts=$((attempts + 1))
             case "$action" in
               switch)
-                active_provider="fallback"
-                token="$fallback_token"
-                echo "::warning::Primary OCR provider failed; switching to fallback provider (${OCR_FALLBACK_LLM_MODEL})"
-                OCR_NO_UPDATE="1" ocr config set llm.url "$OCR_FALLBACK_LLM_URL"
-                OCR_NO_UPDATE="1" ocr config set llm.model "$OCR_FALLBACK_LLM_MODEL"
-                OCR_NO_UPDATE="1" ocr config set llm.protocol "$OCR_FALLBACK_LLM_PROTOCOL"
-                OCR_NO_UPDATE="1" ocr config set llm.auth_header "${OCR_FALLBACK_LLM_AUTH_HEADER:-}"
-                # OCR rejects "" for llm.extra_body and cannot unset it; "{}" clears any primary value.
-                if [ -n "${OCR_FALLBACK_EXTRA_BODY:-}" ]; then
-                  OCR_NO_UPDATE="1" ocr config set llm.extra_body "$OCR_FALLBACK_EXTRA_BODY"
-                else
-                  OCR_NO_UPDATE="1" ocr config set llm.extra_body "{}"
-                fi
+                failed="$((active_provider + 1)) ($(setting model))"
+                active_provider="$(next_provider)"
+                model="$(setting model)"
+                extra_body="$(setting extra_body)"
+                echo "::warning::OCR provider $failed failed; switching to provider $((active_provider + 1)) ($model)"
+                OCR_NO_UPDATE="1" ocr config set llm.url "$(setting url)"
+                OCR_NO_UPDATE="1" ocr config set llm.model "$model"
+                OCR_NO_UPDATE="1" ocr config set llm.protocol "$(setting protocol)"
+                OCR_NO_UPDATE="1" ocr config set llm.auth_header "$(setting auth_header)"
+                # OCR rejects "" for llm.extra_body and cannot unset it; "{}" clears any earlier value.
+                OCR_NO_UPDATE="1" ocr config set llm.extra_body "${extra_body:-{\}}"
                 ;;
               budget)
                 budget_resumes=$((budget_resumes + 1))
@@ -680,8 +716,8 @@ jobs:
             )
             if [ -n "$session_id" ]; then
               args+=(--resume "$session_id")
-              if [ "$active_provider" = "fallback" ]; then
-                args+=(--model "$OCR_FALLBACK_LLM_MODEL")
+              if [ "$active_provider" != "0" ]; then
+                args+=(--model "$(setting model)")
               fi
             fi
             args+=(
@@ -698,7 +734,7 @@ jobs:
 
             ocr_exit=0
             rm -f /tmp/ocr-resume.json /tmp/ocr-resume.err
-            OCR_LLM_TOKEN="$token" OCR_LLM_TIMEOUT="300" OCR_NO_UPDATE="1" \
+            OCR_LLM_TOKEN="${tokens[$active_provider]}" OCR_LLM_TIMEOUT="300" OCR_NO_UPDATE="1" \
               ocr review "${args[@]}" > /tmp/ocr-resume.json 2> /tmp/ocr-resume.err || ocr_exit=$?
             reason_file=/tmp/ocr-resume.json
 

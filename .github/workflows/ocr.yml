@@ -15,3 +15,5 @@ jobs:
     secrets:
       model-token: ${{ secrets.OPENAI_API_KEY }}
       fallback-model-token: ${{ secrets.ANTHROPIC_API_KEY }}
+      second-fallback-model-token: ${{ secrets.GEMINI_API_KEY }}
+      third-fallback-model-token: ${{ secrets.ANTHROPIC_API_KEY_2 }}
