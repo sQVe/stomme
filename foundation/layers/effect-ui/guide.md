@@ -4,6 +4,7 @@ Apply these rules with the [Effect guide](../effect/guide.md) to every package t
 `effect/ui` module. They add to that guide and never loosen it, except where a rule names the
 Effect rule it replaces. Each rule starts with its ID in the [rules table](../../shared/rules.md).
 
+<!-- ocr:skip:start -->
 `stomme init` adds the `effectUi` preset of `@sqve/stomme-style` to `vite.config.ts` when the
 `effect-ui` layer is selected. Projects whose lint config lacks it must add the preset so Effect
 UI's PascalCase components, mounts, and schemas pass naming checks and view chains stay inline. The
@@ -16,6 +17,7 @@ Where they differ from this guide or a shared ADR, stomme's rule wins. In partic
 the folders in `02_composition/70_project-structure.ts`. Name folders and files by
 [the structure guide](../../shared/structure.md), and declare modules by
 [the module rules](../../shared/structure.md#modules-and-the-table).
+<!-- ocr:skip:end -->
 
 ## Boundaries
 
@@ -41,8 +43,10 @@ the folders in `02_composition/70_project-structure.ts`. Name folders and files 
   platform layers and layers for routes that render no component once, as `effect-provide-entry`
   requires. CLI entries and non-HTML servers keep `effect-provide-entry`.
 
+<!-- ocr:skip:start -->
 ## Tests
 
 - `effect-ui-test`: Test a component with Effect UI's own harness: its logic as a `Story`, its view
   as a `Scene`, and a wrapper with its headless part as a `Play`. A `Scene` acknowledges every mount
   its view issues.
+<!-- ocr:skip:end -->

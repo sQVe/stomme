@@ -6,6 +6,7 @@ import { normalizePath } from '../projectPath.ts';
 import { roles } from '../role.ts';
 import { layerGuidesOf } from './foundation.ts';
 import type { Foundation } from './foundation.ts';
+import { withoutOcrSkipped } from './ocrSkip.ts';
 import { languageRuleName } from './projectRules.ts';
 import type { ProjectRules } from './projectRules.ts';
 import { markedBlocks, withoutMarkedBlocks } from './roleBlocks.ts';
@@ -42,13 +43,6 @@ const guideOutro =
 const sourceExtensions = '{ts,tsx,js,jsx,mjs,cjs,mts,cts}';
 const sourceGlob = `**/*.${sourceExtensions}`;
 
-// OCR's default path filter skips test files, and the guides apply to tests too.
-const testPatterns = [
-  `**/*.test.${sourceExtensions}`,
-  `**/*.spec.${sourceExtensions}`,
-  `**/__tests__/**/*.${sourceExtensions}`,
-];
-
 const sharedFile = (foundation: Foundation, key: string): SyncedFile => {
   const file = foundation.shared.find((candidate) => candidate.key === key);
 
@@ -65,6 +59,9 @@ const rebaseGuide = (file: SyncedFile): SyncedFile => {
 
   return { ...file, content };
 };
+
+const prepareGuide = (file: SyncedFile): SyncedFile =>
+  rebaseGuide({ ...file, content: withoutOcrSkipped(file.content) });
 
 // The links are relative to the folder of the rule texts, which OCR resolves them from.
 const topicGuideLinks = (foundation: Foundation): string => {
@@ -86,7 +83,7 @@ const roleClauses = (
   declared: Config['roles'],
 ): string[] => {
   const clauses: string[] = [];
-  const structure = rebaseGuide(sharedFile(foundation, roleGuide));
+  const structure = prepareGuide(sharedFile(foundation, roleGuide));
 
   for (const role of roles) {
     const root = Object.hasOwn(declared, role) ? normalizePath(declared[role] ?? '') : '';
@@ -126,12 +123,16 @@ const ruleFileText = (entries: readonly Entry[], project: ProjectRules | undefin
   const rules = entries.map(({ name, path }) => ({
     path,
     rule: `${ruleTextFolder}/${name}.md`,
-    merge_system_rule: true,
   }));
 
-  const include = [...new Set([...(project?.include ?? []), ...testPatterns])];
+  const include = [...new Set(project?.include)];
   const exclude = project?.exclude ?? [];
-  const document = { rules, include, ...(exclude.length === 0 ? {} : { exclude }) };
+
+  const document = {
+    rules,
+    ...(include.length === 0 ? {} : { include }),
+    ...(exclude.length === 0 ? {} : { exclude }),
+  };
 
   return `${JSON.stringify(document, undefined, 2)}\n`;
 };
@@ -147,7 +148,7 @@ export const renderOcrRules = (
     sharedFile(foundation, generalGuide),
     foundation.typescriptGuide,
     ...layerGuidesOf(foundation, config.layers),
-  ].map(rebaseGuide);
+  ].map(prepareGuide);
 
   const clauses = roleClauses(foundation, guides, config.roles);
   const text = guideText(guides, topicGuideLinks(foundation), clauses);

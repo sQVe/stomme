@@ -176,9 +176,15 @@ secrets:
 
 Review behavior:
 
-- OCR reviews a pull request once from its merge base and adds the `ocr-reviewed` label after a
-  complete review. Re-run the job on the current head, or remove the label to request a review on
-  the next push.
+- OCR reviews a pull request once from its merge base at `--effort low` and adds the `ocr-reviewed`
+  label after a complete review. Re-run the job on the current head, or remove the label to request
+  a review on the next push.
+- `stomme sync` renders `docs/stomme/ocr-rules.json` without `merge_system_rule` and without adding
+  test patterns to `include`, so OCR skips test files by default and applies stomme's trimmed guides
+  without OCR's built-in language checklist. Projects that want test files reviewed can opt in with
+  `include` in `.opencodereview/rule.json`; because test-only sections (including layer test rules)
+  are stripped from `docs/stomme/ocr-rules/*.md`, add or reference any test rules you want checked
+  in a project rule entry.
 - Findings stay advisory. The workflow drops `low` findings and posts all remaining findings as
   inline comments. A finding without a line, or a rejected inline post, lands in the summary comment
   with its reason.

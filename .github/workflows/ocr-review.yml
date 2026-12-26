@@ -461,6 +461,7 @@ jobs:
             --rule "$OCR_RULE"
             --format json
             --audience agent
+            --effort "${EFFORT:-low}"
             --timeout 15
           )
           echo "Reviewing ${args[1]}..${args[3]}"
@@ -724,12 +725,10 @@ jobs:
               --rule "$OCR_RULE"
               --format json
               --audience agent
+              --effort "${EFFORT:-low}"
             )
             if [ -z "$session_id" ]; then
               args+=(--timeout 15)
-            fi
-            if [ -n "${EFFORT:-}" ]; then
-              args+=(--effort "$EFFORT")
             fi
 
             ocr_exit=0

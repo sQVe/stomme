@@ -23,7 +23,9 @@ review as a required coverage check whose findings stay advisory.
   comment ([ADR 0016](./0016-pin-the-sync-workflow-by-release-commit.md)). Renovate updates the pin
   together with `@sqve/stomme`.
 - The workflow installs the pinned OCR CLI, configures the provider, reviews the diff with
-  `docs/stomme/ocr-rules.json`, and posts comments through OCR's posting helper.
+  `docs/stomme/ocr-rules.json` at `--effort low` (one review pass per file group instead of two,
+  with OCR's post-filtering still enabled), and posts comments through OCR's posting helper. The
+  same effort setting applies when resuming or falling back to another provider.
 - For consumer projects, the workflow installs only the exact `@sqve/stomme` version declared in
   `package.json` outside the checkout ([ADR 0020](./0020-npm-distribution.md)). No step executes
   code from the pull request or its dependencies.
@@ -60,9 +62,12 @@ reviews.
 - `stomme sync` generates `docs/stomme/ocr-rules.json` and one Markdown rule file per entry under
   `docs/stomme/ocr-rules/`: `typescript.md` for the language entry and `<name>.md` for each project
   entry.
-- Each rule file embeds the general guide, TypeScript guide, and selected layer guides in full.
-  Embedding the text prevents the model from skipping separate guide reads. Markdown
-  files also keep diffs readable, unlike escaped JSON.
+- Each rule file embeds the general guide, TypeScript guide, and selected layer guides, stripping
+  blocks marked with `<!-- ocr:skip -->` (top-level list items) or `<!-- ocr:skip:start -->` and
+  `<!-- ocr:skip:end -->` (top-level ranges). Embedding the text prevents the model from skipping
+  separate guide reads, while stripping linter-enforced, setup, and test-only rules keeps the prompt
+  focused without removing those rules from the human and agent guides. Markdown files also keep
+  diffs readable, unlike escaped JSON.
 - OCR falls back to built-in rules if a rule file is missing. To prevent silent fallback,
   `stomme check` checks every synced rule file locally. The workflow also fails before reviewing if
   any referenced file is missing or not a regular file.
@@ -87,9 +92,15 @@ reviews.
   relative to `.opencodereview/` inside the project. It must stay outside `docs/stomme/` and never
   be a symlink. Any other value is literal rule text.
 - `stomme sync` places project entries before the TypeScript entry because OCR applies only the
-  first matching rule. Every entry sets `merge_system_rule: true` to keep OCR's built-in rules.
-- OCR's default path filter skips tests, so `stomme sync` adds test file patterns to `include`.
-  `exclude` passes through unchanged so projects can exclude intentional rule-breaking fixtures.
+  first matching rule. Entries omit `merge_system_rule` so OCR skips its built-in language checklist
+  (which duplicates CI linters and generates discarded `low` findings) while keeping OCR's core
+  review prompt.
+- OCR's default path filter skips test files, and `stomme sync` leaves that default in place.
+  Projects that want test files reviewed may opt in through `include` in
+  `.opencodereview/rule.json`. Because test-only guide sections (including layer test rules) are
+  stripped from `ocr-rules/*.md`, projects that opt in should also add or reference any test rules
+  they want enforced in their project rules. `exclude` passes through unchanged so projects can
+  exclude intentional rule-breaking fixtures.
 - Framework rules belong in layer guides, not a second rule system.
 
 ### Provider configuration

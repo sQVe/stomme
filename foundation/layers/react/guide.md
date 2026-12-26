@@ -12,6 +12,7 @@ in the [rules table](../../shared/rules.md).
   PascalCase, such as `TicketList.tsx`, as
   [the structure guide](../../shared/structure.md#file-names) allows.
 
+<!-- ocr:skip:start -->
 ## Test placement
 
 This narrows the `## Test placement` section of the
@@ -19,3 +20,4 @@ This narrows the `## Test placement` section of the
 
 - `react-test-placement`: A `.tsx` unit test sits beside its owner as `<owner>.test.tsx` or
   `<owner><Behavior>.test.tsx`. A test that renders no JSX uses `.test.ts`.
+<!-- ocr:skip:end -->

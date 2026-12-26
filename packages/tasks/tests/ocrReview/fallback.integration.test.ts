@@ -413,7 +413,7 @@ it.effect(
       expect(configCommands).toContain('config set llm.extra_body {}');
 
       expect(reviewArgs).toEqual([
-        'review --from merge-base --to head-sha --resume session-1 --model claude-sonnet-5-5 --rule docs/stomme/ocr-rules.json --format json --audience agent',
+        'review --from merge-base --to head-sha --resume session-1 --model claude-sonnet-5-5 --rule docs/stomme/ocr-rules.json --format json --audience agent --effort low',
       ]);
 
       expect(reviewState).toEqual([
@@ -477,7 +477,7 @@ it.effect(
       expect(configCommands).toBeUndefined();
 
       expect(reviewArgs).toEqual([
-        'review --from merge-base --to head-sha --resume session-1 --model claude-sonnet-5-5 --rule docs/stomme/ocr-rules.json --format json --audience agent',
+        'review --from merge-base --to head-sha --resume session-1 --model claude-sonnet-5-5 --rule docs/stomme/ocr-rules.json --format json --audience agent --effort low',
       ]);
 
       expect(reviewState).toEqual(['anthropic-key|initial|initial|initial||']);
@@ -523,7 +523,7 @@ it.effect(
       expect(configCommands).toHaveLength(5);
 
       expect(reviewArgs).toEqual([
-        'review --from merge-base --to head-sha --rule docs/stomme/ocr-rules.json --format json --audience agent --timeout 15',
+        'review --from merge-base --to head-sha --rule docs/stomme/ocr-rules.json --format json --audience agent --effort low --timeout 15',
       ]);
 
       expect(reviewState).toEqual([
@@ -570,7 +570,7 @@ it.effect(
       expect(configCommands).toBeUndefined();
 
       expect(reviewArgs).toEqual([
-        'review --from merge-base --to head-sha --resume session-1 --rule docs/stomme/ocr-rules.json --format json --audience agent',
+        'review --from merge-base --to head-sha --resume session-1 --rule docs/stomme/ocr-rules.json --format json --audience agent --effort low',
       ]);
 
       expect(reviewState).toEqual(['openai-key|initial|initial|initial||']);

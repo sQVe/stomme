@@ -14,12 +14,6 @@ const outro =
 
 const sourceGlob = '**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}';
 
-const testPatterns = [
-  '**/*.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}',
-  '**/*.spec.{ts,tsx,js,jsx,mjs,cjs,mts,cts}',
-  '**/__tests__/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}',
-];
-
 const structureGuide = [
   '# Roles',
   '',
@@ -173,14 +167,8 @@ it('renderOcrRules writes one TypeScript entry with the guides for a project wit
   "rules": [
     {
       "path": "**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
-      "rule": "ocr-rules/typescript.md",
-      "merge_system_rule": true
+      "rule": "ocr-rules/typescript.md"
     }
-  ],
-  "include": [
-    "**/*.test.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
-    "**/*.spec.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
-    "**/__tests__/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
   ]
 }
 `;
@@ -204,11 +192,10 @@ it('renderOcrRules puts the project rules first, each with its own text before t
 
   expect(ruleFileOf(files)).toEqual({
     rules: [
-      { path: 'src/**', rule: 'ocr-rules/source.md', merge_system_rule: true },
-      { path: 'tests/**', rule: 'ocr-rules/tests.md', merge_system_rule: true },
-      { path: sourceGlob, rule: 'ocr-rules/typescript.md', merge_system_rule: true },
+      { path: 'src/**', rule: 'ocr-rules/source.md' },
+      { path: 'tests/**', rule: 'ocr-rules/tests.md' },
+      { path: sourceGlob, rule: 'ocr-rules/typescript.md' },
     ],
-    include: testPatterns,
     exclude: ['fixtures/**'],
   });
 
@@ -219,13 +206,12 @@ it('renderOcrRules puts the project rules first, each with its own text before t
   ]);
 });
 
-it('renderOcrRules lists each project include pattern once, before the test patterns', () => {
-  const [, specPattern] = testPatterns;
-  const project = projectRules({ include: ['src/**', specPattern ?? '', 'src/**'] });
+it('renderOcrRules lists each project include pattern once', () => {
+  const project = projectRules({ include: ['src/**', '**/*.test.ts', 'src/**'] });
   const files = renderOcrRules(foundation, noSelection, project);
 
   expect(ruleFileOf(files)).toMatchObject({
-    include: ['src/**', specPattern, testPatterns[0], testPatterns[2]],
+    include: ['src/**', '**/*.test.ts'],
   });
 });
 
@@ -394,4 +380,36 @@ it('renderOcrRules renders a role block once when its guide is also a topic guid
   );
 
   expect(text.split('`cli` is the command line entry point.')).toHaveLength(2);
+});
+
+it('renderOcrRules strips ocr:skip items and blocks from rendered guides', () => {
+  const coding = {
+    key: 'shared/coding.md',
+    content: [
+      '# Coding',
+      '',
+      '- Keep this rule.',
+      '- Skip this rule. <!-- ocr:skip -->',
+      '',
+      '<!-- ocr:skip:start -->',
+      '## Tests',
+      '',
+      '- Test only.',
+      '<!-- ocr:skip:end -->',
+      '',
+    ].join('\n'),
+  };
+
+  const shared = [coding, ...foundation.shared.filter(({ key }) => key !== coding.key)];
+  const files = renderOcrRules({ ...foundation, shared }, noSelection, undefined);
+  const text = contentOf(files, 'ocr-rules/typescript.md');
+
+  expect(text).toContain(
+    'File: docs/stomme/shared/coding.md\n\n# Coding\n\n- Keep this rule.\n\nFile:',
+  );
+
+  expect(text).not.toContain('Skip this rule.');
+  expect(text).not.toContain('## Tests');
+  expect(text).not.toContain('Test only.');
+  expect(text).not.toContain('ocr:skip');
 });
