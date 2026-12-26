@@ -1,39 +1,28 @@
-import type { Html } from 'mdast';
-
-import { endsItsLine, htmlComments, itemTextBeforeMarker, topLevelListItem } from './roleBlocks.ts';
-import type { CommentContainer, LinePosition } from './roleBlocks.ts';
+import { htmlComments, markedListItem, trailingMarker } from './listItemMarker.ts';
+import type { CommentContainer, TrailingMarker } from './listItemMarker.ts';
 
 interface LineRange {
   readonly firstLine: number;
   readonly lastLine: number;
 }
 
-interface Marker {
-  readonly directive: string;
-  readonly start: LinePosition;
-  readonly end: LinePosition;
+interface MarkerStep {
+  readonly openStart: number | undefined;
+  readonly range?: LineRange;
 }
 
-const markerPattern = /^<!-- ocr:(?<directive>.*) -->$/u;
-const nestedMessage = 'a skipped list item must be a top-level list item, not a nested one';
-const misplacedItemMessage = 'an `ocr:skip` marker must end the last line of a list item';
-const emptyItemMessage = 'a skipped list item must contain rule text';
+const markerPattern = /^<!-- ocr:(.*) -->$/u;
 
-// The marker a comment is when it ends its line, or undefined for any other comment.
-const markerOf = (lines: readonly string[], { value, position }: Html): Marker | undefined => {
-  const directive = markerPattern.exec(value.trim())?.groups?.directive;
-
-  if (directive === undefined || position === undefined || !endsItsLine(lines, position)) {
-    return undefined;
-  }
-
-  return { directive, start: position.start, end: position.end };
+const skipMessages = {
+  nested: 'a skipped list item must be a top-level list item, not a nested one',
+  misplaced: 'an `ocr:skip` marker must end the last line of a list item',
+  empty: 'a skipped list item must contain rule text',
 };
 
 const requireStandaloneTopLevel = (
   lines: readonly string[],
   containers: readonly CommentContainer[],
-  marker: Marker,
+  marker: TrailingMarker,
 ): void => {
   const line = lines[marker.start.line - 1] ?? '';
   const hasLeadingText = line.slice(0, marker.start.column - 1).trim() !== '';
@@ -42,66 +31,47 @@ const requireStandaloneTopLevel = (
     containers.length > 0 || marker.start.line !== marker.end.line || hasLeadingText;
 
   if (isInvalid) {
-    throw new Error(`an \`ocr:${marker.directive}\` marker must be on its own top-level line`);
+    throw new Error(`an \`ocr:${marker.value}\` marker must be on its own top-level line`);
   }
-};
-
-const itemRange = (
-  lines: readonly string[],
-  containers: readonly CommentContainer[],
-  marker: Marker,
-): LineRange => {
-  const { position, content } = topLevelListItem(containers, nestedMessage, misplacedItemMessage);
-
-  if (position.end.line !== marker.end.line) {
-    throw new Error(misplacedItemMessage);
-  }
-
-  if (itemTextBeforeMarker(lines, content, marker.start) === '') {
-    throw new Error(emptyItemMessage);
-  }
-
-  return { firstLine: position.start.line, lastLine: marker.end.line };
 };
 
 const applyMarker = (
   lines: readonly string[],
   containers: readonly CommentContainer[],
-  marker: Marker,
+  marker: TrailingMarker,
   openStart: number | undefined,
-  ranges: LineRange[],
-): number | undefined => {
-  if (marker.directive === 'skip:start') {
+): MarkerStep => {
+  if (marker.value === 'skip:start') {
     requireStandaloneTopLevel(lines, containers, marker);
 
     if (openStart !== undefined) {
       throw new Error('a skip block cannot be nested inside another skip block');
     }
 
-    return marker.start.line;
+    return { openStart: marker.start.line };
   }
 
-  if (marker.directive === 'skip:end') {
+  if (marker.value === 'skip:end') {
     requireStandaloneTopLevel(lines, containers, marker);
 
     if (openStart === undefined) {
       throw new Error('an `ocr:skip:end` marker has no matching `ocr:skip:start`');
     }
 
-    ranges.push({ firstLine: openStart, lastLine: marker.end.line });
-
-    return undefined;
+    return { openStart: undefined, range: { firstLine: openStart, lastLine: marker.end.line } };
   }
 
-  if (marker.directive === 'skip') {
-    if (openStart === undefined) {
-      ranges.push(itemRange(lines, containers, marker));
+  if (marker.value === 'skip') {
+    if (openStart !== undefined) {
+      return { openStart };
     }
 
-    return openStart;
+    const { firstLine, lastLine } = markedListItem(lines, containers, marker, skipMessages);
+
+    return { openStart, range: { firstLine, lastLine } };
   }
 
-  throw new Error(`unknown OCR marker \`ocr:${marker.directive}\``);
+  throw new Error(`unknown OCR marker \`ocr:${marker.value}\``);
 };
 
 const skippedRanges = (text: string, lines: readonly string[]): LineRange[] => {
@@ -109,13 +79,19 @@ const skippedRanges = (text: string, lines: readonly string[]): LineRange[] => {
   let openStart: number | undefined;
 
   for (const { node, containers } of htmlComments(text)) {
-    const marker = markerOf(lines, node);
+    const marker = trailingMarker(lines, node, markerPattern);
 
     if (marker === undefined) {
       continue;
     }
 
-    openStart = applyMarker(lines, containers, marker, openStart, ranges);
+    const step = applyMarker(lines, containers, marker, openStart);
+
+    openStart = step.openStart;
+
+    if (step.range !== undefined) {
+      ranges.push(step.range);
+    }
   }
 
   if (openStart !== undefined) {

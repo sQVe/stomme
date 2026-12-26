@@ -25,13 +25,7 @@ import { writeExecutable } from './writeExecutable.ts';
 
 interface Change {
   readonly path: string;
-  readonly kind:
-    | 'include-tests'
-    | 'drop-exclude'
-    | 'merge-system-rule'
-    | 'catch-all'
-    | 'narrow-glob'
-    | 'missing';
+  readonly edit: (text: string) => string | undefined;
 }
 
 interface StubRequest {
@@ -77,29 +71,10 @@ const fileSchema = Schema.fromJsonString(
 
 const decodeRules = Schema.decodeUnknownSync(fileSchema);
 
-const changeRules = (text: string, change: Exclude<Change['kind'], 'missing'>) => {
-  const parsed = decodeRules(text);
-
-  if (change === 'include-tests') {
-    return JSON.stringify({ ...parsed, include: ['**/*.test.ts'] });
-  }
-
-  if (change === 'drop-exclude') {
-    const { exclude: _exclude, ...withoutExclude } = parsed;
-
-    return JSON.stringify(withoutExclude);
-  }
-
-  if (change === 'merge-system-rule') {
-    const rules = parsed.rules.map((entry) => ({ ...entry, merge_system_rule: true }));
-
-    return JSON.stringify({ ...parsed, rules });
-  }
-
-  const replacement = change === 'catch-all' ? '**/*' : 'packages/**/*.ts';
-
-  return text.replace('packages/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}', replacement);
-};
+const editRulesJson =
+  (transform: (parsed: typeof fileSchema.Type) => object) =>
+  (text: string): string =>
+    JSON.stringify(transform(decodeRules(text)));
 
 const smokeWithRules = Effect.fn('smokeWithRules')(function* (change: Change) {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -109,14 +84,12 @@ const smokeWithRules = Effect.fn('smokeWithRules')(function* (change: Change) {
   const files: Record<string, string> = {};
 
   for (const relative of originals) {
-    if (relative === change.path && change.kind === 'missing') {
-      continue;
-    }
-
     const text = yield* fileSystem.readFileString(join(repositoryRoot, relative));
+    const edited = relative === change.path ? change.edit(text) : text;
 
-    files[relative] =
-      relative === change.path && change.kind !== 'missing' ? changeRules(text, change.kind) : text;
+    if (edited !== undefined) {
+      files[relative] = edited;
+    }
   }
 
   const root = yield* writeProject(files);
@@ -126,61 +99,66 @@ const smokeWithRules = Effect.fn('smokeWithRules')(function* (change: Change) {
   return yield* runOcrSmoke(root);
 });
 
+const packageGlob = 'packages/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}';
+
 it.effect.each([
   {
     name: 'the repository includes test files',
     path: repositoryRules,
-    kind: 'include-tests',
+    edit: editRulesJson((parsed) => ({ ...parsed, include: ['**/*.test.ts'] })),
     findings: [nestedTestPath, colocatedTestPath],
     rule: 'admission',
   },
   {
     name: 'the repository exclude is missing',
     path: repositoryRules,
-    kind: 'drop-exclude',
+    edit: editRulesJson(({ exclude: _exclude, ...withoutExclude }) => withoutExclude),
     findings: [fixturePath],
     rule: 'admission',
   },
   {
     name: 'the consumer includes test files',
     path: consumerRules,
-    kind: 'include-tests',
+    edit: editRulesJson((parsed) => ({ ...parsed, include: ['**/*.test.ts'] })),
     findings: [nestedTestPath, colocatedTestPath],
     rule: 'admission',
   },
   {
     name: 'the repository merges built-in system rules',
     path: repositoryRules,
-    kind: 'merge-system-rule',
+    edit: editRulesJson((parsed) => ({
+      ...parsed,
+      rules: parsed.rules.map((entry) => ({ ...entry, merge_system_rule: true })),
+    })),
     findings: [sourcePath],
     rule: 'precedence',
   },
   {
     name: 'the repository uses a catch-all instead of the package glob',
     path: repositoryRules,
-    kind: 'catch-all',
+    edit: (text: string) => text.replace(packageGlob, '**/*'),
     findings: [sourcePath],
     rule: 'precedence',
   },
   {
     name: 'the repository narrows the package glob to one extension',
     path: repositoryRules,
-    kind: 'narrow-glob',
+    edit: (text: string) => text.replace(packageGlob, 'packages/**/*.ts'),
     findings: [sourcePath],
     rule: 'precedence',
   },
   {
     name: 'the repository guide text is missing',
     path: repositoryText,
-    kind: 'missing',
+    edit: () => undefined,
     findings: [sourcePath],
     rule: 'precedence',
   },
 ] as const)(
   'reports the affected rules and paths when $name',
-  ({ path, kind, findings, rule }) =>
+  ({ path, edit, findings, rule }) =>
     Effect.gen(function* () {
-      const result = yield* smokeWithRules({ path, kind });
+      const result = yield* smokeWithRules({ path, edit });
       const errors = result.lines.filter((line) => /\[(?:precedence|admission)\]$/.test(line));
 
       expect(result.exitCode, result.lines.join('\n')).toBe(1);

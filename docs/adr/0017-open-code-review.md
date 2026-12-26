@@ -97,8 +97,10 @@ reviews.
   review prompt.
 - OCR's default path filter skips test files, and `stomme sync` leaves that default in place.
   Projects that want test files reviewed may opt in through `include` in
-  `.opencodereview/rule.json`. `exclude` passes through unchanged so projects can exclude
-  intentional rule-breaking fixtures.
+  `.opencodereview/rule.json`. Because test-only guide sections (including layer test rules) are
+  stripped from `ocr-rules/*.md`, projects that opt in should also add or reference any test rules
+  they want enforced in their project rules. `exclude` passes through unchanged so projects can
+  exclude intentional rule-breaking fixtures.
 - Framework rules belong in layer guides, not a second rule system.
 
 ### Provider configuration

@@ -9,7 +9,7 @@ defaults.
 - Before writing code, ask whether it needs to exist. Skip work for a need nobody has shown.
 - Prefer deleting code over adding it.
 - Use descriptive names. No abbreviations, even idiomatic: `getUserByIdentifier` not `getUsr`, and
-  no `btn`, `cb`, or `errMsg`. <!-- ocr:skip -->
+  no `btn`, `cb`, or `errMsg`.
 - Search for an existing helper before writing one. Reuse or extend it when it does the same job.
 - Use the standard library or an installed dependency before adding one.
 - Fix a bug once at its root cause, in the function all callers share, not only the caller the
@@ -73,15 +73,13 @@ Follow [ADR 0042](./adr/0042-review-signals.md) for size limits and review signa
 - Do not add inheritance or parameter objects, or split an exhaustive `switch`, only to meet a size
   threshold.
 - Extract a phase or callback when its name and boundary make the caller clearer.
-- Define a helper before the function that uses it. Do not define one between unrelated steps. <!-- ocr:skip -->
+- Define a helper before the function that uses it. Do not define one between unrelated steps.
 - When a linter flags complexity, simplify the code. The [weakened-test ratchet](./ratchet.md)
   rejects new lint and type-check suppressions. <!-- ocr:skip -->
 
-<!-- ocr:skip:start -->
 ## Separate logical steps
 
 - Separate logical steps in every function with one blank line, never two.
-<!-- ocr:skip:end -->
 
 ## Keep conditions short
 
@@ -95,7 +93,7 @@ Follow [ADR 0042](./adr/0042-review-signals.md) for size limits and review signa
 - Give each statement one job. Split a line that computes a value and decides what to do with it.
 - Assign call chains and ternaries to named variables before using them in arguments, conditions,
   templates, or literals. A chain that builds a view tree with a builder that a layer names may stay
-  inline as an argument. <!-- ocr:skip -->
+  inline as an argument.
 - Spread a ternary only for an optional property: `...(model === undefined ? {} : { model })`.
 - Build lists with optional items step by step: `push` each in its own `if`, or spread a helper
   returning `[]` when absent.
