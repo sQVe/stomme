@@ -89,6 +89,7 @@ const classify = Effect.fn('classify')(function* (run: ClassifierRun = {}) {
   const { exitCode, stdout } = yield* runShell(root, script, {
     GITHUB_OUTPUT: 'output',
     STOMME: join(root, 'bin/stomme'),
+    ACTIVE_PROVIDER: '0',
     MERGE_BASE: 'merge-base',
     HEAD_SHA: 'head-sha',
     EFFORT: 'medium',

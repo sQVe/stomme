@@ -15,6 +15,7 @@ import { readOutput, reviewJob, runShell, shellScript } from './runner.ts';
 import {
   callInput,
   callSecret,
+  defaultProviders,
   loadWorkflow,
   readRepositoryFile,
   workflowJob,
@@ -80,89 +81,54 @@ it.effect('exposes provider settings as reusable workflow inputs with OpenAI def
     const workflow = yield* loadWorkflow();
     const job = yield* loadReview();
 
-    expect(callInput(workflow, 'llm-url')).toEqual({
-      type: 'string',
-      default: 'https://api.openai.com/v1',
-    });
+    const claude = {
+      url: 'https://api.anthropic.com',
+      model: 'claude-sonnet-5-5',
+      protocol: 'anthropic',
+      auth_header: 'x-api-key',
+    };
 
-    expect(callInput(workflow, 'llm-model')).toEqual({
-      type: 'string',
-      default: 'gpt-6.2-sol',
-    });
+    expect(JSON.parse(defaultProviders(workflow))).toEqual([
+      { url: 'https://api.openai.com/v1', model: 'gpt-6.2-sol', protocol: 'openai-responses' },
+      claude,
+      {
+        url: 'https://generativelanguage.googleapis.com/v1beta/openai',
+        model: 'gemini-helium',
+        protocol: 'openai',
+      },
+      claude,
+    ]);
 
-    expect(callInput(workflow, 'llm-protocol')).toEqual({
-      type: 'string',
-      default: 'openai-responses',
-    });
-
-    expect(callInput(workflow, 'llm-auth-header')).toEqual({
-      type: 'string',
-      default: '',
-    });
-
-    expect(callInput(workflow, 'llm-extra-body')).toEqual({
-      type: 'string',
-      default: '',
-    });
-
-    expect(callInput(workflow, 'fallback-llm-url')).toEqual({
-      type: 'string',
-      default: 'https://api.anthropic.com',
-    });
-
-    expect(callInput(workflow, 'fallback-llm-model')).toEqual({
-      type: 'string',
-      default: 'claude-sonnet-5-5',
-    });
-
-    expect(callInput(workflow, 'fallback-llm-protocol')).toEqual({
-      type: 'string',
-      default: 'anthropic',
-    });
-
-    expect(callInput(workflow, 'fallback-llm-auth-header')).toEqual({
-      type: 'string',
-      default: 'x-api-key',
-    });
-
-    expect(callInput(workflow, 'fallback-llm-extra-body')).toEqual({
-      type: 'string',
-      default: '',
-    });
-
-    expect(job.env?.OCR_LLM_URL).toBe(`\${{ inputs.llm-url }}`);
-    expect(job.env?.OCR_LLM_MODEL).toBe(`\${{ inputs.llm-model }}`);
-    expect(job.env?.OCR_LLM_PROTOCOL).toBe(`\${{ inputs.llm-protocol }}`);
-    expect(job.env?.OCR_LLM_AUTH_HEADER).toBe(`\${{ inputs.llm-auth-header }}`);
-    expect(job.env?.OCR_EXTRA_BODY).toBe(`\${{ inputs.llm-extra-body }}`);
-    expect(job.env?.OCR_FALLBACK_LLM_URL).toBe(`\${{ inputs.fallback-llm-url }}`);
-    expect(job.env?.OCR_FALLBACK_LLM_MODEL).toBe(`\${{ inputs.fallback-llm-model }}`);
-    expect(job.env?.OCR_FALLBACK_LLM_PROTOCOL).toBe(`\${{ inputs.fallback-llm-protocol }}`);
-    expect(job.env?.OCR_FALLBACK_LLM_AUTH_HEADER).toBe(`\${{ inputs.fallback-llm-auth-header }}`);
-    expect(job.env?.OCR_FALLBACK_EXTRA_BODY).toBe(`\${{ inputs.fallback-llm-extra-body }}`);
-    expect(callSecret(workflow, 'model-token')).toEqual({ required: false });
-    expect(callSecret(workflow, 'fallback-model-token')).toEqual({ required: false });
+    expect(job.env?.OCR_PROVIDERS).toBe(`\${{ inputs.providers }}`);
 
     const tokenStep = workflowStep(job, 'Check the model token');
     const configureStep = workflowStep(job, 'Configure OCR');
     const runStep = workflowStep(job, 'Run the review');
     const classifyStep = workflowStep(job, classificationStep);
 
+    const tokens = {
+      MODEL_TOKEN: 'model-token',
+      FALLBACK_MODEL_TOKEN: 'fallback-model-token',
+      SECOND_FALLBACK_MODEL_TOKEN: 'second-fallback-model-token',
+      THIRD_FALLBACK_MODEL_TOKEN: 'third-fallback-model-token',
+    };
+
+    for (const [variable, secret] of Object.entries(tokens)) {
+      expect(callSecret(workflow, secret)).toEqual({ required: false });
+      expect(tokenStep.env?.[variable]).toBe(`\${{ secrets.${secret} }}`);
+      expect(classifyStep.env?.[variable]).toBe(`\${{ secrets.${secret} }}`);
+      expect(runStep.env?.[variable]).toBeUndefined();
+    }
+
     expect(tokenStep.id).toBe('token');
-    expect(tokenStep.env?.MODEL_TOKEN).toBe(`\${{ secrets.model-token }}`);
-    expect(tokenStep.env?.FALLBACK_MODEL_TOKEN).toBe(`\${{ secrets.fallback-model-token }}`);
     expect(configureStep.env?.ACTIVE_PROVIDER).toBe(`\${{ steps.token.outputs.provider }}`);
-
-    expect(runStep.env?.OCR_LLM_TOKEN).toBe(
-      `\${{ steps.token.outputs.provider == 'fallback' && secrets.fallback-model-token || secrets.model-token }}`,
-    );
-
-    expect(runStep.env?.ACTIVE_PROVIDER).toBeUndefined();
-    expect(runStep.env?.MODEL_TOKEN).toBeUndefined();
-    expect(runStep.env?.FALLBACK_MODEL_TOKEN).toBeUndefined();
     expect(classifyStep.env?.ACTIVE_PROVIDER).toBe(`\${{ steps.token.outputs.provider }}`);
-    expect(classifyStep.env?.MODEL_TOKEN).toBe(`\${{ secrets.model-token }}`);
-    expect(classifyStep.env?.FALLBACK_MODEL_TOKEN).toBe(`\${{ secrets.fallback-model-token }}`);
+
+    const firstToken = Object.values(tokens)
+      .map((secret) => `secrets.${secret}`)
+      .join(' || ');
+
+    expect(runStep.env?.OCR_LLM_TOKEN).toBe(`\${{ ${firstToken} }}`);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
@@ -176,10 +142,10 @@ it.effect(
       yield* writeExecutable(join(root, 'bin/ocr'), '#!/bin/sh\nprintf "%s\\n" "$*" >> commands\n');
 
       const result = yield* runShell(root, script, {
-        OCR_EXTRA_BODY: '',
-        OCR_LLM_MODEL: 'gpt-6.2-sol',
-        OCR_LLM_PROTOCOL: 'openai-responses',
-        OCR_LLM_URL: 'https://api.openai.com/v1',
+        ACTIVE_PROVIDER: '0',
+        OCR_PROVIDERS: JSON.stringify([
+          { url: 'https://api.openai.com/v1', model: 'gpt-6.2-sol', protocol: 'openai-responses' },
+        ]),
         OCR_NO_UPDATE: '1',
       });
 
@@ -205,10 +171,15 @@ it.effect(
       yield* writeExecutable(join(root, 'bin/ocr'), '#!/bin/sh\nprintf "%s\\n" "$*" >> commands\n');
 
       const result = yield* runShell(root, script, {
-        OCR_EXTRA_BODY: '{"reasoning": {"effort": "low"}}',
-        OCR_LLM_MODEL: 'custom-model',
-        OCR_LLM_PROTOCOL: 'openai',
-        OCR_LLM_URL: 'https://api.example.test/v1',
+        ACTIVE_PROVIDER: '0',
+        OCR_PROVIDERS: JSON.stringify([
+          {
+            url: 'https://api.example.test/v1',
+            model: 'custom-model',
+            protocol: 'openai',
+            extra_body: { reasoning: { effort: 'low' } },
+          },
+        ]),
         OCR_NO_UPDATE: '1',
       });
 
@@ -219,7 +190,7 @@ it.effect(
       expect(commands).toContain('config set llm.url https://api.example.test/v1');
       expect(commands).toContain('config set llm.model custom-model');
       expect(commands).toContain('config set llm.protocol openai');
-      expect(commands).toContain('config set llm.extra_body {"reasoning": {"effort": "low"}}');
+      expect(commands).toContain('config set llm.extra_body {"reasoning":{"effort":"low"}}');
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
@@ -241,6 +212,9 @@ it.effect.each([
     expect(job.with?.['workspace-cli']).toBe(workspace);
     expect(job.secrets?.['model-token']).toBe(`\${{ secrets.OPENAI_API_KEY }}`);
     expect(job.secrets?.['fallback-model-token']).toBe(`\${{ secrets.ANTHROPIC_API_KEY }}`);
+    expect(job.secrets?.['second-fallback-model-token']).toBe(`\${{ secrets.GEMINI_API_KEY }}`);
+
+    expect(job.secrets?.['third-fallback-model-token']).toBe(`\${{ secrets.ANTHROPIC_API_KEY_2 }}`);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
@@ -504,8 +478,7 @@ it.effect('skips drafts on the full-review route and checks for a model token', 
     const tokenCheck = workflowStep(job, 'Check the model token');
 
     expect(job.if).toBe(`\${{ ${reviewGuard} }}`);
-    expect(tokenCheck.run).toContain('if [ -z "$MODEL_TOKEN" ]');
-    expect(tokenCheck.run).toContain('OCR model-token secret is not set');
+    expect(tokenCheck.run).toContain('No OCR model token secret is set');
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 

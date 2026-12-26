@@ -127,30 +127,52 @@ jobs:
     secrets:
       model-token: ${{ secrets.OPENAI_API_KEY }}
       fallback-model-token: ${{ secrets.ANTHROPIC_API_KEY }}
+      second-fallback-model-token: ${{ secrets.GEMINI_API_KEY }}
+      third-fallback-model-token: ${{ secrets.ANTHROPIC_API_KEY_2 }}
 ```
 
-Set `OPENAI_API_KEY` (primary), `ANTHROPIC_API_KEY` (fallback), or both. The caller grants
-`contents: write` and `pull-requests: write`.
+Set at least one of the secrets. The caller grants `contents: write` and `pull-requests: write`.
 
-When `OPENAI_API_KEY` is unset, the review starts on the fallback provider. When both secrets are
-set, the workflow switches to the fallback provider if every unreviewed file fails with a `provider`
-error. Timeouts and setup errors do not trigger fallback.
+The review tries the providers in this order and skips each one whose secret is unset:
 
-The reusable workflow defaults to OpenAI primary with Anthropic Claude fallback. Callers can
-override these inputs:
+| Order | Caller secret                 | Default model       |
+| ----- | ----------------------------- | ------------------- |
+| 1     | `model-token`                 | `gpt-6.2-sol`       |
+| 2     | `fallback-model-token`        | `claude-sonnet-5-5` |
+| 3     | `second-fallback-model-token` | `gemini-helium`     |
+| 4     | `third-fallback-model-token`  | `claude-sonnet-5-5` |
 
-| Input                      | Default                     | Notes                                                                                     |
-| -------------------------- | --------------------------- | ----------------------------------------------------------------------------------------- |
-| `llm-url`                  | `https://api.openai.com/v1` | Primary API URL.                                                                          |
-| `llm-model`                | `gpt-6.2-sol`               | Primary model.                                                                            |
-| `llm-protocol`             | `openai-responses`          | Required for `gpt-6.2-sol` tool calls.                                                    |
-| `llm-auth-header`          | Empty                       | Applied only when `llm-protocol` is `anthropic`. OpenAI protocols always use Bearer auth. |
-| `llm-extra-body`           | Empty                       | Leaves `llm.extra_body` unset when empty.                                                 |
-| `fallback-llm-url`         | `https://api.anthropic.com` | Fallback API URL.                                                                         |
-| `fallback-llm-model`       | `claude-sonnet-5-5`         | Fallback model.                                                                           |
-| `fallback-llm-protocol`    | `anthropic`                 | Fallback protocol.                                                                        |
-| `fallback-llm-auth-header` | `x-api-key`                 | Applied only when `fallback-llm-protocol` is `anthropic`.                                 |
-| `fallback-llm-extra-body`  | Empty                       | Clears the primary value when empty.                                                      |
+The two Claude entries can use keys from different accounts. The workflow moves to the next provider
+when every unreviewed file fails with a `provider` error, and keeps the files already reviewed.
+Timeouts and setup errors do not trigger a switch.
+
+Google may use content sent with an unpaid Gemini key to improve its products. Use a key from a
+project with billing for a private repository.
+
+To choose other models or another order, pass the `providers` input. It is a JSON list with one
+entry per secret, in the same order, and it replaces the whole default list:
+
+```yaml
+with:
+  providers: |
+    [
+      {
+        "url": "https://generativelanguage.googleapis.com/v1beta/openai",
+        "model": "gemini-helium",
+        "protocol": "openai"
+      }
+    ]
+secrets:
+  model-token: ${{ secrets.GEMINI_API_KEY }}
+```
+
+| Field         | Notes                                                                                               |
+| ------------- | --------------------------------------------------------------------------------------------------- |
+| `url`         | Required API URL.                                                                                   |
+| `model`       | Required model name.                                                                                |
+| `protocol`    | Required. `openai-responses`, `openai` or `anthropic`. `gpt-6.2-sol` tool calls need the first.     |
+| `auth_header` | Optional. Applied only when `protocol` is `anthropic`. The OpenAI protocols always use Bearer auth. |
+| `extra_body`  | Optional JSON object to add to each request.                                                        |
 
 Review behavior:
 
@@ -162,8 +184,8 @@ Review behavior:
   with its reason.
 - Require the `review / OCR review` check in branch protection so pull requests cannot merge with an
   incomplete review when OCR runs. Pushes after `ocr-reviewed` pass without running OCR again. The
-  check fails when neither `model-token` nor `fallback-model-token` is set. It also fails on fork
-  pull requests, which receive no secrets and are not supported.
+  check fails when no token is set. It also fails on fork pull requests, which receive no secrets
+  and are not supported.
 
 See [ADR 0017](../../docs/adr/0017-open-code-review.md) for review rules and coverage checks.
 
