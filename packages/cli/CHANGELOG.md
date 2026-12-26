@@ -1,5 +1,17 @@
 # @sqve/stomme
 
+## 0.12.0
+
+### Minor Changes
+
+- [#231](https://github.com/sQVe/stomme/pull/231)
+  [`0fb8f74`](https://github.com/sQVe/stomme/commit/0fb8f747253bc3bf06fc965ed1e2e40d7b1fb4a6) Thanks
+  [@sQVe](https://github.com/sQVe)! - Let the reusable OCR review workflow try up to four providers
+  in order: OpenAI, Claude, Gemini, then a second Claude account. Add the `GEMINI_API_KEY` and
+  `ANTHROPIC_API_KEY_2` secrets and pass them as `second-fallback-model-token` and
+  `third-fallback-model-token` to use the last two. The `providers` input replaces the `llm-*` and
+  `fallback-llm-*` inputs.
+
 ## 0.11.1
 
 ### Patch Changes
