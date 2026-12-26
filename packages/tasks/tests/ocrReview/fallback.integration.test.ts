@@ -263,8 +263,14 @@ it.effect.each<{ name: string; tokens: Tokens; exitCode: number; provider: strin
   spawnedTestTimeout,
 );
 
-it.effect.each([
+it.effect.each<{ name: string; providers: string; tokens?: Tokens; rejected?: number }>([
   { name: 'has no entry for a token', providers: '[]' },
+  {
+    name: 'has no entry for a later token',
+    providers: '[{"url": "https://api.example.test", "model": "a", "protocol": "openai"}]',
+    tokens: ['openai-key', '', 'gemini-key', ''],
+    rejected: 3,
+  },
   {
     name: 'leaves out a model',
     providers: '[{"url": "https://api.example.test", "protocol": "openai"}]',
@@ -286,7 +292,7 @@ it.effect.each([
   },
 ])(
   'rejects a providers input that $name',
-  ({ providers }) =>
+  ({ providers, tokens = ['openai-key', '', '', ''], rejected = 1 }) =>
     Effect.gen(function* () {
       const root = yield* writeProject({});
       const script = yield* shellScript('Check the model token');
@@ -294,12 +300,16 @@ it.effect.each([
       const result = yield* runShell(root, script, {
         GITHUB_OUTPUT: 'output',
         OCR_PROVIDERS: providers,
-        ...tokenEnvironment(['openai-key', '', '', '']),
+        ...tokenEnvironment(tokens),
       });
 
       expect(result.exitCode).toBe(1);
 
-      expect(result.stdout).toContain('The providers input has no valid entry for token 1');
+      expect(result.stdout).toContain(
+        `The providers input has no valid entry for token ${rejected}`,
+      );
+
+      expect(yield* readOutput(root, 'output')).toBeUndefined();
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );

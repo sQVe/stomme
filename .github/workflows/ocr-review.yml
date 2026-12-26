@@ -53,7 +53,7 @@ jobs:
   review:
     name: OCR review
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     if: ${{ inputs.pull-request != '' || !github.event.pull_request.draft }}
     # Full reviews inherit write access to resolve outdated threads. Targeted
     # reviews inherit read-only contents access from their caller.
