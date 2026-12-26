@@ -70,6 +70,8 @@ it.effect(
         'json',
         '--audience',
         'agent',
+        '--effort',
+        'low',
         '--timeout',
         '15',
       ]);

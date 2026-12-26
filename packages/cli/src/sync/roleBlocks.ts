@@ -12,7 +12,7 @@ interface RoleBlock {
   readonly lastLine: number;
 }
 
-interface LinePosition {
+export interface LinePosition {
   readonly line: number;
   readonly column: number;
 }
@@ -23,21 +23,22 @@ interface Marker {
   readonly end: LinePosition;
 }
 
-type Container = Blockquote | ListItem;
+export type CommentContainer = Blockquote | ListItem;
 
-interface Comment {
+export interface HtmlComment {
   readonly node: Html;
-  readonly containers: readonly Container[];
+  readonly containers: readonly CommentContainer[];
 }
 
 const markerPattern = /^<!-- role:(?<role>.*) -->$/u;
 const tabWidth = 4;
+const nestedItem = 'a marked block is a top-level list item, not a nested one';
 const notLastLine = 'a marked block is a list item whose marker ends its last line';
 
 const collectComments = (
   node: Nodes,
-  containers: readonly Container[],
-  comments: Comment[],
+  containers: readonly CommentContainer[],
+  comments: HtmlComment[],
 ): void => {
   if (node.type === 'html') {
     comments.push({ node, containers });
@@ -51,6 +52,23 @@ const collectComments = (
       collectComments(child, inner, comments);
     }
   }
+};
+
+export const htmlComments = (text: string): HtmlComment[] => {
+  const comments: HtmlComment[] = [];
+
+  collectComments(parseMarkdown(text).tree, [], comments);
+
+  return comments;
+};
+
+export const endsItsLine = (
+  lines: readonly string[],
+  position: { readonly end: LinePosition },
+): boolean => {
+  const line = lines[position.end.line - 1] ?? '';
+
+  return line.slice(position.end.column - 1).trim() === '';
 };
 
 // The width of a line start in columns, with a tab reaching the next tab stop.
@@ -74,16 +92,9 @@ const dedent = (line: string, column: number): string => {
 
 // The marker a comment is when it ends its line, or undefined for any other comment.
 const markerOf = (lines: readonly string[], { value, position }: Html): Marker | undefined => {
-  const role = markerPattern.exec(value)?.groups?.role;
+  const role = markerPattern.exec(value.trim())?.groups?.role;
 
-  if (role === undefined || position === undefined) {
-    return undefined;
-  }
-
-  const line = lines[position.end.line - 1] ?? '';
-  const endsItsLine = line.slice(position.end.column - 1).trim() === '';
-
-  if (!endsItsLine) {
+  if (role === undefined || position === undefined || !endsItsLine(lines, position)) {
     return undefined;
   }
 
@@ -94,8 +105,12 @@ const markerOf = (lines: readonly string[], { value, position }: Html): Marker |
   return { role, start: position.start, end: position.end };
 };
 
-// The lines from the item's content to its marker, without the list marker and the role marker.
-const blockText = (lines: readonly string[], content: LinePosition, marker: LinePosition) => {
+// The lines from the item's content to its marker, without the list marker and the trailing marker.
+export const itemTextBeforeMarker = (
+  lines: readonly string[],
+  content: LinePosition,
+  marker: LinePosition,
+): string => {
   const beforeMarker = (lines[marker.line - 1] ?? '').slice(0, marker.column - 1);
   const [first, ...rest] = [...lines.slice(content.line - 1, marker.line - 1), beforeMarker];
   const column = columnsOf(first.slice(0, content.column - 1));
@@ -105,18 +120,25 @@ const blockText = (lines: readonly string[], content: LinePosition, marker: Line
 };
 
 // Where the one list item around a marker starts and ends, and where its content starts.
-const itemAround = (containers: readonly Container[]) => {
+export const topLevelListItem = (
+  containers: readonly CommentContainer[],
+  nestedMessage: string,
+  misplacedMessage: string,
+): {
+  readonly position: { readonly start: LinePosition; readonly end: LinePosition };
+  readonly content: LinePosition;
+} => {
   const [item, ...nestedContainers] = containers;
 
   if (item?.type === 'blockquote' || nestedContainers.length > 0) {
-    throw new Error('a marked block is a top-level list item, not a nested one');
+    throw new Error(nestedMessage);
   }
 
   const position = item?.position;
   const content = item?.children.at(0)?.position?.start;
 
   if (position === undefined || content === undefined) {
-    throw new Error(notLastLine);
+    throw new Error(misplacedMessage);
   }
 
   return { position, content };
@@ -124,7 +146,7 @@ const itemAround = (containers: readonly Container[]) => {
 
 const blockOf = (
   lines: readonly string[],
-  { node, containers }: Comment,
+  { node, containers }: HtmlComment,
 ): RoleBlock | undefined => {
   const marker = markerOf(lines, node);
 
@@ -132,13 +154,13 @@ const blockOf = (
     return undefined;
   }
 
-  const { position, content } = itemAround(containers);
+  const { position, content } = topLevelListItem(containers, nestedItem, notLastLine);
 
   if (position.end.line !== marker.end.line) {
     throw new Error(notLastLine);
   }
 
-  const text = blockText(lines, content, marker.start);
+  const text = itemTextBeforeMarker(lines, content, marker.start);
 
   if (text === '') {
     throw new Error('a marked block must contain rule text');
@@ -152,23 +174,20 @@ const blockOf = (
   };
 };
 
-const roleBlocks = (lines: readonly string[]): RoleBlock[] => {
-  const comments: Comment[] = [];
-
-  collectComments(parseMarkdown(lines.join('\n')).tree, [], comments);
-
-  return comments.map((comment) => blockOf(lines, comment)).filter((block) => block !== undefined);
-};
+const roleBlocks = (text: string, lines: readonly string[]): RoleBlock[] =>
+  htmlComments(text)
+    .map((comment) => blockOf(lines, comment))
+    .filter((block) => block !== undefined);
 
 // Invalid marked blocks are defects because the guides are stomme's own text.
 export const markedBlocks = (text: string, role: string): string[] =>
-  roleBlocks(text.split('\n'))
+  roleBlocks(text, text.split('\n'))
     .filter((block) => block.role === role)
     .map((block) => block.text);
 
 export const withoutMarkedBlocks = (text: string): string => {
   const lines = text.split('\n');
-  const blocks = roleBlocks(lines);
+  const blocks = roleBlocks(text, lines);
 
   const isMarked = (line: number) =>
     blocks.some((block) => block.firstLine <= line && line <= block.lastLine);

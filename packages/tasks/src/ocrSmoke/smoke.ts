@@ -122,8 +122,9 @@ const inspectRule = Effect.fn('inspectRule')(function* (
   }
 
   const hasStommeText = output.stdout.includes("Apply stomme's coding guides below.");
+  const mergesSystemRule = output.stdout.includes('## System-Specific Rules');
 
-  return { source, pattern, hasStommeText };
+  return { source, pattern, hasStommeText, mergesSystemRule };
 });
 
 const preview = Effect.fn('preview')(function* (
@@ -167,20 +168,21 @@ const cases: readonly SmokeCase[] = [
     ruleFile: 'docs/stomme/ocr-rules.json',
     admission: [
       { path: sourcePath, state: 'reviewed' },
-      { path: nestedTestPath, state: 'reviewed' },
-      { path: colocatedTestPath, state: 'reviewed' },
+      { path: nestedTestPath, state: 'default_path' },
+      { path: colocatedTestPath, state: 'default_path' },
       { path: fixturePath, state: 'user_exclude' },
     ],
-    precedence: {
-      [nestedTestPath]: packagePattern,
-      [colocatedTestPath]: packagePattern,
-    },
+    precedence: { [sourcePath]: packagePattern },
   },
   {
     name: 'TypeScript consumer',
     ruleFile: 'packages/tasks/tests/fixtures/ocr-smoke/typescript.json',
-    admission: [{ path: nestedTestPath, state: 'reviewed' }],
-    precedence: { [nestedTestPath]: typeScriptPattern },
+    admission: [
+      { path: sourcePath, state: 'reviewed' },
+      { path: nestedTestPath, state: 'default_path' },
+      { path: colocatedTestPath, state: 'default_path' },
+    ],
+    precedence: { [sourcePath]: typeScriptPattern },
   },
 ];
 

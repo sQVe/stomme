@@ -649,8 +649,13 @@ it.effect('syncProject writes the OCR rule file and the rule text of the selecte
       }),
     );
 
-    expect(JSON.parse(rules)).toMatchObject({
-      rules: [{ rule: 'ocr-rules/typescript.md', merge_system_rule: true }],
+    expect(JSON.parse(rules)).toEqual({
+      rules: [
+        {
+          path: '**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}',
+          rule: 'ocr-rules/typescript.md',
+        },
+      ],
     });
 
     expect(text).toContain('File: docs/stomme/shared/coding.md\n\n# Coding\n');

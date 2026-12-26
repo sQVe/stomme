@@ -23,22 +23,50 @@ it.each([
 });
 
 it.each([
-  { name: 'a built-in rule', source: 'System built-in', pattern: '**/*.ts', hasStommeText: true },
-  { name: 'the wrong glob', source: 'Custom (--rule)', pattern: '**/*', hasStommeText: true },
+  {
+    name: 'a built-in rule',
+    source: 'System built-in',
+    pattern: '**/*.ts',
+    hasStommeText: true,
+    mergesSystemRule: false,
+  },
+  {
+    name: 'the wrong glob',
+    source: 'Custom (--rule)',
+    pattern: '**/*',
+    hasStommeText: true,
+    mergesSystemRule: false,
+  },
   {
     name: 'a rule without the guide',
     source: 'Custom (--rule)',
     pattern: '**/*.ts',
     hasStommeText: false,
+    mergesSystemRule: false,
   },
-])('reports a precedence finding for $name', ({ source, pattern, hasStommeText }) => {
-  const checked = { source, pattern, hasStommeText };
+  {
+    name: 'a rule that merges built-in system rules',
+    source: 'Custom (--rule)',
+    pattern: '**/*.ts',
+    hasStommeText: true,
+    mergesSystemRule: true,
+  },
+])(
+  'reports a precedence finding for $name',
+  ({ source, pattern, hasStommeText, mergesSystemRule }) => {
+    const checked = { source, pattern, hasStommeText, mergesSystemRule };
 
-  expect(checkPrecedence(path, checked, '**/*.ts')).toMatchObject({ rule: 'precedence', path });
-});
+    expect(checkPrecedence(path, checked, '**/*.ts')).toMatchObject({ rule: 'precedence', path });
+  },
+);
 
 it('accepts a matching custom rule with stomme guide text', () => {
-  const checked = { source: 'Custom (--rule)', pattern: '**/*.ts', hasStommeText: true };
+  const checked = {
+    source: 'Custom (--rule)',
+    pattern: '**/*.ts',
+    hasStommeText: true,
+    mergesSystemRule: false,
+  };
 
   expect(checkPrecedence(path, checked, '**/*.ts')).toBeUndefined();
 });

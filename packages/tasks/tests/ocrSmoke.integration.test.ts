@@ -25,7 +25,13 @@ import { writeExecutable } from './writeExecutable.ts';
 
 interface Change {
   readonly path: string;
-  readonly kind: 'admission' | 'catch-all' | 'narrow-glob' | 'missing';
+  readonly kind:
+    | 'include-tests'
+    | 'drop-exclude'
+    | 'merge-system-rule'
+    | 'catch-all'
+    | 'narrow-glob'
+    | 'missing';
 }
 
 interface StubRequest {
@@ -61,7 +67,7 @@ const fileSchema = Schema.fromJsonString(
       Schema.Struct({
         path: Schema.String,
         rule: Schema.String,
-        merge_system_rule: Schema.Boolean,
+        merge_system_rule: Schema.optional(Schema.Boolean),
       }),
     ),
     include: Schema.optional(Schema.Array(Schema.String)),
@@ -72,10 +78,22 @@ const fileSchema = Schema.fromJsonString(
 const decodeRules = Schema.decodeUnknownSync(fileSchema);
 
 const changeRules = (text: string, change: Exclude<Change['kind'], 'missing'>) => {
-  const { include: _include, ...rules } = decodeRules(text);
+  const parsed = decodeRules(text);
 
-  if (change === 'admission') {
-    return JSON.stringify(rules);
+  if (change === 'include-tests') {
+    return JSON.stringify({ ...parsed, include: ['**/*.test.ts'] });
+  }
+
+  if (change === 'drop-exclude') {
+    const { exclude: _exclude, ...withoutExclude } = parsed;
+
+    return JSON.stringify(withoutExclude);
+  }
+
+  if (change === 'merge-system-rule') {
+    const rules = parsed.rules.map((entry) => ({ ...entry, merge_system_rule: true }));
+
+    return JSON.stringify({ ...parsed, rules });
   }
 
   const replacement = change === 'catch-all' ? '**/*' : 'packages/**/*.ts';
@@ -110,38 +128,52 @@ const smokeWithRules = Effect.fn('smokeWithRules')(function* (change: Change) {
 
 it.effect.each([
   {
-    name: 'the repository include is missing',
+    name: 'the repository includes test files',
     path: repositoryRules,
-    kind: 'admission',
+    kind: 'include-tests',
     findings: [nestedTestPath, colocatedTestPath],
     rule: 'admission',
   },
   {
-    name: 'the consumer include is missing',
-    path: consumerRules,
-    kind: 'admission',
-    findings: [nestedTestPath],
+    name: 'the repository exclude is missing',
+    path: repositoryRules,
+    kind: 'drop-exclude',
+    findings: [fixturePath],
     rule: 'admission',
+  },
+  {
+    name: 'the consumer includes test files',
+    path: consumerRules,
+    kind: 'include-tests',
+    findings: [nestedTestPath, colocatedTestPath],
+    rule: 'admission',
+  },
+  {
+    name: 'the repository merges built-in system rules',
+    path: repositoryRules,
+    kind: 'merge-system-rule',
+    findings: [sourcePath],
+    rule: 'precedence',
   },
   {
     name: 'the repository uses a catch-all instead of the package glob',
     path: repositoryRules,
     kind: 'catch-all',
-    findings: [nestedTestPath, colocatedTestPath],
+    findings: [sourcePath],
     rule: 'precedence',
   },
   {
     name: 'the repository narrows the package glob to one extension',
     path: repositoryRules,
     kind: 'narrow-glob',
-    findings: [nestedTestPath, colocatedTestPath],
+    findings: [sourcePath],
     rule: 'precedence',
   },
   {
     name: 'the repository guide text is missing',
     path: repositoryText,
     kind: 'missing',
-    findings: [nestedTestPath, colocatedTestPath],
+    findings: [sourcePath],
     rule: 'precedence',
   },
 ] as const)(
@@ -235,9 +267,9 @@ it.effect(
       const result = yield* probe(simulateOcr('{"files":[]}', 'Source: Custom (--rule)'));
 
       expect(result.exitCode).toBe(1);
-      expect(result.lines[0]).toContain(nestedTestPath);
+      expect(result.lines[0]).toContain(sourcePath);
       expect(result.lines[0]).toContain('rule-diagnostic');
-      expect(result.calls).toMatch(new RegExp(`rules check .* ${nestedTestPath}\\n`));
+      expect(result.calls).toMatch(new RegExp(`rules check .* ${sourcePath}\\n`));
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );

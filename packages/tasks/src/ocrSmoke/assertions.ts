@@ -8,6 +8,7 @@ export interface RuleCheck {
   readonly source: string;
   readonly pattern: string;
   readonly hasStommeText: boolean;
+  readonly mergesSystemRule: boolean;
 }
 
 export interface SmokeFinding {
@@ -18,7 +19,7 @@ export interface SmokeFinding {
 
 export interface Admission {
   readonly path: string;
-  readonly state: 'reviewed' | 'user_exclude';
+  readonly state: 'reviewed' | 'user_exclude' | 'default_path';
 }
 
 export const checkAdmission = (
@@ -65,6 +66,14 @@ export const checkPrecedence = (
 
   if (!checked.hasStommeText) {
     return { rule: 'precedence', path, reason: 'the matched rule has no stomme text' };
+  }
+
+  if (checked.mergesSystemRule) {
+    return {
+      rule: 'precedence',
+      path,
+      reason: 'the matched rule merges OCR built-in system rules',
+    };
   }
 
   return undefined;

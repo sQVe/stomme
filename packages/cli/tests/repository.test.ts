@@ -18,14 +18,12 @@ import { repositoryRoot } from './repositoryRoot.ts';
 const services = Layer.merge(NodeServices.layer, directoryEntriesLayer);
 
 // Runs the command itself, so a labeled or stacked pull request gets the same result in this test
-// as in `check:stomme`. A local law change passes with a notice, as it does there.
+// as in `check:stomme`. Local pull-request-only notices pass, as they do there.
 it.effect('stomme passes its own check', () =>
   Effect.gen(function* () {
     const result = yield* runCommand(['check'], repositoryRoot);
 
-    const problems = result.lines.filter(
-      (line) => !(line.startsWith('stomme: notice: ') && line.endsWith('[law-change]')),
-    );
+    const problems = result.lines.filter((line) => !line.startsWith('stomme: notice: '));
 
     expect({ exitCode: result.exitCode, problems }).toEqual({ exitCode: 0, problems: [] });
   }).pipe(Effect.provide(services)),
@@ -116,17 +114,28 @@ it.effect(
         ].map((topic) => `- Read [the ${topic} guide](../shared/${topic}.md) `),
       ];
 
-      const lawRule =
-        "Never add, change or remove a law in `verification/laws/` or `tests/laws/` without the owner's approval.";
+      const skipped = [
+        'A unit test sits beside its owner as',
+        '[[large_files]]',
+        'effect-diagnostics',
+        'effect-test-run',
+        'react-test-placement',
+        'effect-ui-test',
+        '<!-- ocr:skip',
+      ];
 
       const counts = once.map((line) => text.split(line).length - 1);
 
       expect(defaults).toBe(expectedDefaults);
 
       expect(clauses).toHaveLength(roles.length);
-      expect(text).toContain('A unit test sits beside its owner as');
-      expect(text).toContain(lawRule);
+      expect(text).toContain('Parse untrusted values once at the boundary');
+      expect(text).toContain('Model variants as a discriminated union');
       expect(counts).toEqual(once.map(() => 1));
+
+      for (const fragment of skipped) {
+        expect(text).not.toContain(fragment);
+      }
 
       for (const layer of layers) {
         expect(text).toContain(`File: docs/stomme/layers/${layer}/guide.md`);
