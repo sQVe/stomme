@@ -63,12 +63,12 @@ jobs:
     env:
       OCR_APP_SLUG: github-actions
       OCR_REVIEWED_LABEL: ocr-reviewed
-      OCR_INCREMENTAL: "true"
-      OCR_STICKY_SUMMARY: "true"
-      OCR_VERSION: "1.14.2"
+      OCR_INCREMENTAL: 'true'
+      OCR_STICKY_SUMMARY: 'true'
+      OCR_VERSION: '1.14.2'
       OCR_PROVIDERS: ${{ inputs.providers }}
       OCR_RULE: docs/stomme/ocr-rules.json
-      RESOLVE_OUTDATED: "true"
+      RESOLVE_OUTDATED: 'true'
     steps:
       - name: Decide whether to review
         id: decision
@@ -403,7 +403,7 @@ jobs:
         env:
           # Keep the review on the install performed here: the launcher's
           # detached self-updater would replace the runtime mid-run.
-          OCR_NO_UPDATE: "1"
+          OCR_NO_UPDATE: '1'
         run: |
           npm install -g "@alibaba-group/open-code-review@${OCR_VERSION}"
           ocr version
@@ -412,7 +412,7 @@ jobs:
         if: steps.decision.outputs.review == 'true'
         env:
           ACTIVE_PROVIDER: ${{ steps.token.outputs.provider }}
-          OCR_NO_UPDATE: "1"
+          OCR_NO_UPDATE: '1'
         run: |
           setting() {
             jq -r --argjson index "$ACTIVE_PROVIDER" --arg name "$1" \
@@ -687,11 +687,11 @@ jobs:
             attempts=$((attempts + 1))
             case "$action" in
               switch)
-                failed_model="$(setting model)"
+                failed="$((active_provider + 1)) ($(setting model))"
                 active_provider="$(next_provider)"
                 model="$(setting model)"
                 extra_body="$(setting extra_body)"
-                echo "::warning::OCR provider $failed_model failed; switching to $model"
+                echo "::warning::OCR provider $failed failed; switching to provider $((active_provider + 1)) ($model)"
                 OCR_NO_UPDATE="1" ocr config set llm.url "$(setting url)"
                 OCR_NO_UPDATE="1" ocr config set llm.model "$model"
                 OCR_NO_UPDATE="1" ocr config set llm.protocol "$(setting protocol)"

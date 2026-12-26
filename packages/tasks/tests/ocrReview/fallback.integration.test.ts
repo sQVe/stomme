@@ -629,6 +629,10 @@ it.effect.each<{ name: string; tokens: Tokens; attempts: string; states: string[
       expect(outputs.get('final')).toBe('1');
       expect(outputs.get('reason')).toContain(`after ${attempts} attempts`);
       expect(reviewState).toEqual(states);
+
+      expect(result.stdout).toContain(
+        '(gemini-helium) failed; switching to provider 4 (claude-sonnet-5-5)',
+      );
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );
