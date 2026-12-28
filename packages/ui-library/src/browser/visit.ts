@@ -2,7 +2,7 @@ import { Effect } from 'effect';
 import type { Scope } from 'effect';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from 'playwright-core';
 
-import { goTo, newContext, newPage } from './library.ts';
+import { ask, goTo, newContext, newPage } from './library.ts';
 import type { LibraryServer, PageNotReady } from './library.ts';
 
 export type Theme = 'light' | 'dark';
@@ -29,17 +29,17 @@ const pagesAtOnce = 4;
 const namesOf = (items: readonly Element[]) =>
   items.map((item) => item.getAttribute('data-component') ?? '');
 
-const readPage = Effect.fn('readPage')(function* (page: Page): Effect.fn.Return<Contents> {
+const readPage = Effect.fn('readPage')(function* (
+  page: Page,
+): Effect.fn.Return<Contents, PageNotReady> {
   const items = page.locator('.library-item[data-component]');
   const root = page.locator('#library');
 
-  const components = yield* Effect.promise(() => items.evaluateAll(namesOf));
+  const components = yield* ask(page, () => items.evaluateAll(namesOf));
 
-  const themes = (yield* Effect.promise(() => root.getAttribute('data-themes'))) ?? '';
+  const themes = (yield* ask(page, () => root.getAttribute('data-themes'))) ?? '';
 
-  const problems = yield* Effect.promise(() =>
-    root.locator('> .library-problem').allTextContents(),
-  );
+  const problems = yield* ask(page, () => root.locator('> .library-problem').allTextContents());
 
   return {
     components,

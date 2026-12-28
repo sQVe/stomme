@@ -2,19 +2,19 @@ import { dirname, resolve } from 'node:path';
 
 import { Effect, FileSystem } from 'effect';
 import type { PlatformError, Scope } from 'effect';
-import type { Browser, Locator } from 'playwright-core';
+import type { Browser, Locator, Page } from 'playwright-core';
 
-import { goToExamples, newPage, openBrowser, PageNotReady, serveLibrary } from './library.ts';
+import { ask, goToExamples, newPage, openBrowser, PageNotReady, serveLibrary } from './library.ts';
 import type { LibraryNotFound, LibraryNotStarted, LibraryServer } from './library.ts';
 import { comparePictures, pageOf, summaryOf } from './pictureReport.ts';
 import type { Pictures } from './pictureReport.ts';
 import { readContents, visitComponents } from './visit.ts';
 import type { Visit } from './visit.ts';
 
-const pictureOf = Effect.fn('pictureOf')(function* (row: Locator, suffix: string) {
-  const name = (yield* Effect.promise(() => row.getAttribute('data-example'))) ?? '';
+const pictureOf = Effect.fn('pictureOf')(function* (page: Page, row: Locator, suffix: string) {
+  const name = (yield* ask(page, () => row.getAttribute('data-example'))) ?? '';
   const stage = row.locator('.library-stage');
-  const picture = yield* Effect.promise(() => stage.screenshot({ animations: 'disabled' }));
+  const picture = yield* ask(page, () => stage.screenshot({ animations: 'disabled' }));
 
   return [`${name}${suffix}`, picture.toString('base64')] as const;
 });
@@ -31,16 +31,16 @@ const picturesOf = Effect.fn('picturesOf')(function* (
     ),
   );
 
-  yield* Effect.promise(() =>
+  yield* ask(page, () =>
     page.evaluate(async () => {
       await document.fonts.ready;
     }),
   );
 
-  const rows = yield* Effect.promise(() => page.locator('.library-row').all());
+  const rows = yield* ask(page, () => page.locator('.library-row').all());
   const suffix = theme === 'dark' ? ', dark' : '';
 
-  return yield* Effect.forEach(rows, (row) => pictureOf(row, suffix));
+  return yield* Effect.forEach(rows, (row) => pictureOf(page, row, suffix));
 }, Effect.scoped);
 
 const takePictures = Effect.fn('takePictures')(function* (

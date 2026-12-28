@@ -1,7 +1,7 @@
 import { Layer, ManagedRuntime } from 'effect';
 import type { Plugin } from 'vite-plus';
 
-import type { Entry } from './entry.ts';
+import { isEntries } from './entry.ts';
 import { listExamples } from './links.ts';
 import { entriesModule, globsOf, packageName, pageHtml, pageModule } from './modules.ts';
 import type { UiLibraryOptions } from './modules.ts';
@@ -14,9 +14,6 @@ export const libraryPath = 'ui-library/';
 const entriesId = `${packageName}/entries`;
 const pageId = 'virtual:stomme-ui-library/page';
 const movedTemporarily = 302;
-
-/** `entriesOf` made the list, in the module that this plugin wrote. */
-const isEntries = (value: unknown): value is readonly Entry[] => Array.isArray(value);
 
 /** Serves the library at `/ui-library/` on the development server. A build never holds it. */
 export const uiLibrary = (options: UiLibraryOptions): Plugin<{ options: UiLibraryOptions }> => ({

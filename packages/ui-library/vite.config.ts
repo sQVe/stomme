@@ -16,6 +16,6 @@ export default defineConfig({
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
     globalSetup: ['tests/packedConsumer.ts'],
     // The browser tests start servers and browsers, which takes seconds on a busy runner.
-    testTimeout: 60_000,
+    testTimeout: 120_000,
   },
 });

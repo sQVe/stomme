@@ -9,7 +9,7 @@ import type { Page } from 'playwright-core';
 import { tokensIn } from '../page/tokens.ts';
 import { layoutFaults } from './layout.ts';
 import type { LayoutRules } from './layout.ts';
-import { goToExamples, newPage, openBrowser, serveLibrary } from './library.ts';
+import { ask, firstLine, goToExamples, newPage, openBrowser, serveLibrary } from './library.ts';
 import type {
   LibraryNotFound,
   LibraryNotStarted,
@@ -84,9 +84,9 @@ const accessibilityFaults = Effect.fn('accessibilityFaults')(function* (
   const off = [repeatedRegions, ...skipped].map((rule) => [rule, { enabled: false }] as const);
   const rules = Object.fromEntries(off);
 
-  yield* Effect.promise(() => page.addScriptTag({ content: axeCore.source }));
+  yield* ask(page, () => page.addScriptTag({ content: axeCore.source }));
 
-  return yield* Effect.promise(() => page.evaluate(runAxe, { within, rules }));
+  return yield* ask(page, () => page.evaluate(runAxe, { within, rules }));
 });
 
 /** Runs in the page. */
@@ -97,10 +97,8 @@ const readOpenings = (rows: readonly Element[]): readonly Opening[] =>
     button: row.getAttribute('data-button') === 'right' ? 'right' : 'left',
   }));
 
-const openingsOn = (page: Page): Effect.Effect<readonly Opening[]> =>
-  Effect.promise(() => page.locator('.library-row[data-opens]').evaluateAll(readOpenings));
-
-const firstLine = (cause: unknown) => String(cause).split('\n', 1)[0];
+const openingsOn = (page: Page): Effect.Effect<readonly Opening[], PageNotReady> =>
+  ask(page, () => page.locator('.library-row[data-opens]').evaluateAll(readOpenings));
 
 /** Marks what opened, or returns what Playwright says when nothing did. */
 const openPart = (page: Page, { selector, button }: Opening): Effect.Effect<string | undefined> =>
@@ -158,7 +156,7 @@ const checkComponent = Effect.fn('checkComponent')(function* (
 
     const box = '.library-box';
     const shown = page.locator('.library-problem');
-    const problems = yield* Effect.promise(() => shown.allTextContents());
+    const problems = yield* ask(page, () => shown.allTextContents());
     const layout = yield* layoutFaults(page, box, rules);
     const accessibility = yield* accessibilityFaults(page, box, rules.skippedAxeRules);
 

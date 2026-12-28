@@ -6,7 +6,7 @@ import { Effect } from 'effect';
 import type { Page } from 'playwright-core';
 import { expect, inject } from 'vitest';
 
-import { openLibrary } from '../src/browser/library.ts';
+import { ask, openLibrary } from '../src/browser/library.ts';
 
 const openGood = Effect.suspend(() => openLibrary(join(inject('consumer'), 'good')));
 
@@ -176,6 +176,20 @@ describe('list.json', () => {
         usedIn: [],
         address: '/ui-library/?example=Card%2Fstandard',
       });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('names the page when it stops while a command reads it', () =>
+    Effect.gen(function* () {
+      const { open } = yield* openGood;
+      const page = yield* open({ component: 'Card' });
+
+      yield* Effect.promise(() => page.close());
+
+      const stopped = yield* Effect.flip(ask(page, () => page.title()));
+
+      expect(stopped.address).toBe('/ui-library/?component=Card');
+      expect(String(stopped.cause)).toContain('closed');
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

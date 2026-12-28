@@ -2,6 +2,8 @@ import { Effect } from 'effect';
 import type { Page } from 'playwright-core';
 
 import type { MeasuredPart, TextStyle } from '../page/measure.ts';
+import { ask } from './library.ts';
+import type { PageNotReady } from './library.ts';
 
 export interface LayoutRules {
   /** The tokens that text must use, such as `--text-body`. None allows every text. */
@@ -20,8 +22,8 @@ const describeStyle = ({ size, line, weight, slant, family }: TextStyle) =>
 const allowedStyles = Effect.fn('allowedStyles')(function* (
   page: Page,
   textTokens: readonly string[],
-): Effect.fn.Return<Allowed> {
-  const measured = yield* Effect.promise(() =>
+): Effect.fn.Return<Allowed, PageNotReady> {
+  const measured = yield* ask(page, () =>
     page.evaluate((names) => stommeUiLibrary.measureTokens(names), textTokens),
   );
 
@@ -67,10 +69,10 @@ export const layoutFaults = Effect.fn('layoutFaults')(function* (
   page: Page,
   roots: string,
   { textTokens, marks }: LayoutRules,
-): Effect.fn.Return<readonly string[]> {
+): Effect.fn.Return<readonly string[], PageNotReady> {
   const allowed = yield* allowedStyles(page, textTokens);
 
-  const parts = yield* Effect.promise(() => page.evaluate(measure, { roots, marks }));
+  const parts = yield* ask(page, () => page.evaluate(measure, { roots, marks }));
 
   return parts.flatMap((part) => faultsIn(part, allowed, textTokens.length > 0));
 });
