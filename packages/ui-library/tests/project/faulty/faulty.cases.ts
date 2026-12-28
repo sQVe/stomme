@@ -1,0 +1,79 @@
+import { builtExamplesOf } from '@sqve/stomme-ui-library';
+import type { Example } from '@sqve/stomme-ui-library';
+import { viewExamplesOf } from '@sqve/stomme-ui-library/effect-ui';
+import { Schema } from 'effect';
+import { HtmlLocator } from 'effect/ui/html/testing';
+
+const textOf = (className: string, text: string) => () => {
+  const element = document.createElement('p');
+
+  element.className = className;
+  element.textContent = text;
+
+  return { element };
+};
+
+const buttonThatOpens = (openPart?: () => HTMLElement) => () => {
+  const element = document.createElement('div');
+  const button = document.createElement('button');
+
+  button.type = 'button';
+  button.className = 'small';
+  button.textContent = 'Open';
+
+  button.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+
+    if (openPart !== undefined) {
+      element.append(openPart());
+    }
+  });
+
+  element.append(button);
+
+  return { element };
+};
+
+const paleMenu = () => {
+  const menu = document.createElement('div');
+  const item = document.createElement('div');
+
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', 'Pale');
+  item.setAttribute('role', 'menuitem');
+  item.className = 'pale';
+  item.textContent = 'Pale item';
+  menu.append(item);
+
+  return menu;
+};
+
+const text = builtExamplesOf('Text');
+const opening = builtExamplesOf('Opening');
+const broken = builtExamplesOf('Broken');
+const missing = viewExamplesOf('Missing', Schema.Boolean);
+
+export const examples: readonly Example[] = [
+  text('cut', 'Its end is missing.', textOf('cut', 'A line that is cut')),
+  text('dots', 'Dots show that there is more.', textOf('cut dots', 'A line that has dots')),
+  text('outside', 'It has left its box.', textOf('outside', 'Far away')),
+  text('odd', 'Another font.', textOf('odd', 'Odd font')),
+  text('small', 'A size of the project.', textOf('small', 'Small font')),
+  text('pale', 'Too pale to read.', textOf('pale', 'Pale text')),
+  text('blank', 'Nothing.', textOf('', '')),
+  { ...opening('nothing', 'It never opens.', buttonThatOpens()), opens: { rightClick: 'button' } },
+  {
+    ...opening('pale', 'Its menu is too pale.', buttonThatOpens(paleMenu)),
+    opens: { rightClick: 'button' },
+  },
+  broken('throws', 'It fails.', () => {
+    throw new Error('No data came');
+  }),
+  missing(
+    'locator',
+    false,
+    'A button that is not there.',
+    (h) => h.p.children('No button'),
+    HtmlLocator.role('button', { name: 'Go' }),
+  ),
+];

@@ -1,0 +1,25 @@
+:root {
+  color-scheme: light dark;
+
+  --color-ink: #1d2329; /* Words */
+  --color-paper: #fff; /* Behind everything */
+  --color-accent: #1f5fbf; /* The one button that commits something */
+  --color-on-accent: #fff; /* Words on the accent */
+  --color-line: #c4ccd4; /* Edges */
+  --text-body: 400 14px/20px sans-serif; /* Every text */
+  --text-title: 600 16px/24px sans-serif; /* The title of a card */
+  --gap-row: 8px; /* Between things side by side */
+  --inset-card: 16px; /* Inside a card */
+  --radius-button: 6px; /* Buttons and cards */
+  --duration-quick: 120ms; /* A hover */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-ink: #e6eaee;
+    --color-paper: #16191d;
+    --color-accent: #8db8f7;
+    --color-on-accent: #10151b;
+    --color-line: #48515b;
+  }
+}

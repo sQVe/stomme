@@ -25,5 +25,7 @@ pnpm add --save-dev --save-exact @sqve/stomme
   the Renovate sync workflow, and Open Code Review setup.
 - [stomme-style (`@sqve/stomme-style`)](packages/style/README.md): zero-config Oxlint house style,
   framework presets, and module import rules.
+- [stomme-ui-library (`@sqve/stomme-ui-library`)](packages/ui-library/README.md): a development page
+  that shows each UI component in all its states, with checks and before and after pictures.
 - [Documentation](docs/README.md): repository development guide, shared coding guides, and
   architecture decision records.

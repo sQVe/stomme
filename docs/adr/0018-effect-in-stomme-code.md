@@ -14,8 +14,8 @@ I/O. They have no use for an Effect runtime.
 
 ## Decision
 
-stomme selects the `effect` layer in its `stomme.toml`, so `packages/cli` and `packages/tasks`,
-which import `effect`, follow shared ADR 0037 and the
+stomme selects the `effect` layer in its `stomme.toml`, so `packages/cli`, `packages/tasks`, and
+`packages/ui-library`, which import `effect`, follow shared ADR 0037 and the
 [Effect guide](../../foundation/layers/effect/guide.md). `packages/style` keeps the
 default mechanisms.
 
@@ -25,16 +25,16 @@ default mechanisms.
 
 ### stomme's own choices
 
-- The entry point of the CLI and of the tasks provides the layers from `@effect/platform-node`.
+- The entry point of each command provides the layers from `@effect/platform-node`.
 - Path handling does no I/O, so code imports `node:path` directly.
 - A check succeeds with the list of problems it found, and it fails only when it cannot do its job.
 - Name a schema in camelCase, such as `manifestSchema`, as the shared style preset requires.
 
 ### Effect diagnostics
 
-The `typecheck` script of `packages/cli` and `packages/tasks` runs `effect-tsgo tsc` in place of
+The `typecheck` script of these packages runs `effect-tsgo tsc` in place of
 `tsc`, so the type-check step reports the Effect diagnostics that `effect-diagnostics` asks for.
-The CLI's build still runs plain `tsc` over its sources.
+A build still runs plain `tsc` over its sources.
 
 ## Consequences
 

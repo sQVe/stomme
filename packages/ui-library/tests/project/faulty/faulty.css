@@ -1,0 +1,36 @@
+:root {
+  --text-body: 400 14px/20px sans-serif;
+  --text-size-small: 12px;
+}
+
+body {
+  font: var(--text-body);
+  color: #111;
+  background: #fff;
+}
+
+.cut {
+  width: 60px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.dots {
+  text-overflow: ellipsis;
+}
+
+.outside {
+  margin-left: 900px;
+}
+
+.odd {
+  font: 700 15px/20px serif;
+}
+
+.small {
+  font-size: var(--text-size-small);
+}
+
+.pale {
+  color: #ddd;
+}

@@ -1,0 +1,328 @@
+/*
+ * The page borrows the text, colors, and background of the project, and draws its own lines in a
+ * shade of the text. So it fits any theme and needs no token.
+ */
+.library-page {
+  --library-line: color-mix(in srgb, currentcolor 16%, transparent);
+  --library-quiet: color-mix(in srgb, currentcolor 78%, transparent);
+  --library-hover: color-mix(in srgb, currentcolor 7%, transparent);
+  --library-picked: color-mix(in srgb, currentcolor 13%, transparent);
+
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  margin: 0;
+}
+
+.library-menu,
+.library-heading,
+.library-caption,
+.library-reset,
+.library-problem,
+.library-tokens {
+  font:
+    400 13px/18px system-ui,
+    sans-serif;
+}
+
+.library-menu {
+  position: sticky;
+  top: 0;
+  box-sizing: border-box;
+  height: 100vh;
+  padding: 12px;
+  overflow-y: auto;
+  border-right: 1px solid var(--library-line);
+}
+
+.library-group {
+  margin-bottom: 16px;
+}
+
+.library-group-name {
+  padding: 6px 8px;
+  margin: 0;
+  font:
+    600 12px/16px system-ui,
+    sans-serif;
+  color: var(--library-quiet);
+}
+
+.library-item {
+  display: block;
+  padding: 5px 8px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 4px;
+}
+
+.library-item:hover {
+  background: var(--library-hover);
+}
+
+.library-item[aria-current] {
+  background: var(--library-picked);
+}
+
+.library-page :is(.library-item, .library-link, .library-title, .library-button):focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 1px;
+}
+
+.library {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 12px 24px 24px;
+}
+
+.library-heading {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+
+.library-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  min-height: 28px;
+}
+
+.library-title {
+  margin: 0;
+  font:
+    600 18px/24px system-ui,
+    sans-serif;
+  border-radius: 4px;
+}
+
+.library-uses {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.library-uses > dt {
+  color: var(--library-quiet);
+}
+
+.library-uses > dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin: 0;
+}
+
+.library-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--library-line);
+  text-underline-offset: 2px;
+}
+
+.library-link:hover {
+  text-decoration-color: currentcolor;
+}
+
+.library-note {
+  margin: 0;
+  color: var(--library-quiet);
+}
+
+.library-button {
+  padding: 3px 8px;
+  font:
+    400 12px/16px system-ui,
+    sans-serif;
+  color: var(--library-quiet);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+}
+
+.library-button:hover {
+  background: var(--library-hover);
+}
+
+.library-button[aria-pressed='true'] {
+  color: inherit;
+  background: var(--library-picked);
+}
+
+.library-button[hidden] {
+  display: none;
+}
+
+.library-themes {
+  display: flex;
+  gap: 2px;
+  order: 1;
+  margin-left: auto;
+}
+
+.library-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: flex-start;
+  padding: 16px 0;
+  border-top: 1px solid var(--library-line);
+}
+
+.library-caption {
+  flex: none;
+  width: 220px;
+}
+
+.library-name {
+  margin: 0 0 2px;
+  font:
+    600 13px/18px system-ui,
+    sans-serif;
+}
+
+/* A project may style this and the box in its own sheet, such as the background or more room. */
+.library-stage {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  width: 560px;
+  max-width: 100%;
+  min-height: 96px;
+  padding: 36px 24px;
+  border: 1px solid var(--library-line);
+  border-radius: 6px;
+}
+
+.library-stage[data-width='narrow'] {
+  width: 400px;
+}
+
+.library-stage[data-width='wide'] {
+  width: 840px;
+}
+
+.library-stage[data-width='full'] {
+  width: 100%;
+}
+
+.library-box {
+  display: grid;
+  flex: 1;
+  justify-items: center;
+  min-width: 0;
+}
+
+.library-stage > .library-reset {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+
+.library-problem {
+  flex-basis: 100%;
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  border-left: 3px solid #d33;
+  padding-left: 8px;
+}
+
+.library-token {
+  display: grid;
+  grid-template-columns: 220px 280px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--library-line);
+}
+
+.library-token small {
+  display: block;
+  font-size: 12px;
+}
+
+.library-token > p {
+  margin: 0;
+}
+
+.library-gap,
+.library-inset {
+  display: flex;
+  justify-self: start;
+  background: var(--library-picked);
+}
+
+.library-gap > span,
+.library-inset > span,
+.library-length,
+.library-shape,
+.library-move::before {
+  box-sizing: border-box;
+  display: block;
+  height: 24px;
+}
+
+.library-gap > span,
+.library-inset > span,
+.library-length,
+.library-solid,
+.library-move::before {
+  background: currentcolor;
+}
+
+.library-gap > span,
+.library-inset > span,
+.library-move::before {
+  width: 24px;
+}
+
+.library-shape {
+  width: 104px;
+  height: 32px;
+}
+
+.library-color {
+  width: 104px;
+  height: 28px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--library-line);
+}
+
+.library-move {
+  display: block;
+  width: 104px;
+}
+
+.library-move::before {
+  content: '';
+  transition: inherit;
+}
+
+.library-token:hover .library-move::before {
+  transform: translateX(80px);
+}
+
+@media (width < 800px) {
+  .library-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .library-menu {
+    position: static;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--library-line);
+  }
+
+  .library-token {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}

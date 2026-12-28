@@ -18,6 +18,8 @@ A shared foundation for project structure, coding rules, and documentation. Read
   never published. Its release tasks pack and test the packages before a release publishes them.
 - `packages/style` is the TypeScript style package, published as `@sqve/stomme-style`. It holds
   the `stomme-imports` plugin, which reads the module table in `stomme.toml`.
+- `packages/ui-library` is the UI library package, published as `@sqve/stomme-ui-library`. It
+  shows a project's components in all their states and checks them in a browser.
 - `foundation/` holds the shared guides, ADRs, rule catalog, and starter files.
 - stomme is MIT.
 

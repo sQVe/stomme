@@ -1,0 +1,83 @@
+@import './tokens.css';
+
+body {
+  font: var(--text-body);
+  color: var(--color-ink);
+  background: var(--color-paper);
+}
+
+.button {
+  padding: 6px 12px;
+  font: var(--text-body);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-button);
+  transition: opacity var(--duration-quick);
+}
+
+.button[data-look='commit'] {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+}
+
+.card,
+.dialog,
+.menu-sheet {
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-button);
+}
+
+.card {
+  display: grid;
+  gap: var(--gap-row);
+  padding: var(--inset-card);
+}
+
+.card-title {
+  margin: 0;
+  font: var(--text-title);
+}
+
+.card-text {
+  margin: 0;
+}
+
+.field {
+  padding: 6px;
+  font: var(--text-body);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+}
+
+.hidden-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.menu {
+  position: relative;
+}
+
+.menu-sheet {
+  position: absolute;
+  top: 36px;
+  left: 0;
+  display: grid;
+  width: 160px;
+  padding: 4px;
+}
+
+.menu-item {
+  padding: 4px 8px;
+  font: 400 13px/20px sans-serif;
+  color: var(--color-ink);
+  text-align: start;
+  background: none;
+  border: 0;
+}

@@ -70,6 +70,7 @@ partly enforced rule does not detect.
 | `effect-ui-message-name` | Messages, events, commands, and mounts follow Effect UI's naming doc. | layer `effect-ui` | a package that imports an `effect/ui` module | none | none | none | guidance only |
 | `effect-ui-command-home` | A command lives in the file of the component that runs it. | layer `effect-ui` | a package that imports an `effect/ui` module | none | none | none | guidance only |
 | `effect-ui-provide` | In the `ui` and `app` roles, a component provides its domain layers in its own file. | layer `effect-ui` | a package that imports an `effect/ui` module | none | none | none | guidance only |
+| `effect-ui-example` | A component's UI library examples sit beside it and change with it. | layer `effect-ui` | a project that installs `@sqve/stomme-ui-library` | none | none | none | guidance only |
 | `effect-ui-test` | Component tests use Effect UI's `Story`, `Scene`, or `Play`. | layer `effect-ui` | a package that imports an `effect/ui` module | none | none | none | guidance only |
 | `react-jsx-extension` | Only a file that contains JSX uses `.tsx`. | layer `react` | always | none | none | none | guidance only |
 | `react-component-file` | A file that mainly exports one component is named after it in PascalCase. | layer `react` | always | none | none | packages/cli/tests/fixtures/rules/react-component-file | not enforced |

@@ -532,6 +532,13 @@ export const rules = {
     fields: [],
     enforcement: { kind: 'guidanceOnly' },
   },
+  'effect-ui-example': {
+    summary: "A component's UI library examples sit beside it and change with it.",
+    owner: { layer: 'effect-ui' },
+    applies: 'a project that installs `@sqve/stomme-ui-library`',
+    fields: [],
+    enforcement: { kind: 'guidanceOnly' },
+  },
   'effect-ui-test': {
     summary: "Component tests use Effect UI's `Story`, `Scene`, or `Play`.",
     owner: { layer: 'effect-ui' },

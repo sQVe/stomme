@@ -5,6 +5,8 @@
   and Open Code Review setup.
 - [TypeScript style package](../packages/style/README.md): `@sqve/stomme-style` house style,
   presets, and module import rules.
+- [UI library package](../packages/ui-library/README.md): `@sqve/stomme-ui-library` page of
+  components in all their states, with its checks and pictures.
 - [Architecture decisions](./adr/README.md): repository-specific technical choices and their
   tradeoffs.
 - [Shared guides and ADRs](../foundation/shared/coding.md): source coding guides and shared ADRs in
