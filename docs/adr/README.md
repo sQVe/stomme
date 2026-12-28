@@ -28,6 +28,7 @@ adding and changing ADRs.
 - [0010: Ship built JavaScript](./0010-built-javascript.md)
 - [0011: Exact tool pins and dependency kinds](./0011-exact-pins.md)
 - [0021: Share CSS rules as an opt-in Stylelint config](./0021-shared-css-rules.md)
+- [0022: Share the UI library as a package](./0022-shared-ui-library.md)
 
 ### Releases
 

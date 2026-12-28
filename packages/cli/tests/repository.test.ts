@@ -121,6 +121,7 @@ it.effect(
         'effect-diagnostics',
         'effect-test-run',
         'react-test-placement',
+        'effect-ui-example',
         'effect-ui-test',
         '<!-- ocr:skip',
       ];

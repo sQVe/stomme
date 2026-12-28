@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignoreFiles": ["foundation/**/skeleton/files/**", "packages/cli/tests/fixtures/**"],
+  "ignoreFiles": ["foundation/**/skeleton/files/**", "packages/cli/tests/fixtures/**", "packages/ui-library/tests/project/**"],
   "workspaces": {
     ".": {
       "ignoreDependencies": ["@effect/tsgo"],
@@ -11,6 +11,10 @@
     },
     "packages/style": {
       "entry": ["src/style.ts", "src/plugin.ts", "src/stylelint.ts"]
+    },
+    "packages/ui-library": {
+      "entry": ["src/{cli,effectUi,entries,uiLibrary,vite}.ts", "src/browser/library.ts", "src/page/page.ts"],
+      "ignoreDependencies": ["@effect/language-service"]
     },
     "packages/tasks": {
       "ignoreDependencies": ["@effect/language-service"]

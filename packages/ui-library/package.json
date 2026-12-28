@@ -1,0 +1,94 @@
+{
+  "name": "@sqve/stomme-ui-library",
+  "version": "0.0.0",
+  "description": "A development page that shows each UI component in all its states, with checks and before and after pictures.",
+  "keywords": [
+    "components",
+    "effect",
+    "ui",
+    "vite-plus"
+  ],
+  "homepage": "https://github.com/sQVe/stomme/tree/main/packages/ui-library#readme",
+  "bugs": "https://github.com/sQVe/stomme/issues",
+  "license": "MIT",
+  "author": "Oskar Grunning",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sQVe/stomme.git",
+    "directory": "packages/ui-library"
+  },
+  "bin": {
+    "stomme-ui-library": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/uiLibrary.d.ts",
+      "default": "./dist/uiLibrary.js"
+    },
+    "./browser": {
+      "types": "./dist/browser/library.d.ts",
+      "default": "./dist/browser/library.js"
+    },
+    "./effect-ui": {
+      "types": "./dist/effectUi.d.ts",
+      "default": "./dist/effectUi.js"
+    },
+    "./entries": {
+      "types": "./dist/entries.d.ts",
+      "default": "./dist/entries.js"
+    },
+    "./page": {
+      "types": "./dist/page/page.d.ts",
+      "default": "./dist/page/page.js"
+    },
+    "./page.css": "./dist/page/page.css",
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && cp src/page/page.css dist/page/page.css",
+    "check": "pnpm typecheck && pnpm style:check && pnpm format:check && pnpm build && pnpm test",
+    "format": "vp fmt",
+    "format:check": "vp fmt --check",
+    "lint": "vp lint --deny-warnings",
+    "prepare": "vp config --no-hooks",
+    "style:check": "node ../style/src/cli.ts --css",
+    "style:fix": "node ../style/src/cli.ts --css --fix",
+    "test": "vp test",
+    "typecheck": "effect-tsgo tsc --noEmit",
+    "prepack": "pnpm build"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.2.0",
+    "axe-core": "4.14.1",
+    "playwright-core": "1.66.1"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.74.1",
+    "@effect/vitest": "4.2.0",
+    "@types/node": "24.13.3",
+    "effect": "4.2.0",
+    "stylelint": "18.2.0",
+    "typescript": "7.0.2",
+    "vite-plus": "1.8.0",
+    "vitest": "5.1.1"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0",
+    "vite-plus": "1.8.0"
+  },
+  "engines": {
+    "node": ">=24.21.0"
+  },
+  "packageManager": "pnpm@12.30.1"
+}

@@ -44,6 +44,17 @@ the folders in `02_composition/70_project-structure.ts`. Name folders and files 
   requires. CLI entries and non-HTML servers keep `effect-provide-entry`.
 
 <!-- ocr:skip:start -->
+## Examples
+
+- `effect-ui-example`: In a project that installs `@sqve/stomme-ui-library`, keep a component's
+  examples in a `*.cases.ts` file beside it.
+  - Give each state that looks different one example, and say what a person must see in it.
+  - Set `opens` on an example whose menu or dialog starts closed, so the check looks inside.
+  - After you change how a component looks or works, update its examples and run the project's UI
+    library check. It finds faults such as cut text. It cannot tell whether the result looks good,
+    so open the page and look.
+  - Read `/ui-library/list.json` on the development server to find a component before you add one.
+
 ## Tests
 
 - `effect-ui-test`: Test a component with Effect UI's own harness: its logic as a `Story`, its view

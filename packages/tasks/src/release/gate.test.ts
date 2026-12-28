@@ -44,6 +44,13 @@ const styleTarball = {
   publish: true,
 };
 
+const uiLibraryTarball = {
+  name: '@sqve/stomme-ui-library',
+  version: '0.1.0',
+  file: 'ui-library-0.1.0.tgz',
+  publish: true,
+};
+
 const reportedBoundary =
   'echo \'stomme-imports(module-boundaries): Module "example" must not import module "value".\'; exit 1';
 
@@ -211,6 +218,36 @@ it.effect(
 
       expect(outcome).toMatchObject({ kind: 'failed', step: 'imports lint' });
       expect(outcome).toHaveProperty('output', expect.stringContaining('cannot load plugin'));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'gateProject fails when the packed UI library does not pass its check',
+  () =>
+    Effect.gen(function* () {
+      const { outcome } = yield* gate({
+        packages: [uiLibraryTarball, cliTarball],
+        pnpm: { exec: 'if [ "$2" = stomme-ui-library ]; then echo "no page"; exit 1; fi' },
+      });
+
+      expect(outcome).toEqual({ kind: 'failed', step: 'UI library check', output: 'no page\n' });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  spawnedTestTimeout,
+);
+
+it.effect(
+  'gateProject installs the packed UI library in a project of its own and checks an example',
+  () =>
+    Effect.gen(function* () {
+      const { outcome, text, tarballs } = yield* gate({
+        packages: [uiLibraryTarball, cliTarball],
+        pnpm: { install: 'if [ -f note.cases.ts ]; then cp package.json ../ui.json; fi' },
+        read: 'ui.json',
+      });
+
+      expect(outcome).toEqual({ kind: 'passed' });
+      expect(text).toContain(`file:${join(tarballs, uiLibraryTarball.file)}`);
     }).pipe(Effect.provide(NodeServices.layer)),
   spawnedTestTimeout,
 );

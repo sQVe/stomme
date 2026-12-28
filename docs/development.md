@@ -15,7 +15,9 @@
    It builds actionlint from the pinned commit with the pinned Go compiler. Bun runs the packed
    style tests, and jq runs in the workflow tests. The T3 worktree setup and CI use this same
    script.
-3. Run `mise exec -- prek install` if you want the Git hooks.
+3. Install Google Chrome or Chromium for the tests of the UI library. They look for `chromium` or
+   `google-chrome` on the `PATH`. Set `CHROMIUM_PATH` for a browser elsewhere.
+4. Run `mise exec -- prek install` if you want the Git hooks.
 
 ### Platforms and tool pins
 
@@ -37,6 +39,8 @@
   and `packages.toml` into `dist/`, so the package ships them.
 - `packages/cli/tests/fixtures` holds the CLI fixtures, including the module table fixtures for the
   imports plugin.
+- `packages/ui-library` is the `@sqve/stomme-ui-library` package. Its tests install the packed
+  package in the projects of `tests/project/`.
 - `packages/tasks` holds the repository tasks. It is private and never published. Run a task with
   `pnpm task <task>`, or run `pnpm task` alone to list all tasks.
 - `foundation/` holds the shared guides, ADRs, manifests, and starter files. The
@@ -84,6 +88,7 @@ Run these commands in a shell with mise activated, or prefix them with `mise exe
 | TypeScript formatting | `pnpm --filter @sqve/stomme-style run format` |
 | CLI style and formatting | `pnpm --filter @sqve/stomme run style:fix` |
 | Repository task style and formatting | `pnpm --filter @sqve/stomme-tasks run style:fix` |
+| UI library style and formatting | `pnpm --filter @sqve/stomme-ui-library run style:fix` |
 | Rules table that differs from the registry | `pnpm task rules` |
 
 The pre-commit hook runs typos and checks TOML formatting.
@@ -145,11 +150,13 @@ approval.
 
 1. Run `pnpm changeset` from the repository root.
 2. Select `@sqve/stomme` for every release, because the release tag names the CLI version. Also
-   select `@sqve/stomme-style` if the release includes a new version of that package.
+   select `@sqve/stomme-style` or `@sqve/stomme-ui-library` if the release includes a new version of
+   that package.
 3. Choose the version bump for each selected package and describe the changes.
 4. Commit the generated file with the code.
 
-The Changeset workflow checks changes under `packages/style/src` with `pnpm changeset:check`.
+The Changeset workflow checks changes under `packages/style/src` and `packages/ui-library/src` with
+`pnpm changeset:check`.
 
 The [Version packages workflow](../.github/workflows/version-packages.yml) runs Changesets on
 `main`. It opens a version pull request with `pnpm changeset:version`. Merging that pull request
@@ -170,7 +177,7 @@ The [Package release workflow](../.github/workflows/package-release.yml) then ru
   dependencies, using a tarball when its package name and version match. It syncs the project and
   runs its full check. Last, it lints a module table fixture with the installed style's `lint`
   config and requires the `stomme-imports/module-boundaries` message for the fixture's forbidden
-  import.
+  import. When the UI library is packed, it checks an example with it in a browser.
 - `Check tagged commit`: runs `pnpm run check` on the tagged commit.
 - `Publish`: waits for `Gate` and `Check tagged commit` to pass. It publishes the tarballs whose
   versions npm lacks, with the CLI last, then creates the GitHub Release.
