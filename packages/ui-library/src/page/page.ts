@@ -16,10 +16,8 @@ import { applyWidth, widthButtons } from './width.ts';
 export interface LibraryStart {
   readonly title: string;
   readonly marks: readonly string[];
-  /** The Vite root on this machine, for the editor. */
+  /** The Vite root on the machine that serves the page. */
   readonly root: string;
-  /** The start of every address on the development server. */
-  readonly base: string;
   readonly tokenSheets: readonly string[];
   readonly setUp: () => Promise<void>;
   /** Loaded late, so that a file of examples that cannot start is reported and not a blank page. */
@@ -233,7 +231,7 @@ const countOf = (count: number) => (count === 1 ? '1 state' : `${count} states`)
 const drawStates = Effect.fnUntraced(function* (
   root: HTMLElement,
   entries: readonly Entry[],
-  { marks, root: folder, base }: LibraryStart,
+  { marks, root: folder }: LibraryStart,
   shown: Exclude<Shown, { readonly kind: 'tokens' }>,
 ) {
   const component = shown.kind === 'example' ? shown.component : shown.name;
@@ -283,7 +281,7 @@ const drawStates = Effect.fnUntraced(function* (
     drawLinks(heading, links);
   }
 
-  heading.line.append(...fileButtons(drawn, folder, base));
+  heading.line.append(...fileButtons(drawn, folder));
 
   yield* drawExamples(root, drawn, heading);
 });

@@ -110,8 +110,8 @@ At a width from `widths`, the box around the example is exactly that wide. The w
 container query answers to it and a media query does not. The check looks there for cut text, parts
 outside the box and console errors, in the first theme only.
 
-The page has a switch for the width of every box, and a button that opens the file with the examples
-in your editor. Vite finds the editor that runs, or the one that `LAUNCH_EDITOR` names.
+The page has a switch for the width of every box, and a button that copies the path of the file with
+the examples.
 
 ## Check the examples
 

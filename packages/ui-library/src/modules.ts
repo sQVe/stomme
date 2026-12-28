@@ -85,7 +85,6 @@ export const pageModule = (
     `  title: ${textOf(title)},`,
     `  marks: ${textOf(marks)},`,
     `  root: ${textOf(root)},`,
-    '  base: import.meta.env.BASE_URL,',
     `  tokenSheets: [${names.join(', ')}],`,
     `  setUp: async () => { ${prepare === '' ? '' : `await ${prepare};`} },`,
     `  load: async () => (await import(${textOf(`${packageName}/entries`)})).entries,`,

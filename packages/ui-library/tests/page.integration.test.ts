@@ -165,21 +165,28 @@ describe('the page', () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect('asks Vite to open the file of the examples', () =>
+  it.effect('copies the path of the file, and shows it when it cannot', () =>
     Effect.gen(function* () {
       const { root, open } = yield* openGood;
-      const page = yield* open({ component: 'Card' });
+      const card = { component: 'Card' };
+      const permissions = ['clipboard-read', 'clipboard-write'];
+      const page = yield* open(card, { permissions });
+      const path = join(root, 'kit/card.cases.ts');
 
       yield* Effect.promise(async () => {
-        await page.route('**/__open-in-editor?*', (route) => route.fulfill({ status: 200 }));
+        await page.getByRole('button', { name: 'Copy path: kit/card.cases.ts' }).click();
+        await page.getByRole('button', { name: 'Copied: kit/card.cases.ts' }).waitFor();
 
-        const asked = page.waitForRequest('**/__open-in-editor?*');
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(path);
 
-        await page.getByRole('button', { name: 'Edit kit/card.cases.ts' }).click();
+        await page.getByRole('button', { name: 'Copy path: kit/card.cases.ts' }).waitFor();
 
-        const address = new URL((await asked).url());
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, 'clipboard', { value: undefined });
+        });
 
-        expect(address.searchParams.get('file')).toBe(join(root, 'kit/card.cases.ts'));
+        await page.getByRole('button', { name: 'Copy path: kit/card.cases.ts' }).click();
+        await page.getByRole('button', { name: path }).waitFor();
       });
     }).pipe(Effect.provide(NodeServices.layer)),
   );
