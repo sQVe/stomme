@@ -55,7 +55,8 @@ const readBoxes = (elements: readonly Element[]) =>
 
     const isShown = element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
 
-    return isShown ? [{ x, y, width, height }] : [];
+    // A part can close by shrinking to nothing.
+    return isShown && width > 0 && height > 0 ? [{ x, y, width, height }] : [];
   });
 
 /** The part of the window that holds the example and what opened, which may lie far from it. */
