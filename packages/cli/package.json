@@ -16,6 +16,7 @@
   },
   "files": [
     "dist",
+    "dist/foundation/languages/typescript/skeleton/files/.gitignore",
     "release.json"
   ],
   "type": "module",
