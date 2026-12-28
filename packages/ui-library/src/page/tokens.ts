@@ -11,14 +11,20 @@ export interface TokenGroup {
 }
 
 const customProperty =
-  /(?<=(?:^|[{;}]|\*\/)\s*)(?<name>--[\w-]+)\s*:[^;}]+;?(?:[ \t]*\/\*\s*(?<use>[^*]*?)\s*\*\/)?/gmu;
+  /(?<=(?:^|[{;}]|\*\/)\s*)(?<name>--[\w-]+)\s*:(?:\/\*(?:(?!\*\/).)*\*\/(?=\s*[^\s;}])|(?!\/\*)[^;}])+;?(?:[ \t]*\/\*\s*(?<use>[^*]*?)\s*\*\/)?/gmsu;
+
+const comment = /\/\*.*?\*\//gsu;
+/** A comment may also name a token in its words, and then it stays. */
+const heldToken = /^\/\*(?:.*[{;}\n])?\s*--[\w-]+\s*:/su;
 
 /** Read from the style sheets themselves, so the page cannot show an old name or an old use. */
 export const tokensIn = (sheets: readonly string[]): readonly Token[] => {
   const found = new Map<string, Token>();
 
   for (const sheet of sheets) {
-    for (const { groups } of sheet.matchAll(customProperty)) {
+    const live = sheet.replaceAll(comment, (text) => (heldToken.test(text) ? '' : text));
+
+    for (const { groups } of live.matchAll(customProperty)) {
       const { name = '', use = '' } = groups ?? {};
 
       // Another theme gives the same token another value further down.

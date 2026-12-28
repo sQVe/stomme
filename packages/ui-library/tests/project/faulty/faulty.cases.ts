@@ -48,6 +48,35 @@ const paleMenu = () => {
   return menu;
 };
 
+const fixedInClipped = () => {
+  const { element } = textOf('clips', 'Held')();
+
+  element.append(textOf('escapes', 'Escaped')().element);
+
+  return { element };
+};
+
+const shapeInClipped = () => {
+  const { element } = textOf('clips', 'Held')();
+  const shape = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+
+  shape.setAttribute('class', 'far');
+  shape.setAttribute('role', 'img');
+  shape.setAttribute('aria-label', 'Shape');
+  element.append(shape);
+
+  return { element };
+};
+
+const fixedInScroller = () => {
+  const { element } = textOf('scrolls', 'Held')();
+
+  element.tabIndex = 0;
+  element.append(textOf('escapes far', 'Reached by scrolling')().element);
+
+  return { element };
+};
+
 const text = builtExamplesOf('Text');
 const opening = builtExamplesOf('Opening');
 const broken = builtExamplesOf('Broken');
@@ -58,6 +87,9 @@ export const examples: readonly Example[] = [
   text('dots', 'Dots show that there is more.', textOf('cut dots', 'A line that has dots')),
   text('outside', 'It has left its box.', textOf('outside', 'Far away')),
   text('runsOut', 'It runs out of its box.', textOf('runs-out', 'Far too long '.repeat(20))),
+  text('escapes', 'It leaves the element that would cut it.', fixedInClipped),
+  text('shape', 'A shape leaves too.', shapeInClipped),
+  text('scrolls', 'A moved box places what is fixed in it.', fixedInScroller),
   text('odd', 'Another font.', textOf('odd', 'Odd font')),
   text('small', 'A size of the project.', textOf('small', 'Small font')),
   text('pale', 'Too pale to read.', textOf('pale', 'Pale text')),

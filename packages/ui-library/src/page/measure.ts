@@ -30,6 +30,8 @@ export interface MeasuredPart {
   readonly elements: readonly MeasuredElement[];
 }
 
+type Axis = 'overflowX' | 'overflowY';
+
 declare global {
   /** What the browser check asks the page, because only code in the page can measure it. */
   const stommeUiLibrary: {
@@ -63,15 +65,68 @@ const ownTexts = ({ childNodes }: Element) =>
     ({ nodeType, textContent }) => nodeType === Node.TEXT_NODE && textContent?.trim() !== '',
   );
 
+const moving = new Set([
+  'transform',
+  'translate',
+  'rotate',
+  'scale',
+  'perspective',
+  'filter',
+  'backdrop-filter',
+  'contain',
+]);
+
+/** Whether a fixed element inside this one is placed by it instead of by the window. */
+const placesFixed = (element: Element) => {
+  const style = getComputedStyle(element);
+
+  const moves = [
+    style.transform,
+    style.translate,
+    style.rotate,
+    style.scale,
+    style.perspective,
+    style.filter,
+    style.backdropFilter,
+  ].some((value) => value !== 'none' && value !== '');
+
+  const willMove = style.willChange.split(/,\s*/u).some((name) => moving.has(name));
+  const isMoved = moves || willMove || style.transformStyle === 'preserve-3d';
+  const isContained = /layout|paint|strict|content/u.test(style.contain);
+  const isIsolated = isContained || style.contentVisibility === 'auto';
+
+  return isMoved || isIsolated;
+};
+
+const placesAbsolute = (element: Element) =>
+  getComputedStyle(element).position !== 'static' || placesFixed(element);
+
+const closest = (
+  element: Element | null,
+  matches: (candidate: Element) => boolean,
+): Element | null =>
+  element === null || matches(element) ? element : closest(element.parentElement, matches);
+
+/** The element whose overflow can hide this one. A placed element skips those that do not place it. */
+const holderOf = (element: Element) => {
+  const { position } = getComputedStyle(element);
+
+  if (position === 'fixed') {
+    return closest(element.parentElement, placesFixed);
+  }
+
+  return position === 'absolute'
+    ? closest(element.parentElement, placesAbsolute)
+    : element.parentElement;
+};
+
 /** What scrolls or is cut inside the stage is not outside it. */
-const isHeldBack = (element: Element | null, stage: Element): boolean => {
-  if (element === null || element === stage) {
+const isHeldBack = (holder: Element | null, stage: Element, axis: Axis): boolean => {
+  if (holder === null || holder === stage || !stage.contains(holder)) {
     return false;
   }
 
-  return (
-    getComputedStyle(element).overflowX !== 'visible' || isHeldBack(element.parentElement, stage)
-  );
+  return getComputedStyle(holder)[axis] !== 'visible' || isHeldBack(holderOf(holder), stage, axis);
 };
 
 /** Text can run out of an element that has a width of its own. */
@@ -90,16 +145,20 @@ const isOutside = (element: Element, stage: Element | null) => {
   }
 
   const edge = stage.getBoundingClientRect();
-  const own = isHeldBack(element.parentElement, stage) ? [] : [element.getBoundingClientRect()];
-  const texts = isHeldBack(element, stage) ? [] : textBoxes(element);
 
-  return [...own, ...texts].some(({ left, right, top, bottom, width }) => {
-    const isBeside = left < edge.left || right > edge.right;
-    const isAboveOrBelow = top < edge.top || bottom > edge.bottom;
-    const isBeyond = isBeside || isAboveOrBelow;
+  const isBeyond = (box: DOMRect, holder: Element | null) => {
+    const isBeside = box.left < edge.left || box.right > edge.right;
+    const isAboveOrBelow = box.top < edge.top || box.bottom > edge.bottom;
+    const escapesBeside = isBeside && !isHeldBack(holder, stage, 'overflowX');
+    const escapesBelow = isAboveOrBelow && !isHeldBack(holder, stage, 'overflowY');
+    const escapes = escapesBeside || escapesBelow;
 
-    return width > 0 && isBeyond;
-  });
+    return box.width > 0 && escapes;
+  };
+
+  const isBoxBeyond = isBeyond(element.getBoundingClientRect(), holderOf(element));
+
+  return isBoxBeyond || textBoxes(element).some((box) => isBeyond(box, element));
 };
 
 const isSeen = (element: Element) => {
@@ -140,7 +199,8 @@ const measureParts = (roots: string, marks: readonly string[]): readonly Measure
     // What opens over the page may leave the stage.
     const stage = isBox ? root.closest('.library-stage') : null;
     const inside = [...root.querySelectorAll('*')];
-    const drawn = isBox ? inside : [root, ...inside];
+    const isOnlyInside = isBox && ownTexts(root).length === 0;
+    const drawn = isOnlyInside ? inside : [root, ...inside];
 
     const elements = drawn.map((element) => ({
       text: element.textContent.trim(),

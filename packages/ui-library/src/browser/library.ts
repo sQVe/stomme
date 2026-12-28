@@ -4,7 +4,7 @@ import { Config, Effect, FileSystem, Schema } from 'effect';
 import type { Scope } from 'effect';
 import { chromium } from 'playwright-core';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from 'playwright-core';
-import { createServer, loadConfigFromFile } from 'vite-plus';
+import { createServer, loadConfigFromFile, mergeConfig } from 'vite-plus';
 
 import type { UiLibraryOptions } from '../modules.ts';
 import { libraryPath, pluginName } from '../vite.ts';
@@ -128,13 +128,15 @@ export const serveLibrary = Effect.fn('serveLibrary')(function* (
   const server = yield* Effect.acquireRelease(
     Effect.tryPromise({
       try: () =>
-        createServer({
-          root,
-          configFile: loaded.path,
-          cacheDir,
-          server: { host: '127.0.0.1', port: 0, watch: null },
-          logLevel: 'error',
-        }),
+        createServer(
+          mergeConfig(loaded.config, {
+            root,
+            configFile: false,
+            cacheDir,
+            server: { host: '127.0.0.1', port: 0, watch: null },
+            logLevel: 'error',
+          }),
+        ),
       catch: notStarted,
     }),
     (created) => Effect.promise(() => created.close()),
@@ -192,6 +194,22 @@ export const goTo = (
     catch: (cause) => new PageNotReady({ address: `/${libraryPath}${query}`, cause }),
   });
 };
+
+/** Opens a page that must show examples, and fails when the page itself says why it cannot. */
+export const goToExamples = Effect.fn('goToExamples')(function* (
+  page: Page,
+  server: LibraryServer,
+  shown: LibraryPage,
+): Effect.fn.Return<void, PageNotReady> {
+  yield* goTo(page, server, shown);
+
+  const problems = page.locator('#library > .library-problem');
+  const [problem] = yield* Effect.promise(() => problems.allTextContents());
+
+  const address = `The page of ${Object.values(shown).join('')}`;
+
+  yield* problem === undefined ? Effect.void : new PageNotReady({ address, cause: problem });
+});
 
 /** The library of a project in a browser, for the project's own tests of its components. */
 export const openLibrary = Effect.fn('openLibrary')(function* (

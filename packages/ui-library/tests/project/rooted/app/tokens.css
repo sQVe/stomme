@@ -3,5 +3,6 @@
 }
 
 body {
+  font-size: var(--text-size-body);
   font-variant-numeric: tabular-nums;
 }

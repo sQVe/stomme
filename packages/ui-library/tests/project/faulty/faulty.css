@@ -28,6 +28,34 @@ body {
   white-space: nowrap;
 }
 
+.clips {
+  overflow: hidden;
+}
+
+.escapes {
+  position: fixed;
+  top: 0;
+  left: 0;
+}
+
+.far {
+  position: absolute;
+  left: 3000px;
+  width: 20px;
+  height: 20px;
+}
+
+.scrolls {
+  height: 40px;
+  overflow: auto;
+  transform: translateZ(0);
+}
+
+.scrolls .far {
+  position: fixed;
+  width: 200px;
+}
+
 .odd {
   font: 700 15px/20px serif;
 }

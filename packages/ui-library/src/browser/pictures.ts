@@ -4,7 +4,7 @@ import { Effect, FileSystem } from 'effect';
 import type { PlatformError, Scope } from 'effect';
 import type { Browser, Locator } from 'playwright-core';
 
-import { goTo, newPage, openBrowser, PageNotReady, serveLibrary } from './library.ts';
+import { goToExamples, newPage, openBrowser, PageNotReady, serveLibrary } from './library.ts';
 import type { LibraryNotFound, LibraryNotStarted, LibraryServer } from './library.ts';
 import { comparePictures, pageOf, summaryOf } from './pictureReport.ts';
 import type { Pictures } from './pictureReport.ts';
@@ -25,7 +25,11 @@ const picturesOf = Effect.fn('picturesOf')(function* (
 ) {
   const page = yield* newPage(context);
 
-  yield* goTo(page, server, { component });
+  yield* goToExamples(page, server, { component }).pipe(
+    Effect.mapError(
+      ({ address, cause }) => new PageNotReady({ address: `${address}, ${theme},`, cause }),
+    ),
+  );
 
   yield* Effect.promise(() =>
     page.evaluate(async () => {

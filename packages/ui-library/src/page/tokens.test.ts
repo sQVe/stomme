@@ -31,6 +31,23 @@ describe('tokensIn, for a sheet on one line', () => {
 
     expect(names.map(({ name }) => name)).toStrictEqual(['--space-3', '--gap-icon']);
   });
+
+  it('skips a token in a comment and keeps the use of the last one', () => {
+    const tokens = tokensIn(['/* :root{--color-old:#abb} */ :root{--color-ink:#111 /* Words */}']);
+
+    expect(tokens).toStrictEqual([{ name: '--color-ink', use: 'Words' }]);
+  });
+
+  it('reads a value with a comment in it, and a use that names another token', () => {
+    const tokens = tokensIn([
+      ':root{--text-body:/* base */16px; /* Main */ --color-link:red; /* Same as --color-ink: links */}',
+    ]);
+
+    expect(tokens).toStrictEqual([
+      { name: '--text-body', use: 'Main' },
+      { name: '--color-link', use: 'Same as --color-ink: links' },
+    ]);
+  });
 });
 
 describe('tokenGroups', () => {

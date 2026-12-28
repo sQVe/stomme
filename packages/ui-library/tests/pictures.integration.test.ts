@@ -58,4 +58,15 @@ describe('pictures', () => {
       expect(output).toContain('Examples that look different: 14.');
     }),
   );
+
+  it.effect('names the theme when a page of this checkout cannot start', () =>
+    Effect.gen(function* () {
+      const report = join(inject('consumer'), 'report/dark.html');
+      const words = ['pictures', '../without', report];
+      const { exitCode, problems } = yield* runProgram('stomme-ui-library', words, 'dark');
+
+      expect(exitCode).toBe(1);
+      expect(problems).toContain('The page of Note, dark, did not get ready');
+    }),
+  );
 });

@@ -8,6 +8,8 @@ const faults = [
   'Text/cut: "A line that is cut" is cut without dots',
   'Text/outside: "Far away" is outside the box',
   'Text/runsOut: "Far too long',
+  'Text/escapes: "Escaped" is outside the box',
+  'Text/shape: ',
   'Text/blank: shows nothing',
   'Text/odd: "Odd font" has no text style of the project',
   'Elements must meet minimum color contrast ratio thresholds: <p class="pale">',
@@ -57,6 +59,7 @@ describe('check', () => {
 
       expect(problems).not.toContain('Text/dots');
       expect(problems).not.toContain('Text/small');
+      expect(problems).not.toContain('Text/scrolls');
     }),
   );
 
@@ -66,9 +69,18 @@ describe('check', () => {
 
       expect(yield* runProgram('stomme-ui-library', words, 'rooted')).toStrictEqual({
         exitCode: 0,
-        output: 'No faults in the examples of 1 components, in light.\n',
+        output: 'No faults in the examples of 2 components, in light.\n',
         problems: '',
       });
+    }),
+  );
+
+  it.effect('names the component and the theme when a page cannot start', () =>
+    Effect.gen(function* () {
+      const result = yield* runProgram('stomme-ui-library', ['check'], 'dark');
+
+      expect(result.exitCode).toBe(1);
+      expect(result.problems).toMatch(/^Note, dark: .*No dark colors yet/u);
     }),
   );
 

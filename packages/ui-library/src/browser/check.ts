@@ -9,7 +9,7 @@ import type { Page } from 'playwright-core';
 import { tokensIn } from '../page/tokens.ts';
 import { layoutFaults } from './layout.ts';
 import type { LayoutRules } from './layout.ts';
-import { goTo, newPage, openBrowser, serveLibrary } from './library.ts';
+import { goToExamples, newPage, openBrowser, serveLibrary } from './library.ts';
 import type {
   LibraryNotFound,
   LibraryNotStarted,
@@ -148,7 +148,7 @@ const checkComponent = Effect.fn('checkComponent')(function* (
   const open = Effect.fnUntraced(function* (shown: LibraryPage) {
     const watched = watch(yield* newPage(context));
 
-    yield* goTo(watched.page, server, shown);
+    yield* goToExamples(watched.page, server, shown);
 
     return watched;
   });
@@ -227,8 +227,10 @@ export const checkLibrary = Effect.fn('checkLibrary')(function* (
   }
 
   const faults = yield* visitComponents(browser, contents, (shown) =>
-    Effect.catchTag(checkComponent(server, rules, shown), 'PageNotReady', ({ address }) =>
-      Effect.succeed([`${shown.component}, ${shown.theme}: ${address} never finished drawing`]),
+    Effect.catchTag(checkComponent(server, rules, shown), 'PageNotReady', ({ address, cause }) =>
+      Effect.succeed([
+        `${shown.component}, ${shown.theme}: ${address} did not get ready. ${firstLine(cause)}`,
+      ]),
     ),
   );
 

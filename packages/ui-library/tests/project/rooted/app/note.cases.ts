@@ -1,5 +1,8 @@
 import { builtExamplesOf } from '@sqve/stomme-ui-library';
 import type { Example } from '@sqve/stomme-ui-library';
+import { viewExamplesOf } from '@sqve/stomme-ui-library/effect-ui';
+import { Schema } from 'effect';
+import { View } from 'effect/ui';
 
 const example = builtExamplesOf('Note');
 
@@ -12,4 +15,7 @@ export const examples: readonly Example[] = [
 
     return { element };
   }),
+  viewExamplesOf('Words', Schema.String)('standard', 'Hello', 'Text alone.', (_, text) =>
+    View.text(text),
+  ),
 ];
