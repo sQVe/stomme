@@ -7,11 +7,12 @@ import { runProgram } from './runProgram.ts';
 const faults = [
   'Text/cut: "A line that is cut" is cut without dots',
   'Text/outside: "Far away" is outside the box',
+  'Text/runsOut: "Far too long',
   'Text/blank: shows nothing',
   'Text/odd: "Odd font" has no text style of the project',
   'Elements must meet minimum color contrast ratio thresholds: <p class="pale">',
   'Elements must meet minimum color contrast ratio thresholds: <div role="menuitem" class="pale">',
-  'Opening/nothing: its `opens` opened nothing',
+  'Opening/nothing: its `opens` opened no dialog, menu, listbox or popover',
   'This example failed. Error: No data came',
   'It must show one element with role "button", name "Go", but shows 0.',
 ];
@@ -37,7 +38,7 @@ describe('check', () => {
 
         expect(result).toStrictEqual({
           exitCode: 0,
-          output: 'No faults in the examples of 5 components, in light and dark.\n',
+          output: 'No faults in the examples of 6 components, in light and dark.\n',
           problems: '',
         });
       }),
@@ -56,6 +57,18 @@ describe('check', () => {
 
       expect(problems).not.toContain('Text/dots');
       expect(problems).not.toContain('Text/small');
+    }),
+  );
+
+  it.effect('reads the root, the base and the tokens that the config of a project names', () =>
+    Effect.gen(function* () {
+      const words = ['check', '--text-styles'];
+
+      expect(yield* runProgram('stomme-ui-library', words, 'rooted')).toStrictEqual({
+        exitCode: 0,
+        output: 'No faults in the examples of 1 components, in light.\n',
+        problems: '',
+      });
     }),
   );
 

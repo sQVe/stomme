@@ -10,7 +10,8 @@ export interface TokenGroup {
   readonly tokens: readonly Token[];
 }
 
-const customProperty = /^\s*(?<name>--[\w-]+):[^;]+;(?:[ \t]*\/\*\s*(?<use>[^*]*?)\s*\*\/)?/gmu;
+const customProperty =
+  /(?<=(?:^|[{;}]|\*\/)\s*)(?<name>--[\w-]+)\s*:[^;}]+;?(?:[ \t]*\/\*\s*(?<use>[^*]*?)\s*\*\/)?/gmu;
 
 /** Read from the style sheets themselves, so the page cannot show an old name or an old use. */
 export const tokensIn = (sheets: readonly string[]): readonly Token[] => {

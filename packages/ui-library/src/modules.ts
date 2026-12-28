@@ -54,7 +54,9 @@ export const pageModule = ({
   setup,
   marks = [],
 }: UiLibraryOptions): string => {
-  const sheets = styles.map((path) => `import ${textOf(fromRoot(path))};`);
+  // The tokens first, so a sheet of the project can still change them.
+  const paths = [...new Set([...tokens, ...styles])];
+  const sheets = paths.map((path) => `import ${textOf(fromRoot(path))};`);
 
   const sources = tokens.map(
     (path, index) => `import tokens${index} from ${textOf(`${fromRoot(path)}?raw`)};`,

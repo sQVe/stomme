@@ -11,12 +11,12 @@ It runs on [Vite Plus](https://viteplus.dev) and Node 24. It draws
 
 ```sh
 pnpm add --save-dev --save-exact @sqve/stomme-ui-library vite-plus@1.8.0
-pnpm add effect@~4.2.0
+pnpm add --save-exact effect@4.2.0
 ```
 
-The package pins the Vite Plus version it supports. The commands need Google Chrome or Chromium.
-They look for `chromium` or `google-chrome` on the `PATH`. Set `CHROMIUM_PATH` for a browser
-elsewhere.
+The package pins the Vite Plus version it supports, and accepts any patch of its Effect version. The
+commands need Google Chrome or Chromium. They look for `chromium` or `google-chrome` on the `PATH`.
+Set `CHROMIUM_PATH` for a browser elsewhere.
 
 ## Set up
 
@@ -44,7 +44,7 @@ Start the development server and open `/ui-library/`. A build never contains the
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `title`           | The name of the project.                                                                                                                     |
 | `examples`        | The groups in the menu, each with the glob or globs of its example files.                                                                    |
-| `styles`          | The style sheets that the components need.                                                                                                   |
+| `styles`          | The style sheets that the components need. The `tokens` sheets apply too.                                                                    |
 | `tokens`          | The style sheets that define the design tokens. The page shows each token with its value and the comment after it.                           |
 | `setup`           | A module that runs first, for what the app sets up once, such as a place for tooltips.                                                       |
 | `marks`           | Attributes whose value names the component that drew an element, such as `data-kit`. The page then links the components that use each other. |
@@ -100,7 +100,8 @@ Each locator must match one element, or the example fails. Two more fields fit a
 }
 ```
 
-Use `opens: { rightClick: … }` for a menu that a right-click opens.
+Use `opens: { rightClick: … }` for a menu that a right-click opens. The part must be a `<dialog>`, a
+popover, or an element with the role `dialog`, `menu`, or `listbox`. The check finds no other.
 
 ## Check the examples
 

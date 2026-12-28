@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Layer, ManagedRuntime } from 'effect';
 import type { Plugin } from 'vite-plus';
 
 import type { Entry } from './entry.ts';
@@ -47,6 +47,12 @@ export const uiLibrary = (options: UiLibraryOptions): Plugin<{ options: UiLibrar
     return id === `\0${pageId}` ? pageModule(options) : undefined;
   },
   configureServer: (server) => {
+    const runtime = ManagedRuntime.make(Layer.empty);
+
+    server.httpServer?.once('close', () => {
+      runtime.dispose().catch(() => undefined);
+    });
+
     const address = `${server.config.base}${libraryPath}`;
 
     server.middlewares.use((request, response, next) => {
@@ -67,7 +73,8 @@ export const uiLibrary = (options: UiLibraryOptions): Plugin<{ options: UiLibrar
       };
 
       const sendPage = async () => {
-        const html = pageHtml(options, `${server.config.base}@id/${pageId}`);
+        // Vite adds its base to the address.
+        const html = pageHtml(options, `/@id/${pageId}`);
 
         send('text/html', await server.transformIndexHtml(url, html));
       };
@@ -79,7 +86,7 @@ export const uiLibrary = (options: UiLibraryOptions): Plugin<{ options: UiLibrar
           throw new TypeError(`${entriesId} has no list of examples.`);
         }
 
-        const list = await Effect.runPromise(listExamples(entries, options.marks ?? [], address));
+        const list = await runtime.runPromise(listExamples(entries, options.marks ?? [], address));
 
         send('application/json', JSON.stringify(list, null, 2));
       };

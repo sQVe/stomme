@@ -25,6 +25,14 @@ describe('tokensIn', () => {
   });
 });
 
+describe('tokensIn, for a sheet on one line', () => {
+  it('reads every token, also the last without a semicolon', () => {
+    const names = tokensIn([':root{--space-3:12px;--gap-icon: calc(var(--space-3) / 2)}']);
+
+    expect(names.map(({ name }) => name)).toStrictEqual(['--space-3', '--gap-icon']);
+  });
+});
+
 describe('tokenGroups', () => {
   it('gives each kind a page, leaves out empty ones, and puts unknown kinds last', () => {
     const groups = tokenGroups(tokensIn([sheet])).map(({ name, tokens }) => [name, tokens.length]);

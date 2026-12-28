@@ -4,19 +4,20 @@ import { Effect, FileSystem } from 'effect';
 import type { PlatformError, Scope } from 'effect';
 import type { Browser, Locator } from 'playwright-core';
 
-import { goTo, newPage, openBrowser, serveLibrary } from './library.ts';
+import { goTo, newPage, openBrowser, PageNotReady, serveLibrary } from './library.ts';
 import type { LibraryNotFound, LibraryNotStarted, LibraryServer } from './library.ts';
 import { comparePictures, pageOf, summaryOf } from './pictureReport.ts';
 import type { Pictures } from './pictureReport.ts';
 import { readContents, visitComponents } from './visit.ts';
 import type { Visit } from './visit.ts';
 
-const pictureOf = async (row: Locator, suffix: string) => {
-  const name = (await row.getAttribute('data-example')) ?? '';
-  const picture = await row.locator('.library-stage').screenshot({ animations: 'disabled' });
+const pictureOf = Effect.fn('pictureOf')(function* (row: Locator, suffix: string) {
+  const name = (yield* Effect.promise(() => row.getAttribute('data-example'))) ?? '';
+  const stage = row.locator('.library-stage');
+  const picture = yield* Effect.promise(() => stage.screenshot({ animations: 'disabled' }));
 
   return [`${name}${suffix}`, picture.toString('base64')] as const;
-};
+});
 
 const picturesOf = Effect.fn('picturesOf')(function* (
   server: LibraryServer,
@@ -24,18 +25,18 @@ const picturesOf = Effect.fn('picturesOf')(function* (
 ) {
   const page = yield* newPage(context);
 
-  return yield* Effect.promise(async () => {
-    await goTo(page, server, { component });
+  yield* goTo(page, server, { component });
 
-    await page.evaluate(async () => {
+  yield* Effect.promise(() =>
+    page.evaluate(async () => {
       await document.fonts.ready;
-    });
+    }),
+  );
 
-    const rows = await page.locator('.library-row').all();
-    const suffix = theme === 'dark' ? ', dark' : '';
+  const rows = yield* Effect.promise(() => page.locator('.library-row').all());
+  const suffix = theme === 'dark' ? ', dark' : '';
 
-    return Promise.all(rows.map((row) => pictureOf(row, suffix)));
-  });
+  return yield* Effect.forEach(rows, (row) => pictureOf(row, suffix));
 }, Effect.scoped);
 
 const takePictures = Effect.fn('takePictures')(function* (
@@ -43,12 +44,18 @@ const takePictures = Effect.fn('takePictures')(function* (
   folder: string,
 ): Effect.fn.Return<
   Pictures,
-  LibraryNotFound | LibraryNotStarted,
+  LibraryNotFound | LibraryNotStarted | PageNotReady,
   FileSystem.FileSystem | Scope.Scope
 > {
   const server = yield* serveLibrary(folder);
 
   const contents = yield* readContents(browser, server);
+  const [problem] = contents.problems;
+
+  // Without this, a library that does not start would look as if someone removed every example.
+  if (problem !== undefined) {
+    return yield* new PageNotReady({ address: `The library in ${folder}`, cause: problem });
+  }
 
   const pictures = yield* visitComponents(browser, contents, (shown) => picturesOf(server, shown), {
     reducedMotion: 'reduce',
@@ -64,21 +71,27 @@ export const compareLibraries = Effect.fn('compareLibraries')(function* (
   report: string,
 ): Effect.fn.Return<
   string,
-  LibraryNotFound | LibraryNotStarted | PlatformError.PlatformError,
+  LibraryNotFound | LibraryNotStarted | PageNotReady | PlatformError.PlatformError,
   FileSystem.FileSystem | Scope.Scope
 > {
   const files = yield* FileSystem.FileSystem;
   const browser = yield* openBrowser;
   const notes: string[] = [];
 
-  const old = takePictures(browser, before).pipe(
-    Effect.catchTag('LibraryNotFound', () =>
-      Effect.sync((): Pictures => {
-        notes.push('The other checkout has no library yet, so every example is new.');
+  const withoutPictures = (note: string) =>
+    Effect.sync((): Pictures => {
+      notes.push(`${note} So every example is new.`);
 
-        return new Map();
-      }),
-    ),
+      return new Map();
+    });
+
+  // A pull request that repairs its base must still get its pictures.
+  const old = takePictures(browser, before).pipe(
+    Effect.catchTags({
+      LibraryNotFound: () => withoutPictures('The other checkout has no library yet.'),
+      LibraryNotStarted: ({ what }) => withoutPictures(`${what} did not start.`),
+      PageNotReady: ({ address }) => withoutPictures(`${address} did not get ready.`),
+    }),
   );
 
   const both = [old, takePictures(browser, after)] as const;

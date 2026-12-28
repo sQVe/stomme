@@ -37,6 +37,7 @@ const install = async (directory: string) => {
   await cp(join(packageDirectory, 'tests/project'), directory, { recursive: true });
   await writePackage(join(directory, 'good'), 'good');
   await writePackage(join(directory, 'faulty'), 'faulty');
+  await writePackage(join(directory, 'rooted'), 'rooted');
   await writePackage(join(directory, 'without'), 'without');
 
   // Vite serves the installed packages only inside the workspace that this file marks.

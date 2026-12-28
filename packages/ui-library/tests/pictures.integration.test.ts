@@ -54,8 +54,8 @@ describe('pictures', () => {
       const { exitCode, output } = yield* runProgram('stomme-ui-library', words, 'good');
 
       expect(exitCode).toBe(0);
-      expect(output).toContain('The other checkout has no library yet, so every example is new.');
-      expect(output).toContain('Examples that look different: 12.');
+      expect(output).toContain('The other checkout has no library yet. So every example is new.');
+      expect(output).toContain('Examples that look different: 14.');
     }),
   );
 });

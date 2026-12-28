@@ -116,6 +116,11 @@ const drawHeading = (root: HTMLElement, name: string, note: string, themeChanged
 
   root.append(heading);
 
+  // Else a person who came by keyboard would start at the top of the menu again.
+  if (document.referrer.startsWith(`${location.origin}${location.pathname}`)) {
+    title.focus({ preventScroll: true });
+  }
+
   return { heading, line, title };
 };
 
@@ -140,15 +145,17 @@ const drawLinks = ({ heading }: Heading, { uses, usedIn }: Links) => {
   heading.append(make('dl', 'library-uses', ...drawn));
 };
 
+/** The `font` property is empty when the project sets a part that it cannot hold. */
+const bodyFont = () => {
+  const { fontWeight, fontSize, fontFamily } = getComputedStyle(document.body);
+
+  return `${fontWeight} ${fontSize} ${fontFamily}`;
+};
+
 const placeOf = (state: unknown) =>
   typeof state === 'object' && state !== null && 'top' in state ? Number(state.top) : 0;
 
-const drawExamples = (
-  root: HTMLElement,
-  entries: readonly Entry[],
-  marks: readonly string[],
-  { line, title }: Heading,
-) => {
+const drawExamples = (root: HTMLElement, entries: readonly Entry[], { line, title }: Heading) => {
   const changed = () =>
     root.querySelectorAll<HTMLButtonElement>('.library-stage > .library-reset:not([hidden])');
 
@@ -181,7 +188,7 @@ const drawExamples = (
     resetAll.hidden = entries.length === 1 || changed().length === 0;
   };
 
-  const rows = entries.map((entry) => rowOf(entry, marks, { settled, resetChanged }));
+  const rows = entries.map((entry) => rowOf(entry, { settled, resetChanged }));
 
   resetAll.hidden = true;
   line.append(resetAll);
@@ -258,7 +265,7 @@ const drawStates = Effect.fnUntraced(function* (
 
   const drawn = isAlone ? states.slice(place, place + 1) : states;
 
-  yield* drawExamples(root, drawn, marks, heading);
+  yield* drawExamples(root, drawn, heading);
 });
 
 /** Draws the page and keeps it alive. The Vite plugin writes the module that calls this. */
@@ -286,7 +293,7 @@ export const startLibrary = (start: LibraryStart): void => {
     root.dataset['themes'] = hasDarkTheme() ? 'light dark' : 'light';
 
     // A script takes its picture as soon as the page is ready.
-    yield* Effect.promise(() => document.fonts.load(getComputedStyle(document.body).font));
+    yield* Effect.promise(() => document.fonts.load(bodyFont()));
 
     const shown = shownIn(new URLSearchParams(location.search), entries);
     const groups = tokenGroups(tokensIn(tokenSheets));

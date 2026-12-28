@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 
 import axeCore from 'axe-core';
+import type { RuleObject } from 'axe-core';
 import { Effect, FileSystem } from 'effect';
 import type { PlatformError, Scope } from 'effect';
 import type { Page } from 'playwright-core';
@@ -9,7 +10,13 @@ import { tokensIn } from '../page/tokens.ts';
 import { layoutFaults } from './layout.ts';
 import type { LayoutRules } from './layout.ts';
 import { goTo, newPage, openBrowser, serveLibrary } from './library.ts';
-import type { LibraryNotFound, LibraryNotStarted, LibraryServer } from './library.ts';
+import type {
+  LibraryNotFound,
+  LibraryNotStarted,
+  LibraryPage,
+  LibraryServer,
+  PageNotReady,
+} from './library.ts';
 import { readContents, visitComponents } from './visit.ts';
 import type { Theme, Visit } from './visit.ts';
 
@@ -62,96 +69,112 @@ const watch = (page: Page): Watched => {
 /** The page repeats a component, so its region appears once for each state. */
 const repeatedRegions = 'landmark-unique';
 
-const accessibilityFaults = async (page: Page, within: string, skipped: readonly string[]) => {
-  const rules = [repeatedRegions, ...skipped].map((rule) => [rule, { enabled: false }] as const);
+/** Runs in the page. */
+const runAxe = async (asked: { readonly within: string; readonly rules: RuleObject }) => {
+  const { violations } = await axe.run(asked.within, { rules: asked.rules });
 
-  await page.addScriptTag({ content: axeCore.source });
-
-  return page.evaluate(
-    async (asked) => {
-      const { violations } = await axe.run(asked.within, { rules: asked.rules });
-
-      return violations.flatMap(({ help, nodes }) => nodes.map(({ html }) => `${help}: ${html}`));
-    },
-    { within, rules: Object.fromEntries(rules) },
-  );
+  return violations.flatMap(({ help, nodes }) => nodes.map(({ html }) => `${help}: ${html}`));
 };
 
-const openingsOn = (page: Page): Promise<readonly Opening[]> =>
-  page.locator('.library-row[data-opens]').evaluateAll((rows) =>
-    rows.map((row) => ({
-      example: row.getAttribute('data-example') ?? '',
-      selector: row.getAttribute('data-opens') ?? '',
-      button: row.getAttribute('data-button') === 'right' ? 'right' : 'left',
-    })),
+const accessibilityFaults = Effect.fn('accessibilityFaults')(function* (
+  page: Page,
+  within: string,
+  skipped: readonly string[],
+) {
+  const off = [repeatedRegions, ...skipped].map((rule) => [rule, { enabled: false }] as const);
+  const rules = Object.fromEntries(off);
+
+  yield* Effect.promise(() => page.addScriptTag({ content: axeCore.source }));
+
+  return yield* Effect.promise(() => page.evaluate(runAxe, { within, rules }));
+});
+
+/** Runs in the page. */
+const readOpenings = (rows: readonly Element[]): readonly Opening[] =>
+  rows.map((row) => ({
+    example: row.getAttribute('data-example') ?? '',
+    selector: row.getAttribute('data-opens') ?? '',
+    button: row.getAttribute('data-button') === 'right' ? 'right' : 'left',
+  }));
+
+const openingsOn = (page: Page): Effect.Effect<readonly Opening[]> =>
+  Effect.promise(() => page.locator('.library-row[data-opens]').evaluateAll(readOpenings));
+
+const firstLine = (cause: unknown) => String(cause).split('\n', 1)[0];
+
+/** Marks what opened, or returns what Playwright says when nothing did. */
+const openPart = (page: Page, { selector, button }: Opening): Effect.Effect<string | undefined> =>
+  Effect.tryPromise(async () => {
+    const before = await page.locator(overlay).count();
+
+    await page.locator('.library-box').locator(selector).click({ button, timeout: timeToOpen });
+    await page.locator(overlay).nth(before).waitFor({ timeout: timeToOpen });
+
+    await page.locator(overlay).evaluateAll((opened, mark) => {
+      for (const part of opened) {
+        part.setAttribute(mark, '');
+      }
+    }, openedMark);
+  }).pipe(
+    Effect.as(undefined),
+    Effect.catch(({ cause }) => Effect.succeed(firstLine(cause))),
   );
 
-const openPart = async (page: Page, { selector, button }: Opening) => {
-  const before = await page.locator(overlay).count();
+const openedFaults = Effect.fn('openedFaults')(function* (
+  { page, errors }: Watched,
+  opening: Opening,
+  rules: CheckRules,
+) {
+  const problem = yield* openPart(page, opening);
 
-  await page.locator('.library-box').locator(selector).click({ button, timeout: timeToOpen });
-  await page.locator(overlay).nth(before).waitFor({ timeout: timeToOpen });
+  if (problem !== undefined) {
+    const why = `opened no dialog, menu, listbox or popover. ${problem}`;
 
-  await page.locator(overlay).evaluateAll((opened, mark) => {
-    for (const part of opened) {
-      part.setAttribute(mark, '');
-    }
-  }, openedMark);
-};
-
-const openedFaults = async (watched: Watched, opening: Opening, rules: CheckRules) => {
-  const { page, errors } = watched;
-
-  try {
-    await openPart(page, opening);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message.split('\n', 1)[0] : String(error);
-
-    return [`${opening.example}: its \`opens\` opened nothing. ${reason}`, ...errors];
+    return [`${opening.example}: its \`opens\` ${why}`, ...errors];
   }
 
   const opened = `[${openedMark}]`;
-  const layout = await layoutFaults(page, opened, rules);
+  const layout = yield* layoutFaults(page, opened, rules);
+  const accessibility = yield* accessibilityFaults(page, opened, rules.skippedAxeRules);
 
-  return [
-    ...layout.map((fault) => `Opened ${fault}`),
-    ...(await accessibilityFaults(page, opened, rules.skippedAxeRules)),
-    ...errors,
-  ];
-};
+  return [...layout.map((fault) => `Opened ${fault}`), ...accessibility, ...errors];
+});
 
 const checkComponent = Effect.fn('checkComponent')(function* (
   server: LibraryServer,
   rules: CheckRules,
   { context, component, theme }: Visit,
 ) {
-  const open = Effect.map(newPage(context), watch);
+  const open = Effect.fnUntraced(function* (shown: LibraryPage) {
+    const watched = watch(yield* newPage(context));
 
-  const { faults, openings } = yield* Effect.flatMap(open, (watched) =>
-    Effect.promise(async () => {
-      const { page, errors } = watched;
+    yield* goTo(watched.page, server, shown);
 
-      await goTo(page, server, { component });
+    return watched;
+  });
 
-      return {
-        openings: await openingsOn(page),
-        faults: [
-          ...(await page.locator('.library-problem').allTextContents()),
-          ...(await layoutFaults(page, '.library-box', rules)),
-          ...(await accessibilityFaults(page, '.library-box', rules.skippedAxeRules)),
-          ...errors,
-        ],
-      };
-    }),
-  ).pipe(Effect.scoped);
+  const look = Effect.gen(function* () {
+    const { page, errors } = yield* open({ component });
+
+    const box = '.library-box';
+    const shown = page.locator('.library-problem');
+    const problems = yield* Effect.promise(() => shown.allTextContents());
+    const layout = yield* layoutFaults(page, box, rules);
+    const accessibility = yield* accessibilityFaults(page, box, rules.skippedAxeRules);
+
+    return {
+      openings: yield* openingsOn(page),
+      faults: [...problems, ...layout, ...accessibility, ...errors],
+    };
+  }).pipe(Effect.scoped);
+
+  const { faults, openings } = yield* look;
 
   // Each on a page of its own, because an open dialog covers the other examples.
   const lookInside = Effect.fnUntraced(function* (opening: Opening) {
-    const watched = yield* open;
+    const watched = yield* open({ example: opening.example });
 
-    yield* Effect.promise(() => goTo(watched.page, server, { example: opening.example }));
-
-    return yield* Effect.promise(() => openedFaults(watched, opening, rules));
+    return yield* openedFaults(watched, opening, rules);
   }, Effect.scoped);
 
   const inside = yield* Effect.forEach(openings, lookInside);
@@ -178,7 +201,7 @@ export const checkLibrary = Effect.fn('checkLibrary')(function* (
   checksTextStyles: boolean,
 ): Effect.fn.Return<
   CheckReport,
-  LibraryNotFound | LibraryNotStarted | PlatformError.PlatformError,
+  LibraryNotFound | LibraryNotStarted | PageNotReady | PlatformError.PlatformError,
   FileSystem.FileSystem | Scope.Scope
 > {
   const server = yield* serveLibrary(folder);
@@ -204,7 +227,9 @@ export const checkLibrary = Effect.fn('checkLibrary')(function* (
   }
 
   const faults = yield* visitComponents(browser, contents, (shown) =>
-    checkComponent(server, rules, shown),
+    Effect.catchTag(checkComponent(server, rules, shown), 'PageNotReady', ({ address }) =>
+      Effect.succeed([`${shown.component}, ${shown.theme}: ${address} never finished drawing`]),
+    ),
   );
 
   return { components: components.length, themes, faults };

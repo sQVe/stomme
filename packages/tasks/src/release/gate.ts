@@ -9,6 +9,7 @@ import type { PackedPackage } from './packedPackages.ts';
 import { noCandidate, readCandidate } from './pin.ts';
 import type { ReleaseRequest } from './pin.ts';
 import { runProcess } from './runProcess.ts';
+import { checkUiLibrary, uiLibraryPackage } from './uiLibraryGate.ts';
 
 const tarballOverrides = (tarballs: string, packages: readonly PackedPackage[]) =>
   Object.fromEntries(
@@ -133,5 +134,10 @@ export const gateProject = (request: ReleaseRequest): Gate =>
       return failedAt('check', checked.output);
     }
 
-    return yield* checkImports(request);
+    const imports = yield* checkImports(request);
+    const library = candidate.packages.find(({ name }) => name === uiLibraryPackage);
+
+    return imports.kind === 'failed' || library === undefined
+      ? imports
+      : yield* checkUiLibrary(request, library);
   });

@@ -63,7 +63,7 @@
   background: var(--library-picked);
 }
 
-.library-page :is(.library-item, .library-link, .library-title, .library-button):focus-visible {
+.library-page :is(.library-item, .library-link, .library-button):focus-visible {
   outline: 2px solid currentcolor;
   outline-offset: 1px;
 }
@@ -93,7 +93,7 @@
   font:
     600 18px/24px system-ui,
     sans-serif;
-  border-radius: 4px;
+  outline: none;
 }
 
 .library-uses {

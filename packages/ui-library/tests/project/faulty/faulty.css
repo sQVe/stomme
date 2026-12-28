@@ -23,6 +23,11 @@ body {
   margin-left: 900px;
 }
 
+.runs-out {
+  width: 60px;
+  white-space: nowrap;
+}
+
 .odd {
   font: 700 15px/20px serif;
 }

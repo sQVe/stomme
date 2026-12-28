@@ -3,7 +3,7 @@ import type { FileSystem, PlatformError } from 'effect';
 
 import { checkLibrary } from './browser/check.ts';
 import type { CheckReport } from './browser/check.ts';
-import type { LibraryNotFound, LibraryNotStarted } from './browser/library.ts';
+import type { LibraryNotFound, LibraryNotStarted, PageNotReady } from './browser/library.ts';
 import { compareLibraries } from './browser/pictures.ts';
 
 export type Request =
@@ -64,7 +64,7 @@ const run = (
   request: Request,
 ): Effect.Effect<
   CommandResult,
-  LibraryNotFound | LibraryNotStarted | PlatformError.PlatformError,
+  LibraryNotFound | LibraryNotStarted | PageNotReady | PlatformError.PlatformError,
   FileSystem.FileSystem
 > => {
   switch (request.kind) {
@@ -96,6 +96,8 @@ export const runCommand = (
         ),
       LibraryNotStarted: ({ what, cause }) =>
         Effect.succeed(failed(`${what} did not start. ${causeText(cause)}`)),
+      PageNotReady: ({ address, cause }) =>
+        Effect.succeed(failed(`${address} did not get ready. ${causeText(cause)}`)),
       PlatformError: ({ message }) => Effect.succeed(failed(message)),
     }),
   );

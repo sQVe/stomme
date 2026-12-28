@@ -1,0 +1,7 @@
+:root {
+  --text-size-body: 17px;
+}
+
+body {
+  font-variant-numeric: tabular-nums;
+}

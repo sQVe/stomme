@@ -27,6 +27,8 @@ pictures of changed examples. A project keeps its components, examples, and toke
 - The format of an example does not depend on a framework. One export adds Effect UI, and the rest
   of the package does not import it. Another framework needs its own export.
 - `effect` and `vite-plus` are peer dependencies, because the page must use the project's own copy.
+  `effect` accepts patches of one minor version, so a project can take a fix without a new release
+  of this package. The project still pins one exact version.
   `stomme sync` moves the package with the `vite-plus` pin, as [ADR 0011](./0011-exact-pins.md) says
   for the style package.
 

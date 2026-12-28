@@ -17,7 +17,7 @@ export interface RowEvents {
 }
 
 const problemClass = 'library-problem';
-const drewNothing = 'This example failed. It drew no component. The console may say why.';
+const drewNothing = 'This example failed. It drew nothing. The console may say why.';
 
 const setState = (stage: HTMLElement, problem?: string) => {
   stage.dataset['state'] = problem === undefined ? 'ready' : 'failed';
@@ -34,17 +34,12 @@ const setState = (stage: HTMLElement, problem?: string) => {
 /** What the box draws, without the marks that only follow the focus. */
 const drawingOf = (box: Element) => box.innerHTML.replaceAll(/ tabindex="-?\d"/gu, '');
 
-const hasDrawing = (box: Element, marks: readonly string[]) => {
-  const marked = marks.map((mark) => `[${mark}]`).join(', ');
-
-  return marks.length === 0 ? box.childElementCount > 0 : box.querySelector(marked) !== null;
-};
+const hasDrawing = (box: Element) => box.childElementCount > 0 || box.textContent.trim() !== '';
 
 const mountInto = Effect.fnUntraced(function* (
   { example }: Entry,
   stage: HTMLElement,
   reset: HTMLButtonElement,
-  marks: readonly string[],
   events: RowEvents,
 ) {
   const box = make('div', 'library-box');
@@ -88,7 +83,7 @@ const mountInto = Effect.fnUntraced(function* (
       offerReset();
     }
 
-    const problem = hasDrawing(box, marks) ? broken : drewNothing;
+    const problem = hasDrawing(box) ? broken : drewNothing;
 
     settle(problem);
   };
@@ -127,7 +122,7 @@ const pressed = (reset: HTMLButtonElement) =>
   });
 
 /** One example: what it is, what a person must see, and the component itself. */
-export const rowOf = (entry: Entry, marks: readonly string[], events: RowEvents): Row => {
+export const rowOf = (entry: Entry, events: RowEvents): Row => {
   const { example, component, group } = entry;
   const { name, shows, width = 'usual', opens } = example;
   const state = words(name.slice(component.length + 1));
@@ -158,7 +153,7 @@ export const rowOf = (entry: Entry, marks: readonly string[], events: RowEvents)
     element.dataset['button'] = isClick ? 'left' : 'right';
   }
 
-  const show = mountInto(entry, stage, reset, marks, events).pipe(
+  const show = mountInto(entry, stage, reset, events).pipe(
     Effect.andThen(pressed(reset)),
     Effect.tap(({ isTrusted }) =>
       Effect.sync(() => {

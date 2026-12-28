@@ -35,6 +35,15 @@ describe('pageModule', () => {
     expect(module).toContain('tokenSheets: []');
     expect(module).toContain('setUp: async () => {  }');
   });
+
+  it('applies the token sheets before the others, each once', () => {
+    const module = pageModule({ ...options, styles: ['a.css', 't.css'], tokens: ['t.css'] });
+
+    expect(module.match(/^import "\/.*$/gmu)).toStrictEqual([
+      'import "/t.css";',
+      'import "/a.css";',
+    ]);
+  });
 });
 
 describe('pageHtml', () => {

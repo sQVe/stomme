@@ -4,7 +4,7 @@ import { Config, Effect, FileSystem, Schema } from 'effect';
 import type { Scope } from 'effect';
 import { chromium } from 'playwright-core';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from 'playwright-core';
-import { createServer } from 'vite-plus';
+import { createServer, loadConfigFromFile } from 'vite-plus';
 
 import type { UiLibraryOptions } from '../modules.ts';
 import { libraryPath, pluginName } from '../vite.ts';
@@ -25,13 +25,19 @@ export interface Library extends LibraryServer {
   readonly open: (
     shown: LibraryPage,
     context?: BrowserContextOptions,
-  ) => Effect.Effect<Page, never, Scope.Scope>;
+  ) => Effect.Effect<Page, PageNotReady, Scope.Scope>;
 }
 
 interface LibraryPlugin {
   readonly name: string;
   readonly api?: { readonly options: UiLibraryOptions };
 }
+
+/** An example never finished drawing, or the server gave no page. */
+export class PageNotReady extends Schema.TaggedError<
+  PageNotReady,
+  { readonly brand: unique symbol }
+>()('PageNotReady', { address: Schema.String, cause: Schema.Defect() }) {}
 
 /** The browser or the development server did not start. */
 export class LibraryNotStarted extends Schema.TaggedError<
@@ -96,12 +102,27 @@ export const serveLibrary = Effect.fn('serveLibrary')(function* (
   FileSystem.FileSystem | Scope.Scope
 > {
   const files = yield* FileSystem.FileSystem;
-  const root = resolve(folder);
+  const project = resolve(folder);
+
+  const notStarted = (cause: unknown) =>
+    new LibraryNotStarted({ what: `The server for ${project}`, cause });
+
+  // Read first, because Vite would look for the root from the folder that this command runs in.
+  const loaded = yield* Effect.tryPromise({
+    try: () => loadConfigFromFile({ command: 'serve', mode: 'development' }, undefined, project),
+    catch: notStarted,
+  });
+
+  if (loaded === null) {
+    return yield* new LibraryNotFound({ root: project });
+  }
+
+  const root = resolve(project, loaded.config.root ?? '.');
 
   // Two servers that fill one cache break each other, and the project's own may be running.
   const cacheDir = yield* Effect.mapError(
     files.makeTempDirectoryScoped({ prefix: 'stomme-ui-library-' }),
-    (cause) => new LibraryNotStarted({ what: `The server for ${root}`, cause }),
+    notStarted,
   );
 
   const server = yield* Effect.acquireRelease(
@@ -109,11 +130,12 @@ export const serveLibrary = Effect.fn('serveLibrary')(function* (
       try: () =>
         createServer({
           root,
+          configFile: loaded.path,
           cacheDir,
           server: { host: '127.0.0.1', port: 0, watch: null },
           logLevel: 'error',
         }),
-      catch: (cause) => new LibraryNotStarted({ what: `The server for ${root}`, cause }),
+      catch: notStarted,
     }),
     (created) => Effect.promise(() => created.close()),
   );
@@ -122,12 +144,12 @@ export const serveLibrary = Effect.fn('serveLibrary')(function* (
   const options = plugins.find(({ name }) => name === pluginName)?.api?.options;
 
   if (options === undefined) {
-    return yield* new LibraryNotFound({ root });
+    return yield* new LibraryNotFound({ root: project });
   }
 
   const { resolvedUrls } = yield* Effect.tryPromise({
     try: () => server.listen(),
-    catch: (cause) => new LibraryNotStarted({ what: `The server for ${root}`, cause }),
+    catch: notStarted,
   });
 
   return { root, options, address: `${resolvedUrls?.local[0] ?? ''}${libraryPath}` };
@@ -135,6 +157,8 @@ export const serveLibrary = Effect.fn('serveLibrary')(function* (
 
 const readyMark = '#library[data-library]';
 
+/** Long, because the first page waits until Vite has prepared the packages. */
+const timeToLoad = 60_000;
 const smallestWindow = { width: 1366, height: 768 };
 
 export const newContext = (
@@ -152,15 +176,21 @@ export const newPage = (context: BrowserContext): Effect.Effect<Page, never, Sco
     (page) => Effect.promise(() => page.close()),
   );
 
-export const goTo = async (
+export const goTo = (
   page: Page,
   { address }: LibraryServer,
   shown?: LibraryPage,
-): Promise<void> => {
+  mark = readyMark,
+): Effect.Effect<void, PageNotReady> => {
   const query = shown === undefined ? '' : `?${new URLSearchParams({ ...shown }).toString()}`;
 
-  await page.goto(`${address}${query}`);
-  await page.locator(readyMark).waitFor();
+  return Effect.tryPromise({
+    try: async () => {
+      await page.goto(`${address}${query}`, { timeout: timeToLoad });
+      await page.locator(mark).first().waitFor({ timeout: timeToLoad });
+    },
+    catch: (cause) => new PageNotReady({ address: `/${libraryPath}${query}`, cause }),
+  });
 };
 
 /** The library of a project in a browser, for the project's own tests of its components. */
@@ -179,7 +209,7 @@ export const openLibrary = Effect.fn('openLibrary')(function* (
     open: (shown: LibraryPage, context: BrowserContextOptions = {}) =>
       newContext(browser, { viewport: smallestWindow, ...context }).pipe(
         Effect.flatMap(newPage),
-        Effect.tap((page) => Effect.promise(() => goTo(page, server, shown))),
+        Effect.tap((page) => goTo(page, server, shown)),
       ),
   };
 });

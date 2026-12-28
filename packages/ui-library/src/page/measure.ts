@@ -24,7 +24,7 @@ interface MeasuredElement {
   readonly hasOwnText: boolean;
 }
 
-interface MeasuredPart {
+export interface MeasuredPart {
   /** The name of the example. */
   readonly name: string;
   readonly elements: readonly MeasuredElement[];
@@ -58,18 +58,48 @@ const isCut = (element: Element) => {
   return isCutBeside || isCutBelow;
 };
 
-const isOutside = (element: Element, stage: Element | null) => {
-  const { left, right, top, bottom, width } = element.getBoundingClientRect();
-  const edge = stage?.getBoundingClientRect();
+const ownTexts = ({ childNodes }: Element) =>
+  [...childNodes].filter(
+    ({ nodeType, textContent }) => nodeType === Node.TEXT_NODE && textContent?.trim() !== '',
+  );
 
-  if (edge === undefined || width === 0) {
+/** What scrolls or is cut inside the stage is not outside it. */
+const isHeldBack = (element: Element | null, stage: Element): boolean => {
+  if (element === null || element === stage) {
     return false;
   }
 
-  const isBeside = left < edge.left || right > edge.right;
-  const isAboveOrBelow = top < edge.top || bottom > edge.bottom;
+  return (
+    getComputedStyle(element).overflowX !== 'visible' || isHeldBack(element.parentElement, stage)
+  );
+};
 
-  return isBeside || isAboveOrBelow;
+/** Text can run out of an element that has a width of its own. */
+const textBoxes = (element: Element) =>
+  ownTexts(element).map((text) => {
+    const range = document.createRange();
+
+    range.selectNodeContents(text);
+
+    return range.getBoundingClientRect();
+  });
+
+const isOutside = (element: Element, stage: Element | null) => {
+  if (stage === null) {
+    return false;
+  }
+
+  const edge = stage.getBoundingClientRect();
+  const own = isHeldBack(element.parentElement, stage) ? [] : [element.getBoundingClientRect()];
+  const texts = isHeldBack(element, stage) ? [] : textBoxes(element);
+
+  return [...own, ...texts].some(({ left, right, top, bottom, width }) => {
+    const isBeside = left < edge.left || right > edge.right;
+    const isAboveOrBelow = top < edge.top || bottom > edge.bottom;
+    const isBeyond = isBeside || isAboveOrBelow;
+
+    return width > 0 && isBeyond;
+  });
 };
 
 const isSeen = (element: Element) => {
@@ -85,11 +115,6 @@ const styleOf = (element: Element) => {
 
   return { size, line, weight, slant, family };
 };
-
-const hasOwnText = ({ childNodes }: Element) =>
-  [...childNodes].some(
-    ({ nodeType, textContent }) => nodeType === Node.TEXT_NODE && textContent?.trim() !== '',
-  );
 
 const measureTokens = (names: readonly string[]): readonly MeasuredToken[] =>
   names.map((name) => {
@@ -111,10 +136,13 @@ const measureTokens = (names: readonly string[]): readonly MeasuredToken[] =>
 const measureParts = (roots: string, marks: readonly string[]): readonly MeasuredPart[] =>
   [...document.querySelectorAll<HTMLElement>(roots)].map((root) => {
     const row = root.closest<HTMLElement>('.library-row');
+    const isBox = root.matches('.library-box');
     // What opens over the page may leave the stage.
-    const stage = root.matches('.library-box') ? root.closest('.library-stage') : null;
+    const stage = isBox ? root.closest('.library-stage') : null;
+    const inside = [...root.querySelectorAll('*')];
+    const drawn = isBox ? inside : [root, ...inside];
 
-    const elements = [...root.querySelectorAll('*')].map((element) => ({
+    const elements = drawn.map((element) => ({
       text: element.textContent.trim(),
       tag: element.localName,
       style: styleOf(element),
@@ -122,7 +150,7 @@ const measureParts = (roots: string, marks: readonly string[]): readonly Measure
       isOutside: isOutside(element, stage),
       isSeen: isSeen(element),
       isMarked: marks.some((mark) => element.hasAttribute(mark)),
-      hasOwnText: hasOwnText(element),
+      hasOwnText: ownTexts(element).length > 0,
     }));
 
     return { name: row?.dataset['example'] ?? '', elements };

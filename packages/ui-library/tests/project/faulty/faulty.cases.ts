@@ -57,6 +57,7 @@ export const examples: readonly Example[] = [
   text('cut', 'Its end is missing.', textOf('cut', 'A line that is cut')),
   text('dots', 'Dots show that there is more.', textOf('cut dots', 'A line that has dots')),
   text('outside', 'It has left its box.', textOf('outside', 'Far away')),
+  text('runsOut', 'It runs out of its box.', textOf('runs-out', 'Far too long '.repeat(20))),
   text('odd', 'Another font.', textOf('odd', 'Odd font')),
   text('small', 'A size of the project.', textOf('small', 'Small font')),
   text('pale', 'Too pale to read.', textOf('pale', 'Pale text')),

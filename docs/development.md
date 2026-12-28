@@ -177,7 +177,7 @@ The [Package release workflow](../.github/workflows/package-release.yml) then ru
   dependencies, using a tarball when its package name and version match. It syncs the project and
   runs its full check. Last, it lints a module table fixture with the installed style's `lint`
   config and requires the `stomme-imports/module-boundaries` message for the fixture's forbidden
-  import.
+  import. When the UI library is packed, it checks an example with it in a browser.
 - `Check tagged commit`: runs `pnpm run check` on the tagged commit.
 - `Publish`: waits for `Gate` and `Check tagged commit` to pass. It publishes the tarballs whose
   versions npm lacks, with the CLI last, then creates the GitHub Release.

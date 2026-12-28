@@ -31,6 +31,7 @@ describe('the page', () => {
         expect(await menu.locator('[data-component]').allTextContents()).toStrictEqual([
           'Button',
           'Card',
+          'Dialog',
           'Field',
           'Menu',
           'No part',
@@ -42,6 +43,7 @@ describe('the page', () => {
         await page.getByRole('link', { name: 'Card' }).last().click();
         await page.getByRole('heading', { name: 'Card', level: 1 }).waitFor();
         expect(await page.locator('.library-uses').innerText()).toMatch(/Uses\s+Button/u);
+        expect(await page.locator('h1:focus').count()).toBe(1);
       });
     }).pipe(Effect.provide(NodeServices.layer)),
   );
@@ -150,7 +152,7 @@ describe('list.json', () => {
       const reply = yield* Effect.promise(() => page.request.get(`${address}list.json`));
       const list: unknown = yield* Effect.promise(() => reply.json());
 
-      expect(list).toHaveLength(6);
+      expect(list).toHaveLength(7);
 
       expect(list).toContainEqual({
         name: 'Card/standard',
