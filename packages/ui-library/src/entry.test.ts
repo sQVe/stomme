@@ -23,6 +23,12 @@ describe('entriesOf', () => {
     ]);
   });
 
+  it('says in which file each example is written, from the root', () => {
+    const files = { '/src/menu.cases.ts': { examples: [example('Menu/standard')] } };
+
+    expect(entriesOf({ Pieces: files })).toMatchObject([{ file: 'src/menu.cases.ts' }]);
+  });
+
   it('names a file that exports no list of examples', () => {
     expect(() => entriesOf({ Pieces: { '/menu.cases.ts': {} } })).toThrow(
       '/menu.cases.ts must export a list named `examples`.',

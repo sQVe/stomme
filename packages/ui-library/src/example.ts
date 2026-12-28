@@ -1,6 +1,12 @@
 import { Effect } from 'effect';
 import type { Scope } from 'effect';
 
+export type Opens =
+  | { readonly click: string }
+  | { readonly rightClick: string }
+  | { readonly hover: string }
+  | { readonly focus: string };
+
 /** One state of a component, as the library shows it and the checks read it. */
 export interface Example {
   /** The component and the state, such as `Button/disabled`. */
@@ -10,10 +16,15 @@ export interface Example {
   /** How wide its box is, when the usual width says too little. */
   readonly width?: 'narrow' | 'wide' | 'full';
   /**
-   * How a person opens the part that starts closed, such as a menu, so the browser check can look
-   * inside it. The text is a Playwright selector that finds one element in the box.
+   * More widths that it must fit, in pixels, such as `[280, 420]`. The box is then exactly that wide.
+   * The window keeps its width, so a media query about it does not change.
    */
-  readonly opens?: { readonly click: string } | { readonly rightClick: string };
+  readonly widths?: readonly number[];
+  /**
+   * How a person opens the part that starts closed, such as a menu or a tooltip, so the commands can
+   * look inside it. The text is a Playwright selector that finds one element in the box.
+   */
+  readonly opens?: Opens;
   readonly mount: (container: HTMLElement) => Effect.Effect<unknown, never, Scope.Scope>;
   /** What it fails to show, found without a browser. */
   readonly check?: Effect.Effect<readonly string[]>;

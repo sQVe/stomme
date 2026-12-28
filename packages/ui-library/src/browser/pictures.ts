@@ -1,47 +1,107 @@
 import { dirname, resolve } from 'node:path';
 
-import { Effect, FileSystem } from 'effect';
+import { Effect, Exit, FileSystem } from 'effect';
 import type { PlatformError, Scope } from 'effect';
-import type { Browser, Locator } from 'playwright-core';
+import type { Browser, Locator, Page } from 'playwright-core';
 
 import { goToExamples, newPage, openBrowser, PageNotReady, serveLibrary } from './library.ts';
-import type { LibraryNotFound, LibraryNotStarted, LibraryServer } from './library.ts';
+import type { LibraryNotFound, LibraryNotStarted, LibraryPage, LibraryServer } from './library.ts';
+import { openedPart, openingsOn, openPart } from './opening.ts';
+import type { Opening } from './opening.ts';
 import { comparePictures, pageOf, summaryOf } from './pictureReport.ts';
 import type { Pictures } from './pictureReport.ts';
 import { readContents, visitComponents } from './visit.ts';
 import type { Visit } from './visit.ts';
+import { fitsOn } from './widths.ts';
+import type { Fit } from './widths.ts';
 
-const pictureOf = Effect.fn('pictureOf')(function* (row: Locator, suffix: string) {
-  const name = (yield* Effect.promise(() => row.getAttribute('data-example'))) ?? '';
-  const stage = row.locator('.library-stage');
-  const picture = yield* Effect.promise(() => stage.screenshot({ animations: 'disabled' }));
+const shoot = (part: Locator) =>
+  Effect.promise(async () => {
+    const picture = await part.screenshot({ animations: 'disabled' });
 
-  return [`${name}${suffix}`, picture.toString('base64')] as const;
-});
+    return picture.toString('base64');
+  });
 
-const picturesOf = Effect.fn('picturesOf')(function* (
-  server: LibraryServer,
-  { context, component, theme }: Visit,
-) {
-  const page = yield* newPage(context);
-
-  yield* goToExamples(page, server, { component }).pipe(
-    Effect.mapError(
-      ({ address, cause }) => new PageNotReady({ address: `${address}, ${theme},`, cause }),
-    ),
-  );
-
-  yield* Effect.promise(() =>
+const fontsReady = (page: Page) =>
+  Effect.promise(() =>
     page.evaluate(async () => {
       await document.fonts.ready;
     }),
   );
 
-  const rows = yield* Effect.promise(() => page.locator('.library-row').all());
+const pictureOf = Effect.fn('pictureOf')(function* (row: Locator, suffix: string) {
+  const name = (yield* Effect.promise(() => row.getAttribute('data-example'))) ?? '';
+  const picture = yield* shoot(row.locator('.library-stage'));
+
+  return [`${name}${suffix}`, picture] as const;
+});
+
+const picturesOn = Effect.fn('picturesOn')(function* (page: Page, suffix: string) {
+  const drawn = yield* Effect.promise(() => page.locator('.library-row').all());
+
+  return yield* Effect.forEach(drawn, (row) => pictureOf(row, suffix));
+});
+
+const picturesOf = Effect.fn('picturesOf')(function* (
+  server: LibraryServer,
+  { context, component, theme, isFirstTheme }: Visit,
+) {
+  const open = Effect.fnUntraced(function* (shown: LibraryPage) {
+    const page = yield* newPage(context);
+
+    yield* goToExamples(page, server, shown).pipe(
+      Effect.mapError(
+        ({ address, cause }) => new PageNotReady({ address: `${address}, ${theme},`, cause }),
+      ),
+    );
+
+    yield* fontsReady(page);
+
+    return page;
+  });
+
   const suffix = theme === 'dark' ? ', dark' : '';
 
-  return yield* Effect.forEach(rows, (row) => pictureOf(row, suffix));
-}, Effect.scoped);
+  const look = Effect.gen(function* () {
+    const page = yield* open({ component });
+
+    return {
+      usual: yield* picturesOn(page, suffix),
+      openings: yield* openingsOn(page),
+      fits: isFirstTheme ? yield* fitsOn(page) : [],
+    };
+  }).pipe(Effect.scoped);
+
+  const { usual, openings, fits } = yield* look;
+
+  const lookInside = Effect.fnUntraced(function* (opening: Opening) {
+    const page = yield* open({ example: opening.example });
+
+    // The check says why a part does not open. Here it only has no picture.
+    if ((yield* openPart(page, opening)) !== undefined) {
+      return [];
+    }
+
+    const part = page.locator(openedPart).first();
+    const picture = yield* Effect.exit(shoot(part));
+
+    // A tooltip may close again before its picture is taken.
+    return Exit.isSuccess(picture)
+      ? [[`${opening.example}, opened${suffix}`, picture.value] as const]
+      : [];
+  }, Effect.scoped);
+
+  const lookAt = Effect.fnUntraced(function* (fit: Fit) {
+    const page = yield* open({ example: fit.example, width: fit.width });
+
+    return yield* picturesOn(page, `, ${fit.width} pixels wide`);
+  }, Effect.scoped);
+
+  const opened = yield* Effect.forEach(openings, lookInside);
+  const narrow = yield* Effect.forEach(fits, lookAt);
+
+  return [...usual, ...opened.flat(), ...narrow.flat()];
+});
 
 const takePictures = Effect.fn('takePictures')(function* (
   browser: Browser,

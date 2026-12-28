@@ -6,6 +6,8 @@ export interface Entry {
   readonly component: string;
   /** The heading above the component in the menu. */
   readonly group: string;
+  /** Where the example is written, from the Vite root, such as `src/kit/button.cases.ts`. */
+  readonly file: string;
 }
 
 /** The loaded `*.cases.ts` files of each group, by path. */
@@ -46,13 +48,15 @@ const checkNames = (entries: readonly Entry[]) => {
 /** The examples of every group, with the components of a group in order of name. */
 export const entriesOf = (groups: LoadedGroups): readonly Entry[] => {
   const entries = Object.entries(groups).flatMap(([group, files]) => {
-    const examples = Object.entries(files).flatMap(([path, file]) => examplesIn(path, file));
+    const examples = Object.entries(files).flatMap(([path, file]) =>
+      examplesIn(path, file).map((example) => ({ example, file: path.replace(/^\//u, '') })),
+    );
 
     return examples
-      .map((example): Entry => {
+      .map(({ example, file }): Entry => {
         const [component = example.name] = example.name.split('/');
 
-        return { example, component, group };
+        return { example, component, group, file };
       })
       .toSorted((first, second) => first.component.localeCompare(second.component));
   });

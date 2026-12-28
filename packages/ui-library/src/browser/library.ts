@@ -16,8 +16,8 @@ export interface LibraryServer {
 }
 
 export type LibraryPage =
-  | { readonly component: string }
-  | { readonly example: string }
+  | { readonly component: string; readonly width?: string }
+  | { readonly example: string; readonly width?: string }
   | { readonly tokens: string };
 
 export interface Library extends LibraryServer {
@@ -206,7 +206,7 @@ export const goToExamples = Effect.fn('goToExamples')(function* (
   const problems = page.locator('#library > .library-problem');
   const [problem] = yield* Effect.promise(() => problems.allTextContents());
 
-  const address = `The page of ${Object.values(shown).join('')}`;
+  const address = `The page of ${Object.values(shown).join(' at ')}`;
 
   yield* problem === undefined ? Effect.void : new PageNotReady({ address, cause: problem });
 });

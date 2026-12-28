@@ -1,7 +1,7 @@
 import { builtExamplesOf } from '@sqve/stomme-ui-library';
 import type { Example } from '@sqve/stomme-ui-library';
 import { viewExamplesOf } from '@sqve/stomme-ui-library/effect-ui';
-import { Schema } from 'effect';
+import { Effect, Schema } from 'effect';
 import { HtmlLocator } from 'effect/ui/html/testing';
 
 const textOf = (className: string, text: string) => () => {
@@ -112,6 +112,20 @@ const longInNoBox = () => {
   return { element };
 };
 
+const narrowBox = 260;
+
+const complainsWhenNarrow = () => {
+  const { element } = textOf('', 'Never narrow')();
+
+  new ResizeObserver(() => {
+    if ((element.parentElement?.clientWidth ?? narrowBox) < narrowBox) {
+      console.error('Too narrow for me');
+    }
+  }).observe(element);
+
+  return { element };
+};
+
 const text = builtExamplesOf('Text');
 const opening = builtExamplesOf('Opening');
 const broken = builtExamplesOf('Broken');
@@ -134,11 +148,29 @@ export const examples: readonly Example[] = [
   ),
   text('shows', 'It shows inside a hidden part.', shownInHidden),
   text('noBox', 'Its wrapper has no box.', longInNoBox),
+  { ...text('wide', 'It needs 300 pixels.', textOf('wide', 'Wide')), widths: [200, 300] },
+  text('wideOnly', 'It names no other width.', complainsWhenNarrow),
+  {
+    ...text('breaks', 'It fails in a narrow box.', textOf('', '')),
+    widths: [200],
+    mount: (container) =>
+      Effect.sync(() => {
+        container.textContent = 'Drawn';
+
+        if (container.clientWidth < narrowBox) {
+          throw new Error('Too narrow to draw');
+        }
+      }),
+  },
   text('odd', 'Another font.', textOf('odd', 'Odd font')),
   text('small', 'A size of the project.', textOf('small', 'Small font')),
   text('pale', 'Too pale to read.', textOf('pale', 'Pale text')),
   text('blank', 'Nothing.', textOf('', '')),
   { ...opening('nothing', 'It never opens.', buttonThatOpens()), opens: { rightClick: 'button' } },
+  {
+    ...opening('hover', 'Its tip never shows.', buttonThatOpens()),
+    opens: { hover: 'button' },
+  },
   {
     ...opening('pale', 'Its menu is too pale.', buttonThatOpens(paleMenu)),
     opens: { rightClick: 'button' },

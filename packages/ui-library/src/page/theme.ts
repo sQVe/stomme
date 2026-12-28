@@ -66,7 +66,7 @@ export const applyTheme = (): void => {
 
 /** Buttons that change the theme and leave every example as it is. */
 export const themeButtons = (changed: () => void): HTMLElement => {
-  const group = make('div', 'library-themes');
+  const group = make('div', 'library-choices');
 
   const showPicked = () => {
     for (const one of group.children) {

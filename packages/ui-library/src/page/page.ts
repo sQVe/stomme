@@ -4,16 +4,22 @@ import type { Entry } from '../entry.ts';
 import { findLinks } from '../links.ts';
 import type { Links } from '../links.ts';
 import { addressOf, button, link, make, words } from './elements.ts';
+import { fileButtons } from './file.ts';
 import { offerMeasures } from './measure.ts';
 import { rowOf } from './row.ts';
 import { applyTheme, hasDarkTheme, themeButtons } from './theme.ts';
 import { tokenGroups, tokensIn } from './tokens.ts';
 import type { TokenGroup } from './tokens.ts';
 import { tokenRow } from './tokenSamples.ts';
+import { applyWidth, widthButtons } from './width.ts';
 
 export interface LibraryStart {
   readonly title: string;
   readonly marks: readonly string[];
+  /** The Vite root on this machine, for the editor. */
+  readonly root: string;
+  /** The start of every address on the development server. */
+  readonly base: string;
   readonly tokenSheets: readonly string[];
   readonly setUp: () => Promise<void>;
   /** Loaded late, so that a file of examples that cannot start is reported and not a blank page. */
@@ -110,9 +116,13 @@ const drawHeading = (root: HTMLElement, name: string, note: string, themeChanged
   const line = make('div', 'library-line', title, make('p', 'library-note', note));
   const heading = make('header', 'library-heading', line);
 
+  const settings = make('div', 'library-settings');
+
   if (hasDarkTheme()) {
-    line.append(themeButtons(themeChanged));
+    settings.append(themeButtons(themeChanged));
   }
+
+  line.append(settings);
 
   root.append(heading);
 
@@ -121,7 +131,7 @@ const drawHeading = (root: HTMLElement, name: string, note: string, themeChanged
     title.focus({ preventScroll: true });
   }
 
-  return { heading, line, title };
+  return { heading, line, title, settings };
 };
 
 type Heading = ReturnType<typeof drawHeading>;
@@ -223,7 +233,7 @@ const countOf = (count: number) => (count === 1 ? '1 state' : `${count} states`)
 const drawStates = Effect.fnUntraced(function* (
   root: HTMLElement,
   entries: readonly Entry[],
-  marks: readonly string[],
+  { marks, root: folder, base }: LibraryStart,
   shown: Exclude<Shown, { readonly kind: 'tokens' }>,
 ) {
   const component = shown.kind === 'example' ? shown.component : shown.name;
@@ -241,6 +251,16 @@ const drawStates = Effect.fnUntraced(function* (
   const count = countOf(states.length);
   const note = isAlone ? `State ${place + 1} of ${states.length}` : count;
   const heading = drawHeading(root, component, note, () => undefined);
+  const drawn = isAlone ? states.slice(place, place + 1) : states;
+
+  heading.settings.prepend(
+    widthButtons(
+      root,
+      drawn.flatMap(({ example }) => example.widths ?? []),
+    ),
+  );
+
+  applyWidth(root);
 
   if (isAlone) {
     const near = [
@@ -263,14 +283,14 @@ const drawStates = Effect.fnUntraced(function* (
     drawLinks(heading, links);
   }
 
-  const drawn = isAlone ? states.slice(place, place + 1) : states;
+  heading.line.append(...fileButtons(drawn, folder, base));
 
   yield* drawExamples(root, drawn, heading);
 });
 
 /** Draws the page and keeps it alive. The Vite plugin writes the module that calls this. */
 export const startLibrary = (start: LibraryStart): void => {
-  const { title, marks, tokenSheets, setUp, load } = start;
+  const { title, tokenSheets, setUp, load } = start;
   const root = byId('library');
 
   offerMeasures();
@@ -307,7 +327,7 @@ export const startLibrary = (start: LibraryStart): void => {
       return;
     }
 
-    yield* drawStates(root, entries, marks, shown);
+    yield* drawStates(root, entries, start, shown);
   }).pipe(
     Effect.catchCause((cause) =>
       Effect.sync(() => {

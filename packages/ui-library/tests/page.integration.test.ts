@@ -34,6 +34,7 @@ describe('the page', () => {
           'Dialog',
           'Field',
           'Menu',
+          'Tip',
           'No part',
         ]);
 
@@ -128,6 +129,61 @@ describe('the page', () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  it.effect('gives every example the width that a person picks, and keeps it in the address', () =>
+    Effect.gen(function* () {
+      const { open } = yield* openGood;
+      const page = yield* open({ component: 'Card' });
+      const widthOfBox = () => page.locator('.library-box').evaluate((box) => box.clientWidth);
+
+      yield* Effect.promise(async () => {
+        const widths = page.getByRole('group', { name: 'Width in pixels' });
+
+        expect(await widths.getByRole('button').allTextContents()).toStrictEqual([
+          'Usual',
+          '240',
+          '320',
+          '480',
+          '768',
+        ]);
+
+        const usual = await widthOfBox();
+
+        await page.getByRole('button', { name: 'Finish' }).click();
+        await widths.getByRole('button', { name: '240' }).click();
+        expect(await widthOfBox()).toBe(240);
+        expect(page.url()).toContain('component=Card&width=240');
+        expect(await page.getByText('Done.').count()).toBe(1);
+
+        await page.reload();
+        await page.locator('#library[data-library]').waitFor();
+        expect(await widthOfBox()).toBe(240);
+
+        await widths.getByRole('button', { name: 'Usual' }).click();
+        expect(await widthOfBox()).toBe(usual);
+        expect(page.url()).not.toContain('width');
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('asks Vite to open the file of the examples', () =>
+    Effect.gen(function* () {
+      const { root, open } = yield* openGood;
+      const page = yield* open({ component: 'Card' });
+
+      yield* Effect.promise(async () => {
+        await page.route('**/__open-in-editor?*', (route) => route.fulfill({ status: 200 }));
+
+        const asked = page.waitForRequest('**/__open-in-editor?*');
+
+        await page.getByRole('button', { name: 'kit/card.cases.ts' }).click();
+
+        const address = new URL((await asked).url());
+
+        expect(address.searchParams.get('file')).toBe(join(root, 'kit/card.cases.ts'));
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect('shows each token with its value in the theme and its use', () =>
     Effect.gen(function* () {
       const { open } = yield* openGood;
@@ -165,7 +221,7 @@ describe('list.json', () => {
       const reply = yield* Effect.promise(() => page.request.get(`${address}list.json`));
       const list: unknown = yield* Effect.promise(() => reply.json());
 
-      expect(list).toHaveLength(7);
+      expect(list).toHaveLength(9);
 
       expect(list).toContainEqual({
         name: 'Card/standard',
@@ -174,6 +230,7 @@ describe('list.json', () => {
         shows: 'A title, a line of text and a button.',
         uses: ['Button'],
         usedIn: [],
+        file: 'kit/card.cases.ts',
         address: '/ui-library/?example=Card%2Fstandard',
       });
     }).pipe(Effect.provide(NodeServices.layer)),

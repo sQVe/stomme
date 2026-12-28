@@ -19,6 +19,8 @@ export interface Visit {
   readonly context: BrowserContext;
   readonly component: string;
   readonly theme: Theme;
+  /** A theme seldom changes a layout, so a width needs only one of them. */
+  readonly isFirstTheme: boolean;
 }
 
 /** So tall that every list has room to open downwards, inside its own box. */
@@ -67,10 +69,17 @@ export const visitComponents = <Found, Failure, Needs>(
   visit: (shown: Visit) => Effect.Effect<readonly Found[], Failure, Needs>,
   options: BrowserContextOptions = {},
 ): Effect.Effect<readonly Found[], Failure, Needs> => {
+  const visitOf = (context: BrowserContext, component: string, theme: Theme): Visit => ({
+    context,
+    component,
+    theme,
+    isFirstTheme: theme === themes[0],
+  });
+
   const visitTheme = (theme: Theme) =>
     newContext(browser, { viewport: tallWindow, colorScheme: theme, ...options }).pipe(
       Effect.flatMap((context) =>
-        Effect.forEach(components, (component) => visit({ context, component, theme }), {
+        Effect.forEach(components, (component) => visit(visitOf(context, component, theme)), {
           concurrency: pagesAtOnce,
         }),
       ),

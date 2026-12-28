@@ -155,11 +155,31 @@
   display: none;
 }
 
-.library-themes {
+.library-choices {
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
+}
+
+.library-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   order: 1;
   margin-left: auto;
+}
+
+.library-choices > .library-note {
+  padding: 3px 4px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.library-file {
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: var(--library-line);
+  text-underline-offset: 2px;
 }
 
 .library-row {
@@ -216,6 +236,17 @@
   flex: 1;
   justify-items: center;
   min-width: 0;
+}
+
+/* The box itself has the width that a person picked, whatever room its edge takes. */
+.library[data-width] .library-stage {
+  width: fit-content;
+  max-width: none;
+}
+
+.library[data-width] .library-box {
+  flex: none;
+  width: var(--library-width);
 }
 
 .library-stage > .library-reset {

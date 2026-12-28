@@ -13,6 +13,7 @@ export interface ListedExample extends Links {
   readonly group: string;
   readonly shows: string;
   readonly address: string;
+  readonly file: string;
 }
 
 const isMarkOf = (component: string, mark: string) =>
@@ -56,11 +57,11 @@ export const listExamples = Effect.fn('listExamples')(function* (
 ): Effect.fn.Return<readonly ListedExample[]> {
   const links = yield* findLinks(entries, attributes);
 
-  return entries.map(({ example, component, group }) => {
+  return entries.map(({ example, component, group, file }) => {
     const { uses, usedIn } = links.get(component) ?? { uses: [], usedIn: [] };
     const { name, shows } = example;
     const query = new URLSearchParams({ example: name }).toString();
 
-    return { name, component, group, shows, uses, usedIn, address: `${address}?${query}` };
+    return { name, component, group, shows, uses, usedIn, file, address: `${address}?${query}` };
   });
 });
