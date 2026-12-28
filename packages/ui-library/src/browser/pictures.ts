@@ -22,8 +22,9 @@ const shoot = (part: Locator) =>
     return picture.toString('base64');
   });
 
-/** Room below the example, so that a list opens downwards and a dialog lands near its button. */
-const roomBelow = 600;
+/** Room below the example. With little of it, a dialog lands near its button. */
+const littleRoom = 600;
+const muchRoom = 2400;
 
 // The page's own parts would make an example look changed when only its caption or the menu is.
 const onlyTheExample = `
@@ -31,24 +32,31 @@ const onlyTheExample = `
   .library-heading, .library-caption, .library-reset { display: none; }
 `;
 
-const makeRoom = Effect.fn('makeRoom')(function* (page: Page) {
+const makeRoom = Effect.fn('makeRoom')(function* (page: Page, room: number) {
   yield* Effect.promise(() => page.addStyleTag({ content: onlyTheExample }));
 
   const box = yield* Effect.promise(() => page.locator('.library-stage').boundingBox());
   const { width } = page.viewportSize() ?? tallWindow;
-  const height = Math.ceil((box?.y ?? 0) + (box?.height ?? 0)) + roomBelow;
+  const height = Math.ceil((box?.y ?? 0) + (box?.height ?? 0)) + room;
 
   yield* Effect.promise(() => page.setViewportSize({ width, height }));
 });
 
-/** One picture of the example with what opened, which may lie far from it. */
-const shootWith = Effect.fn('shootWith')(function* (page: Page, part: Locator) {
-  const both = [page.locator('.library-stage'), part];
-  const found = yield* Effect.promise(() => Promise.all(both.map((one) => one.boundingBox())));
-  const boxes = found.filter((box) => box !== null);
+/** Runs in the page, and does not wait for a part that is gone. */
+const readBoxes = (elements: readonly Element[]) =>
+  elements.map((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+
+    return { x, y, width, height };
+  });
+
+/** The part of the window that holds the example and what opened, which may lie far from it. */
+const areaOf = Effect.fn('areaOf')(function* (page: Page) {
+  const shown = page.locator(`.library-stage, ${openedPart}`);
+  const boxes = yield* Effect.promise(() => shown.evaluateAll(readBoxes));
 
   // A tooltip may close again before its picture is taken.
-  if (boxes.length < both.length) {
+  if (boxes.length < 2) {
     return undefined;
   }
 
@@ -56,12 +64,16 @@ const shootWith = Effect.fn('shootWith')(function* (page: Page, part: Locator) {
   const y = Math.max(0, Math.floor(Math.min(...boxes.map((box) => box.y))));
   const right = Math.ceil(Math.max(...boxes.map((box) => box.x + box.width)));
   const bottom = Math.ceil(Math.max(...boxes.map((box) => box.y + box.height)));
-  const clip = { x, y, width: right - x, height: bottom - y };
 
-  const picture = yield* Effect.promise(() => page.screenshot({ animations: 'disabled', clip }));
-
-  return picture.toString('base64');
+  return { x, y, width: right - x, height: bottom - y };
 });
+
+const shootArea = (page: Page, clip: { x: number; y: number; width: number; height: number }) =>
+  Effect.promise(async () => {
+    const picture = await page.screenshot({ animations: 'disabled', clip });
+
+    return picture.toString('base64');
+  });
 
 const fontsReady = (page: Page) =>
   Effect.promise(() =>
@@ -115,21 +127,31 @@ const picturesOf = Effect.fn('picturesOf')(function* (
 
   const { usual, openings, fits } = yield* look;
 
-  const lookInside = Effect.fnUntraced(function* (opening: Opening) {
+  const lookInside = Effect.fnUntraced(function* (opening: Opening, room: number) {
     const page = yield* open({ example: opening.example });
 
-    yield* makeRoom(page);
+    yield* makeRoom(page, room);
 
     // The check says why a part does not open. Here it only has no picture.
-    if ((yield* openPart(page, opening)) !== undefined) {
-      return [];
+    const problem = yield* openPart(page, opening);
+    const clip = problem === undefined ? yield* areaOf(page) : undefined;
+
+    if (clip === undefined) {
+      return { isWhole: true, pictures: [] };
     }
 
-    const part = page.locator(openedPart).first();
-    const picture = yield* shootWith(page, part);
+    const isWhole = clip.y + clip.height <= (page.viewportSize()?.height ?? 0);
+    const picture = yield* shootArea(page, clip);
 
-    return picture === undefined ? [] : [[`${opening.example}, opened${suffix}`, picture] as const];
+    return { isWhole, pictures: [[`${opening.example}, opened${suffix}`, picture] as const] };
   }, Effect.scoped);
+
+  const lookInsideWhole = Effect.fnUntraced(function* (opening: Opening) {
+    const near = yield* lookInside(opening, littleRoom);
+    const whole = near.isWhole ? near : yield* lookInside(opening, muchRoom);
+
+    return whole.pictures;
+  });
 
   const lookAt = Effect.fnUntraced(function* (fit: Fit) {
     const page = yield* open({ example: fit.example, width: fit.width });
@@ -137,7 +159,7 @@ const picturesOf = Effect.fn('picturesOf')(function* (
     return yield* picturesOn(page, `, ${fit.width} pixels wide`);
   }, Effect.scoped);
 
-  const opened = yield* Effect.forEach(openings, lookInside);
+  const opened = yield* Effect.forEach(openings, lookInsideWhole);
   const narrow = yield* Effect.forEach(fits, lookAt);
 
   return [...usual, ...opened.flat(), ...narrow.flat()];

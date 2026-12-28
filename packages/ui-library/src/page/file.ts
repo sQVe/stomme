@@ -15,11 +15,11 @@ export const fileButtons = (
   base: string,
 ): readonly HTMLElement[] =>
   [...new Set(entries.map(({ file }) => file))].map((file) => {
-    const open = button('library-file', file, () => {
+    const open = button('library-file', `Edit ${file}`, () => {
       openInEditor(folder, base, file);
     });
 
-    open.title = 'Open in the editor';
+    open.title = 'Open the file with these examples in your editor';
 
     return open;
   });

@@ -1,7 +1,7 @@
 import { button, make } from './elements.ts';
 
 const devices = { phone: 320, widePhone: 480, tablet: 768 };
-const usual = 'Usual';
+const usual = 'Default';
 const parameter = 'width';
 
 const pickedWidth = () => new URLSearchParams(location.search).get(parameter) ?? usual;
@@ -51,9 +51,10 @@ export const widthButtons = (root: HTMLElement, widths: readonly number[]): HTML
     }),
   );
 
-  group.append(make('span', 'library-note', 'Width'), ...buttons);
+  group.append(make('span', 'library-note', 'Box width'), ...buttons);
+  buttons[0]?.setAttribute('title', 'The width that each example has by itself');
   group.setAttribute('role', 'group');
-  group.setAttribute('aria-label', 'Width in pixels');
+  group.setAttribute('aria-label', 'Box width in pixels');
   showPicked();
 
   return group;

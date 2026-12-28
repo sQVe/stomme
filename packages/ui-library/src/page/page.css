@@ -1,12 +1,13 @@
 /*
- * The page borrows the text, colors, and background of the project, and draws its own lines in a
- * shade of the text. So it fits any theme and needs no token.
+ * The page borrows the text, colors, and background of the project, and draws its own lines and
+ * grays in shades of the text. So it fits any theme and needs no token.
  */
 .library-page {
   --library-line: color-mix(in srgb, currentcolor 16%, transparent);
   --library-quiet: color-mix(in srgb, currentcolor 78%, transparent);
-  --library-hover: color-mix(in srgb, currentcolor 7%, transparent);
-  --library-picked: color-mix(in srgb, currentcolor 13%, transparent);
+  --library-side: color-mix(in srgb, currentcolor 6%, transparent);
+  --library-hover: color-mix(in srgb, currentcolor 8%, transparent);
+  --library-picked: color-mix(in srgb, currentcolor 15%, transparent);
 
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
@@ -31,6 +32,7 @@
   height: 100vh;
   padding: 12px;
   overflow-y: auto;
+  background: var(--library-side);
   border-right: 1px solid var(--library-line);
 }
 
@@ -50,7 +52,7 @@
 .library-item {
   display: block;
   padding: 5px 8px;
-  color: inherit;
+  color: color-mix(in srgb, currentcolor 86%, transparent);
   text-decoration: none;
   border-radius: 4px;
 }
@@ -60,6 +62,8 @@
 }
 
 .library-item[aria-current] {
+  font-weight: 600;
+  color: inherit;
   background: var(--library-picked);
 }
 

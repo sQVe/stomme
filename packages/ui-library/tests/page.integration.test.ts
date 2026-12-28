@@ -136,10 +136,10 @@ describe('the page', () => {
       const widthOfBox = () => page.locator('.library-box').evaluate((box) => box.clientWidth);
 
       yield* Effect.promise(async () => {
-        const widths = page.getByRole('group', { name: 'Width in pixels' });
+        const widths = page.getByRole('group', { name: 'Box width in pixels' });
 
         expect(await widths.getByRole('button').allTextContents()).toStrictEqual([
-          'Usual',
+          'Default',
           '240',
           '320',
           '480',
@@ -158,7 +158,7 @@ describe('the page', () => {
         await page.locator('#library[data-library]').waitFor();
         expect(await widthOfBox()).toBe(240);
 
-        await widths.getByRole('button', { name: 'Usual' }).click();
+        await widths.getByRole('button', { name: 'Default' }).click();
         expect(await widthOfBox()).toBe(usual);
         expect(page.url()).not.toContain('width');
       });
@@ -175,7 +175,7 @@ describe('the page', () => {
 
         const asked = page.waitForRequest('**/__open-in-editor?*');
 
-        await page.getByRole('button', { name: 'kit/card.cases.ts' }).click();
+        await page.getByRole('button', { name: 'Edit kit/card.cases.ts' }).click();
 
         const address = new URL((await asked).url());
 
