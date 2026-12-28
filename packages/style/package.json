@@ -91,5 +91,5 @@
     "bun": ">=1.4.2",
     "node": ">=24.21.0"
   },
-  "packageManager": "pnpm@12.3.4"
+  "packageManager": "pnpm@12.30.1"
 }

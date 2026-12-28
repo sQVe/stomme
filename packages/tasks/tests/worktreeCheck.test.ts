@@ -40,9 +40,9 @@ it.effect('the T3 setup installs only tools selected by the repository config', 
       `case "$*" in
   'trust mise.toml') exit 0 ;;
   'config get --file mise.toml tools')
-    printf '%s\\n' 'pnpm = "12.3.4"' '"aqua:koalaman/shellcheck" = "0.9.0"' ;;
-  'install --locked pnpm@12.3.4 aqua:koalaman/shellcheck@0.9.0') exit 0 ;;
-  'which --tool pnpm@12.3.4 pnpm'|'which pnpm') printf '/pinned/pnpm\\n' ;;
+    printf '%s\\n' 'pnpm = "12.30.1"' '"aqua:koalaman/shellcheck" = "0.9.0"' ;;
+  'install --locked pnpm@12.30.1 aqua:koalaman/shellcheck@0.9.0') exit 0 ;;
+  'which --tool pnpm@12.30.1 pnpm'|'which pnpm') printf '/pinned/pnpm\\n' ;;
   'which --tool aqua:koalaman/shellcheck@0.9.0 shellcheck'|'which shellcheck')
     printf '/pinned/shellcheck\\n' ;;
   'exec -- pnpm install --frozen-lockfile') printf 'workspace installed\\n' ;;
@@ -72,8 +72,8 @@ it.effect.each(['Check', 'Format'])(
 
       const mise = yield* fakeTool(
         `case "$*" in
-  'config get --file mise.toml tools') printf '%s\\n' 'pnpm = "12.3.4"' ;;
-  'install --locked --dry-run-code pnpm@12.3.4') exit 27 ;;
+  'config get --file mise.toml tools') printf '%s\\n' 'pnpm = "12.30.1"' ;;
+  'install --locked --dry-run-code pnpm@12.30.1') exit 27 ;;
   *) exit 25 ;;
 esac`,
         'mise',
