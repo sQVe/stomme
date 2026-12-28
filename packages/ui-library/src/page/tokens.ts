@@ -10,27 +10,64 @@ export interface TokenGroup {
   readonly tokens: readonly Token[];
 }
 
-const customProperty =
-  /(?<=(?:^|[{;}]|\*\/)\s*)(?<name>--[\w-]+)\s*:(?:\/\*(?:(?!\*\/).)*\*\/(?=\s*[^\s;}])|(?!\/\*)[^;}])+;?(?:[ \t]*\/\*\s*(?<use>[^*]*?)\s*\*\/)?/gmsu;
+/** Stands where a comment was. No style sheet can hold this character. */
+const commentMark = '\0';
 
-const comment = /\/\*.*?\*\//gsu;
-/** A comment may also name a token in its words, and then it stays. */
-const heldToken = /^\/\*(?:.*[{;}\n])?\s*--[\w-]+\s*:/su;
+/** Whether a comment holds a token that someone turned off, and not words about one. */
+const isTurnedOff = (comment: string) => /(?:^|[{;}])\s*--[\w-]+\s*:/u.test(comment);
+
+const useIn = (comment = '') => (isTurnedOff(comment) ? '' : comment.trim());
+
+/** The sheet with a mark for each comment, and the comments in order. */
+const withoutComments = (sheet: string) => {
+  const parts = sheet.split('*/').map((part) => {
+    const start = part.indexOf('/*');
+
+    return start === -1
+      ? { code: part, comments: [] }
+      : { code: `${part.slice(0, start)}${commentMark}`, comments: [part.slice(start + 2)] };
+  });
+
+  return {
+    code: parts.map(({ code }) => code).join(''),
+    comments: parts.flatMap(({ comments }) => comments),
+  };
+};
+
+const tokensOf = (sheet: string): readonly Token[] => {
+  const { code, comments } = withoutComments(sheet);
+  const statements = code.split(/(?<=[{;}])/u);
+  const tokens: Token[] = [];
+  let seen = 0;
+
+  for (const [index, statement] of statements.entries()) {
+    const marks = statement.split(commentMark).length - 1;
+    const text = statement.replaceAll(commentMark, ' ');
+    const name = /^\s*(?<name>--[\w-]+)\s*:/u.exec(text)?.groups?.['name'];
+
+    seen += marks;
+
+    if (name !== undefined) {
+      const isInside = /\0\s*[;}]?$/u.test(statement);
+      const isAfter = statement.endsWith(';') && /^[ \t]*\0/u.test(statements[index + 1] ?? '');
+      const beside = isAfter ? comments[seen] : undefined;
+      const inside = isInside ? comments[seen - 1] : undefined;
+
+      tokens.push({ name, use: useIn(beside ?? inside) });
+    }
+  }
+
+  return tokens;
+};
 
 /** Read from the style sheets themselves, so the page cannot show an old name or an old use. */
 export const tokensIn = (sheets: readonly string[]): readonly Token[] => {
   const found = new Map<string, Token>();
 
-  for (const sheet of sheets) {
-    const live = sheet.replaceAll(comment, (text) => (heldToken.test(text) ? '' : text));
-
-    for (const { groups } of live.matchAll(customProperty)) {
-      const { name = '', use = '' } = groups ?? {};
-
-      // Another theme gives the same token another value further down.
-      if (!found.has(name)) {
-        found.set(name, { name, use });
-      }
+  for (const token of sheets.flatMap(tokensOf)) {
+    // Another theme gives the same token another value further down.
+    if (!found.has(token.name)) {
+      found.set(token.name, token);
     }
   }
 

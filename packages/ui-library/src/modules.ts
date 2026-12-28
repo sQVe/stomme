@@ -23,7 +23,19 @@ export const packageName = '@sqve/stomme-ui-library';
 
 const fromRoot = (path: string) => `/${path.replace(/^\.?\//u, '')}`;
 
-const textOf = (value: unknown) => JSON.stringify(value);
+const escapes: Readonly<Record<string, string>> = {
+  '<': String.raw`\u003c`,
+  '>': String.raw`\u003e`,
+  '\u2028': String.raw`\u2028`,
+  '\u2029': String.raw`\u2029`,
+};
+
+/** As source code, without a character that could end a script or a line around it. */
+const textOf = (value: unknown) =>
+  JSON.stringify(value).replaceAll(
+    /[<>\u2028\u2029]/gu,
+    (character) => escapes[character] ?? character,
+  );
 
 export const globsOf = ({ examples }: UiLibraryOptions): readonly string[] =>
   Object.values(examples).flat().map(fromRoot);

@@ -50,6 +50,15 @@ describe('tokensIn, for a sheet on one line', () => {
   });
 });
 
+describe('tokensIn, for a sheet that no one closed', () => {
+  it('reads a long run of open comments at once', () => {
+    const start = performance.now();
+
+    expect(tokensIn(['/*a'.repeat(200_000), `/*${'\n'.repeat(200_000)}`])).toStrictEqual([]);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+});
+
 describe('tokenGroups', () => {
   it('gives each kind a page, leaves out empty ones, and puts unknown kinds last', () => {
     const groups = tokenGroups(tokensIn([sheet])).map(({ name, tokens }) => [name, tokens.length]);

@@ -32,6 +32,7 @@ describe('pageModule', () => {
   it('needs only a title and examples', () => {
     const module = pageModule(options);
 
+    expect(module).toContain(String.raw`title: "Salt & \u003cPepper\u003e"`);
     expect(module).toContain('tokenSheets: []');
     expect(module).toContain('setUp: async () => {  }');
   });
