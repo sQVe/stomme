@@ -103,6 +103,10 @@ body {
   width: 200px;
 }
 
+.wide {
+  width: 300px;
+}
+
 .odd {
   font: 700 15px/20px serif;
 }

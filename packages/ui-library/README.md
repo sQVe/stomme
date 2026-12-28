@@ -88,20 +88,30 @@ export const examples: readonly Example[] = [
 | `examplesOf(component)`        | `/effect-ui` | An Effect UI component.            | Its props, the text, and at least one locator.                 |
 | `builtExamplesOf(name)`        | The package  | Code that builds DOM nodes itself. | The text and a function that returns `{ element, close }`.     |
 
-Each locator must match one element, or the example fails. Two more fields fit any example:
+Each locator must match one element, or the example fails. Three more fields fit any example:
 
 ```ts
 {
   ...example('standard', false, 'Press the button to open the list.', draw),
   // The width of its box: 'narrow', 'wide' or 'full'.
   width: 'wide',
+  // More widths that it must fit, in pixels.
+  widths: [280, 420],
   // How a person opens a part that starts closed. The text is a Playwright selector.
   opens: { click: 'role=button[name="Show"]' },
 }
 ```
 
-Use `opens: { rightClick: … }` for a menu that a right-click opens. The part must be a `<dialog>`, a
-popover, or an element with the role `dialog`, `menu`, or `listbox`. The check finds no other.
+`opens` also takes `rightClick`, `hover` and `focus` in place of `click`, such as
+`{ hover: 'button' }` for a tooltip. The part must be a `<dialog>`, a popover, or an element with
+the role `dialog`, `menu`, `listbox`, or `tooltip`. The commands find no other.
+
+At a width from `widths`, the box around the example is exactly that wide. The window is not, so a
+container query answers to it and a media query does not. The check looks there for cut text, parts
+outside the box and console errors, in the first theme only.
+
+The page has a switch for the width of every box, and a button that copies the path of the file with
+the examples.
 
 ## Check the examples
 
@@ -115,7 +125,7 @@ example:
 - does not draw, shows nothing, or misses what one of its locators must find
 - writes an error to the console
 - has an accessibility fault that axe finds, also inside the part that `opens` opens
-- cuts text without dots, or draws outside its box
+- cuts text without dots, or draws outside its box, also at each width in its `widths`
 
 With `--text-styles`, each text must also use a `--text-` token from the `tokens` sheets. A token
 with a whole `font` value sets the size, line height, weight, slant, and family. A token with only a
@@ -130,8 +140,9 @@ pnpm exec stomme-ui-library pictures ../base report.html
 ```
 
 The command draws every example here and in another checkout, such as one of the target branch. It
-writes a page with the ones that look different, and prints a summary in Markdown. Differences never
-fail the command. Both checkouts need their packages installed.
+also draws the example with its part from `opens` open, and at each of its `widths`. It writes a
+page with the ones that look different, and prints a summary in Markdown. Differences never fail the
+command. Both checkouts need their packages installed.
 
 This GitHub Actions job runs it on a pull request. Pin each action as your project does:
 
@@ -193,4 +204,4 @@ const page = yield * open({ component: 'Menu' }, { colorScheme: 'dark' });
 ## For agents
 
 `/ui-library/list.json` on the development server lists each example with its component, group,
-text, address, and the components it uses.
+text, address, file, and the components it uses.

@@ -15,6 +15,7 @@ const entry = (component: string, marks?: readonly string[]): Entry => {
   return {
     component,
     group: 'Pieces',
+    file: 'button.cases.ts',
     example: marks === undefined ? example : { ...example, marks: () => Effect.succeed(marks) },
   };
 };

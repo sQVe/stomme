@@ -17,8 +17,12 @@ import type {
   LibraryServer,
   PageNotReady,
 } from './library.ts';
+import { openedPart, openingsOn, openPart } from './opening.ts';
+import type { Opening } from './opening.ts';
 import { readContents, visitComponents } from './visit.ts';
 import type { Theme, Visit } from './visit.ts';
+import { fitsOn } from './widths.ts';
+import type { Fit } from './widths.ts';
 
 export interface CheckReport {
   readonly components: number;
@@ -36,21 +40,9 @@ interface Watched {
   readonly errors: readonly string[];
 }
 
-interface Opening {
-  readonly example: string;
-  readonly selector: string;
-  readonly button: 'left' | 'right';
-}
-
 declare global {
   const axe: typeof axeCore;
 }
-
-const overlays = ['dialog[open]', '[role="dialog"]', '[role="menu"]', '[role="listbox"]'];
-const overlay = [...overlays, ':popover-open'].map((one) => `${one}:visible`).join(', ');
-const openedMark = 'data-library-opened';
-// Long, because a busy machine draws slowly. Only an example that fails waits this long.
-const timeToOpen = 5000;
 
 const watch = (page: Page): Watched => {
   const errors: string[] = [];
@@ -89,35 +81,6 @@ const accessibilityFaults = Effect.fn('accessibilityFaults')(function* (
   return yield* ask(page, () => page.evaluate(runAxe, { within, rules }));
 });
 
-/** Runs in the page. */
-const readOpenings = (rows: readonly Element[]): readonly Opening[] =>
-  rows.map((row) => ({
-    example: row.getAttribute('data-example') ?? '',
-    selector: row.getAttribute('data-opens') ?? '',
-    button: row.getAttribute('data-button') === 'right' ? 'right' : 'left',
-  }));
-
-const openingsOn = (page: Page): Effect.Effect<readonly Opening[], PageNotReady> =>
-  ask(page, () => page.locator('.library-row[data-opens]').evaluateAll(readOpenings));
-
-/** Marks what opened, or returns what Playwright says when nothing did. */
-const openPart = (page: Page, { selector, button }: Opening): Effect.Effect<string | undefined> =>
-  Effect.tryPromise(async () => {
-    const before = await page.locator(overlay).count();
-
-    await page.locator('.library-box').locator(selector).click({ button, timeout: timeToOpen });
-    await page.locator(overlay).nth(before).waitFor({ timeout: timeToOpen });
-
-    await page.locator(overlay).evaluateAll((opened, mark) => {
-      for (const part of opened) {
-        part.setAttribute(mark, '');
-      }
-    }, openedMark);
-  }).pipe(
-    Effect.as(undefined),
-    Effect.catch(({ cause }) => Effect.succeed(firstLine(cause))),
-  );
-
 const openedFaults = Effect.fn('openedFaults')(function* (
   { page, errors }: Watched,
   opening: Opening,
@@ -126,22 +89,25 @@ const openedFaults = Effect.fn('openedFaults')(function* (
   const problem = yield* openPart(page, opening);
 
   if (problem !== undefined) {
-    const why = `opened no dialog, menu, listbox or popover. ${problem}`;
+    const why = `opened no dialog, menu, listbox, tooltip or popover. ${problem}`;
 
     return [`${opening.example}: its \`opens\` ${why}`, ...errors];
   }
 
-  const opened = `[${openedMark}]`;
-  const layout = yield* layoutFaults(page, opened, rules);
-  const accessibility = yield* accessibilityFaults(page, opened, rules.skippedAxeRules);
+  const layout = yield* layoutFaults(page, openedPart, rules);
+  const accessibility = yield* accessibilityFaults(page, openedPart, rules.skippedAxeRules);
 
   return [...layout.map((fault) => `Opened ${fault}`), ...accessibility, ...errors];
 });
 
+/** What the examples say about their own failure. */
+const problemsOn = (page: Page) =>
+  ask(page, () => page.locator('.library-problem').allTextContents());
+
 const checkComponent = Effect.fn('checkComponent')(function* (
   server: LibraryServer,
   rules: CheckRules,
-  { context, component, theme }: Visit,
+  { context, component, theme, isFirstTheme }: Visit,
 ) {
   const open = Effect.fnUntraced(function* (shown: LibraryPage) {
     const watched = watch(yield* newPage(context));
@@ -155,18 +121,18 @@ const checkComponent = Effect.fn('checkComponent')(function* (
     const { page, errors } = yield* open({ component });
 
     const box = '.library-box';
-    const shown = page.locator('.library-problem');
-    const problems = yield* ask(page, () => shown.allTextContents());
+    const problems = yield* problemsOn(page);
     const layout = yield* layoutFaults(page, box, rules);
     const accessibility = yield* accessibilityFaults(page, box, rules.skippedAxeRules);
 
     return {
       openings: yield* openingsOn(page),
+      fits: isFirstTheme ? yield* fitsOn(page) : [],
       faults: [...problems, ...layout, ...accessibility, ...errors],
     };
   }).pipe(Effect.scoped);
 
-  const { faults, openings } = yield* look;
+  const { faults, openings, fits } = yield* look;
 
   // Each on a page of its own, because an open dialog covers the other examples.
   const lookInside = Effect.fnUntraced(function* (opening: Opening) {
@@ -177,8 +143,20 @@ const checkComponent = Effect.fn('checkComponent')(function* (
 
   const inside = yield* Effect.forEach(openings, lookInside);
 
+  // Alone on a page, so another example cannot fail at a width that it does not name.
+  const lookAt = Effect.fnUntraced(function* (fit: Fit) {
+    const { page, errors } = yield* open({ example: fit.example, width: fit.width });
+    const problems = yield* problemsOn(page);
+    const layout = yield* layoutFaults(page, '.library-box', rules);
+    const fresh = [...problems, ...layout, ...errors].filter((fault) => !faults.includes(fault));
+
+    return fresh.map((fault) => `${fit.width} pixels wide: ${fault}`);
+  }, Effect.scoped);
+
+  const narrow = yield* Effect.forEach(fits, lookAt);
+
   // An opened part can hold another, such as a menu in a popover.
-  return [...new Set([...faults, ...inside.flat()])].map(
+  return [...new Set([...faults, ...inside.flat(), ...narrow.flat()])].map(
     (fault) => `${component}, ${theme}: ${fault}`,
   );
 });

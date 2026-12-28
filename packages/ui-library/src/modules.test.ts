@@ -30,7 +30,7 @@ describe('entriesModule', () => {
 
 describe('pageModule', () => {
   it('needs only a title and examples', () => {
-    const module = pageModule(options);
+    const module = pageModule(options, '/project');
 
     expect(module).toContain(String.raw`title: "Salt & \u003cPepper\u003e"`);
     expect(module).toContain('tokenSheets: []');
@@ -38,7 +38,10 @@ describe('pageModule', () => {
   });
 
   it('applies the token sheets before the others, each once', () => {
-    const module = pageModule({ ...options, styles: ['a.css', 't.css'], tokens: ['t.css'] });
+    const module = pageModule(
+      { ...options, styles: ['a.css', 't.css'], tokens: ['t.css'] },
+      '/project',
+    );
 
     expect(module.match(/^import "\/.*$/gmu)).toStrictEqual([
       'import "/t.css";',

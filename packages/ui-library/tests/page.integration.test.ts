@@ -34,6 +34,7 @@ describe('the page', () => {
           'Dialog',
           'Field',
           'Menu',
+          'Tip',
           'No part',
         ]);
 
@@ -128,6 +129,76 @@ describe('the page', () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  it.effect('gives every example the width that a person picks, and keeps it in the address', () =>
+    Effect.gen(function* () {
+      const { open } = yield* openGood;
+      const page = yield* open({ component: 'Card' });
+      const widthOfBox = () => page.locator('.library-box').evaluate((box) => box.clientWidth);
+
+      yield* Effect.promise(async () => {
+        const widths = page.getByRole('group', { name: 'Box width in pixels' });
+
+        expect(await widths.getByRole('button').allTextContents()).toStrictEqual([
+          'Default',
+          '240',
+          '320',
+          '480',
+          '768',
+        ]);
+
+        const usual = await widthOfBox();
+
+        await page.getByRole('button', { name: 'Finish' }).click();
+        await widths.getByRole('button', { name: '240' }).click();
+        expect(await widthOfBox()).toBe(240);
+        expect(page.url()).toContain('component=Card&width=240');
+        expect(await page.getByText('Done.').count()).toBe(1);
+
+        await page.reload();
+        await page.locator('#library[data-library]').waitFor();
+        expect(await widthOfBox()).toBe(240);
+
+        await widths.getByRole('button', { name: 'Default' }).click();
+        expect(await widthOfBox()).toBe(usual);
+        expect(page.url()).not.toContain('width');
+
+        await page.goto(`${page.url()}&width=320.0`);
+        await widths.getByRole('button', { name: '320', pressed: true }).waitFor();
+        const half = page.url().replace('320.0', '320.5');
+
+        await page.goto(half);
+        await widths.getByRole('button', { name: 'Default', pressed: true }).waitFor();
+        expect(await widthOfBox()).toBe(usual);
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('copies the path of the file, and shows it when it cannot', () =>
+    Effect.gen(function* () {
+      const { root, open } = yield* openGood;
+      const card = { component: 'Card' };
+      const permissions = ['clipboard-read', 'clipboard-write'];
+      const page = yield* open(card, { permissions });
+      const path = join(root, 'kit/card.cases.ts');
+
+      yield* Effect.promise(async () => {
+        await page.getByRole('button', { name: 'Copy path: kit/card.cases.ts' }).click();
+        await page.getByRole('button', { name: 'Copied: kit/card.cases.ts' }).waitFor();
+
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(path);
+
+        await page.getByRole('button', { name: 'Copy path: kit/card.cases.ts' }).waitFor();
+
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, 'clipboard', { value: undefined });
+        });
+
+        await page.getByRole('button', { name: 'Copy path: kit/card.cases.ts' }).click();
+        await page.getByRole('button', { name: path }).waitFor();
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect('shows each token with its value in the theme and its use', () =>
     Effect.gen(function* () {
       const { open } = yield* openGood;
@@ -165,7 +236,7 @@ describe('list.json', () => {
       const reply = yield* Effect.promise(() => page.request.get(`${address}list.json`));
       const list: unknown = yield* Effect.promise(() => reply.json());
 
-      expect(list).toHaveLength(7);
+      expect(list).toHaveLength(9);
 
       expect(list).toContainEqual({
         name: 'Card/standard',
@@ -174,6 +245,7 @@ describe('list.json', () => {
         shows: 'A title, a line of text and a button.',
         uses: ['Button'],
         usedIn: [],
+        file: 'kit/card.cases.ts',
         address: '/ui-library/?example=Card%2Fstandard',
       });
     }).pipe(Effect.provide(NodeServices.layer)),

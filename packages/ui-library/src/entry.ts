@@ -8,20 +8,27 @@ export interface Entry {
   readonly component: string;
   /** The heading above the component in the menu. */
   readonly group: string;
+  /** Where the example is written, from the Vite root, such as `src/kit/button.cases.ts`. */
+  readonly file: string;
 }
 
 /** The loaded `*.cases.ts` files of each group, by path. */
 export type LoadedGroups = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 
-const selectors = ['click', 'rightClick'].map((way) => Schema.Struct({ [way]: Schema.String }));
+const selectors = ['click', 'rightClick', 'hover', 'focus'].map((way) =>
+  Schema.Struct({ [way]: Schema.String }),
+);
 
 /** Nothing outside a function can tell what it takes and returns. */
 const isFunction = (value: unknown): value is Example['mount'] => typeof value === 'function';
+
+const pixels = Schema.Finite.check(Schema.isInt(), Schema.isGreaterThan(0));
 
 const exampleSchema = Schema.Struct({
   name: Schema.String,
   shows: Schema.String,
   width: Schema.optional(Schema.Literals(['narrow', 'wide', 'full'])),
+  widths: Schema.optional(Schema.Array(pixels)),
   opens: Schema.optional(Schema.Union(selectors)),
   mount: Schema.declare(isFunction, { expected: 'a function' }),
   check: Schema.optional(Schema.declare(Effect.isEffect, { expected: 'an Effect' })),
@@ -32,6 +39,7 @@ const entrySchema = Schema.Struct({
   example: exampleSchema,
   component: Schema.String,
   group: Schema.String,
+  file: Schema.String,
 });
 
 const isExamples: (value: unknown) => boolean = Schema.is(Schema.Array(exampleSchema));
@@ -88,13 +96,15 @@ const checkNames = (entries: readonly Entry[]) => {
 /** The examples of every group, with the components of a group in order of name. */
 export const entriesOf = (groups: LoadedGroups): readonly Entry[] => {
   const entries = Object.entries(groups).flatMap(([group, files]) => {
-    const examples = Object.entries(files).flatMap(([path, file]) => examplesIn(path, file));
+    const examples = Object.entries(files).flatMap(([path, file]) =>
+      examplesIn(path, file).map((example) => ({ example, file: path.replace(/^\//u, '') })),
+    );
 
     return examples
-      .map((example): Entry => {
+      .map(({ example, file }): Entry => {
         const [component = example.name] = example.name.split('/');
 
-        return { example, component, group };
+        return { example, component, group, file };
       })
       .toSorted((first, second) => first.component.localeCompare(second.component));
   });

@@ -57,6 +57,19 @@ body {
   border: 1px solid var(--color-line);
 }
 
+.tip {
+  padding: 4px 8px;
+  margin: 8px 0 0;
+  color: var(--color-paper);
+  background: var(--color-ink);
+  border-radius: 4px;
+  transition: opacity 300ms;
+}
+
+.tip[data-open='no'] {
+  opacity: 0;
+}
+
 .hidden-text {
   position: absolute;
   width: 1px;

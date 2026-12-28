@@ -16,85 +16,94 @@ const pageId = 'virtual:stomme-ui-library/page';
 const movedTemporarily = 302;
 
 /** Serves the library at `/ui-library/` on the development server. A build never holds it. */
-export const uiLibrary = (options: UiLibraryOptions): Plugin<{ options: UiLibraryOptions }> => ({
-  name: pluginName,
-  apply: 'serve',
-  enforce: 'pre',
-  api: { options },
-  config: ({ optimizeDeps }) => {
-    // Vite looks for packages in every HTML file until someone names the files. It must also look in
-    // the examples: a package that it finds late reloads the page in the middle of a check.
-    const usual = optimizeDeps?.entries === undefined ? ['**/*.html'] : [];
-    const setup = options.setup === undefined ? [] : [options.setup];
-    const examples = globsOf(options).map((glob) => glob.slice(1));
+export const uiLibrary = (options: UiLibraryOptions): Plugin<{ options: UiLibraryOptions }> => {
+  let root = '';
 
-    return {
-      optimizeDeps: {
-        entries: [...usual, ...examples, ...setup],
-        include: [packageName, `${packageName}/page`],
-      },
-    };
-  },
-  resolveId: (id) => (id === entriesId || id === pageId ? `\0${id}` : undefined),
-  load: (id) => {
-    if (id === `\0${entriesId}`) {
-      return entriesModule(options);
-    }
+  return {
+    name: pluginName,
+    apply: 'serve',
+    enforce: 'pre',
+    api: { options },
+    config: ({ optimizeDeps }) => {
+      // Vite looks for packages in every HTML file until someone names the files. It must also look in
+      // the examples: a package that it finds late reloads the page in the middle of a check.
+      const usual = optimizeDeps?.entries === undefined ? ['**/*.html'] : [];
+      const setup = options.setup === undefined ? [] : [options.setup];
+      const examples = globsOf(options).map((glob) => glob.slice(1));
 
-    return id === `\0${pageId}` ? pageModule(options) : undefined;
-  },
-  configureServer: (server) => {
-    const runtime = ManagedRuntime.make(Layer.empty);
-
-    server.httpServer?.once('close', () => {
-      runtime.dispose().catch(() => undefined);
-    });
-
-    const address = `${server.config.base}${libraryPath}`;
-
-    server.middlewares.use((request, response, next) => {
-      const { url = '' } = request;
-      const [path = '', query] = url.split('?', 2);
-      const search = query === undefined ? '' : `?${query}`;
-
-      if (`${path}/` === address) {
-        response.writeHead(movedTemporarily, { Location: `${address}${search}` }).end();
-
-        return;
+      return {
+        optimizeDeps: {
+          entries: [...usual, ...examples, ...setup],
+          include: [packageName, `${packageName}/page`],
+        },
+      };
+    },
+    configResolved: (config) => {
+      ({ root } = config);
+    },
+    resolveId: (id) => (id === entriesId || id === pageId ? `\0${id}` : undefined),
+    load: (id) => {
+      if (id === `\0${entriesId}`) {
+        return entriesModule(options);
       }
 
-      const send = (type: string, text: string) => {
-        response.setHeader('Content-Type', type);
-        response.setHeader('Cache-Control', 'no-cache');
-        response.end(text);
-      };
+      return id === `\0${pageId}` ? pageModule(options, root) : undefined;
+    },
+    configureServer: (server) => {
+      const runtime = ManagedRuntime.make(Layer.empty);
 
-      const sendPage = async () => {
-        // Vite adds its base to the address.
-        const html = pageHtml(options, `/@id/${pageId}`);
+      server.httpServer?.once('close', () => {
+        runtime.dispose().catch(() => undefined);
+      });
 
-        send('text/html', await server.transformIndexHtml(url, html));
-      };
+      const address = `${server.config.base}${libraryPath}`;
 
-      const sendList = async () => {
-        const { entries } = await server.ssrLoadModule(entriesId);
+      server.middlewares.use((request, response, next) => {
+        const { url = '' } = request;
+        const [path = '', query] = url.split('?', 2);
+        const search = query === undefined ? '' : `?${query}`;
 
-        if (!isEntries(entries)) {
-          throw new TypeError(`${entriesId} has no list of examples.`);
+        if (`${path}/` === address) {
+          response.writeHead(movedTemporarily, { Location: `${address}${search}` }).end();
+
+          return;
         }
 
-        const list = await runtime.runPromise(listExamples(entries, options.marks ?? [], address));
+        const send = (type: string, text: string) => {
+          response.setHeader('Content-Type', type);
+          response.setHeader('Cache-Control', 'no-cache');
+          response.end(text);
+        };
 
-        send('application/json', JSON.stringify(list, null, 2));
-      };
+        const sendPage = async () => {
+          // Vite adds its base to the address.
+          const html = pageHtml(options, `/@id/${pageId}`);
 
-      if (path === address) {
-        sendPage().catch(next);
-      } else if (path === `${address}list.json`) {
-        sendList().catch(next);
-      } else {
-        next();
-      }
-    });
-  },
-});
+          send('text/html', await server.transformIndexHtml(url, html));
+        };
+
+        const sendList = async () => {
+          const { entries } = await server.ssrLoadModule(entriesId);
+
+          if (!isEntries(entries)) {
+            throw new TypeError(`${entriesId} has no list of examples.`);
+          }
+
+          const list = await runtime.runPromise(
+            listExamples(entries, options.marks ?? [], address),
+          );
+
+          send('application/json', JSON.stringify(list, null, 2));
+        };
+
+        if (path === address) {
+          sendPage().catch(next);
+        } else if (path === `${address}list.json`) {
+          sendList().catch(next);
+        } else {
+          next();
+        }
+      });
+    },
+  };
+};

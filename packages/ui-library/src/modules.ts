@@ -59,13 +59,10 @@ export const entriesModule = ({ examples }: UiLibraryOptions): string => {
 };
 
 /** The module that the page starts with. */
-export const pageModule = ({
-  title,
-  styles = [],
-  tokens = [],
-  setup,
-  marks = [],
-}: UiLibraryOptions): string => {
+export const pageModule = (
+  { title, styles = [], tokens = [], setup, marks = [] }: UiLibraryOptions,
+  root: string,
+): string => {
   // The tokens first, so a sheet of the project can still change them.
   const paths = [...new Set([...tokens, ...styles])];
   const sheets = paths.map((path) => `import ${textOf(fromRoot(path))};`);
@@ -87,6 +84,7 @@ export const pageModule = ({
     'startLibrary({',
     `  title: ${textOf(title)},`,
     `  marks: ${textOf(marks)},`,
+    `  root: ${textOf(root)},`,
     `  tokenSheets: [${names.join(', ')}],`,
     `  setUp: async () => { ${prepare === '' ? '' : `await ${prepare};`} },`,
     `  load: async () => (await import(${textOf(`${packageName}/entries`)})).entries,`,

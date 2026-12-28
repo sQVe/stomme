@@ -201,12 +201,27 @@ const isHeldBack = (holder: Element | null, stage: Element, axis: Axis): boolean
   return getComputedStyle(holder)[axis] !== 'visible' || isHeldBack(holderOf(holder), stage, axis);
 };
 
+/** Under a width that someone picked, the box says how wide the example may be. */
+const edgeOf = (stage: Element) => {
+  const { left, right, top, bottom } = stage.getBoundingClientRect();
+  const box = stage.closest('.library[data-width]') && stage.querySelector('.library-box');
+
+  if (box === null) {
+    return { left, right, top, bottom };
+  }
+
+  const exact = box.getBoundingClientRect();
+
+  // Half a pixel can be left when the browser centers an example.
+  return { left: exact.left - 1, right: exact.right + 1, top, bottom };
+};
+
 const isOutside = (element: Element, stage: Element | null) => {
   if (stage === null) {
     return false;
   }
 
-  const edge = stage.getBoundingClientRect();
+  const edge = edgeOf(stage);
 
   const isBeyond = (box: DOMRect, holder: Element | null) => {
     const isBeside = box.left < edge.left || box.right > edge.right;

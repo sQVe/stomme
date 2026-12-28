@@ -43,5 +43,6 @@ export const examples: readonly Example[] = [
       HtmlLocator.role('button', { name: 'Finish' }),
     ),
     width: 'narrow',
+    widths: [240],
   },
 ];

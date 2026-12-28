@@ -14,11 +14,14 @@ const faults = [
   'Text/suffix: "Word" is cut without dots',
   'Text/fadesIn: "A late line that is cut" is cut without dots',
   'Text/shows: ',
+  'Text, light: 200 pixels wide: This example failed. Error: Too narrow to draw',
+  'Text, light: 200 pixels wide: Text/wide: "Wide" is outside the box',
   'Text/blank: shows nothing',
   'Text/odd: "Odd font" has no text style of the project',
   'Elements must meet minimum color contrast ratio thresholds: <p class="pale">',
   'Elements must meet minimum color contrast ratio thresholds: <div role="menuitem" class="pale">',
-  'Opening/nothing: its `opens` opened no dialog, menu, listbox or popover',
+  'Opening/nothing: its `opens` opened no dialog, menu, listbox, tooltip or popover',
+  'Opening/hover: its `opens` opened no dialog',
   'This example failed. Error: No data came',
   'It must show one element with role "button", name "Go", but shows 0.',
 ];
@@ -44,7 +47,7 @@ describe('check', () => {
 
         expect(result).toStrictEqual({
           exitCode: 0,
-          output: 'No faults in the examples of 6 components, in light and dark.\n',
+          output: 'No faults in the examples of 7 components, in light and dark.\n',
           problems: '',
         });
       }),
@@ -65,6 +68,8 @@ describe('check', () => {
       expect(problems).not.toContain('Text/small');
       expect(problems).not.toContain('Text/scrolls');
       expect(problems).not.toContain('Text/waits');
+      expect(problems).not.toContain('300 pixels wide');
+      expect(problems).not.toContain('Too narrow for me');
     }),
   );
 

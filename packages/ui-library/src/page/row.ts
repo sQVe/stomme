@@ -124,7 +124,7 @@ const pressed = (reset: HTMLButtonElement) =>
 /** One example: what it is, what a person must see, and the component itself. */
 export const rowOf = (entry: Entry, events: RowEvents): Row => {
   const { example, component, group } = entry;
-  const { name, shows, width = 'usual', opens } = example;
+  const { name, shows, width = 'usual', widths = [], opens } = example;
   const state = words(name.slice(component.length + 1));
   const reset = button('library-reset', 'Reset');
   const title = link(state, addressOf('example', name));
@@ -146,11 +146,16 @@ export const rowOf = (entry: Entry, events: RowEvents): Row => {
   element.dataset['group'] = group;
   element.setAttribute('aria-label', `${words(component)}, ${state}`);
 
-  if (opens !== undefined) {
-    const isClick = 'click' in opens;
+  if (widths.length > 0) {
+    element.dataset['widths'] = widths.join(' ');
+  }
 
-    element.dataset['opens'] = isClick ? opens.click : opens.rightClick;
-    element.dataset['button'] = isClick ? 'left' : 'right';
+  if (opens !== undefined) {
+    // It has one key: the way.
+    for (const [way, selector] of Object.entries(opens)) {
+      element.dataset['opens'] = selector;
+      element.dataset['way'] = way;
+    }
   }
 
   const show = mountInto(entry, stage, reset, events).pipe(

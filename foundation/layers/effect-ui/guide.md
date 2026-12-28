@@ -49,7 +49,8 @@ the folders in `02_composition/70_project-structure.ts`. Name folders and files 
 - `effect-ui-example`: In a project that installs `@sqve/stomme-ui-library`, keep a component's
   examples in a `*.cases.ts` file beside it.
   - Give each state that looks different one example, and say what a person must see in it.
-  - Set `opens` on an example whose menu or dialog starts closed, so the check looks inside.
+  - Set `opens` on an example whose menu, dialog or tooltip starts closed, so the check looks inside.
+  - Set `widths` on an example that must also fit narrow places, so the check draws it there.
   - After you change how a component looks or works, update its examples and run the project's UI
     library check. It finds faults such as cut text. It cannot tell whether the result looks good,
     so open the page and look.
