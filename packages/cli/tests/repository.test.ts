@@ -1,10 +1,11 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { NodeServices } from '@effect/platform-node';
 import { expect, it } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
 
+import manifest from '../package.json' with { type: 'json' };
 import { checkAdrs, hasAdrIndex } from '../src/adr/adr.ts';
 import { runCommand } from '../src/command.ts';
 import { directoryEntriesLayer } from '../src/init/directoryEntries.ts';
@@ -142,6 +143,18 @@ it.effect(
       }
     }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+// pnpm packs no ignore file unless `files` holds its exact path, and `stomme init` copies them.
+it('the package names every ignore file of the foundation', async () => {
+  const foundation = await readdir(join(repositoryRoot, 'foundation'), { recursive: true });
+  const ignoreFiles = foundation.filter((path) => /^\.\w+ignore$/u.test(basename(path)));
+
+  expect(ignoreFiles).not.toEqual([]);
+
+  expect(manifest.files).toEqual(
+    expect.arrayContaining(ignoreFiles.map((path) => `dist/foundation/${path}`)),
+  );
+});
 
 const permissionLine = /^\s+([a-z-]+): (read|write|none)$/u;
 
