@@ -22,11 +22,13 @@ const selectors = ['click', 'rightClick', 'hover', 'focus'].map((way) =>
 /** Nothing outside a function can tell what it takes and returns. */
 const isFunction = (value: unknown): value is Example['mount'] => typeof value === 'function';
 
+const pixels = Schema.Finite.check(Schema.isInt(), Schema.isGreaterThan(0));
+
 const exampleSchema = Schema.Struct({
   name: Schema.String,
   shows: Schema.String,
   width: Schema.optional(Schema.Literals(['narrow', 'wide', 'full'])),
-  widths: Schema.optional(Schema.Array(Schema.Finite)),
+  widths: Schema.optional(Schema.Array(pixels)),
   opens: Schema.optional(Schema.Union(selectors)),
   mount: Schema.declare(isFunction, { expected: 'a function' }),
   check: Schema.optional(Schema.declare(Effect.isEffect, { expected: 'an Effect' })),

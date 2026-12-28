@@ -20,6 +20,7 @@ describe('pictures', () => {
       const before = join(consumer, 'before');
       const buttonCases = join(before, 'kit/button.cases.ts');
       const dialogCases = join(before, 'kit/dialog.cases.ts');
+      const menuCases = join(before, 'kit/menu.cases.ts');
       const report = join(consumer, 'report/pictures.html');
 
       yield* Effect.promise(async () => {
@@ -41,6 +42,10 @@ describe('pictures', () => {
           .replace('Press the button to open', 'This caption is not part of');
 
         await writeFile(dialogCases, changed);
+
+        const menu = await readFile(menuCases, 'utf8');
+
+        await writeFile(menuCases, menu.replace("{ click: 'button' }", "{ click: 'nav' }"));
       });
 
       const { exitCode, output } = yield* runProgram(
@@ -50,7 +55,7 @@ describe('pictures', () => {
       );
 
       expect(exitCode).toBe(0);
-      expect(output).toContain('Examples that look different: 6.');
+      expect(output).toContain('Examples that look different: 8.');
       expect(output).toContain('- Button/commit: changed');
       expect(output).toContain('- Button/commit, dark: changed');
       expect(output).toContain('- NoPart/standard: new');
@@ -58,11 +63,13 @@ describe('pictures', () => {
       expect(output).toContain('- Dialog/standard, opened, dark: changed');
       expect(output).not.toContain('Dialog/standard: changed');
       expect(output).not.toContain('Card/standard');
+      expect(output).toContain('- Menu/standard, opened: new');
+      expect(output).toContain('In the other checkout, Menu/standard, opened: no picture.');
       expect(output).not.toContain('Tip/');
 
       const html = yield* Effect.promise(() => readFile(report, 'utf8'));
 
-      expect(html.match(/<img /gu)).toHaveLength(10);
+      expect(html.match(/<img /gu)).toHaveLength(12);
       // An opened dialog is smaller, so each picture holds its example too.
       expect(Math.min(...widthsIn(html))).toBe(560);
     }),

@@ -5,6 +5,10 @@ import { entriesOf } from './entry.ts';
 
 const example = (name: string) => ({ name, shows: 'Something', mount: () => Effect.void });
 
+const fileWithWidth = (width: number) => ({
+  '/menu.cases.ts': { examples: [{ ...example('Menu/standard'), widths: [width] }] },
+});
+
 describe('entriesOf', () => {
   it('orders the components of each group by name and keeps their states in order', () => {
     const entries = entriesOf({
@@ -41,6 +45,12 @@ describe('entriesOf', () => {
     expect(() => entriesOf({ Pieces: { '/menu.cases.ts': file } })).toThrow(
       /^\/menu\.cases\.ts holds an example that is not right\. .*\[1\]\["mount"\]/su,
     );
+  });
+
+  it('refuses a width that is no whole number of pixels', () => {
+    expect(entriesOf({ Pieces: fileWithWidth(280) })).toHaveLength(1);
+    expect(() => entriesOf({ Pieces: fileWithWidth(280.5) })).toThrow('["widths"]');
+    expect(() => entriesOf({ Pieces: fileWithWidth(0) })).toThrow('["widths"]');
   });
 
   it('refuses a name without a component and a state', () => {

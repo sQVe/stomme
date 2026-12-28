@@ -48,12 +48,14 @@ const makeRoom = Effect.fn('makeRoom')(function* (page: Page, room: number) {
   yield* ask(page, () => page.setViewportSize({ width, height }));
 });
 
-/** Runs in the page, and does not wait for a part that is gone. */
+/** Runs in the page, and leaves out a part that closed again, whether it is gone or only hidden. */
 const readBoxes = (elements: readonly Element[]) =>
-  elements.map((element) => {
+  elements.flatMap((element) => {
     const { x, y, width, height } = element.getBoundingClientRect();
 
-    return { x, y, width, height };
+    const isShown = element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+
+    return isShown ? [{ x, y, width, height }] : [];
   });
 
 /** The part of the window that holds the example and what opened, which may lie far from it. */
@@ -61,7 +63,6 @@ const areaOf = Effect.fn('areaOf')(function* (page: Page) {
   const shown = page.locator(`.library-stage, ${openedPart}`);
   const boxes = yield* ask(page, () => shown.evaluateAll(readBoxes));
 
-  // A tooltip may close again before its picture is taken.
   if (boxes.length < 2) {
     return undefined;
   }
@@ -239,5 +240,7 @@ export const compareLibraries = Effect.fn('compareLibraries')(function* (
   yield* files.makeDirectory(dirname(resolve(report)), { recursive: true });
   yield* files.writeFileString(report, pageOf(changes));
 
-  return summaryOf(changes, [...notes, ...second.notes]);
+  const unseen = [...first.notes.map((note) => `In the other checkout, ${note}`), ...second.notes];
+
+  return summaryOf(changes, [...notes, ...unseen]);
 }, Effect.scoped);
