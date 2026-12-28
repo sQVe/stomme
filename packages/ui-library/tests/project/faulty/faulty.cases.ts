@@ -77,6 +77,41 @@ const fixedInScroller = () => {
   return { element };
 };
 
+const hiddenOutside = () => {
+  const { element } = textOf('room', 'Shown')();
+
+  const { element: wrapper } = textOf('no-box', 'Fits')();
+
+  element.append(wrapper);
+
+  for (const className of ['hidden-far', 'clear-far']) {
+    const { element: tip } = textOf(className, 'Waits for the pointer')();
+
+    element.append(tip);
+  }
+
+  return { element };
+};
+
+const shownInHidden = () => {
+  const { element } = textOf('room', 'Held')();
+  const { element: hidden } = textOf('hidden-far', '')();
+
+  hidden.append(textOf('shows', 'Shown again')().element);
+  element.append(hidden);
+
+  return { element };
+};
+
+const longInNoBox = () => {
+  const { element } = textOf('runs-out', '')();
+  const { element: wrapper } = textOf('no-box', 'Without a box '.repeat(20))();
+
+  element.append(wrapper);
+
+  return { element };
+};
+
 const text = builtExamplesOf('Text');
 const opening = builtExamplesOf('Opening');
 const broken = builtExamplesOf('Broken');
@@ -90,6 +125,15 @@ export const examples: readonly Example[] = [
   text('escapes', 'It leaves the element that would cut it.', fixedInClipped),
   text('shape', 'A shape leaves too.', shapeInClipped),
   text('scrolls', 'A moved box places what is fixed in it.', fixedInScroller),
+  text('waits', 'What waits for the pointer is not outside.', hiddenOutside),
+  text('suffix', 'Its generated end is missing.', textOf('suffix', 'Word')),
+  text(
+    'fadesIn',
+    'It is clear until it fades in.',
+    textOf('cut fades-in', 'A late line that is cut'),
+  ),
+  text('shows', 'It shows inside a hidden part.', shownInHidden),
+  text('noBox', 'Its wrapper has no box.', longInNoBox),
   text('odd', 'Another font.', textOf('odd', 'Odd font')),
   text('small', 'A size of the project.', textOf('small', 'Small font')),
   text('pale', 'Too pale to read.', textOf('pale', 'Pale text')),

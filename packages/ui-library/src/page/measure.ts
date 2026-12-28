@@ -46,11 +46,33 @@ const hiding = new Set(['hidden', 'clip']);
 const mayHide = (element: Element) =>
   element.matches('input, textarea') || element.clientWidth <= 1 || element.clientHeight <= 1;
 
-const isCut = (element: Element) => {
-  if (mayHide(element)) {
-    return false;
-  }
+const ownTexts = ({ childNodes }: Element) =>
+  [...childNodes].filter(
+    ({ nodeType, textContent }) => nodeType === Node.TEXT_NODE && textContent?.trim() !== '',
+  );
 
+/** Text can run out of an element that has a width of its own. */
+const textBoxes = (element: Element) =>
+  ownTexts(element).map((text) => {
+    const range = document.createRange();
+
+    range.selectNodeContents(text);
+
+    return range.getBoundingClientRect();
+  });
+
+/** A tooltip that waits for the pointer can be hidden and still have a place. */
+const isShown = (element: Element): boolean => {
+  const { display, visibility } = getComputedStyle(element);
+  const { parentElement } = element;
+
+  // It has no box of its own, so the browser calls it hidden while its text shows.
+  return display === 'contents' && parentElement !== null
+    ? visibility === 'visible' && isShown(parentElement)
+    : element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+};
+
+const hasHiddenContent = (element: Element) => {
   const { overflowX, overflowY, textOverflow } = getComputedStyle(element);
   const { scrollWidth, clientWidth, scrollHeight, clientHeight } = element;
   const hidesBeside = hiding.has(overflowX) && textOverflow !== 'ellipsis';
@@ -60,10 +82,60 @@ const isCut = (element: Element) => {
   return isCutBeside || isCutBelow;
 };
 
-const ownTexts = ({ childNodes }: Element) =>
-  [...childNodes].filter(
-    ({ nodeType, textContent }) => nodeType === Node.TEXT_NODE && textContent?.trim() !== '',
-  );
+/** Parts that no person sees and that take no room, such as a tooltip that waits. */
+const waitingIn = (element: Element) =>
+  [...element.querySelectorAll<HTMLElement | SVGElement>('*')].filter((one) => {
+    const isPlaced = ['absolute', 'fixed'].includes(getComputedStyle(one).position);
+
+    // A part can show inside a hidden one.
+    return isPlaced && ![one, ...one.querySelectorAll('*')].some(isShown);
+  });
+
+/** What fades in or out is judged by how it ends. */
+const finishAnimations = () => {
+  for (const animation of document.getAnimations()) {
+    if (animation.effect?.getComputedTiming().endTime !== Infinity) {
+      animation.finish();
+    }
+  }
+};
+
+/** Measures without some parts, and puts them back before the browser draws. */
+const without = <Value>(parts: readonly (HTMLElement | SVGElement)[], measure: () => Value) => {
+  const styles = parts.map((part) => part.getAttribute('style'));
+
+  for (const part of parts) {
+    part.style.setProperty('display', 'none', 'important');
+  }
+
+  const measured = measure();
+
+  for (const [index, part] of parts.entries()) {
+    const style = styles[index] ?? null;
+
+    if (style === null) {
+      part.removeAttribute('style');
+    } else {
+      part.setAttribute('style', style);
+    }
+  }
+
+  // A part that comes back starts its animations again.
+  finishAnimations();
+
+  return measured;
+};
+
+const isCut = (element: Element) => {
+  if (mayHide(element) || !hasHiddenContent(element)) {
+    return false;
+  }
+
+  const waiting = waitingIn(element);
+
+  // A part that waits makes an element scroll too.
+  return waiting.length === 0 || without(waiting, () => hasHiddenContent(element));
+};
 
 const moving = new Set([
   'transform',
@@ -129,16 +201,6 @@ const isHeldBack = (holder: Element | null, stage: Element, axis: Axis): boolean
   return getComputedStyle(holder)[axis] !== 'visible' || isHeldBack(holderOf(holder), stage, axis);
 };
 
-/** Text can run out of an element that has a width of its own. */
-const textBoxes = (element: Element) =>
-  ownTexts(element).map((text) => {
-    const range = document.createRange();
-
-    range.selectNodeContents(text);
-
-    return range.getBoundingClientRect();
-  });
-
 const isOutside = (element: Element, stage: Element | null) => {
   if (stage === null) {
     return false;
@@ -192,8 +254,10 @@ const measureTokens = (names: readonly string[]): readonly MeasuredToken[] =>
     return { isWhole, isSize: CSS.supports('font-size', value), style };
   });
 
-const measureParts = (roots: string, marks: readonly string[]): readonly MeasuredPart[] =>
-  [...document.querySelectorAll<HTMLElement>(roots)].map((root) => {
+const measureParts = (roots: string, marks: readonly string[]): readonly MeasuredPart[] => {
+  finishAnimations();
+
+  return [...document.querySelectorAll<HTMLElement>(roots)].map((root) => {
     const row = root.closest<HTMLElement>('.library-row');
     const isBox = root.matches('.library-box');
     // What opens over the page may leave the stage.
@@ -206,8 +270,8 @@ const measureParts = (roots: string, marks: readonly string[]): readonly Measure
       text: element.textContent.trim(),
       tag: element.localName,
       style: styleOf(element),
-      isCut: isCut(element),
-      isOutside: isOutside(element, stage),
+      isCut: isShown(element) && isCut(element),
+      isOutside: isShown(element) && isOutside(element, stage),
       isSeen: isSeen(element),
       isMarked: marks.some((mark) => element.hasAttribute(mark)),
       hasOwnText: ownTexts(element).length > 0,
@@ -215,6 +279,7 @@ const measureParts = (roots: string, marks: readonly string[]): readonly Measure
 
     return { name: row?.dataset['example'] ?? '', elements };
   });
+};
 
 export const offerMeasures = (): void => {
   Object.assign(globalThis, { stommeUiLibrary: { measureParts, measureTokens } });

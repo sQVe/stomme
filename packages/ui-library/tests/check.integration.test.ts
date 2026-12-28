@@ -10,6 +10,10 @@ const faults = [
   'Text/runsOut: "Far too long',
   'Text/escapes: "Escaped" is outside the box',
   'Text/shape: ',
+  'Text/noBox: "Without a box',
+  'Text/suffix: "Word" is cut without dots',
+  'Text/fadesIn: "A late line that is cut" is cut without dots',
+  'Text/shows: ',
   'Text/blank: shows nothing',
   'Text/odd: "Odd font" has no text style of the project',
   'Elements must meet minimum color contrast ratio thresholds: <p class="pale">',
@@ -60,6 +64,7 @@ describe('check', () => {
       expect(problems).not.toContain('Text/dots');
       expect(problems).not.toContain('Text/small');
       expect(problems).not.toContain('Text/scrolls');
+      expect(problems).not.toContain('Text/waits');
     }),
   );
 

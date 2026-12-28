@@ -38,6 +38,53 @@ body {
   left: 0;
 }
 
+.hidden-far,
+.clear-far {
+  position: absolute;
+  left: 3000px;
+  visibility: hidden;
+}
+
+.clear-far {
+  visibility: visible;
+  opacity: 0;
+}
+
+.room {
+  position: relative;
+  width: 120px;
+  overflow: hidden;
+}
+
+.suffix {
+  width: 60px;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 4px solid;
+}
+
+.suffix::after {
+  content: ' and a suffix';
+}
+
+.fades-in {
+  animation: fade-in 1s 60s backwards;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.shows {
+  visibility: visible;
+}
+
+.no-box {
+  display: contents;
+}
+
 .far {
   position: absolute;
   left: 3000px;

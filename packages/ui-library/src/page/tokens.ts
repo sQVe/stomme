@@ -14,24 +14,30 @@ export interface TokenGroup {
 const commentMark = '\0';
 
 /** Whether a comment holds a token that someone turned off, and not words about one. */
-const isTurnedOff = (comment: string) => /(?:^|[{;}])\s*--[\w-]+\s*:/u.test(comment);
+const isTurnedOff = (comment: string) =>
+  comment.split(/[{;}\n]/u).some((part) => /^\s*--[\w-]+\s*:/u.test(part));
 
 const useIn = (comment = '') => (isTurnedOff(comment) ? '' : comment.trim());
 
 /** The sheet with a mark for each comment, and the comments in order. */
 const withoutComments = (sheet: string) => {
-  const parts = sheet.split('*/').map((part) => {
-    const start = part.indexOf('/*');
+  const comments: string[] = [];
+  let code = '';
+  let end = 0;
+  let start = sheet.indexOf('/*');
 
-    return start === -1
-      ? { code: part, comments: [] }
-      : { code: `${part.slice(0, start)}${commentMark}`, comments: [part.slice(start + 2)] };
-  });
+  while (start !== -1) {
+    const inside = start + '/*'.length;
+    const close = sheet.indexOf('*/', inside);
+    const stop = close === -1 ? sheet.length : close;
 
-  return {
-    code: parts.map(({ code }) => code).join(''),
-    comments: parts.flatMap(({ comments }) => comments),
-  };
+    code += sheet.slice(end, start) + commentMark;
+    comments.push(sheet.slice(inside, stop));
+    end = stop + '*/'.length;
+    start = sheet.indexOf('/*', end);
+  }
+
+  return { code: code + sheet.slice(end), comments };
 };
 
 const tokensOf = (sheet: string): readonly Token[] => {

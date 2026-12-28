@@ -38,6 +38,14 @@ describe('tokensIn, for a sheet on one line', () => {
     expect(tokens).toStrictEqual([{ name: '--color-ink', use: 'Words' }]);
   });
 
+  it('hides a token that a comment turned off, however the comment is written', () => {
+    const tokens = tokensIn([
+      ':root{--color-ink:#111; /* Old colors\n --color-old:#222; */ /*/ off; --color-gone:#333; */}',
+    ]);
+
+    expect(tokens).toStrictEqual([{ name: '--color-ink', use: '' }]);
+  });
+
   it('reads a value with a comment in it, and a use that names another token', () => {
     const tokens = tokensIn([
       ':root{--text-body:/* base */16px; /* Main */ --color-link:red; /* Same as --color-ink: links */}',
