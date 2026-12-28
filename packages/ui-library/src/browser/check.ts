@@ -9,7 +9,7 @@ import type { Page } from 'playwright-core';
 import { tokensIn } from '../page/tokens.ts';
 import { layoutFaults } from './layout.ts';
 import type { LayoutRules } from './layout.ts';
-import { goToExamples, newPage, openBrowser, serveLibrary } from './library.ts';
+import { ask, firstLine, goToExamples, newPage, openBrowser, serveLibrary } from './library.ts';
 import type {
   LibraryNotFound,
   LibraryNotStarted,
@@ -76,12 +76,10 @@ const accessibilityFaults = Effect.fn('accessibilityFaults')(function* (
   const off = [repeatedRegions, ...skipped].map((rule) => [rule, { enabled: false }] as const);
   const rules = Object.fromEntries(off);
 
-  yield* Effect.promise(() => page.addScriptTag({ content: axeCore.source }));
+  yield* ask(page, () => page.addScriptTag({ content: axeCore.source }));
 
-  return yield* Effect.promise(() => page.evaluate(runAxe, { within, rules }));
+  return yield* ask(page, () => page.evaluate(runAxe, { within, rules }));
 });
-
-const firstLine = (cause: unknown) => String(cause).split('\n', 1)[0];
 
 const openedFaults = Effect.fn('openedFaults')(function* (
   { page, errors }: Watched,
@@ -91,7 +89,7 @@ const openedFaults = Effect.fn('openedFaults')(function* (
   const problem = yield* openPart(page, opening);
 
   if (problem !== undefined) {
-    const why = `opened no dialog, menu, listbox, tooltip or popover. ${firstLine(problem)}`;
+    const why = `opened no dialog, menu, listbox, tooltip or popover. ${problem}`;
 
     return [`${opening.example}: its \`opens\` ${why}`, ...errors];
   }
@@ -104,7 +102,7 @@ const openedFaults = Effect.fn('openedFaults')(function* (
 
 /** What the examples say about their own failure. */
 const problemsOn = (page: Page) =>
-  Effect.promise(() => page.locator('.library-problem').allTextContents());
+  ask(page, () => page.locator('.library-problem').allTextContents());
 
 const checkComponent = Effect.fn('checkComponent')(function* (
   server: LibraryServer,

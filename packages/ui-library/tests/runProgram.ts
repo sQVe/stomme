@@ -10,6 +10,8 @@ export interface ProgramResult {
   readonly problems: string;
 }
 
+const maxBuffer = 16 * 1024 * 1024;
+
 /** Runs a program of the installed packages, from one of the projects that use them. */
 export const runProgram = (
   name: 'stomme-ui-library' | 'tsc',
@@ -23,9 +25,17 @@ export const runProgram = (
     const child = execFile(
       program,
       [...words],
-      { cwd: join(consumer, project) },
-      (_, output, problems) => {
-        resume(Effect.succeed({ exitCode: child.exitCode ?? -1, output, problems }));
+      { cwd: join(consumer, project), maxBuffer },
+      (error, output, problems) => {
+        const exitCode = error === null ? 0 : error.code;
+
+        // Without a code of its own, the program never started or something stopped it.
+        const result =
+          typeof exitCode === 'number'
+            ? Effect.succeed({ exitCode, output, problems })
+            : Effect.die(error);
+
+        resume(result);
       },
     );
 

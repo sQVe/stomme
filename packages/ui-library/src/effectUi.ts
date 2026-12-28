@@ -34,8 +34,11 @@ type Draw<Value> = (
   change: (value: Value) => Changed<Value>,
 ) => View.Content<Changed<Value>>;
 
-export const isEffectUiExample = (example: Example): example is EffectUiExample =>
-  'play' in example && 'finds' in example;
+export const isEffectUiExample = (example: Example): example is EffectUiExample => {
+  const canPlay = 'play' in example && Effect.isEffect(example.play);
+
+  return canPlay && 'finds' in example && Array.isArray(example.finds);
+};
 
 const marksIn = (node: TestHost.TestNode, attributes: readonly string[]): readonly string[] => {
   if (Predicate.isTagged(node, 'Text')) {

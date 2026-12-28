@@ -1,5 +1,8 @@
-import { Effect } from 'effect';
+import type { Effect } from 'effect';
 import type { Page } from 'playwright-core';
+
+import { ask } from './library.ts';
+import type { PageNotReady } from './library.ts';
 
 /** An example at one of the widths that it must fit. */
 export interface Fit {
@@ -17,5 +20,5 @@ const readFits = (rows: readonly Element[]): readonly Fit[] =>
     return Array.from(widths, (width) => ({ example, width }));
   });
 
-export const fitsOn = (page: Page): Effect.Effect<readonly Fit[]> =>
-  Effect.promise(() => page.locator('.library-row[data-widths]').evaluateAll(readFits));
+export const fitsOn = (page: Page): Effect.Effect<readonly Fit[], PageNotReady> =>
+  ask(page, () => page.locator('.library-row[data-widths]').evaluateAll(readFits));

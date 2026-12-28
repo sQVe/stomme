@@ -4,7 +4,7 @@ import { Effect, FileSystem } from 'effect';
 import type { PlatformError, Scope } from 'effect';
 import type { Browser, Locator, Page } from 'playwright-core';
 
-import { goToExamples, newPage, openBrowser, PageNotReady, serveLibrary } from './library.ts';
+import { ask, goToExamples, newPage, openBrowser, PageNotReady, serveLibrary } from './library.ts';
 import type { LibraryNotFound, LibraryNotStarted, LibraryPage, LibraryServer } from './library.ts';
 import { openedPart, openingsOn, openPart } from './opening.ts';
 import type { Opening } from './opening.ts';
@@ -15,8 +15,14 @@ import type { Visit } from './visit.ts';
 import { fitsOn } from './widths.ts';
 import type { Fit } from './widths.ts';
 
+interface Taken {
+  readonly pictures: Pictures;
+  /** The opened parts without a picture, because a change in them would go unseen. */
+  readonly notes: readonly string[];
+}
+
 const shoot = (part: Locator) =>
-  Effect.promise(async () => {
+  ask(part.page(), async () => {
     const picture = await part.screenshot({ animations: 'disabled' });
 
     return picture.toString('base64');
@@ -33,13 +39,13 @@ const onlyTheExample = `
 `;
 
 const makeRoom = Effect.fn('makeRoom')(function* (page: Page, room: number) {
-  yield* Effect.promise(() => page.addStyleTag({ content: onlyTheExample }));
+  yield* ask(page, () => page.addStyleTag({ content: onlyTheExample }));
 
-  const box = yield* Effect.promise(() => page.locator('.library-stage').boundingBox());
+  const box = yield* ask(page, () => page.locator('.library-stage').boundingBox());
   const { width } = page.viewportSize() ?? tallWindow;
   const height = Math.ceil((box?.y ?? 0) + (box?.height ?? 0)) + room;
 
-  yield* Effect.promise(() => page.setViewportSize({ width, height }));
+  yield* ask(page, () => page.setViewportSize({ width, height }));
 });
 
 /** Runs in the page, and does not wait for a part that is gone. */
@@ -53,7 +59,7 @@ const readBoxes = (elements: readonly Element[]) =>
 /** The part of the window that holds the example and what opened, which may lie far from it. */
 const areaOf = Effect.fn('areaOf')(function* (page: Page) {
   const shown = page.locator(`.library-stage, ${openedPart}`);
-  const boxes = yield* Effect.promise(() => shown.evaluateAll(readBoxes));
+  const boxes = yield* ask(page, () => shown.evaluateAll(readBoxes));
 
   // A tooltip may close again before its picture is taken.
   if (boxes.length < 2) {
@@ -69,28 +75,28 @@ const areaOf = Effect.fn('areaOf')(function* (page: Page) {
 });
 
 const shootArea = (page: Page, clip: { x: number; y: number; width: number; height: number }) =>
-  Effect.promise(async () => {
+  ask(page, async () => {
     const picture = await page.screenshot({ animations: 'disabled', clip });
 
     return picture.toString('base64');
   });
 
 const fontsReady = (page: Page) =>
-  Effect.promise(() =>
+  ask(page, () =>
     page.evaluate(async () => {
       await document.fonts.ready;
     }),
   );
 
 const pictureOf = Effect.fn('pictureOf')(function* (row: Locator, suffix: string) {
-  const name = (yield* Effect.promise(() => row.getAttribute('data-example'))) ?? '';
+  const name = (yield* ask(row.page(), () => row.getAttribute('data-example'))) ?? '';
   const picture = yield* shoot(row.locator('.library-stage'));
 
   return [`${name}${suffix}`, picture] as const;
 });
 
 const picturesOn = Effect.fn('picturesOn')(function* (page: Page, suffix: string) {
-  const drawn = yield* Effect.promise(() => page.locator('.library-row').all());
+  const drawn = yield* ask(page, () => page.locator('.library-row').all());
 
   return yield* Effect.forEach(drawn, (row) => pictureOf(row, suffix));
 });
@@ -132,25 +138,26 @@ const picturesOf = Effect.fn('picturesOf')(function* (
 
     yield* makeRoom(page, room);
 
-    // The check says why a part does not open. Here it only has no picture.
+    const name = `${opening.example}, opened${suffix}`;
     const problem = yield* openPart(page, opening);
     const clip = problem === undefined ? yield* areaOf(page) : undefined;
 
     if (clip === undefined) {
-      return { isWhole: true, pictures: [] };
+      const why = problem === undefined ? 'It closed again.' : `Nothing opened. ${problem}`;
+
+      return { isWhole: true, pictures: [], notes: [`${name}: no picture. ${why}`] };
     }
 
     const isWhole = clip.y + clip.height <= (page.viewportSize()?.height ?? 0);
     const picture = yield* shootArea(page, clip);
 
-    return { isWhole, pictures: [[`${opening.example}, opened${suffix}`, picture] as const] };
+    return { isWhole, pictures: [[name, picture] as const], notes: [] };
   }, Effect.scoped);
 
   const lookInsideWhole = Effect.fnUntraced(function* (opening: Opening) {
     const near = yield* lookInside(opening, littleRoom);
-    const whole = near.isWhole ? near : yield* lookInside(opening, muchRoom);
 
-    return whole.pictures;
+    return near.isWhole ? near : yield* lookInside(opening, muchRoom);
   });
 
   const lookAt = Effect.fnUntraced(function* (fit: Fit) {
@@ -162,14 +169,16 @@ const picturesOf = Effect.fn('picturesOf')(function* (
   const opened = yield* Effect.forEach(openings, lookInsideWhole);
   const narrow = yield* Effect.forEach(fits, lookAt);
 
-  return [...usual, ...opened.flat(), ...narrow.flat()];
+  const pictures = [...usual, ...opened.flatMap((inside) => inside.pictures), ...narrow.flat()];
+
+  return [{ pictures, notes: opened.flatMap((inside) => inside.notes) }];
 });
 
 const takePictures = Effect.fn('takePictures')(function* (
   browser: Browser,
   folder: string,
 ): Effect.fn.Return<
-  Pictures,
+  Taken,
   LibraryNotFound | LibraryNotStarted | PageNotReady,
   FileSystem.FileSystem | Scope.Scope
 > {
@@ -183,11 +192,14 @@ const takePictures = Effect.fn('takePictures')(function* (
     return yield* new PageNotReady({ address: `The library in ${folder}`, cause: problem });
   }
 
-  const pictures = yield* visitComponents(browser, contents, (shown) => picturesOf(server, shown), {
+  const looks = yield* visitComponents(browser, contents, (shown) => picturesOf(server, shown), {
     reducedMotion: 'reduce',
   });
 
-  return new Map(pictures);
+  return {
+    pictures: new Map(looks.flatMap(({ pictures }) => pictures)),
+    notes: looks.flatMap(({ notes }) => notes),
+  };
 }, Effect.scoped);
 
 /** Writes a page with each example that looks different in the two checkouts, and sums it up. */
@@ -205,10 +217,10 @@ export const compareLibraries = Effect.fn('compareLibraries')(function* (
   const notes: string[] = [];
 
   const withoutPictures = (note: string) =>
-    Effect.sync((): Pictures => {
+    Effect.sync((): Taken => {
       notes.push(`${note} So every example is new.`);
 
-      return new Map();
+      return { pictures: new Map(), notes: [] };
     });
 
   // A pull request that repairs its base must still get its pictures.
@@ -222,10 +234,10 @@ export const compareLibraries = Effect.fn('compareLibraries')(function* (
 
   const both = [old, takePictures(browser, after)] as const;
   const [first, second] = yield* Effect.all(both, { concurrency: 2 });
-  const changes = comparePictures(first, second);
+  const changes = comparePictures(first.pictures, second.pictures);
 
   yield* files.makeDirectory(dirname(resolve(report)), { recursive: true });
   yield* files.writeFileString(report, pageOf(changes));
 
-  return summaryOf(changes, notes);
+  return summaryOf(changes, [...notes, ...second.notes]);
 }, Effect.scoped);

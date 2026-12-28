@@ -82,6 +82,18 @@ describe('pictures', () => {
     }),
   );
 
+  it.effect('says which opened part has no picture, and why', () =>
+    Effect.gen(function* () {
+      const report = join(inject('consumer'), 'report/faulty.html');
+      const words = ['pictures', '../without', report];
+      const { exitCode, output } = yield* runProgram('stomme-ui-library', words, 'faulty');
+
+      expect(exitCode).toBe(0);
+      expect(output).toContain('Opening/nothing, opened: no picture. Nothing opened. ');
+      expect(output).toContain('- Opening/pale, opened: new');
+    }),
+  );
+
   it.effect('names the theme when a page of this checkout cannot start', () =>
     Effect.gen(function* () {
       const report = join(inject('consumer'), 'report/dark.html');

@@ -1,6 +1,9 @@
 import { Effect } from 'effect';
 import type { Page } from 'playwright-core';
 
+import { ask, firstLine } from './library.ts';
+import type { PageNotReady } from './library.ts';
+
 /** How a person opens the part of an example that starts closed. */
 export interface Opening {
   readonly example: string;
@@ -34,8 +37,8 @@ const readOpenings = (rows: readonly Element[]): readonly Opening[] =>
     way: row.getAttribute('data-way') ?? '',
   }));
 
-export const openingsOn = (page: Page): Effect.Effect<readonly Opening[]> =>
-  Effect.promise(() => page.locator('.library-row[data-opens]').evaluateAll(readOpenings));
+export const openingsOn = (page: Page): Effect.Effect<readonly Opening[], PageNotReady> =>
+  ask(page, () => page.locator('.library-row[data-opens]').evaluateAll(readOpenings));
 
 const act = (page: Page, { selector, way }: Opening) => {
   const target = page.locator('.library-box').locator(selector);
@@ -72,9 +75,13 @@ const markShown = ({ parts, known, mark }: Marking) => {
     part.setAttribute(mark, '');
   }
 
-  // A part that fades in is judged by how it ends.
-  for (const animation of fresh.length > 0 ? document.getAnimations() : []) {
-    if (animation.effect?.getComputedTiming().endTime !== Infinity) {
+  // A part that fades in, or whose holder does, is judged by how it ends.
+  for (const animation of mark === known ? [] : document.getAnimations()) {
+    const { effect } = animation;
+    const target = effect instanceof KeyframeEffect ? effect.target : null;
+    const moves = fresh.some((part) => part.contains(target) || target?.contains(part) === true);
+
+    if (moves && effect?.getComputedTiming().endTime !== Infinity) {
       animation.finish();
     }
   }
@@ -83,7 +90,7 @@ const markShown = ({ parts, known, mark }: Marking) => {
 };
 
 /** Marks what opened, or returns what Playwright says when nothing did. */
-export const openPart = (page: Page, opening: Opening): Effect.Effect<unknown> =>
+export const openPart = (page: Page, opening: Opening): Effect.Effect<string | undefined> =>
   Effect.tryPromise(async () => {
     const marking = { parts: overlay, known: knownMark };
 
@@ -92,5 +99,5 @@ export const openPart = (page: Page, opening: Opening): Effect.Effect<unknown> =
     await page.waitForFunction(markShown, { ...marking, mark: openedMark }, { timeout });
   }).pipe(
     Effect.as(undefined),
-    Effect.catch(({ cause }) => Effect.succeed(cause)),
+    Effect.catch(({ cause }) => Effect.succeed(firstLine(cause))),
   );

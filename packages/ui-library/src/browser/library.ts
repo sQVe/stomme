@@ -33,7 +33,7 @@ interface LibraryPlugin {
   readonly api?: { readonly options: UiLibraryOptions };
 }
 
-/** An example never finished drawing, or the server gave no page. */
+/** An example never finished drawing, the server gave no page, or the page stopped. */
 export class PageNotReady extends Schema.TaggedError<
   PageNotReady,
   { readonly brand: unique symbol }
@@ -157,6 +157,23 @@ export const serveLibrary = Effect.fn('serveLibrary')(function* (
   return { root, options, address: `${resolvedUrls?.local[0] ?? ''}${libraryPath}` };
 });
 
+/** The first line, because Playwright adds a long log. */
+export const firstLine = (cause: unknown): string => String(cause).split('\n', 1)[0] ?? '';
+
+/** Asks a page that can crash or leave at any time, so one example cannot stop the others. */
+export const ask = <Answer>(
+  page: Page,
+  question: () => Promise<Answer>,
+): Effect.Effect<Answer, PageNotReady> =>
+  Effect.tryPromise({
+    try: question,
+    catch: (cause) => {
+      const { pathname, search } = new URL(page.url());
+
+      return new PageNotReady({ address: `${pathname}${search}`, cause });
+    },
+  });
+
 const readyMark = '#library[data-library]';
 
 /** Long, because the first page waits until Vite has prepared the packages. */
@@ -204,7 +221,7 @@ export const goToExamples = Effect.fn('goToExamples')(function* (
   yield* goTo(page, server, shown);
 
   const problems = page.locator('#library > .library-problem');
-  const [problem] = yield* Effect.promise(() => problems.allTextContents());
+  const [problem] = yield* ask(page, () => problems.allTextContents());
 
   const address = `The page of ${Object.values(shown).join(' at ')}`;
 

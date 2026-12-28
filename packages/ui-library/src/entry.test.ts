@@ -35,6 +35,14 @@ describe('entriesOf', () => {
     );
   });
 
+  it('says what is wrong with an example, and in which file', () => {
+    const file = { examples: [example('Menu/standard'), { name: 'Menu/open', shows: 'It' }] };
+
+    expect(() => entriesOf({ Pieces: { '/menu.cases.ts': file } })).toThrow(
+      /^\/menu\.cases\.ts holds an example that is not right\. .*\[1\]\["mount"\]/su,
+    );
+  });
+
   it('refuses a name without a component and a state', () => {
     const file = { examples: [example('Button')] };
 

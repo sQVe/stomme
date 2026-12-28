@@ -4,7 +4,12 @@ const devices = { phone: 320, widePhone: 480, tablet: 768 };
 const usual = 'Default';
 const parameter = 'width';
 
-const pickedWidth = () => new URLSearchParams(location.search).get(parameter) ?? usual;
+/** Anything but a whole number of pixels, which a person can type in the address, counts as none. */
+const pickedWidth = () => {
+  const width = Number(new URLSearchParams(location.search).get(parameter));
+
+  return Number.isSafeInteger(width) && width > 0 ? String(width) : usual;
+};
 
 const pickWidth = (width: string) => {
   const address = new URL(location.href);
