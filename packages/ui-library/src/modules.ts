@@ -78,8 +78,9 @@ export const pageModule = ({
   const prepare = setup === undefined ? '' : `import(${textOf(fromRoot(setup))})`;
 
   return [
-    ...sheets,
+    // Before the project's own sheets, so they can change the box of an example.
     `import ${textOf(`${packageName}/page.css`)};`,
+    ...sheets,
     `import { startLibrary } from ${textOf(`${packageName}/page`)};`,
     ...sources,
     '',

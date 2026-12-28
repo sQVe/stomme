@@ -6,6 +6,10 @@ body {
   background: var(--color-paper);
 }
 
+.library-stage {
+  min-height: 100px;
+}
+
 .button {
   padding: 6px 12px;
   font: var(--text-body);

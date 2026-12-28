@@ -115,6 +115,19 @@ describe('the page', () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  it.effect('lets a sheet of the project change the box of an example', () =>
+    Effect.gen(function* () {
+      const { open } = yield* openGood;
+      const page = yield* open({ component: 'Button' });
+
+      yield* Effect.promise(async () => {
+        const stage = page.locator('.library-stage').first();
+
+        expect(await stage.evaluate((box) => getComputedStyle(box).minHeight)).toBe('100px');
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect('shows each token with its value in the theme and its use', () =>
     Effect.gen(function* () {
       const { open } = yield* openGood;
