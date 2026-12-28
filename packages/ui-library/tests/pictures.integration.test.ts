@@ -7,6 +7,12 @@ import { expect, inject } from 'vitest';
 
 import { runProgram } from './runProgram.ts';
 
+/** A PNG keeps its width in the four bytes from the sixteenth. */
+const widthsIn = (html: string) =>
+  [...html.matchAll(/base64,([^"]+)/gu)].map(([, data = '']) =>
+    Buffer.from(data, 'base64').readUInt32BE(16),
+  );
+
 describe('pictures', () => {
   it.effect('reports the examples that look different, and does not fail', () =>
     Effect.gen(function* () {
@@ -30,7 +36,11 @@ describe('pictures', () => {
 
         const dialog = await readFile(dialogCases, 'utf8');
 
-        await writeFile(dialogCases, dialog.replace('All changes', 'Some changes'));
+        const changed = dialog
+          .replace('All changes', 'Some changes')
+          .replace('Press the button to open', 'This caption is not part of');
+
+        await writeFile(dialogCases, changed);
       });
 
       const { exitCode, output } = yield* runProgram(
@@ -53,6 +63,8 @@ describe('pictures', () => {
       const html = yield* Effect.promise(() => readFile(report, 'utf8'));
 
       expect(html.match(/<img /gu)).toHaveLength(10);
+      // An opened dialog is smaller, so each picture holds its example too.
+      expect(Math.min(...widthsIn(html))).toBe(560);
     }),
   );
 

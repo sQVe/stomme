@@ -1,6 +1,6 @@
 import { dirname, resolve } from 'node:path';
 
-import { Effect, Exit, FileSystem } from 'effect';
+import { Effect, FileSystem } from 'effect';
 import type { PlatformError, Scope } from 'effect';
 import type { Browser, Locator, Page } from 'playwright-core';
 
@@ -10,7 +10,7 @@ import { openedPart, openingsOn, openPart } from './opening.ts';
 import type { Opening } from './opening.ts';
 import { comparePictures, pageOf, summaryOf } from './pictureReport.ts';
 import type { Pictures } from './pictureReport.ts';
-import { readContents, visitComponents } from './visit.ts';
+import { readContents, tallWindow, visitComponents } from './visit.ts';
 import type { Visit } from './visit.ts';
 import { fitsOn } from './widths.ts';
 import type { Fit } from './widths.ts';
@@ -21,6 +21,47 @@ const shoot = (part: Locator) =>
 
     return picture.toString('base64');
   });
+
+/** Room below the example, so that a list opens downwards and a dialog lands near its button. */
+const roomBelow = 600;
+
+// The page's own parts would make an example look changed when only its caption or the menu is.
+const onlyTheExample = `
+  .library-menu { visibility: hidden; }
+  .library-heading, .library-caption, .library-reset { display: none; }
+`;
+
+const makeRoom = Effect.fn('makeRoom')(function* (page: Page) {
+  yield* Effect.promise(() => page.addStyleTag({ content: onlyTheExample }));
+
+  const box = yield* Effect.promise(() => page.locator('.library-stage').boundingBox());
+  const { width } = page.viewportSize() ?? tallWindow;
+  const height = Math.ceil((box?.y ?? 0) + (box?.height ?? 0)) + roomBelow;
+
+  yield* Effect.promise(() => page.setViewportSize({ width, height }));
+});
+
+/** One picture of the example with what opened, which may lie far from it. */
+const shootWith = Effect.fn('shootWith')(function* (page: Page, part: Locator) {
+  const both = [page.locator('.library-stage'), part];
+  const found = yield* Effect.promise(() => Promise.all(both.map((one) => one.boundingBox())));
+  const boxes = found.filter((box) => box !== null);
+
+  // A tooltip may close again before its picture is taken.
+  if (boxes.length < both.length) {
+    return undefined;
+  }
+
+  const x = Math.max(0, Math.floor(Math.min(...boxes.map((box) => box.x))));
+  const y = Math.max(0, Math.floor(Math.min(...boxes.map((box) => box.y))));
+  const right = Math.ceil(Math.max(...boxes.map((box) => box.x + box.width)));
+  const bottom = Math.ceil(Math.max(...boxes.map((box) => box.y + box.height)));
+  const clip = { x, y, width: right - x, height: bottom - y };
+
+  const picture = yield* Effect.promise(() => page.screenshot({ animations: 'disabled', clip }));
+
+  return picture.toString('base64');
+});
 
 const fontsReady = (page: Page) =>
   Effect.promise(() =>
@@ -77,18 +118,17 @@ const picturesOf = Effect.fn('picturesOf')(function* (
   const lookInside = Effect.fnUntraced(function* (opening: Opening) {
     const page = yield* open({ example: opening.example });
 
+    yield* makeRoom(page);
+
     // The check says why a part does not open. Here it only has no picture.
     if ((yield* openPart(page, opening)) !== undefined) {
       return [];
     }
 
     const part = page.locator(openedPart).first();
-    const picture = yield* Effect.exit(shoot(part));
+    const picture = yield* shootWith(page, part);
 
-    // A tooltip may close again before its picture is taken.
-    return Exit.isSuccess(picture)
-      ? [[`${opening.example}, opened${suffix}`, picture.value] as const]
-      : [];
+    return picture === undefined ? [] : [[`${opening.example}, opened${suffix}`, picture] as const];
   }, Effect.scoped);
 
   const lookAt = Effect.fnUntraced(function* (fit: Fit) {

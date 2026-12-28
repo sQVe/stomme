@@ -140,9 +140,9 @@ pnpm exec stomme-ui-library pictures ../base report.html
 ```
 
 The command draws every example here and in another checkout, such as one of the target branch. It
-also draws what `opens` opens, and the example at each of its `widths`. It writes a page with the
-ones that look different, and prints a summary in Markdown. Differences never fail the command. Both
-checkouts need their packages installed.
+also draws the example with its part from `opens` open, and at each of its `widths`. It writes a
+page with the ones that look different, and prints a summary in Markdown. Differences never fail the
+command. Both checkouts need their packages installed.
 
 This GitHub Actions job runs it on a pull request. Pin each action as your project does:
 

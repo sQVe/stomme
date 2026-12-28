@@ -24,7 +24,7 @@ export interface Visit {
 }
 
 /** So tall that every list has room to open downwards, inside its own box. */
-const tallWindow = { width: 1366, height: 2400 };
+export const tallWindow = { width: 1366, height: 2400 };
 
 const pagesAtOnce = 4;
 

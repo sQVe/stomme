@@ -58,8 +58,11 @@ body {
 }
 
 .tip {
-  color: var(--color-ink);
-  background: var(--color-paper);
+  padding: 4px 8px;
+  margin: 8px 0 0;
+  color: var(--color-paper);
+  background: var(--color-ink);
+  border-radius: 4px;
   transition: opacity 300ms;
 }
 
