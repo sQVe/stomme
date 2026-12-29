@@ -1,5 +1,29 @@
 # @sqve/stomme
 
+## 0.14.0
+
+### Minor Changes
+
+- [#238](https://github.com/sQVe/stomme/pull/238)
+  [`3040fa5`](https://github.com/sQVe/stomme/commit/3040fa5c14eaa00c85fbf8d32685109ec8670cef) Thanks
+  [@sQVe](https://github.com/sQVe)! - Add `@sqve/stomme-ui-library`, a development page that shows
+  each UI component in all its states. It checks the examples in a browser, also at the widths they
+  must fit, and makes before and after pictures of the ones that changed. The Effect UI guide says
+  how to keep examples, and `stomme sync` moves the package with the release.
+
+### Patch Changes
+
+- [#236](https://github.com/sQVe/stomme/pull/236)
+  [`121582b`](https://github.com/sQVe/stomme/commit/121582bd8fca80d59334e8d18f525245a8b6f64d) Thanks
+  [@sQVe](https://github.com/sQVe)! - New projects start with pnpm 12.30.1, which fixes a critical
+  security problem in pnpm 12.0 to 12.9 (GHSA-jg5c-8mvg-5wph). Existing projects keep their pin, so
+  change it in `package.json` and `mise.toml` yourself.
+
+- [#242](https://github.com/sQVe/stomme/pull/242)
+  [`69ebd13`](https://github.com/sQVe/stomme/commit/69ebd139a5e34063a820876b2e15f6b550d29202) Thanks
+  [@sQVe](https://github.com/sQVe)! - Allow plain numbers in the `*.cases.ts` files of a UI library,
+  such as the `widths` of an example.
+
 ## 0.13.0
 
 ### Minor Changes
