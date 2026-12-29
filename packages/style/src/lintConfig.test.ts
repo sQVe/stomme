@@ -31,4 +31,11 @@ describe('createLintConfig', () => {
     expect(ordinaryPluginNames).not.toContain('stomme-style');
     expect(housePluginNames).toContain('stomme-style');
   });
+
+  it('lets the examples of a UI library write their numbers inline', () => {
+    const { overrides } = createLintConfig(true);
+    const forExamples = overrides?.find(({ files }) => files.includes('**/*.cases.{ts,tsx}'));
+
+    expect(forExamples?.rules).toEqual({ 'eslint/no-magic-numbers': 'off' });
+  });
 });
