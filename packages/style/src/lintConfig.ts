@@ -388,6 +388,12 @@ const testOverride = {
   },
 } satisfies NonNullable<OxlintConfig['overrides']>[number];
 
+const exampleOverride = {
+  files: ['**/*.cases.{ts,tsx}'],
+  // The widths and values that a UI library example shows read best inline.
+  rules: { 'eslint/no-magic-numbers': 'off' },
+} satisfies NonNullable<OxlintConfig['overrides']>[number];
+
 const houseConfig = {
   jsPlugins: [
     { name: '@stylistic', specifier: stylisticPlugin },
@@ -414,5 +420,5 @@ export const createLintConfig = (houseStyleEnabled: boolean): OxlintConfig => ({
     ...(houseStyleEnabled ? houseConfig.jsPlugins : []),
   ],
   rules: { ...(houseStyleEnabled ? houseConfig.rules : {}), ...ordinaryRules },
-  overrides: [...(houseStyleEnabled ? houseConfig.overrides : []), testOverride],
+  overrides: [...(houseStyleEnabled ? houseConfig.overrides : []), testOverride, exampleOverride],
 });
