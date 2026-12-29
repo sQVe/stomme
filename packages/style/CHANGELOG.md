@@ -1,5 +1,14 @@
 # @sqve/stomme-style
 
+## 5.1.2
+
+### Patch Changes
+
+- [#242](https://github.com/sQVe/stomme/pull/242)
+  [`69ebd13`](https://github.com/sQVe/stomme/commit/69ebd139a5e34063a820876b2e15f6b550d29202) Thanks
+  [@sQVe](https://github.com/sQVe)! - Allow plain numbers in the `*.cases.ts` files of a UI library,
+  such as the `widths` of an example.
+
 ## 5.1.1
 
 ### Patch Changes

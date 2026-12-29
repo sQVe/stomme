@@ -1,6 +1,6 @@
 {
   "name": "@sqve/stomme-ui-library",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A development page that shows each UI component in all its states, with checks and before and after pictures.",
   "keywords": [
     "components",
