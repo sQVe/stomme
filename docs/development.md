@@ -205,16 +205,18 @@ tested.
 3. For each new package, find its tarball in the `file` field of its entry in
    `<folder>/packages.json`. Publish it with `npm publish <folder>/<file> --access public`. When
    the CLI is new too, publish it last, as the workflow does.
-4. On npmjs.com, add a trusted publisher to each new package for the repository `sQVe/stomme`, the
-   workflow `package-release.yml`, and the environment `release`.
-5. Run the failed jobs of the run again. `Publish` skips each version that npm has and creates the
+4. Run the failed jobs of the run again. `Publish` skips each version that npm has and creates the
    GitHub Release.
-6. When a new package replaces an old name, deprecate the old name after the GitHub Release exists,
+5. When a new package replaces an old name, deprecate the old name after the GitHub Release exists,
    with a pointer to the new name:
 
    ```sh
    npm deprecate <old name> 'Renamed to <new name>.'
    ```
+6. Just before you push the release tag of each new package's next version, add a trusted publisher
+   to the package on npmjs.com for the repository `sQVe/stomme`, the workflow `package-release.yml`,
+   and the environment `release`. A new trusted publisher expires unless it publishes a version within
+   two days.
 
 ### Run the gate locally
 
