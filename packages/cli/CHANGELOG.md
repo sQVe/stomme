@@ -1,5 +1,15 @@
 # @sqve/stomme
 
+## 0.14.1
+
+### Patch Changes
+
+- [#244](https://github.com/sQVe/stomme/pull/244)
+  [`b0f4d69`](https://github.com/sQVe/stomme/commit/b0f4d699343b59383127bd88f228ee15ce5f5414) Thanks
+  [@sQVe](https://github.com/sQVe)! - `stomme init` starts a TypeScript project on `vite-plus`
+  1.12.0 and `vitest` 5.1.2. `stomme sync` moves a project's `vite-plus` to 1.12.0, and
+  `stomme check` reports any other version.
+
 ## 0.14.0
 
 ### Minor Changes

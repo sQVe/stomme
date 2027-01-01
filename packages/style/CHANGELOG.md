@@ -1,5 +1,20 @@
 # @sqve/stomme-style
 
+## 6.0.0
+
+### Major Changes
+
+- [#244](https://github.com/sQVe/stomme/pull/244)
+  [`b0f4d69`](https://github.com/sQVe/stomme/commit/b0f4d699343b59383127bd88f228ee15ce5f5414) Thanks
+  [@sQVe](https://github.com/sQVe)! - Upgrade `vite-plus` from 1.8.0 to 1.12.0, and the tools pinned
+  with it: `oxlint` and `@oxlint/plugins` to 1.99.0, and `vitest` to 5.1.2. `vite-plus` is a peer
+  dependency, so consumers must upgrade to 1.12.0 as well. This fixes five high severity advisories
+  in `vite-plus`.
+
+  Upgrade `@stylistic/eslint-plugin` from 5.10.0 to 6.1.1. It no longer needs ESLint, so consumers
+  stop installing ESLint and its vulnerable `cross-spawn` and `minimatch` versions through this
+  package.
+
 ## 5.1.2
 
 ### Patch Changes
