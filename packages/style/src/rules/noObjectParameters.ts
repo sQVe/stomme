@@ -24,7 +24,7 @@ const isObjectType = (type: ESTree.TSType, matches: (child: ESTree.TSType) => bo
   return type.type === 'TSObjectKeyword';
 };
 
-// Rest and default parameters may annotate the wrapper or the binding inside it.
+// A rest parameter may annotate the wrapper or the binding inside it.
 const parameterAnnotation = (
   parameter: ESTree.ParamPattern,
 ): ESTree.TSTypeAnnotation | undefined => {
@@ -37,7 +37,7 @@ const parameterAnnotation = (
   }
 
   if (parameter.type === 'AssignmentPattern') {
-    return parameter.typeAnnotation ?? parameterAnnotation(parameter.left);
+    return parameterAnnotation(parameter.left);
   }
 
   return parameter.typeAnnotation ?? undefined;

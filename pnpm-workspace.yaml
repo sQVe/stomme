@@ -2,11 +2,11 @@ packages:
   - packages/*
 
 overrides:
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
 # Vite+ uses its own version for the Vite-compatible core.
 peerDependencyRules:
   allowedVersions:
-    vite: 8.3.8001
+    vite: 8.4.5000
 
 allowBuilds:
   # The postinstall only downloads a binary that the platform package provides.
