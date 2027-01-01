@@ -80,12 +80,12 @@
     "effect": "4.2.0",
     "stylelint": "18.2.0",
     "typescript": "7.0.2",
-    "vite-plus": "1.8.0",
-    "vitest": "5.1.1"
+    "vite-plus": "1.12.0",
+    "vitest": "5.1.2"
   },
   "peerDependencies": {
     "effect": "~4.2.0",
-    "vite-plus": "1.8.0"
+    "vite-plus": "1.12.0"
   },
   "engines": {
     "node": ">=24.21.0"

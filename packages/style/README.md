@@ -13,13 +13,13 @@ It ships four parts:
 ## Install
 
 ```sh
-pnpm add --save-dev --save-exact @sqve/stomme-style vite-plus@1.8.0
+pnpm add --save-dev --save-exact @sqve/stomme-style vite-plus@1.12.0
 ```
 
 With Bun:
 
 ```sh
-bun add --dev --exact @sqve/stomme-style vite-plus@1.8.0
+bun add --dev --exact @sqve/stomme-style vite-plus@1.12.0
 ```
 
 stomme-style pins the Vite Plus version it supports. Install that exact version.

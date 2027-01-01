@@ -144,7 +144,7 @@ const consumerFiles = (tarball: string) => ({
     name: 'consumer',
     private: true,
     type: 'module',
-    devDependencies: { '@sqve/stomme-style': `file:${tarball}`, 'vite-plus': '1.8.0' },
+    devDependencies: { '@sqve/stomme-style': `file:${tarball}`, 'vite-plus': '1.12.0' },
   }),
   'tsconfig.json': JSON.stringify({
     compilerOptions: {
@@ -226,7 +226,7 @@ const cssConsumerFiles = (tarball: string) => ({
       '@sqve/stomme-style': `file:${tarball}`,
       stylelint: '18.2.0',
       'stylelint-config-standard': '41.1.0',
-      'vite-plus': '1.8.0',
+      'vite-plus': '1.12.0',
     },
   }),
   'stylelint.config.ts': [

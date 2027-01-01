@@ -10,7 +10,7 @@ It runs on [Vite Plus](https://viteplus.dev) and Node 24. It draws
 ## Install
 
 ```sh
-pnpm add --save-dev --save-exact @sqve/stomme-ui-library vite-plus@1.8.0
+pnpm add --save-dev --save-exact @sqve/stomme-ui-library vite-plus@1.12.0
 pnpm add --save-exact effect@4.2.0
 ```
 
